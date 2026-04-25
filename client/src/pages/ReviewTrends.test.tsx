@@ -1,0 +1,620 @@
+import * as React from "react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  buildStructuredCustomRecordNotes,
+  type CustomRecordTemplate,
+} from "@/lib/customRecordTemplates";
+import ReviewTrends from "./ReviewTrends";
+
+type NumericSummary = {
+  problems?: number;
+  acRate?: number;
+  contests?: number;
+  ratingChange?: number;
+  sessions?: number;
+  minutes?: number;
+  avgHours?: number;
+  avgQuality?: number;
+  days?: number;
+  entries?: number;
+  numericCount?: number;
+  numericTotal?: number;
+  avgValue?: number;
+  activeDays?: number;
+  templateEntries?: number;
+  freeformEntries?: number;
+  reviewEntries?: number;
+  planEntries?: number;
+  totalEntries?: number;
+};
+
+type ReviewTrendsChartProps = {
+  period: "week" | "month";
+  currentAlgorithm: Required<
+    Pick<NumericSummary, "problems" | "acRate" | "contests" | "ratingChange">
+  >;
+  previousAlgorithm: Required<
+    Pick<NumericSummary, "problems" | "acRate" | "contests" | "ratingChange">
+  >;
+  currentFocus: Required<Pick<NumericSummary, "sessions" | "minutes">>;
+  previousFocus: Required<Pick<NumericSummary, "sessions" | "minutes">>;
+  currentSleep: Required<Pick<NumericSummary, "avgHours" | "avgQuality" | "days">>;
+  previousSleep: Required<
+    Pick<NumericSummary, "avgHours" | "avgQuality" | "days">
+  >;
+  currentCustom: Required<
+    Pick<
+      NumericSummary,
+      | "entries"
+      | "numericCount"
+      | "numericTotal"
+      | "avgValue"
+      | "activeDays"
+      | "templateEntries"
+      | "freeformEntries"
+    >
+  >;
+  previousCustom: Required<
+    Pick<
+      NumericSummary,
+      | "entries"
+      | "numericCount"
+      | "numericTotal"
+      | "avgValue"
+      | "activeDays"
+      | "templateEntries"
+      | "freeformEntries"
+    >
+  >;
+  currentAiInsight: Required<
+    Pick<
+      NumericSummary,
+      "reviewEntries" | "planEntries" | "totalEntries" | "activeDays"
+    >
+  >;
+  overviewSeries: Array<{
+    label: string;
+    rangeLabel: string;
+    problems: number;
+    focusSessions: number;
+    customEntries: number;
+    avgSleepHours: number;
+  }>;
+  algorithmSeries: Array<{ label: string; problems: number }>;
+  focusSeries: Array<{ label: string; minutes: number }>;
+  sleepSeries: Array<{ label: string; avgHours: number }>;
+  customSeries: Array<{ label: string; entries: number }>;
+  aiInsightSeries: Array<{ label: string; totalEntries: number }>;
+  customNumericActive: boolean;
+  recordTypes: string[];
+  selectedRecordType: string;
+  onSelectRecordType: (value: string) => void;
+  currentCustomTagDistribution: Array<{ tag: string; count: number }>;
+  currentCustomTemplateDistribution: Array<{
+    templateName: string;
+    count: number;
+  }>;
+  currentAiFocusDistribution: Array<{ tag: string; count: number }>;
+  recentAiInsightRecords: Array<{
+    id: number;
+    date: string;
+    title: string;
+    recordType: string;
+    summary: string;
+  }>;
+  scheduleOverview: {
+    dayRows: Array<{ day: string; hours: number }>;
+    categoryRows: Array<{ category: string; label: string; hours: number }>;
+    totalHours: number;
+    categoryCount: number;
+    longestBlockHours: number;
+    todayBlocks: number;
+  };
+};
+
+const mocks = vi.hoisted(() => ({
+  contests: [] as unknown[],
+  problems: [] as unknown[],
+  pomodoros: [] as unknown[],
+  sleepRecords: [] as unknown[],
+  customRecords: [] as unknown[],
+  scheduleBlocks: [] as unknown[],
+  chartProps: [] as ReviewTrendsChartProps[],
+}));
+
+function omitMotionProps(
+  props: React.HTMLAttributes<HTMLElement> & Record<string, unknown>
+) {
+  const {
+    initial: _initial,
+    animate: _animate,
+    transition: _transition,
+    exit: _exit,
+    whileInView: _whileInView,
+    viewport: _viewport,
+    ...rest
+  } = props;
+
+  return rest;
+}
+
+vi.mock("framer-motion", () => ({
+  motion: new Proxy(
+    {},
+    {
+      get: (_target, tag) =>
+        ({
+          children,
+          ...props
+        }: React.HTMLAttributes<HTMLElement> & Record<string, unknown>) =>
+          React.createElement(
+            tag as string,
+            omitMotionProps(props),
+            children
+          ),
+    }
+  ),
+}));
+
+vi.mock("@/components/DeferredSection", () => ({
+  __esModule: true,
+  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+vi.mock("@/components/charts/ReviewTrendsCharts", () => ({
+  __esModule: true,
+  default: (props: ReviewTrendsChartProps) => {
+    mocks.chartProps.push(props);
+
+    return (
+      <div data-testid="review-trends-chart-boundary">
+        <p data-testid="chart-period">{props.period}</p>
+        <p data-testid="chart-selected-record-type">
+          {props.selectedRecordType}
+        </p>
+        <p data-testid="chart-current-problems">
+          {props.currentAlgorithm.problems}
+        </p>
+        <p data-testid="chart-current-custom-entries">
+          {props.currentCustom.entries}
+        </p>
+        <button
+          type="button"
+          onClick={() => props.onSelectRecordType("mood")}
+        >
+          filter mood records
+        </button>
+      </div>
+    );
+  },
+}));
+
+vi.mock("@/lib/trpc", () => ({
+  trpc: {
+    contest: {
+      list: {
+        useQuery: () => ({ data: mocks.contests }),
+      },
+    },
+    problem: {
+      list: {
+        useQuery: () => ({ data: mocks.problems }),
+      },
+    },
+    pomodoro: {
+      list: {
+        useQuery: () => ({ data: mocks.pomodoros }),
+      },
+    },
+    sleep: {
+      list: {
+        useQuery: () => ({ data: mocks.sleepRecords }),
+      },
+    },
+    customRecord: {
+      list: {
+        useQuery: () => ({ data: mocks.customRecords }),
+      },
+    },
+    schedule: {
+      list: {
+        useQuery: () => ({ data: mocks.scheduleBlocks }),
+      },
+    },
+  },
+}));
+
+const moodTemplate: CustomRecordTemplate = {
+  id: "template_mood",
+  name: "心情签到",
+  description: "",
+  recordType: "mood",
+  defaultTitle: "",
+  defaultUnit: "",
+  defaultTags: ["journal"],
+  fields: [],
+};
+
+const aiReviewTemplate: CustomRecordTemplate = {
+  id: "starter_ai_weekly_review",
+  name: "AI 周复盘",
+  description: "",
+  recordType: "ai-weekly-review",
+  defaultTitle: "AI 周复盘",
+  defaultUnit: "",
+  defaultTags: ["ai", "review", "week"],
+  fields: [],
+};
+
+function latestChartProps() {
+  const latest = mocks.chartProps[mocks.chartProps.length - 1];
+  expect(latest).toBeDefined();
+  return latest!;
+}
+
+function resetReviewMocks() {
+  mocks.chartProps = [];
+  mocks.contests = [
+    {
+      id: 1,
+      date: "2026-04-19",
+      name: "上一周周赛",
+      platform: "Codeforces",
+      ratingChange: -10,
+    },
+    {
+      id: 2,
+      date: "2026-04-26",
+      name: "本周周赛",
+      platform: "AtCoder",
+      ratingChange: 30,
+    },
+  ];
+  mocks.problems = [
+    {
+      id: 1,
+      date: "2026-04-20",
+      title: "旧题",
+      difficulty: "easy",
+      status: "AC",
+    },
+    {
+      id: 2,
+      date: "2026-04-26",
+      title: "本周 AC",
+      difficulty: "medium",
+      status: "AC",
+    },
+    {
+      id: 3,
+      date: "2026-04-27",
+      title: "本周补题",
+      difficulty: "hard",
+      status: "WA",
+    },
+  ];
+  mocks.pomodoros = [
+    {
+      id: 1,
+      date: "2026-04-20",
+      task: "上一周专注",
+      category: "study",
+      duration: 25,
+      completed: true,
+    },
+    {
+      id: 2,
+      date: "2026-04-26",
+      task: "阅读论文",
+      category: "study",
+      duration: 25,
+      completed: true,
+    },
+    {
+      id: 3,
+      date: "2026-04-27",
+      task: "整理项目",
+      category: "work",
+      duration: 50,
+      completed: true,
+    },
+    {
+      id: 4,
+      date: "2026-04-27",
+      task: "未完成计时",
+      category: "study",
+      duration: 30,
+      completed: false,
+    },
+  ];
+  mocks.sleepRecords = [
+    {
+      id: 1,
+      date: "2026-04-20",
+      bedTime: "23:00",
+      wakeTime: "06:00",
+      quality: 2,
+      notes: "",
+    },
+    {
+      id: 2,
+      date: "2026-04-26",
+      bedTime: "23:00",
+      wakeTime: "07:30",
+      quality: 4,
+      notes: "",
+    },
+    {
+      id: 3,
+      date: "2026-04-27",
+      bedTime: "00:30",
+      wakeTime: "08:00",
+      quality: 3,
+      notes: "",
+    },
+  ];
+  mocks.customRecords = [
+    {
+      id: 1,
+      date: "2026-04-20",
+      createdAt: "2026-04-20T09:00:00.000Z",
+      title: "上一周心情记录",
+      recordType: "mood",
+      value: 2,
+      unit: "score",
+      tags: ["journal", "low"],
+      notes: "上一周普通记录",
+    },
+    {
+      id: 2,
+      date: "2026-04-26",
+      createdAt: "2026-04-26T09:00:00.000Z",
+      title: "心情模板记录",
+      recordType: "mood",
+      value: 4,
+      unit: "score",
+      tags: ["journal", "mood"],
+      notes: buildStructuredCustomRecordNotes(
+        moodTemplate,
+        { mood: "good" },
+        "状态不错"
+      ),
+    },
+    {
+      id: 3,
+      date: "2026-04-27",
+      createdAt: "2026-04-27T09:00:00.000Z",
+      title: "心情自由记录",
+      recordType: "mood",
+      value: null,
+      unit: "",
+      tags: ["journal", "energy"],
+      notes: "自由记录",
+    },
+    {
+      id: 4,
+      date: "2026-04-27",
+      createdAt: "2026-04-27T10:00:00.000Z",
+      title: "力量训练",
+      recordType: "workout",
+      value: 10,
+      unit: "sets",
+      tags: ["health"],
+      notes: "",
+    },
+    {
+      id: 5,
+      date: "2026-04-26",
+      createdAt: "2026-04-26T21:00:00.000Z",
+      title: "AI 周复盘",
+      recordType: "ai-weekly-review",
+      value: null,
+      unit: "",
+      tags: ["ai", "review", "week", "睡眠", "节奏"],
+      notes: buildStructuredCustomRecordNotes(
+        aiReviewTemplate,
+        {},
+        "睡眠节奏有所改善\n继续保持"
+      ),
+    },
+    {
+      id: 6,
+      date: "2026-04-27",
+      createdAt: "2026-04-27T08:00:00.000Z",
+      title: "AI 日计划",
+      recordType: "ai-daily-plan",
+      value: null,
+      unit: "",
+      tags: ["ai", "plan", "day", "算法"],
+      notes: "上午整理算法题\n下午处理项目",
+    },
+  ];
+  mocks.scheduleBlocks = [
+    {
+      id: 1,
+      title: "深度学习",
+      category: "study",
+      dayOfWeek: 1,
+      startHour: 9,
+      startMinute: 0,
+      endHour: 11,
+      endMinute: 0,
+    },
+    {
+      id: 2,
+      title: "算法训练",
+      category: "algorithm",
+      dayOfWeek: 1,
+      startHour: 14,
+      startMinute: 0,
+      endHour: 15,
+      endMinute: 30,
+    },
+    {
+      id: 3,
+      title: "体能训练",
+      category: "exercise",
+      dayOfWeek: 2,
+      startHour: 18,
+      startMinute: 0,
+      endHour: 19,
+      endMinute: 0,
+    },
+  ];
+}
+
+describe("ReviewTrends", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-04-27T12:00:00.000Z"));
+    resetReviewMocks();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("passes weekly built-in, custom, ai, and schedule summaries into the chart boundary", async () => {
+    render(<ReviewTrends />);
+
+    expect(
+      screen.getByRole("heading", { name: "统计与复盘" })
+    ).toBeTruthy();
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    const props = latestChartProps();
+    expect(props.period).toBe("week");
+    expect(props.currentAlgorithm).toMatchObject({
+      problems: 2,
+      acRate: 50,
+      contests: 1,
+      ratingChange: 30,
+    });
+    expect(props.previousAlgorithm).toMatchObject({
+      problems: 1,
+      acRate: 100,
+      contests: 1,
+      ratingChange: -10,
+    });
+    expect(props.currentFocus).toMatchObject({
+      sessions: 2,
+      minutes: 75,
+    });
+    expect(props.previousFocus).toMatchObject({
+      sessions: 1,
+      minutes: 25,
+    });
+    expect(props.currentSleep).toMatchObject({
+      avgHours: 8,
+      avgQuality: 3.5,
+      days: 2,
+    });
+    expect(props.previousSleep).toMatchObject({
+      avgHours: 7,
+      avgQuality: 2,
+      days: 1,
+    });
+    expect(props.currentCustom).toMatchObject({
+      entries: 5,
+      numericCount: 2,
+      numericTotal: 14,
+      activeDays: 2,
+      templateEntries: 2,
+      freeformEntries: 3,
+    });
+    expect(props.previousCustom).toMatchObject({
+      entries: 1,
+      numericCount: 1,
+      numericTotal: 2,
+      avgValue: 2,
+      activeDays: 1,
+      templateEntries: 0,
+      freeformEntries: 1,
+    });
+    expect(props.customNumericActive).toBe(true);
+    expect(props.currentAiInsight).toMatchObject({
+      reviewEntries: 1,
+      planEntries: 1,
+      totalEntries: 2,
+      activeDays: 2,
+    });
+    expect(props.recentAiInsightRecords.map(item => item.title)).toEqual([
+      "AI 日计划",
+      "AI 周复盘",
+    ]);
+    expect(props.recentAiInsightRecords[1]?.summary).toContain(
+      "睡眠节奏有所改善"
+    );
+    expect(props.scheduleOverview).toMatchObject({
+      totalHours: 4.5,
+      categoryCount: 3,
+      longestBlockHours: 2,
+      todayBlocks: 2,
+    });
+    expect(
+      props.scheduleOverview.dayRows.find(row => row.day === "周一")?.hours
+    ).toBe(3.5);
+    expect(props.scheduleOverview.categoryRows[0]).toMatchObject({
+      category: "study",
+      label: "学习",
+      hours: 2,
+    });
+  });
+
+  it("updates chart props when a custom record type is selected", async () => {
+    render(<ReviewTrends />);
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    fireEvent.click(screen.getByRole("button", { name: "filter mood records" }));
+
+    await waitFor(() => {
+      expect(latestChartProps().selectedRecordType).toBe("mood");
+    });
+
+    const props = latestChartProps();
+    expect(props.currentCustom).toMatchObject({
+      entries: 2,
+      numericCount: 1,
+      numericTotal: 4,
+      activeDays: 2,
+      templateEntries: 1,
+      freeformEntries: 1,
+    });
+    expect(props.currentCustomTagDistribution).toContainEqual({
+      tag: "journal",
+      count: 2,
+    });
+    expect(props.currentCustomTemplateDistribution).toEqual([
+      { templateName: "心情签到", count: 1 },
+    ]);
+  });
+
+  it("switches the page from weekly to monthly trend buckets", async () => {
+    render(<ReviewTrends />);
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    fireEvent.click(screen.getByRole("button", { name: "月趋势" }));
+
+    await waitFor(() => {
+      expect(latestChartProps().period).toBe("month");
+    });
+
+    const props = latestChartProps();
+    expect(screen.getByTestId("chart-period").textContent).toBe("month");
+    expect(props.algorithmSeries).toHaveLength(6);
+    expect(props.overviewSeries).toHaveLength(6);
+    expect(props.currentAlgorithm).toMatchObject({
+      problems: 3,
+      contests: 2,
+      ratingChange: 20,
+    });
+    expect(props.currentFocus).toMatchObject({
+      sessions: 3,
+      minutes: 100,
+    });
+    expect(props.currentSleep.days).toBe(3);
+    expect(props.currentSleep.avgHours).toBeCloseTo(7.67, 2);
+  });
+});
