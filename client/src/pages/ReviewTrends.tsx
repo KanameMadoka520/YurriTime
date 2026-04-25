@@ -1,0 +1,433 @@
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import { TrendingUp } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import DeferredSection from "@/components/DeferredSection";
+import { trpc } from "@/lib/trpc";
+import {
+  buildAiInsightSeries,
+  buildCurrentAiFocusDistribution,
+  listRecentAiInsightRecords,
+} from "@/lib/aiInsightReview";
+import {
+  calcSleepHours,
+  clampPercent,
+  createTimeBuckets,
+  getBucketIndexForDateKey,
+  type ReviewPeriod,
+} from "@/lib/review";
+import {
+  buildCurrentCustomTagDistribution,
+  buildCurrentCustomTemplateDistribution,
+  buildCurrentCustomTypeDistribution,
+  buildCustomRecordReviewSeries,
+} from "@/lib/customRecordReview";
+
+const ReviewTrendsCharts = lazy(
+  () => import("@/components/charts/ReviewTrendsCharts")
+);
+
+const DAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const SCHEDULE_CATEGORY_LABELS: Record<string, string> = {
+  study: "学习",
+  algorithm: "算法",
+  dl: "深度学习",
+  exercise: "运动",
+  sleep: "睡眠",
+  meal: "用餐",
+  break: "休息",
+  other: "其他",
+};
+
+function formatBlockHours(block: {
+  startHour: number;
+  startMinute: number;
+  endHour: number;
+  endMinute: number;
+}) {
+  const start = block.startHour * 60 + block.startMinute;
+  const end = block.endHour * 60 + block.endMinute;
+  return Math.max(0, end - start) / 60;
+}
+
+export default function ReviewTrends() {
+  const queryOptions = {
+    retry: false,
+    refetchOnWindowFocus: false,
+  } as const;
+  const [period, setPeriod] = useState<ReviewPeriod>("week");
+  const [selectedRecordType, setSelectedRecordType] = useState<string>("all");
+
+  const contests =
+    trpc.contest.list.useQuery(undefined, queryOptions).data ?? [];
+  const problems =
+    trpc.problem.list.useQuery(undefined, queryOptions).data ?? [];
+  const pomodoros =
+    trpc.pomodoro.list.useQuery(undefined, queryOptions).data ?? [];
+  const sleepRecords =
+    trpc.sleep.list.useQuery(undefined, queryOptions).data ?? [];
+  const customRecords =
+    trpc.customRecord.list.useQuery(undefined, queryOptions).data ?? [];
+  const scheduleBlocks =
+    trpc.schedule.list.useQuery(undefined, queryOptions).data ?? [];
+
+  const buckets = useMemo(() => createTimeBuckets(period), [period]);
+
+  const recordTypes = useMemo(
+    () =>
+      Array.from(new Set(customRecords.map(record => record.recordType)))
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b)),
+    [customRecords]
+  );
+
+  useEffect(() => {
+    if (selectedRecordType === "all") return;
+    if (recordTypes.includes(selectedRecordType)) return;
+    setSelectedRecordType(recordTypes[0] ?? "all");
+  }, [recordTypes, selectedRecordType]);
+
+  const algorithmSeries = useMemo(() => {
+    const rows = buckets.map(bucket => ({
+      label: bucket.label,
+      rangeLabel: bucket.rangeLabel,
+      problems: 0,
+      acProblems: 0,
+      contests: 0,
+      ratingChange: 0,
+      acRate: 0,
+      activeDays: 0,
+      dayKeys: new Set<string>(),
+    }));
+
+    for (const problem of problems) {
+      const idx = getBucketIndexForDateKey(problem.date, buckets);
+      if (idx === -1) continue;
+      rows[idx].problems += 1;
+      rows[idx].dayKeys.add(problem.date);
+      if (problem.status === "AC") rows[idx].acProblems += 1;
+    }
+
+    for (const contest of contests) {
+      const idx = getBucketIndexForDateKey(contest.date, buckets);
+      if (idx === -1) continue;
+      rows[idx].contests += 1;
+      rows[idx].ratingChange += contest.ratingChange;
+      rows[idx].dayKeys.add(contest.date);
+    }
+
+    return rows.map(({ dayKeys, ...row }) => ({
+      ...row,
+      acRate: clampPercent(
+        row.problems === 0 ? 0 : (row.acProblems / row.problems) * 100
+      ),
+      activeDays: dayKeys.size,
+    }));
+  }, [buckets, contests, problems]);
+
+  const focusSeries = useMemo(() => {
+    const rows = buckets.map(bucket => ({
+      label: bucket.label,
+      rangeLabel: bucket.rangeLabel,
+      sessions: 0,
+      minutes: 0,
+      activeDays: 0,
+      dayKeys: new Set<string>(),
+    }));
+
+    for (const session of pomodoros) {
+      if (!session.completed) continue;
+      const idx = getBucketIndexForDateKey(session.date, buckets);
+      if (idx === -1) continue;
+      rows[idx].sessions += 1;
+      rows[idx].minutes += session.duration;
+      rows[idx].dayKeys.add(session.date);
+    }
+
+    return rows.map(({ dayKeys, ...row }) => ({
+      ...row,
+      activeDays: dayKeys.size,
+    }));
+  }, [buckets, pomodoros]);
+
+  const sleepSeries = useMemo(() => {
+    const rows = buckets.map(bucket => ({
+      label: bucket.label,
+      rangeLabel: bucket.rangeLabel,
+      avgHours: 0,
+      avgQuality: 0,
+      totalHours: 0,
+      totalQuality: 0,
+      days: 0,
+    }));
+
+    for (const record of sleepRecords) {
+      const idx = getBucketIndexForDateKey(record.date, buckets);
+      if (idx === -1) continue;
+      rows[idx].days += 1;
+      rows[idx].totalHours += calcSleepHours(record.bedTime, record.wakeTime);
+      rows[idx].totalQuality += record.quality;
+    }
+
+    return rows.map(row => ({
+      ...row,
+      avgHours: row.days === 0 ? 0 : row.totalHours / row.days,
+      avgQuality: row.days === 0 ? 0 : row.totalQuality / row.days,
+    }));
+  }, [buckets, sleepRecords]);
+
+  const customSeries = useMemo(() => {
+    return buildCustomRecordReviewSeries(
+      customRecords,
+      buckets,
+      selectedRecordType
+    );
+  }, [buckets, customRecords, selectedRecordType]);
+
+  const currentCustomTypeDistribution = useMemo(() => {
+    return buildCurrentCustomTypeDistribution(customRecords, buckets);
+  }, [buckets, customRecords]);
+
+  const currentCustomTagDistribution = useMemo(
+    () =>
+      buildCurrentCustomTagDistribution(
+        customRecords,
+        buckets,
+        selectedRecordType
+      ),
+    [buckets, customRecords, selectedRecordType]
+  );
+  const currentCustomTemplateDistribution = useMemo(
+    () =>
+      buildCurrentCustomTemplateDistribution(
+        customRecords,
+        buckets,
+        selectedRecordType
+      ),
+    [buckets, customRecords, selectedRecordType]
+  );
+  const aiInsightSeries = useMemo(
+    () => buildAiInsightSeries(customRecords, buckets),
+    [buckets, customRecords]
+  );
+  const currentAiFocusDistribution = useMemo(
+    () => buildCurrentAiFocusDistribution(customRecords, buckets),
+    [buckets, customRecords]
+  );
+  const recentAiInsightRecords = useMemo(
+    () => listRecentAiInsightRecords(customRecords, 5),
+    [customRecords]
+  );
+
+  const scheduleOverview = useMemo(() => {
+    const dayRows = DAYS.map((day, dayOfWeek) => ({
+      day,
+      hours: scheduleBlocks
+        .filter(block => block.dayOfWeek === dayOfWeek)
+        .reduce((sum, block) => sum + formatBlockHours(block), 0),
+    }));
+
+    const categoryMap = new Map<string, number>();
+    for (const block of scheduleBlocks) {
+      const key = block.category;
+      categoryMap.set(
+        key,
+        (categoryMap.get(key) ?? 0) + formatBlockHours(block)
+      );
+    }
+
+    const categoryRows = Array.from(categoryMap.entries())
+      .map(([category, hours]) => ({
+        category,
+        label: SCHEDULE_CATEGORY_LABELS[category] ?? category,
+        hours,
+      }))
+      .sort((a, b) => b.hours - a.hours);
+
+    const totalHours = dayRows.reduce((sum, row) => sum + row.hours, 0);
+    const longestBlock = scheduleBlocks.reduce<
+      (typeof scheduleBlocks)[number] | null
+    >(
+      (max, block) =>
+        !max || formatBlockHours(block) > formatBlockHours(max) ? block : max,
+      null
+    );
+    const todayBlocks = scheduleBlocks.filter(
+      block => block.dayOfWeek === new Date().getDay()
+    ).length;
+
+    return {
+      dayRows,
+      categoryRows,
+      totalHours,
+      categoryCount: categoryRows.length,
+      longestBlockHours: longestBlock ? formatBlockHours(longestBlock) : 0,
+      todayBlocks,
+    };
+  }, [scheduleBlocks]);
+
+  const currentAlgorithm = algorithmSeries[algorithmSeries.length - 1] ?? {
+    problems: 0,
+    acRate: 0,
+    contests: 0,
+    ratingChange: 0,
+  };
+  const previousAlgorithm =
+    algorithmSeries[algorithmSeries.length - 2] ?? currentAlgorithm;
+  const currentFocus = focusSeries[focusSeries.length - 1] ?? {
+    sessions: 0,
+    minutes: 0,
+  };
+  const previousFocus = focusSeries[focusSeries.length - 2] ?? currentFocus;
+  const currentSleep = sleepSeries[sleepSeries.length - 1] ?? {
+    avgHours: 0,
+    avgQuality: 0,
+    days: 0,
+  };
+  const previousSleep = sleepSeries[sleepSeries.length - 2] ?? currentSleep;
+  const currentCustom = customSeries[customSeries.length - 1] ?? {
+    entries: 0,
+    avgValue: 0,
+    numericTotal: 0,
+    numericCount: 0,
+    activeDays: 0,
+    templateEntries: 0,
+    freeformEntries: 0,
+  };
+  const previousCustom = customSeries[customSeries.length - 2] ?? currentCustom;
+  const currentAiInsight = aiInsightSeries[aiInsightSeries.length - 1] ?? {
+    reviewEntries: 0,
+    planEntries: 0,
+    totalEntries: 0,
+    activeDays: 0,
+  };
+  const previousAiInsight =
+    aiInsightSeries[aiInsightSeries.length - 2] ?? currentAiInsight;
+  const consistencySeries = useMemo(
+    () =>
+      buckets.map((bucket, index) => ({
+        label: bucket.label,
+        rangeLabel: bucket.rangeLabel,
+        algorithmDays: algorithmSeries[index]?.activeDays ?? 0,
+        focusDays: focusSeries[index]?.activeDays ?? 0,
+        sleepDays: sleepSeries[index]?.days ?? 0,
+        customDays: customSeries[index]?.activeDays ?? 0,
+      })),
+    [algorithmSeries, buckets, customSeries, focusSeries, sleepSeries]
+  );
+
+  const overviewSeries = useMemo(
+    () =>
+      buckets.map((bucket, index) => ({
+        label: bucket.label,
+        rangeLabel: bucket.rangeLabel,
+        problems: algorithmSeries[index]?.problems ?? 0,
+        focusSessions: focusSeries[index]?.sessions ?? 0,
+        customEntries: customSeries[index]?.entries ?? 0,
+        avgSleepHours: sleepSeries[index]?.avgHours ?? 0,
+      })),
+    [algorithmSeries, buckets, customSeries, focusSeries, sleepSeries]
+  );
+
+  const customNumericActive = customSeries.some(row => row.numericCount > 0);
+
+  return (
+    <div className="pb-24 lg:pb-8">
+      <div className="relative overflow-hidden glow-indigo">
+        <div className="relative px-6 lg:px-8 pt-8 pb-6">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35 }}
+            className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between"
+          >
+            <div>
+              <h1 className="text-2xl lg:text-3xl font-bold tracking-tight flex items-center gap-2">
+                <TrendingUp className="text-indigo-500" size={24} />
+                统计与复盘
+              </h1>
+              <p className="text-muted-foreground mt-1 text-sm lg:text-base max-w-2xl">
+                用周视角或月视角回看算法训练、专注时长、睡眠质量和自定义记录，判断趋势而不是只看单点数据。
+              </p>
+            </div>
+
+            <div className="inline-flex rounded-xl border border-border/70 bg-background/80 p-1">
+              <Button
+                size="sm"
+                variant={period === "week" ? "default" : "ghost"}
+                onClick={() => setPeriod("week")}
+              >
+                周趋势
+              </Button>
+              <Button
+                size="sm"
+                variant={period === "month" ? "default" : "ghost"}
+                onClick={() => setPeriod("month")}
+              >
+                月趋势
+              </Button>
+            </div>
+          </motion.div>
+        </div>
+      </div>
+
+      <DeferredSection
+        fallback={
+          <div className="px-4 lg:px-8">
+            <Card className="glass-card border-0">
+              <CardContent className="h-[720px] flex items-center justify-center text-sm text-muted-foreground">
+                统计图表加载中...
+              </CardContent>
+            </Card>
+          </div>
+        }
+      >
+        <Suspense
+          fallback={
+            <div className="px-4 lg:px-8">
+              <Card className="glass-card border-0">
+                <CardContent className="h-[720px] flex items-center justify-center text-sm text-muted-foreground">
+                  统计图表加载中...
+                </CardContent>
+              </Card>
+            </div>
+          }
+        >
+          <ReviewTrendsCharts
+            period={period}
+            currentAlgorithm={currentAlgorithm}
+            previousAlgorithm={previousAlgorithm}
+            currentFocus={currentFocus}
+            previousFocus={previousFocus}
+            currentSleep={currentSleep}
+            previousSleep={previousSleep}
+            currentCustom={currentCustom}
+            previousCustom={previousCustom}
+            currentAiInsight={currentAiInsight}
+            previousAiInsight={previousAiInsight}
+            overviewSeries={overviewSeries}
+            consistencySeries={consistencySeries}
+            algorithmSeries={algorithmSeries}
+            focusSeries={focusSeries}
+            sleepSeries={sleepSeries}
+            customSeries={customSeries}
+            customNumericActive={customNumericActive}
+            aiInsightSeries={aiInsightSeries}
+            recordTypes={recordTypes}
+            selectedRecordType={selectedRecordType}
+            onSelectRecordType={setSelectedRecordType}
+            currentCustomTypeDistribution={currentCustomTypeDistribution}
+            currentCustomTagDistribution={currentCustomTagDistribution}
+            currentCustomTemplateDistribution={
+              currentCustomTemplateDistribution
+            }
+            currentAiFocusDistribution={currentAiFocusDistribution}
+            recentAiInsightRecords={recentAiInsightRecords}
+            scheduleOverview={scheduleOverview}
+          />
+        </Suspense>
+      </DeferredSection>
+    </div>
+  );
+}
