@@ -1,0 +1,1934 @@
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
+import { useConsumeRouteQuery } from "@/hooks/useConsumeRouteQuery";
+import { useDelayedHighlightScroll } from "@/hooks/useDelayedHighlightScroll";
+import { useScrollTargetRegistry } from "@/hooks/useScrollTargetRegistry";
+import { trpc } from "@/lib/trpc";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import DeferredSection from "@/components/DeferredSection";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  AI_ASSISTANT_ASSETS_KEY,
+  createAiMemoryCardFromCustomRecord,
+  getDefaultAiWorkspaceAssets,
+  parseAiWorkspaceAssets,
+  serializeAiWorkspaceAssets,
+  type AiWorkspaceAssets,
+  upsertAiMemoryCard,
+} from "@/lib/aiWorkspace";
+import {
+  CUSTOM_RECORD_TEMPLATES_KEY,
+  buildCustomRecordTemplatePackage,
+  buildCustomRecordPayloadFromTemplate,
+  createDefaultTemplate,
+  createDefaultTemplateField,
+  createFieldKeyFromLabel,
+  createTemplateInitialValues,
+  createTemplateValuesFromRecord,
+  getStarterCustomRecordTemplates,
+  mergeImportedCustomRecordTemplates,
+  parseCustomRecordTemplatePackage,
+  parseCustomRecordTemplates,
+  parseStructuredCustomRecordNotes,
+  parseTemplateDefaultValue,
+  parseTemplateFieldOptions,
+  serializeCustomRecordTemplates,
+  summarizeStructuredTemplateFields,
+  type CustomRecordTemplate,
+  type CustomRecordTemplateField,
+  type CustomRecordTemplateFieldSlot,
+  type CustomRecordTemplateFieldType,
+  type TemplateRecordValue,
+} from "@/lib/customRecordTemplates";
+import {
+  buildCustomRecordsHref,
+  parseCustomRecordsRoute,
+} from "@/lib/recordsRoute";
+import { motion } from "framer-motion";
+import {
+  Brain,
+  Download,
+  FileText,
+  Plus,
+  Pencil,
+  Trash2,
+  Upload,
+  Hash,
+  Sparkles,
+} from "lucide-react";
+import { toast } from "sonner";
+import { useSearch } from "wouter";
+
+const CustomRecordsCharts = lazy(
+  () => import("@/components/charts/CustomRecordsCharts")
+);
+const CustomRecordFieldAnalytics = lazy(
+  () => import("@/components/charts/CustomRecordFieldAnalytics")
+);
+
+type CustomRecordFormState = {
+  date: string;
+  recordType: string;
+  title: string;
+  value: string;
+  unit: string;
+  tagsText: string;
+  notes: string;
+};
+
+type TemplateEntryFormState = {
+  date: string;
+  userNotes: string;
+  values: Record<string, TemplateRecordValue>;
+};
+
+function createDefaultFormState(): CustomRecordFormState {
+  return {
+    date: new Date().toISOString().split("T")[0],
+    recordType: "",
+    title: "",
+    value: "",
+    unit: "",
+    tagsText: "",
+    notes: "",
+  };
+}
+
+function createTemplateFormState(
+  template?: CustomRecordTemplate
+): CustomRecordTemplate {
+  return template
+    ? {
+        ...template,
+        fields: template.fields.map(field => ({ ...field })),
+      }
+    : createDefaultTemplate();
+}
+
+function toFormState(record?: {
+  date: string;
+  recordType: string;
+  title: string;
+  value: number | null;
+  unit: string;
+  tags: string[];
+  notes: string;
+}): CustomRecordFormState {
+  if (!record) return createDefaultFormState();
+
+  return {
+    date: record.date,
+    recordType: record.recordType,
+    title: record.title,
+    value: record.value == null ? "" : String(record.value),
+    unit: record.unit,
+    tagsText: record.tags.join(", "),
+    notes: record.notes,
+  };
+}
+
+function parseTags(value: string) {
+  return value
+    .split(",")
+    .map(tag => tag.trim())
+    .filter(Boolean);
+}
+
+function createTemplateEntryFormState(
+  template: CustomRecordTemplate,
+  record?: {
+    date: string;
+    title: string;
+    value: number | null;
+    unit: string;
+    tags: string[];
+    notes: string;
+  }
+): TemplateEntryFormState {
+  if (!record) {
+    return {
+      date: new Date().toISOString().split("T")[0],
+      userNotes: "",
+      values: createTemplateInitialValues(template),
+    };
+  }
+
+  const restored = createTemplateValuesFromRecord(template, record);
+  return {
+    date: record.date,
+    userNotes: restored.plainNotes,
+    values: restored.values,
+  };
+}
+
+function renderTemplateValueInput(
+  field: CustomRecordTemplateField,
+  value: TemplateRecordValue,
+  onChange: (next: TemplateRecordValue) => void
+) {
+  switch (field.type) {
+    case "textarea":
+      return (
+        <Textarea
+          aria-label={field.label}
+          value={typeof value === "string" ? value : ""}
+          onChange={event => onChange(event.target.value)}
+          rows={3}
+          placeholder={field.placeholder || undefined}
+        />
+      );
+    case "number":
+      return (
+        <Input
+          aria-label={field.label}
+          type="number"
+          value={
+            value == null || typeof value === "boolean" ? "" : String(value)
+          }
+          onChange={event => {
+            const nextValue = event.target.value.trim();
+            onChange(nextValue === "" ? null : Number(nextValue));
+          }}
+          placeholder={field.placeholder || undefined}
+        />
+      );
+    case "select":
+      return (
+        <Select
+          value={typeof value === "string" ? value : ""}
+          onValueChange={nextValue => onChange(nextValue)}
+        >
+          <SelectTrigger aria-label={field.label}>
+            <SelectValue placeholder={field.placeholder || "选择一项"} />
+          </SelectTrigger>
+          <SelectContent>
+            {field.options.map(option => (
+              <SelectItem key={option} value={option}>
+                {option}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      );
+    case "boolean":
+      return (
+        <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/40 px-4 py-3">
+          <Checkbox
+            aria-label={field.label}
+            checked={value === true}
+            onCheckedChange={checked => onChange(checked === true)}
+          />
+          <span className="text-sm text-muted-foreground">勾选表示“是”</span>
+        </div>
+      );
+    case "date":
+      return (
+        <Input
+          aria-label={field.label}
+          type="date"
+          value={typeof value === "string" ? value : ""}
+          onChange={event => onChange(event.target.value)}
+        />
+      );
+    case "tags":
+      return (
+        <Input
+          aria-label={field.label}
+          value={Array.isArray(value) ? value.join(", ") : ""}
+          onChange={event => onChange(parseTags(event.target.value))}
+          placeholder={field.placeholder || "用逗号分隔多个标签"}
+        />
+      );
+    case "text":
+    default:
+      return (
+        <Input
+          aria-label={field.label}
+          value={typeof value === "string" ? value : ""}
+          onChange={event => onChange(event.target.value)}
+          placeholder={field.placeholder || undefined}
+        />
+      );
+  }
+}
+
+const RECORD_PRESETS = [
+  { label: "体重", recordType: "weight", title: "体重记录", unit: "kg" },
+  { label: "阅读", recordType: "reading", title: "阅读记录", unit: "pages" },
+  { label: "习惯", recordType: "habit", title: "习惯打卡", unit: "times" },
+  { label: "运动", recordType: "workout", title: "运动记录", unit: "km" },
+  { label: "开销", recordType: "expense", title: "支出记录", unit: "yuan" },
+  { label: "情绪", recordType: "mood", title: "情绪记录", unit: "score" },
+] as const;
+
+export default function CustomRecords() {
+  const routeSearch = useSearch();
+  const { registerScrollTarget, scrollToTarget } =
+    useScrollTargetRegistry<string>();
+  const utils = trpc.useUtils();
+  const records =
+    trpc.customRecord.list.useQuery(undefined, {
+      retry: false,
+      refetchOnWindowFocus: false,
+    }).data ?? [];
+  const templatesQuery = trpc.settings.get.useQuery(
+    { key: CUSTOM_RECORD_TEMPLATES_KEY },
+    {
+      retry: false,
+      refetchOnWindowFocus: false,
+    }
+  );
+  const aiAssetsQuery = trpc.settings.get.useQuery(
+    { key: AI_ASSISTANT_ASSETS_KEY },
+    {
+      retry: false,
+      refetchOnWindowFocus: false,
+    }
+  );
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [templateEditorOpen, setTemplateEditorOpen] = useState(false);
+  const [templateEntryOpen, setTemplateEntryOpen] = useState(false);
+  const [filterType, setFilterType] = useState("all");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [form, setForm] = useState<CustomRecordFormState>(
+    createDefaultFormState
+  );
+  const [templates, setTemplates] = useState<CustomRecordTemplate[]>(
+    getStarterCustomRecordTemplates
+  );
+  const [workspaceAssets, setWorkspaceAssets] = useState<AiWorkspaceAssets>(
+    getDefaultAiWorkspaceAssets
+  );
+  const [hasHydratedTemplates, setHasHydratedTemplates] = useState(false);
+  const [hasHydratedAiAssets, setHasHydratedAiAssets] = useState(false);
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(
+    null
+  );
+  const [templateForm, setTemplateForm] = useState<CustomRecordTemplate>(
+    createDefaultTemplate
+  );
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
+  const [templateEntryEditingId, setTemplateEntryEditingId] = useState<
+    number | null
+  >(null);
+  const [highlightRecordId, setHighlightRecordId] = useState<number | null>(
+    null
+  );
+  const [templateEntryForm, setTemplateEntryForm] =
+    useState<TemplateEntryFormState>({
+      date: new Date().toISOString().split("T")[0],
+      userNotes: "",
+      values: {},
+    });
+  const templateImportInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingTemplateImportModeRef = useRef<"merge" | "replace">("merge");
+  const starterTemplatesById = useMemo(
+    () =>
+      new Map(
+        getStarterCustomRecordTemplates().map(template => [template.id, template])
+      ),
+    []
+  );
+
+  const addMutation = trpc.customRecord.add.useMutation({
+    onSuccess: async () => {
+      await utils.customRecord.list.invalidate();
+    },
+    onError: error => toast.error(error.message),
+  });
+  const updateMutation = trpc.customRecord.update.useMutation({
+    onSuccess: async () => {
+      await utils.customRecord.list.invalidate();
+    },
+    onError: error => toast.error(error.message),
+  });
+  const deleteMutation = trpc.customRecord.delete.useMutation({
+    onSuccess: async () => {
+      await utils.customRecord.list.invalidate();
+    },
+    onError: error => toast.error(error.message),
+  });
+  const saveTemplatesMutation = trpc.settings.set.useMutation();
+  const saveAiAssetsMutation = trpc.settings.set.useMutation({
+    onError: error => toast.error(error.message),
+  });
+
+  useEffect(() => {
+    if (!templatesQuery.isSuccess || hasHydratedTemplates) return;
+    setTemplates(parseCustomRecordTemplates(templatesQuery.data));
+    setHasHydratedTemplates(true);
+  }, [hasHydratedTemplates, templatesQuery.data, templatesQuery.isSuccess]);
+
+  useEffect(() => {
+    if (!aiAssetsQuery.isSuccess || hasHydratedAiAssets) return;
+    setWorkspaceAssets(parseAiWorkspaceAssets(aiAssetsQuery.data));
+    setHasHydratedAiAssets(true);
+  }, [aiAssetsQuery.data, aiAssetsQuery.isSuccess, hasHydratedAiAssets]);
+
+  const persistTemplates = async (nextTemplates: CustomRecordTemplate[]) => {
+    const previousTemplates = templates;
+    const previousQueryData = templatesQuery.data;
+    const serialized = serializeCustomRecordTemplates(nextTemplates);
+    setTemplates(nextTemplates);
+    utils.settings.get.setData(
+      { key: CUSTOM_RECORD_TEMPLATES_KEY },
+      serialized
+    );
+    try {
+      await saveTemplatesMutation.mutateAsync({
+        key: CUSTOM_RECORD_TEMPLATES_KEY,
+        value: serialized,
+      });
+    } catch (error) {
+      setTemplates(previousTemplates);
+      utils.settings.get.setData(
+        { key: CUSTOM_RECORD_TEMPLATES_KEY },
+        previousQueryData
+      );
+      throw error;
+    }
+  };
+
+  const persistAiAssets = async (
+    nextAssets: AiWorkspaceAssets,
+    successMessage?: string
+  ) => {
+    const previousAssets = workspaceAssets;
+    const previousQueryData = aiAssetsQuery.data;
+    const serialized = serializeAiWorkspaceAssets(nextAssets);
+    setWorkspaceAssets(nextAssets);
+    utils.settings.get.setData({ key: AI_ASSISTANT_ASSETS_KEY }, serialized);
+    try {
+      await saveAiAssetsMutation.mutateAsync({
+        key: AI_ASSISTANT_ASSETS_KEY,
+        value: serialized,
+      });
+    } catch (error) {
+      setWorkspaceAssets(previousAssets);
+      utils.settings.get.setData(
+        { key: AI_ASSISTANT_ASSETS_KEY },
+        previousQueryData
+      );
+      throw error;
+    }
+    if (successMessage) {
+      toast.success(successMessage);
+    }
+  };
+
+  const enrichedRecords = useMemo(
+    () =>
+      records.map(record => {
+        const parsedNotes = parseStructuredCustomRecordNotes(record.notes);
+        const matchedTemplate =
+          templates.find(
+            template => template.id === parsedNotes.meta?.templateId
+          ) ?? null;
+
+        return {
+          ...record,
+          plainNotes: parsedNotes.plainNotes,
+          structuredMeta: parsedNotes.meta,
+          template: matchedTemplate,
+          structuredFields: summarizeStructuredTemplateFields(
+            matchedTemplate,
+            parsedNotes.meta?.fieldValues ?? null
+          ),
+        };
+      }),
+    [records, templates]
+  );
+
+  const recordTypes = useMemo(
+    () =>
+      Array.from(new Set(enrichedRecords.map(record => record.recordType)))
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b)),
+    [enrichedRecords]
+  );
+
+  const filteredRecords = useMemo(
+    () =>
+      [...enrichedRecords]
+        .filter(record =>
+          filterType === "all" ? true : record.recordType === filterType
+        )
+        .sort(
+          (a, b) =>
+            b.date.localeCompare(a.date) ||
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        ),
+    [enrichedRecords, filterType]
+  );
+  const highlightedRecordExists =
+    highlightRecordId != null &&
+    filteredRecords.some(record => record.id === highlightRecordId);
+
+  const summary = useMemo(() => {
+    const numericCount = enrichedRecords.filter(
+      record => record.value != null
+    ).length;
+    return {
+      count: enrichedRecords.length,
+      typeCount: recordTypes.length,
+      numericCount,
+      templateCount: templates.length,
+    };
+  }, [enrichedRecords, recordTypes.length, templates.length]);
+
+  const savedMemoryRecordIds = useMemo(
+    () =>
+      new Set(
+        workspaceAssets.memoryCards
+          .map(card => card.sourceRecordId)
+          .filter((id): id is number => typeof id === "number")
+      ),
+    [workspaceAssets.memoryCards]
+  );
+
+  const beginCreate = (preset?: Partial<CustomRecordFormState>) => {
+    setEditingId(null);
+    setForm({
+      ...createDefaultFormState(),
+      ...preset,
+    });
+    setDialogOpen(true);
+  };
+
+  const beginTemplateCreate = (
+    template: CustomRecordTemplate,
+    record?: {
+      id: number;
+      date: string;
+      title: string;
+      value: number | null;
+      unit: string;
+      tags: string[];
+      notes: string;
+    }
+  ) => {
+    setActiveTemplateId(template.id);
+    setTemplateEntryEditingId(record?.id ?? null);
+    setTemplateEntryForm(createTemplateEntryFormState(template, record));
+    setTemplateEntryOpen(true);
+  };
+
+  const beginEdit = (record: (typeof filteredRecords)[number]) => {
+    if (record.template) {
+      beginTemplateCreate(record.template, {
+        id: record.id,
+        date: record.date,
+        title: record.title,
+        value: record.value,
+        unit: record.unit,
+        tags: record.tags,
+        notes: record.notes,
+      });
+      return;
+    }
+
+    setEditingId(record.id);
+    setForm(
+      toFormState({
+        date: record.date,
+        recordType: record.recordType,
+        title: record.title,
+        value: record.value,
+        unit: record.unit,
+        tags: record.tags,
+        notes: record.plainNotes,
+      })
+    );
+    setDialogOpen(true);
+  };
+
+  const beginCreateTemplate = (template?: CustomRecordTemplate) => {
+    setEditingTemplateId(template?.id ?? null);
+    setTemplateForm(createTemplateFormState(template));
+    setTemplateEditorOpen(true);
+  };
+
+  const handleSubmit = async () => {
+    if (!form.recordType.trim() || !form.title.trim()) {
+      toast.error("请先填写记录类型和标题");
+      return;
+    }
+
+    const value =
+      form.value.trim().length === 0 ? null : Number(form.value.trim());
+
+    if (value !== null && Number.isNaN(value)) {
+      toast.error("数值字段必须是合法数字");
+      return;
+    }
+
+    const payload = {
+      date: form.date,
+      recordType: form.recordType.trim(),
+      title: form.title.trim(),
+      value,
+      unit: form.unit.trim() || undefined,
+      tags: parseTags(form.tagsText),
+      notes: form.notes.trim() || undefined,
+    };
+
+    if (editingId == null) {
+      await addMutation.mutateAsync(payload);
+      toast.success("自定义记录已添加");
+    } else {
+      await updateMutation.mutateAsync({
+        id: editingId,
+        ...payload,
+      });
+      toast.success("自定义记录已更新");
+    }
+
+    setDialogOpen(false);
+    setEditingId(null);
+    setForm(createDefaultFormState());
+  };
+
+  const activeTemplate = useMemo(
+    () => templates.find(template => template.id === activeTemplateId) ?? null,
+    [activeTemplateId, templates]
+  );
+
+  const handleTemplateSubmit = async () => {
+    if (!activeTemplate) {
+      toast.error("请先选择一个模板");
+      return;
+    }
+
+    let payload: ReturnType<typeof buildCustomRecordPayloadFromTemplate>;
+    try {
+      payload = buildCustomRecordPayloadFromTemplate({
+        template: activeTemplate,
+        date: templateEntryForm.date,
+        values: templateEntryForm.values,
+        userNotes: templateEntryForm.userNotes,
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "模板记录校验失败");
+      return;
+    }
+
+    if (templateEntryEditingId == null) {
+      await addMutation.mutateAsync(payload);
+      toast.success("模板记录已添加");
+    } else {
+      await updateMutation.mutateAsync({
+        id: templateEntryEditingId,
+        ...payload,
+      });
+      toast.success("模板记录已更新");
+    }
+
+    setTemplateEntryOpen(false);
+    setTemplateEntryEditingId(null);
+    setActiveTemplateId(null);
+  };
+
+  const handleTemplateSave = async () => {
+    if (!templateForm.name.trim() || !templateForm.recordType.trim()) {
+      toast.error("请先填写模板名称和记录类型");
+      return;
+    }
+
+    const normalizedTemplate: CustomRecordTemplate = {
+      ...templateForm,
+      name: templateForm.name.trim(),
+      description: templateForm.description.trim(),
+      recordType: templateForm.recordType.trim(),
+      defaultTitle: templateForm.defaultTitle.trim(),
+      defaultUnit: templateForm.defaultUnit.trim(),
+      defaultTags: templateForm.defaultTags
+        .map(tag => tag.trim())
+        .filter(Boolean),
+      fields: templateForm.fields
+        .map(field => ({
+          ...field,
+          key: field.key.trim() || createFieldKeyFromLabel(field.label),
+          label: field.label.trim(),
+          placeholder: field.placeholder.trim(),
+          defaultValue: field.defaultValue,
+          options: field.options.map(option => option.trim()).filter(Boolean),
+        }))
+        .filter(field => field.label.length > 0 && field.key.length > 0),
+    };
+
+    const nextTemplates =
+      editingTemplateId == null
+        ? [normalizedTemplate, ...templates]
+        : templates.map(template =>
+            template.id === editingTemplateId ? normalizedTemplate : template
+          );
+
+    try {
+      await persistTemplates(nextTemplates);
+      setTemplateEditorOpen(false);
+      setEditingTemplateId(null);
+      setTemplateForm(createDefaultTemplate());
+      toast.success(editingTemplateId == null ? "模板已创建" : "模板已更新");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "模板保存失败");
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    await deleteMutation.mutateAsync({ id });
+    toast.success("已删除");
+  };
+
+  const handleDeleteTemplate = async (templateId: string) => {
+    try {
+      const starterTemplate = starterTemplatesById.get(templateId);
+      if (starterTemplate) {
+        const nextTemplates = templates.some(template => template.id === templateId)
+          ? templates.map(template =>
+              template.id === templateId ? starterTemplate : template
+            )
+          : [starterTemplate, ...templates];
+        await persistTemplates(nextTemplates);
+        toast.success("系统模板已恢复默认");
+        return;
+      }
+
+      await persistTemplates(
+        templates.filter(template => template.id !== templateId)
+      );
+      toast.success("模板已删除");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "模板删除失败");
+    }
+  };
+
+  const handleExportTemplates = () => {
+    if (typeof window === "undefined") return;
+
+    const templatePackage = buildCustomRecordTemplatePackage(templates);
+    const blob = new Blob([JSON.stringify(templatePackage, null, 2)], {
+      type: "application/json",
+    });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const datePart = templatePackage.exportedAt.slice(0, 10);
+
+    link.href = url;
+    link.download = `yurritime-custom-record-templates-${datePart}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+
+    toast.success(`已导出 ${templatePackage.templates.length} 个模板`);
+  };
+
+  const triggerTemplateImport = (mode: "merge" | "replace") => {
+    pendingTemplateImportModeRef.current = mode;
+    templateImportInputRef.current?.click();
+  };
+
+  const handleImportTemplates = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    try {
+      const raw = await file.text();
+      const importedPackage = parseCustomRecordTemplatePackage(raw);
+      const mode = pendingTemplateImportModeRef.current;
+      if (
+        mode === "replace" &&
+        typeof window !== "undefined" &&
+        !window.confirm(
+          `替换导入会用模板包中的 ${importedPackage.templates.length} 个模板覆盖当前模板集合，仅保留导入内容和系统 starter 模板。确定继续吗？`
+        )
+      ) {
+        return;
+      }
+      const nextTemplates = mergeImportedCustomRecordTemplates({
+        currentTemplates: templates,
+        importedTemplates: importedPackage.templates,
+        mode,
+      });
+
+      await persistTemplates(nextTemplates);
+      toast.success(
+        mode === "replace"
+          ? `已替换导入 ${importedPackage.templates.length} 个模板`
+          : `已合并导入 ${importedPackage.templates.length} 个模板`
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "模板包导入失败"
+      );
+    }
+  };
+
+  const handleSaveRecordAsMemory = async (
+    record: (typeof filteredRecords)[number]
+  ) => {
+    const card = createAiMemoryCardFromCustomRecord({
+      id: record.id,
+      date: record.date,
+      title: record.title,
+      recordType: record.recordType,
+      value: record.value,
+      unit: record.unit,
+      tags: record.tags,
+      plainNotes: record.plainNotes,
+      createdAt:
+        record.createdAt instanceof Date
+          ? record.createdAt.toISOString()
+          : String(record.createdAt),
+    });
+
+    await persistAiAssets(
+      upsertAiMemoryCard(workspaceAssets, card),
+      "已保存为记忆卡片"
+    );
+  };
+
+  const updateTemplateField = (
+    fieldId: string,
+    updater: (field: CustomRecordTemplateField) => CustomRecordTemplateField
+  ) => {
+    setTemplateForm(current => ({
+      ...current,
+      fields: current.fields.map(field =>
+        field.id === fieldId ? updater(field) : field
+      ),
+    }));
+  };
+
+  const updateTemplateEntryValue = (
+    key: string,
+    value: TemplateRecordValue
+  ) => {
+    setTemplateEntryForm(current => ({
+      ...current,
+      values: {
+        ...current.values,
+        [key]: value,
+      },
+    }));
+  };
+
+  useConsumeRouteQuery({
+    search: routeSearch,
+    onConsume: () => {
+      const routeIntent = parseCustomRecordsRoute(routeSearch);
+      let consumed = false;
+
+      if (routeIntent.templateId) {
+        const template = templates.find(
+          item => item.id === routeIntent.templateId
+        );
+        if (template) {
+          beginTemplateCreate(template);
+          consumed = true;
+        } else if (hasHydratedTemplates) {
+          toast.error("未找到对应的记录模板");
+          consumed = true;
+        }
+      }
+
+      if (!consumed && routeIntent.createNew) {
+        beginCreate({
+          recordType: routeIntent.type,
+          title: routeIntent.title,
+          unit: routeIntent.unit,
+        });
+        consumed = true;
+      }
+
+      if (routeIntent.recordId != null) {
+        setFilterType("all");
+        setHighlightRecordId(routeIntent.recordId);
+        consumed = true;
+      }
+
+      return consumed ? buildCustomRecordsHref() : null;
+    },
+  });
+
+  useDelayedHighlightScroll({
+    highlightId: highlightRecordId,
+    targetExists: highlightedRecordExists,
+    onScroll: recordId => {
+      scrollToTarget(`custom-record-${recordId}`, {
+        behavior: "smooth",
+        block: "center",
+      });
+    },
+    onClear: recordId => {
+      setHighlightRecordId(current => (current === recordId ? null : current));
+    },
+  });
+
+  const numericRecords = filteredRecords
+    .filter(record => record.value != null)
+    .slice()
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    );
+
+  const numericChartData = numericRecords.map(record => ({
+    label: record.date.slice(5),
+    value: record.value ?? 0,
+    title: record.title,
+  }));
+
+  const typeDistribution = recordTypes.map(recordType => ({
+    recordType,
+    count: records.filter(record => record.recordType === recordType).length,
+  }));
+
+  return (
+    <div className="pb-24 lg:pb-8">
+      <div className="relative overflow-hidden glow-indigo">
+        <div className="relative px-6 lg:px-8 pt-8 pb-6">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35 }}
+          >
+            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight flex items-center gap-2">
+              <FileText className="text-cyan-500" size={22} />
+              自定义记录
+            </h1>
+            <p className="text-muted-foreground mt-1 text-sm lg:text-base max-w-2xl">
+              记录任何你关心的数据：阅读、体重、习惯、开销、项目节点，或者任何你自己的长期追踪项。
+            </p>
+          </motion.div>
+        </div>
+      </div>
+
+      <div className="px-4 lg:px-8 space-y-6">
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <Hash size={18} className="text-cyan-500" />
+                概览
+              </CardTitle>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-2"
+                  onClick={() => beginCreateTemplate()}
+                >
+                  <Sparkles size={16} />
+                  管理模板
+                </Button>
+                <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button
+                      size="sm"
+                      className="gap-2"
+                      onClick={() => beginCreate()}
+                    >
+                      <Plus size={16} />
+                      新建记录
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-xl">
+                    <DialogHeader>
+                      <DialogTitle>
+                        {editingId == null
+                          ? "添加自定义记录"
+                          : "编辑自定义记录"}
+                      </DialogTitle>
+                      <DialogDescription>
+                        填写任意类型的自定义记录，可用于长期追踪、统计复盘和 AI 记忆沉淀。
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-2">
+                          <Label>日期</Label>
+                          <Input
+                            type="date"
+                            value={form.date}
+                            onChange={event =>
+                              setForm(prev => ({
+                                ...prev,
+                                date: event.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="custom-record-type-input">
+                            记录类型
+                          </Label>
+                          <Input
+                            id="custom-record-type-input"
+                            value={form.recordType}
+                            onChange={event =>
+                              setForm(prev => ({
+                                ...prev,
+                                recordType: event.target.value,
+                              }))
+                            }
+                            placeholder="如：weight / reading / habit"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="custom-record-title-input">标题</Label>
+                        <Input
+                          id="custom-record-title-input"
+                          value={form.title}
+                          onChange={event =>
+                            setForm(prev => ({
+                              ...prev,
+                              title: event.target.value,
+                            }))
+                          }
+                          placeholder="这条记录是什么"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-2">
+                          <Label>数值（可选）</Label>
+                          <Input
+                            value={form.value}
+                            onChange={event =>
+                              setForm(prev => ({
+                                ...prev,
+                                value: event.target.value,
+                              }))
+                            }
+                            placeholder="如：62.5"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="custom-record-unit-input">
+                            单位（可选）
+                          </Label>
+                          <Input
+                            id="custom-record-unit-input"
+                            value={form.unit}
+                            onChange={event =>
+                              setForm(prev => ({
+                                ...prev,
+                                unit: event.target.value,
+                              }))
+                            }
+                            placeholder="如：kg / pages / km / yuan"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="custom-record-tags-input">
+                          标签（可选）
+                        </Label>
+                        <Input
+                          id="custom-record-tags-input"
+                          value={form.tagsText}
+                          onChange={event =>
+                            setForm(prev => ({
+                              ...prev,
+                              tagsText: event.target.value,
+                            }))
+                          }
+                          placeholder="用逗号分隔，如：health, morning"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="custom-record-notes-input">
+                          备注（可选）
+                        </Label>
+                        <Textarea
+                          id="custom-record-notes-input"
+                          value={form.notes}
+                          onChange={event =>
+                            setForm(prev => ({
+                              ...prev,
+                              notes: event.target.value,
+                            }))
+                          }
+                          rows={4}
+                          placeholder="补充背景、来源、观察结论"
+                        />
+                      </div>
+
+                      <Button
+                        className="w-full"
+                        onClick={() => void handleSubmit()}
+                        disabled={
+                          addMutation.isPending || updateMutation.isPending
+                        }
+                      >
+                        {editingId == null ? "保存记录" : "更新记录"}
+                      </Button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            </div>
+          </CardHeader>
+          <Dialog
+            open={templateEditorOpen}
+            onOpenChange={setTemplateEditorOpen}
+          >
+            <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>
+                  {editingTemplateId == null ? "创建记录模板" : "编辑记录模板"}
+                </DialogTitle>
+                <DialogDescription>
+                  配置结构化字段、默认标签和记录类型，让重复记录更快录入并便于分析。
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-5">
+                <div className="grid gap-3 lg:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="template-editor-name-input">模板名称</Label>
+                    <Input
+                      id="template-editor-name-input"
+                      value={templateForm.name}
+                      onChange={event =>
+                        setTemplateForm(prev => ({
+                          ...prev,
+                          name: event.target.value,
+                        }))
+                      }
+                      placeholder="例如：开销流水 / 训练复盘 / 项目节点"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="template-editor-record-type-input">
+                      记录类型
+                    </Label>
+                    <Input
+                      id="template-editor-record-type-input"
+                      value={templateForm.recordType}
+                      onChange={event =>
+                        setTemplateForm(prev => ({
+                          ...prev,
+                          recordType: event.target.value,
+                        }))
+                      }
+                      placeholder="例如：expense / workout / project"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="template-editor-description-input">
+                    描述（可选）
+                  </Label>
+                  <Textarea
+                    id="template-editor-description-input"
+                    value={templateForm.description}
+                    onChange={event =>
+                      setTemplateForm(prev => ({
+                        ...prev,
+                        description: event.target.value,
+                      }))
+                    }
+                    rows={2}
+                    placeholder="这个模板适合记录什么"
+                  />
+                </div>
+
+                <div className="grid gap-3 lg:grid-cols-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="template-editor-default-title-input">
+                      默认标题
+                    </Label>
+                    <Input
+                      id="template-editor-default-title-input"
+                      value={templateForm.defaultTitle}
+                      onChange={event =>
+                        setTemplateForm(prev => ({
+                          ...prev,
+                          defaultTitle: event.target.value,
+                        }))
+                      }
+                      placeholder="如果没有 title 字段时使用"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="template-editor-default-unit-input">
+                      默认单位
+                    </Label>
+                    <Input
+                      id="template-editor-default-unit-input"
+                      value={templateForm.defaultUnit}
+                      onChange={event =>
+                        setTemplateForm(prev => ({
+                          ...prev,
+                          defaultUnit: event.target.value,
+                        }))
+                      }
+                      placeholder="例如：kg / yuan / pages"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="template-editor-default-tags-input">
+                      默认标签
+                    </Label>
+                    <Input
+                      id="template-editor-default-tags-input"
+                      value={templateForm.defaultTags.join(", ")}
+                      onChange={event =>
+                        setTemplateForm(prev => ({
+                          ...prev,
+                          defaultTags: parseTags(event.target.value),
+                        }))
+                      }
+                      placeholder="例如：health, habit"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-medium">模板字段</p>
+                      <p className="text-xs text-muted-foreground">
+                        每个字段可以映射到标题、数值、单位、标签、备注或结构化元数据。
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setTemplateForm(prev => ({
+                          ...prev,
+                          fields: [
+                            ...prev.fields,
+                            createDefaultTemplateField(),
+                          ],
+                        }))
+                      }
+                    >
+                      <Plus size={16} />
+                      添加字段
+                    </Button>
+                  </div>
+
+                  {templateForm.fields.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-6 text-sm text-muted-foreground">
+                      还没有字段。可以先添加一个“标题”或“数值”字段。
+                    </div>
+                  ) : (
+                    templateForm.fields.map(field => (
+                      <div
+                        key={field.id}
+                        className="rounded-xl border border-border/60 bg-background/40 p-4 space-y-3"
+                      >
+                        <div className="grid gap-3 lg:grid-cols-2">
+                          <div className="space-y-2">
+                            <Label htmlFor={`template-field-label-${field.id}`}>
+                              字段名
+                            </Label>
+                            <Input
+                              id={`template-field-label-${field.id}`}
+                              value={field.label}
+                              onChange={event =>
+                                updateTemplateField(field.id, current => ({
+                                  ...current,
+                                  label: event.target.value,
+                                  key:
+                                    current.key.trim() ||
+                                    createFieldKeyFromLabel(event.target.value),
+                                }))
+                              }
+                              placeholder="例如：项目 / 金额 / 心情"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor={`template-field-key-${field.id}`}>
+                              字段 key
+                            </Label>
+                            <Input
+                              id={`template-field-key-${field.id}`}
+                              value={field.key}
+                              onChange={event =>
+                                updateTemplateField(field.id, current => ({
+                                  ...current,
+                                  key: event.target.value,
+                                }))
+                              }
+                              placeholder="用于结构化保存"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid gap-3 lg:grid-cols-3">
+                          <div className="space-y-2">
+                            <Label>字段类型</Label>
+                            <Select
+                              value={field.type}
+                              onValueChange={value =>
+                                updateTemplateField(field.id, current => ({
+                                  ...current,
+                                  type: value as CustomRecordTemplateFieldType,
+                                  defaultValue:
+                                    value === "boolean"
+                                      ? "false"
+                                      : current.defaultValue,
+                                }))
+                              }
+                            >
+                              <SelectTrigger aria-label={`字段类型 ${field.label || field.id}`}>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="text">单行文本</SelectItem>
+                                <SelectItem value="textarea">
+                                  多行文本
+                                </SelectItem>
+                                <SelectItem value="number">数字</SelectItem>
+                                <SelectItem value="select">选项</SelectItem>
+                                <SelectItem value="boolean">布尔</SelectItem>
+                                <SelectItem value="date">日期</SelectItem>
+                                <SelectItem value="tags">标签集合</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label>映射位置</Label>
+                            <Select
+                              value={field.slot}
+                              onValueChange={value =>
+                                updateTemplateField(field.id, current => ({
+                                  ...current,
+                                  slot: value as CustomRecordTemplateFieldSlot,
+                                }))
+                              }
+                            >
+                              <SelectTrigger aria-label={`映射位置 ${field.label || field.id}`}>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="title">标题</SelectItem>
+                                <SelectItem value="value">数值</SelectItem>
+                                <SelectItem value="unit">单位</SelectItem>
+                                <SelectItem value="tags">标签</SelectItem>
+                                <SelectItem value="notes">备注文本</SelectItem>
+                                <SelectItem value="meta">
+                                  结构化元数据
+                                </SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor={`template-field-default-${field.id}`}>
+                              默认值
+                            </Label>
+                            <Input
+                              id={`template-field-default-${field.id}`}
+                              value={field.defaultValue}
+                              onChange={event =>
+                                updateTemplateField(field.id, current => ({
+                                  ...current,
+                                  defaultValue: event.target.value,
+                                }))
+                              }
+                              placeholder="可留空"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid gap-3 lg:grid-cols-2">
+                          <div className="space-y-2">
+                            <Label htmlFor={`template-field-placeholder-${field.id}`}>
+                              占位提示
+                            </Label>
+                            <Input
+                              id={`template-field-placeholder-${field.id}`}
+                              value={field.placeholder}
+                              onChange={event =>
+                                updateTemplateField(field.id, current => ({
+                                  ...current,
+                                  placeholder: event.target.value,
+                                }))
+                              }
+                              placeholder="帮助你填写"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label htmlFor={`template-field-options-${field.id}`}>
+                              选项（select 时）
+                            </Label>
+                            <Input
+                              id={`template-field-options-${field.id}`}
+                              value={field.options.join(", ")}
+                              onChange={event =>
+                                updateTemplateField(field.id, current => ({
+                                  ...current,
+                                  options: parseTemplateFieldOptions(
+                                    event.target.value
+                                  ),
+                                }))
+                              }
+                              placeholder="用逗号分隔"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3">
+                          <label className="flex items-center gap-3 text-sm text-muted-foreground">
+                            <Checkbox
+                              checked={field.required}
+                              onCheckedChange={checked =>
+                                updateTemplateField(field.id, current => ({
+                                  ...current,
+                                  required: checked === true,
+                                }))
+                              }
+                            />
+                            必填字段
+                          </label>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              setTemplateForm(prev => ({
+                                ...prev,
+                                fields: prev.fields.filter(
+                                  current => current.id !== field.id
+                                ),
+                              }))
+                            }
+                          >
+                            <Trash2 size={14} />
+                            删除字段
+                          </Button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <Button
+                  className="w-full"
+                  onClick={() => void handleTemplateSave()}
+                  disabled={saveTemplatesMutation.isPending}
+                >
+                  {editingTemplateId == null ? "保存模板" : "更新模板"}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={templateEntryOpen} onOpenChange={setTemplateEntryOpen}>
+            <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>
+                  {templateEntryEditingId == null
+                    ? "模板快速录入"
+                    : "编辑模板记录"}
+                </DialogTitle>
+                <DialogDescription>
+                  按模板填写结构化字段，保存后会生成普通自定义记录并保留字段元数据。
+                </DialogDescription>
+              </DialogHeader>
+              {activeTemplate ? (
+                <div className="space-y-4">
+                  <div className="rounded-xl border border-border/60 bg-background/30 p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium">
+                        {activeTemplate.name}
+                      </span>
+                      <span className="rounded-full bg-cyan-500/10 px-2 py-1 text-xs font-medium text-cyan-600 dark:text-cyan-300">
+                        {activeTemplate.recordType}
+                      </span>
+                    </div>
+                    {activeTemplate.description ? (
+                      <p className="mt-2 text-sm text-muted-foreground">
+                        {activeTemplate.description}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>日期</Label>
+                    <Input
+                      type="date"
+                      value={templateEntryForm.date}
+                      onChange={event =>
+                        setTemplateEntryForm(prev => ({
+                          ...prev,
+                          date: event.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    {activeTemplate.fields.map(field => (
+                      <div
+                        key={field.id}
+                        className={
+                          field.type === "textarea"
+                            ? "space-y-2 lg:col-span-2"
+                            : "space-y-2"
+                        }
+                      >
+                        <Label>
+                          {field.label}
+                          {field.required ? " *" : ""}
+                        </Label>
+                        {renderTemplateValueInput(
+                          field,
+                          templateEntryForm.values[field.key] ??
+                            parseTemplateDefaultValue(
+                              field,
+                              field.defaultValue
+                            ),
+                          nextValue =>
+                            updateTemplateEntryValue(field.key, nextValue)
+                        )}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="template-entry-user-notes-input">
+                      额外备注（可选）
+                    </Label>
+                    <Textarea
+                      id="template-entry-user-notes-input"
+                      value={templateEntryForm.userNotes}
+                      onChange={event =>
+                        setTemplateEntryForm(prev => ({
+                          ...prev,
+                          userNotes: event.target.value,
+                        }))
+                      }
+                      rows={4}
+                      placeholder="额外补充这条记录的背景"
+                    />
+                  </div>
+
+                  <Button
+                    className="w-full"
+                    onClick={() => void handleTemplateSubmit()}
+                    disabled={addMutation.isPending || updateMutation.isPending}
+                  >
+                    {templateEntryEditingId == null
+                      ? "保存模板记录"
+                      : "更新模板记录"}
+                  </Button>
+                </div>
+              ) : (
+                <div className="text-sm text-muted-foreground">
+                  未选择模板。
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
+          <CardContent className="pb-5 space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {RECORD_PRESETS.map(preset => (
+                <Button
+                  key={preset.recordType}
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    beginCreate({
+                      recordType: preset.recordType,
+                      title: preset.title,
+                      unit: preset.unit,
+                    })
+                  }
+                >
+                  <Sparkles />
+                  {preset.label}
+                </Button>
+              ))}
+            </div>
+
+            <div className="rounded-xl border border-border/60 bg-background/30 p-4 space-y-4">
+              <input
+                ref={templateImportInputRef}
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                aria-label="选择模板包文件"
+                data-testid="custom-record-template-import-input"
+                onChange={event => void handleImportTemplates(event)}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium">结构化模板</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    用模板录入开销、训练、项目节点等，字段会被结构化保存并支持再次编辑。
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleExportTemplates}
+                    disabled={saveTemplatesMutation.isPending}
+                  >
+                    <Download size={16} />
+                    导出模板包
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => triggerTemplateImport("merge")}
+                    disabled={saveTemplatesMutation.isPending}
+                  >
+                    <Upload size={16} />
+                    合并导入
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => triggerTemplateImport("replace")}
+                    disabled={saveTemplatesMutation.isPending}
+                  >
+                    <Upload size={16} />
+                    替换导入
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => beginCreateTemplate()}
+                  >
+                    <Plus size={16} />
+                    新建模板
+                  </Button>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-3 text-xs text-muted-foreground">
+                模板包适合在不同用户、设备或本地实例之间复用结构化记录方案。合并导入会保留现有模板并覆盖同 ID 项，替换导入会用模板包重建当前模板集合，同时自动补回系统 starter 模板。系统 starter 模板会始终保留，点击“恢复默认”可撤销对 starter 的自定义修改。
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {templates.map(template => {
+                  const isStarterTemplate = starterTemplatesById.has(template.id);
+                  return (
+                    <div
+                      key={template.id}
+                      data-testid={`custom-record-template-card-${template.id}`}
+                      className="rounded-xl border border-border/60 bg-background/40 p-4 space-y-3"
+                    >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-medium">{template.name}</p>
+                        <span className="rounded-full bg-cyan-500/10 px-2 py-1 text-[11px] font-medium text-cyan-600 dark:text-cyan-300">
+                          {template.recordType}
+                        </span>
+                        {isStarterTemplate ? (
+                          <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                            系统 starter
+                          </span>
+                        ) : null}
+                      </div>
+                      {template.description ? (
+                        <p className="text-xs text-muted-foreground line-clamp-2">
+                          {template.description}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      <span className="rounded-full bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground">
+                        {template.fields.length} 个字段
+                      </span>
+                      {template.defaultUnit ? (
+                        <span className="rounded-full bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground">
+                          单位 {template.defaultUnit}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        data-testid={`custom-record-template-entry-button-${template.id}`}
+                        size="sm"
+                        variant="outline"
+                        onClick={() => beginTemplateCreate(template)}
+                      >
+                        <Sparkles size={14} />
+                        按模板录入
+                      </Button>
+                      <Button
+                        data-testid={`custom-record-template-edit-button-${template.id}`}
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => beginCreateTemplate(template)}
+                      >
+                        <Pencil size={14} />
+                        编辑
+                      </Button>
+                      <Button
+                        data-testid={`custom-record-template-delete-button-${template.id}`}
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => void handleDeleteTemplate(template.id)}
+                      >
+                        <Trash2 size={14} />
+                        {isStarterTemplate ? "恢复默认" : "删除"}
+                      </Button>
+                    </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <span className="rounded-full bg-muted/60 px-3 py-1 text-sm">
+                共 {summary.count} 条
+              </span>
+              <span className="rounded-full bg-muted/60 px-3 py-1 text-sm">
+                {summary.typeCount} 个类型
+              </span>
+              <span className="rounded-full bg-muted/60 px-3 py-1 text-sm">
+                {summary.numericCount} 条含数值
+              </span>
+              <span className="rounded-full bg-muted/60 px-3 py-1 text-sm">
+                {summary.templateCount} 个模板
+              </span>
+              <span className="rounded-full bg-muted/60 px-3 py-1 text-sm">
+                {workspaceAssets.memoryCards.length} 条记忆卡片
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant={filterType === "all" ? "default" : "outline"}
+                onClick={() => setFilterType("all")}
+              >
+                全部
+              </Button>
+              {recordTypes.map(recordType => (
+                <Button
+                  key={recordType}
+                  size="sm"
+                  variant={filterType === recordType ? "default" : "outline"}
+                  onClick={() => setFilterType(recordType)}
+                >
+                  {recordType}
+                </Button>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        <DeferredSection
+          fallback={
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {["distribution", "trend"].map(item => (
+                <Card key={item} className="glass-card border-0">
+                  <CardContent className="h-[288px] flex items-center justify-center text-sm text-muted-foreground">
+                    图表加载中...
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          }
+        >
+          <Suspense
+            fallback={
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {["distribution", "trend"].map(item => (
+                  <Card key={item} className="glass-card border-0">
+                    <CardContent className="h-[288px] flex items-center justify-center text-sm text-muted-foreground">
+                      图表加载中...
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            }
+          >
+            <CustomRecordsCharts
+              typeDistribution={typeDistribution}
+              numericChartData={numericChartData}
+              filterType={filterType}
+            />
+          </Suspense>
+        </DeferredSection>
+
+        <DeferredSection
+          fallback={
+            <Card className="glass-card border-0">
+              <CardContent className="h-[360px] flex items-center justify-center text-sm text-muted-foreground">
+                字段分析加载中...
+              </CardContent>
+            </Card>
+          }
+        >
+          <Suspense
+            fallback={
+              <Card className="glass-card border-0">
+                <CardContent className="h-[360px] flex items-center justify-center text-sm text-muted-foreground">
+                  字段分析加载中...
+                </CardContent>
+              </Card>
+            }
+          >
+            <CustomRecordFieldAnalytics
+              records={records}
+              templates={templates}
+            />
+          </Suspense>
+        </DeferredSection>
+
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold">记录列表</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 pb-5">
+            {filteredRecords.map(record => (
+              <div
+                key={record.id}
+                id={`custom-record-${record.id}`}
+                ref={registerScrollTarget(`custom-record-${record.id}`)}
+                data-testid={`custom-record-item-${record.id}`}
+                data-record-id={record.id}
+                data-highlighted={
+                  highlightRecordId === record.id ? "true" : "false"
+                }
+                className={`rounded-xl border p-4 transition-colors ${
+                  highlightRecordId === record.id
+                    ? "border-cyan-400 bg-cyan-50/70 dark:border-cyan-700 dark:bg-cyan-950/20"
+                    : "border-border/60 bg-background/50"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-cyan-500/10 px-2 py-1 text-xs font-medium text-cyan-600 dark:text-cyan-300">
+                        {record.recordType}
+                      </span>
+                      {record.template ? (
+                        <span className="rounded-full bg-amber-500/10 px-2 py-1 text-xs font-medium text-amber-600 dark:text-amber-300">
+                          模板 · {record.template.name}
+                        </span>
+                      ) : null}
+                      {savedMemoryRecordIds.has(record.id) ? (
+                        <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-300">
+                          已沉淀为记忆
+                        </span>
+                      ) : null}
+                      <span className="text-xs text-muted-foreground">
+                        {record.date}
+                      </span>
+                    </div>
+                    <div>
+                      <p className="text-base font-semibold">{record.title}</p>
+                      {record.value != null ? (
+                        <p className="text-sm text-muted-foreground">
+                          数值：
+                          <span className="font-mono">{record.value}</span>
+                          {record.unit ? ` ${record.unit}` : ""}
+                        </p>
+                      ) : null}
+                    </div>
+                    {record.tags.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {record.tags.map(tag => (
+                          <span
+                            key={tag}
+                            className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {record.structuredFields.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {record.structuredFields.map(field => (
+                          <span
+                            key={`${record.id}-${field.key}`}
+                            className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-300"
+                          >
+                            {field.label}: {field.text}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {record.plainNotes ? (
+                      <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                        {record.plainNotes}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="icon-sm"
+                      variant="outline"
+                      onClick={() => void handleSaveRecordAsMemory(record)}
+                      disabled={saveAiAssetsMutation.isPending}
+                    >
+                      <Brain size={14} />
+                    </Button>
+                    <Button
+                      size="icon-sm"
+                      variant="outline"
+                      onClick={() => beginEdit(record)}
+                    >
+                      <Pencil size={14} />
+                    </Button>
+                    <Button
+                      size="icon-sm"
+                      variant="outline"
+                      onClick={() => void handleDelete(record.id)}
+                    >
+                      <Trash2 size={14} />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {filteredRecords.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                还没有符合当前筛选条件的自定义记录。
+              </p>
+            ) : null}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
