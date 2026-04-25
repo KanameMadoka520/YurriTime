@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="YurriTime">
+  <rect width="512" height="512" rx="104" fill="#0f766e"/>
+  <path d="M136 156c0-22.1 17.9-40 40-40h160c22.1 0 40 17.9 40 40v200c0 22.1-17.9 40-40 40H176c-22.1 0-40-17.9-40-40V156Z" fill="#f8fafc"/>
+  <path d="M178 184h156M178 232h156M178 280h92" stroke="#0f766e" stroke-width="28" stroke-linecap="round"/>
+  <circle cx="338" cy="314" r="56" fill="#f59e0b"/>
+  <path d="M338 284v34l26 18" stroke="#1f2937" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,52 @@
+{
+  "name": "YurriTime",
+  "short_name": "YurriTime",
+  "description": "Local-first personal records, review, focus, files, and AI workflows.",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "/icons/yurritime-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/yurritime-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/yurritime-maskable.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "今日工作台",
+      "short_name": "今日",
+      "url": "/",
+      "description": "Open today's YurriTime dashboard."
+    },
+    {
+      "name": "AI 助手",
+      "short_name": "AI",
+      "url": "/ai",
+      "description": "Open AI workflows and approvals."
+    },
+    {
+      "name": "通知中心",
+      "short_name": "通知",
+      "url": "/notifications",
+      "description": "Open pending reminders and automation notices."
+    }
+  ]
+}
