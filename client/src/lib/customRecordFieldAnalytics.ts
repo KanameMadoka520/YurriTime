@@ -1,0 +1,236 @@
+import type {
+  CustomRecordTemplate,
+  CustomRecordTemplateField,
+  TemplateRecordValue,
+} from "./customRecordTemplates";
+import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
+
+export type CustomRecordFieldAnalyticsRecord = {
+  id: number;
+  date: string;
+  title: string;
+  notes: string;
+};
+
+export type TemplateFieldDistributionItem = {
+  label: string;
+  count: number;
+};
+
+export type TemplateFieldNumericPoint = {
+  date: string;
+  label: string;
+  value: number;
+  count: number;
+};
+
+export type TemplateFieldRecentEntry = {
+  id: number;
+  date: string;
+  title: string;
+  valueText: string;
+};
+
+export type TemplateFieldAnalytics = {
+  field: CustomRecordTemplateField;
+  totalRecords: number;
+  filledCount: number;
+  coverageRate: number;
+  latestValueText: string | null;
+  latestDate: string | null;
+  numericSummary: {
+    average: number;
+    min: number;
+    max: number;
+    latest: number | null;
+    points: TemplateFieldNumericPoint[];
+  } | null;
+  distribution: TemplateFieldDistributionItem[];
+  recentEntries: TemplateFieldRecentEntry[];
+};
+
+function isValueEmpty(value: TemplateRecordValue) {
+  if (value == null) return true;
+  if (Array.isArray(value)) return value.length === 0;
+  if (typeof value === "boolean") return false;
+  if (typeof value === "number") return Number.isNaN(value);
+  return String(value).trim().length === 0;
+}
+
+function formatFieldValueText(
+  field: Pick<CustomRecordTemplateField, "type">,
+  value: TemplateRecordValue
+) {
+  if (value == null) return "空";
+  if (Array.isArray(value)) return value.join(", ");
+  if (typeof value === "boolean") return value ? "是" : "否";
+  if (typeof value === "number") return String(value);
+  if (field.type === "date") return value;
+  return value.trim();
+}
+
+function toDistributionLabel(
+  field: Pick<CustomRecordTemplateField, "type">,
+  value: TemplateRecordValue
+) {
+  if (field.type === "boolean") {
+    return value === true ? "是" : "否";
+  }
+  return formatFieldValueText(field, value);
+}
+
+export function countStructuredTemplateRecords(
+  records: CustomRecordFieldAnalyticsRecord[]
+) {
+  const counts = new Map<string, number>();
+
+  for (const record of records) {
+    const parsed = parseStructuredCustomRecordNotes(record.notes);
+    const templateId = parsed.meta?.templateId;
+    if (!templateId) continue;
+    counts.set(templateId, (counts.get(templateId) ?? 0) + 1);
+  }
+
+  return counts;
+}
+
+export function buildTemplateFieldAnalytics(
+  records: CustomRecordFieldAnalyticsRecord[],
+  template: CustomRecordTemplate,
+  fieldKey: string
+): TemplateFieldAnalytics | null {
+  const field = template.fields.find(item => item.key === fieldKey);
+  if (!field) {
+    return null;
+  }
+
+  const matchedRecords = records
+    .map(record => {
+      const parsed = parseStructuredCustomRecordNotes(record.notes);
+      if (parsed.meta?.templateId !== template.id) {
+        return null;
+      }
+
+      return {
+        id: record.id,
+        date: record.date,
+        title: record.title,
+        rawValue:
+          (parsed.meta.fieldValues[field.key] as TemplateRecordValue) ?? null,
+      };
+    })
+    .filter(
+      (
+        item
+      ): item is {
+        id: number;
+        date: string;
+        title: string;
+        rawValue: TemplateRecordValue;
+      } => item != null
+    )
+    .sort(
+      (left, right) => right.date.localeCompare(left.date) || right.id - left.id
+    );
+
+  const filledRecords = matchedRecords.filter(
+    record => !isValueEmpty(record.rawValue)
+  );
+  const latestFilled = filledRecords[0] ?? null;
+
+  const distributionCounts = new Map<string, number>();
+  const numericValues: Array<{ date: string; value: number }> = [];
+
+  for (const record of filledRecords) {
+    if (field.type === "number") {
+      if (
+        typeof record.rawValue === "number" &&
+        Number.isFinite(record.rawValue)
+      ) {
+        numericValues.push({
+          date: record.date,
+          value: record.rawValue,
+        });
+      }
+      continue;
+    }
+
+    if (field.type === "tags") {
+      const values = Array.isArray(record.rawValue)
+        ? record.rawValue
+        : [String(record.rawValue ?? "")];
+      for (const value of values) {
+        const label = value.trim();
+        if (!label) continue;
+        distributionCounts.set(label, (distributionCounts.get(label) ?? 0) + 1);
+      }
+      continue;
+    }
+
+    const label = toDistributionLabel(field, record.rawValue);
+    if (!label || label === "空") continue;
+    distributionCounts.set(label, (distributionCounts.get(label) ?? 0) + 1);
+  }
+
+  let numericSummary: TemplateFieldAnalytics["numericSummary"] = null;
+  if (field.type === "number" && numericValues.length > 0) {
+    const pointMap = new Map<string, { sum: number; count: number }>();
+    for (const item of numericValues) {
+      const current = pointMap.get(item.date) ?? { sum: 0, count: 0 };
+      current.sum += item.value;
+      current.count += 1;
+      pointMap.set(item.date, current);
+    }
+
+    const points = Array.from(pointMap.entries())
+      .map(([date, point]) => ({
+        date,
+        label: date.slice(5),
+        value: point.sum / point.count,
+        count: point.count,
+      }))
+      .sort((left, right) => left.date.localeCompare(right.date));
+
+    const values = numericValues.map(item => item.value);
+    numericSummary = {
+      average: values.reduce((sum, value) => sum + value, 0) / values.length,
+      min: Math.min(...values),
+      max: Math.max(...values),
+      latest:
+        typeof latestFilled?.rawValue === "number"
+          ? latestFilled.rawValue
+          : null,
+      points,
+    };
+  }
+
+  return {
+    field,
+    totalRecords: matchedRecords.length,
+    filledCount: filledRecords.length,
+    coverageRate:
+      matchedRecords.length === 0
+        ? 0
+        : (filledRecords.length / matchedRecords.length) * 100,
+    latestValueText: latestFilled
+      ? formatFieldValueText(field, latestFilled.rawValue)
+      : null,
+    latestDate: latestFilled?.date ?? null,
+    numericSummary,
+    distribution: Array.from(distributionCounts.entries())
+      .map(([label, count]) => ({ label, count }))
+      .sort((left, right) => {
+        if (right.count !== left.count) {
+          return right.count - left.count;
+        }
+        return left.label.localeCompare(right.label);
+      })
+      .slice(0, 12),
+    recentEntries: filledRecords.slice(0, 8).map(record => ({
+      id: record.id,
+      date: record.date,
+      title: record.title,
+      valueText: formatFieldValueText(field, record.rawValue),
+    })),
+  };
+}
