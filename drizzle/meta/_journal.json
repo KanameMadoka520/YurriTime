@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "mysql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "5",
+      "when": 1774407850614,
+      "tag": "0000_old_cyclops",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1774408039075,
+      "tag": "0001_fantastic_prism",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1776401071422,
+      "tag": "0002_workable_mantis",
+      "breakpoints": true
+    }
+  ]
+}
