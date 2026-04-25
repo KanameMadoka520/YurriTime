@@ -1,0 +1,847 @@
+import * as React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { AI_PLAYBOOK_FAVORITES_KEY } from "@/lib/aiPlaybookFavorites";
+import {
+  AI_PLAYBOOK_ROUTINE_PROGRESS_KEY,
+  AI_PLAYBOOK_ROUTINES_KEY,
+} from "@/lib/aiPlaybookRoutines";
+import { AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_KEY } from "@/lib/aiRecommendationFeedbacks";
+import { AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY } from "@/lib/aiRecommendationDismissals";
+import { AI_PLAYBOOK_CUSTOM_RECOMMENDATION_RULES_KEY } from "@/lib/aiRecommendationCustomRules";
+import Dashboard from "./Dashboard";
+
+const mocks = vi.hoisted(() => ({
+  authUser: null as null | { id: number; username: string },
+  contests: [] as unknown[],
+  problems: [] as unknown[],
+  pomodoros: [] as unknown[],
+  sleepRecords: [] as unknown[],
+  dailyGoals: [] as unknown[],
+  scheduleBlocks: [] as unknown[],
+  customRecords: [] as unknown[],
+  aiRuns: [] as unknown[],
+  files: [] as unknown[],
+  systemHealth: null as unknown,
+  settingsValuesByKey: {} as Record<string, string | null>,
+  settingsSetData: vi.fn(),
+  settingsSetMutate: vi.fn(),
+  settingsSetOptions: null as null | {
+    onError?: (error: Error, variables: { key: string; value: string }) => void;
+    onSuccess?: (result: unknown, variables: { key: string; value: string }) => void;
+  },
+}));
+
+vi.mock("@/_core/hooks/useAuth", () => ({
+  useAuth: () => ({ user: mocks.authUser, loading: false }),
+}));
+
+vi.mock("wouter", () => ({
+  Link: ({
+    href,
+    children,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock("framer-motion", () => ({
+  motion: new Proxy(
+    {},
+    {
+      get:
+        () =>
+        ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) =>
+          React.createElement("div", props, children),
+    }
+  ),
+}));
+
+vi.mock("@/components/DeferredSection", () => ({
+  __esModule: true,
+  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+vi.mock("@/components/charts/DashboardCharts", () => ({
+  __esModule: true,
+  default: () => <div>dashboard-charts</div>,
+}));
+
+vi.mock("@/components/ai/AiApprovalCenterCard", () => ({
+  AiApprovalCenterCard: () => <div>approval-center-card</div>,
+}));
+
+vi.mock("@/components/ai/AutomationSystemHealthStrip", () => ({
+  AutomationSystemHealthStrip: () => <div>automation-system-health</div>,
+}));
+
+vi.mock("@/lib/trpc", () => ({
+  trpc: {
+    useUtils: () => ({
+      settings: {
+        get: {
+          setData: mocks.settingsSetData,
+        },
+      },
+    }),
+    contest: {
+      list: {
+        useQuery: () => ({ data: mocks.contests }),
+      },
+    },
+    problem: {
+      list: {
+        useQuery: () => ({ data: mocks.problems }),
+      },
+    },
+    pomodoro: {
+      list: {
+        useQuery: () => ({ data: mocks.pomodoros }),
+      },
+    },
+    sleep: {
+      list: {
+        useQuery: () => ({ data: mocks.sleepRecords }),
+      },
+    },
+    dailyGoal: {
+      list: {
+        useQuery: () => ({ data: mocks.dailyGoals }),
+      },
+    },
+    schedule: {
+      list: {
+        useQuery: () => ({ data: mocks.scheduleBlocks }),
+      },
+    },
+    customRecord: {
+      list: {
+        useQuery: () => ({ data: mocks.customRecords }),
+      },
+    },
+    ai: {
+      listRuns: {
+        useQuery: () => ({ data: mocks.aiRuns }),
+      },
+    },
+    file: {
+      list: {
+        useQuery: () => ({ data: mocks.files }),
+      },
+    },
+    system: {
+      health: {
+        useQuery: () => ({ data: mocks.systemHealth, isPending: false }),
+      },
+    },
+    settings: {
+      get: {
+        useQuery: (input?: { key?: string }) => ({
+          data: input?.key
+            ? (mocks.settingsValuesByKey[input.key] ?? null)
+            : null,
+        }),
+      },
+      set: {
+        useMutation: (options?: typeof mocks.settingsSetOptions) => {
+          mocks.settingsSetOptions = options ?? null;
+          return {
+            mutate: mocks.settingsSetMutate,
+            isPending: false,
+          };
+        },
+      },
+    },
+  },
+}));
+
+function seedAiRecommendationRecords() {
+  mocks.authUser = { id: 1, username: "local" };
+  mocks.customRecords = [
+    {
+      id: 21,
+      date: "2026-04-20",
+      createdAt: "2026-04-20T09:00:00.000Z",
+      title: "YurriTime 推荐系统",
+      recordType: "project",
+      value: null,
+      unit: "",
+    },
+    {
+      id: 22,
+      date: "2026-04-19",
+      createdAt: "2026-04-19T09:00:00.000Z",
+      title: "AI 工作台",
+      recordType: "project",
+      value: null,
+      unit: "",
+    },
+    {
+      id: 23,
+      date: "2026-04-18",
+      createdAt: "2026-04-18T09:00:00.000Z",
+      title: "训练恢复",
+      recordType: "health",
+      value: null,
+      unit: "",
+    },
+    {
+      id: 24,
+      date: "2026-04-17",
+      createdAt: "2026-04-17T09:00:00.000Z",
+      title: "论文阅读",
+      recordType: "reading",
+      value: null,
+      unit: "",
+    },
+    {
+      id: 25,
+      date: "2026-04-16",
+      createdAt: "2026-04-16T09:00:00.000Z",
+      title: "训练记录",
+      recordType: "health",
+      value: null,
+      unit: "",
+    },
+  ];
+}
+
+describe("Dashboard", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-04-20T10:30:00.000Z"));
+    mocks.authUser = null;
+    mocks.contests = [];
+    mocks.problems = [];
+    mocks.pomodoros = [];
+    mocks.sleepRecords = [];
+    mocks.dailyGoals = [];
+    mocks.scheduleBlocks = [];
+    mocks.customRecords = [];
+    mocks.aiRuns = [];
+    mocks.files = [];
+    mocks.systemHealth = null;
+    mocks.settingsValuesByKey = {};
+    mocks.settingsSetData.mockReset();
+    mocks.settingsSetMutate.mockReset();
+    mocks.settingsSetOptions = null;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("prefills pomodoro links from the current focus block and each visible schedule block", () => {
+    mocks.scheduleBlocks = [
+      {
+        id: 1,
+        title: "深度阅读",
+        category: "study",
+        dayOfWeek: 1,
+        startHour: 10,
+        startMinute: 0,
+        endHour: 12,
+        endMinute: 0,
+      },
+      {
+        id: 2,
+        title: "LeetCode热身",
+        category: "algorithm",
+        dayOfWeek: 1,
+        startHour: 14,
+        startMinute: 0,
+        endHour: 15,
+        endMinute: 30,
+      },
+    ];
+
+    render(<Dashboard />);
+
+    expect(screen.getAllByText("深度阅读").length).toBeGreaterThan(0);
+    expect(screen.getByText("进行中")).toBeTruthy();
+
+    const focusLink = screen.getByRole("link", { name: /开始专注/ });
+    const focusHref = new URL(
+      focusLink.getAttribute("href") ?? "/pomodoro",
+      "https://example.test"
+    );
+    expect(focusHref.pathname).toBe("/pomodoro");
+    expect(focusHref.searchParams.get("category")).toBe("reading");
+    expect(focusHref.searchParams.get("task")).toBe("深度阅读");
+
+    const scheduleHrefs = screen
+      .getAllByRole("link", { name: "开始" })
+      .map(
+        link =>
+          new URL(
+            link.getAttribute("href") ?? "/pomodoro",
+            "https://example.test"
+          )
+      );
+    expect(
+      scheduleHrefs.some(
+        href =>
+          href.pathname === "/pomodoro" &&
+          href.searchParams.get("category") === "algorithm" &&
+          href.searchParams.get("task") === "LeetCode热身"
+      )
+    ).toBe(true);
+
+    const quickActionLink = screen.getByRole("link", { name: /开始一轮专注/ });
+    const quickActionHref = new URL(
+      quickActionLink.getAttribute("href") ?? "/pomodoro",
+      "https://example.test"
+    );
+    expect(quickActionHref.searchParams.get("category")).toBe("reading");
+    expect(quickActionHref.searchParams.get("task")).toBe("深度阅读");
+  });
+
+  it("falls back to the generic pomodoro entry when there is no schedule today", () => {
+    render(<Dashboard />);
+
+    expect(screen.getByText("今天暂时没有时间块安排。")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: /前往日程管理/ }).getAttribute("href")
+    ).toBe("/schedule");
+    expect(
+      screen.getByRole("link", { name: /开始一轮专注/ }).getAttribute("href")
+    ).toBe("/pomodoro");
+  });
+
+  it("uses the custom record deep-link for recent activity items", () => {
+    mocks.customRecords = [
+      {
+        id: 21,
+        date: "2026-04-20",
+        createdAt: "2026-04-20T09:00:00.000Z",
+        title: "项目复盘卡片",
+        recordType: "project",
+        value: null,
+        unit: "",
+      },
+    ];
+
+    render(<Dashboard />);
+
+    expect(screen.getByText("项目复盘卡片")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "前往" }).getAttribute("href")
+    ).toBe("/records?recordId=21");
+  });
+
+  it("renders saved AI favorite actions on the dashboard", () => {
+    mocks.authUser = { id: 1, username: "local" };
+    mocks.settingsValuesByKey[AI_PLAYBOOK_FAVORITES_KEY] = JSON.stringify([
+      "quick-ai-memory",
+      "missing",
+      "quick-ai-review",
+    ]);
+
+    render(<Dashboard />);
+
+    const card = screen.getByTestId("dashboard-ai-favorites");
+    expect(within(card).getByText("AI 常用动作")).toBeTruthy();
+    expect(within(card).getByText("2 个收藏")).toBeTruthy();
+    expect(
+      within(card).getByTestId("dashboard-ai-favorite-quick-ai-memory")
+    ).toBeTruthy();
+    expect(
+      within(card).getByTestId("dashboard-ai-favorite-quick-ai-review")
+    ).toBeTruthy();
+
+    const memoryHref = new URL(
+      within(card)
+        .getByRole("link", { name: /运行 AI 趋势问答/ })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(memoryHref.pathname).toBe("/ai");
+    expect(memoryHref.searchParams.get("action")).toBe("memory-query");
+    expect(memoryHref.searchParams.get("autoRun")).toBe("1");
+  });
+
+  it("renders context-aware AI recommendations on the dashboard", () => {
+    mocks.authUser = { id: 1, username: "local" };
+    mocks.customRecords = [
+      {
+        id: 21,
+        date: "2026-04-20",
+        createdAt: "2026-04-20T09:00:00.000Z",
+        title: "YurriTime 推荐系统",
+        recordType: "project",
+        value: null,
+        unit: "",
+      },
+      {
+        id: 22,
+        date: "2026-04-19",
+        createdAt: "2026-04-19T09:00:00.000Z",
+        title: "AI 工作台",
+        recordType: "project",
+        value: null,
+        unit: "",
+      },
+      {
+        id: 23,
+        date: "2026-04-18",
+        createdAt: "2026-04-18T09:00:00.000Z",
+        title: "训练恢复",
+        recordType: "health",
+        value: null,
+        unit: "",
+      },
+      {
+        id: 24,
+        date: "2026-04-17",
+        createdAt: "2026-04-17T09:00:00.000Z",
+        title: "论文阅读",
+        recordType: "reading",
+        value: null,
+        unit: "",
+      },
+      {
+        id: 25,
+        date: "2026-04-16",
+        createdAt: "2026-04-16T09:00:00.000Z",
+        title: "训练记录",
+        recordType: "health",
+        value: null,
+        unit: "",
+      },
+    ];
+
+    render(<Dashboard />);
+
+    const card = screen.getByTestId("dashboard-ai-recommendations");
+    expect(within(card).getByText("AI 推荐动作")).toBeTruthy();
+    expect(within(card).getByText("3 个推荐")).toBeTruthy();
+    expect(
+      within(card).getByTestId("dashboard-ai-recommendation-quick-project-plan")
+    ).toBeTruthy();
+    expect(
+      within(card).getByTestId("dashboard-ai-recommendation-quick-ai-memory")
+    ).toBeTruthy();
+    expect(
+      within(card).getByTestId("dashboard-ai-recommendation-quick-ai-review")
+    ).toBeTruthy();
+    expect(card.textContent).toContain("2 条项目记录");
+    expect(card.textContent).toContain("5 条自定义记录");
+    expect(card.textContent).toContain("3 类自定义记录");
+    expect(card.textContent).toContain("为什么推荐");
+    expect(card.textContent).toContain("项目示例：YurriTime 推荐系统");
+    expect(card.textContent).toContain("记录示例：YurriTime 推荐系统");
+    expect(card.textContent).toContain("覆盖类型：health、project、reading");
+    expect(card.textContent).toContain("推荐调试");
+    expect(card.textContent).toContain("展示中 3 / 已隐藏 0 / 未入选");
+    expect(card.textContent).toContain("基础分：109");
+    expect(card.textContent).toContain(
+      "分数组成：项目记录趋势 +88；周一规划节奏（附加） +20；默认项目规划（附加） +1"
+    );
+    expect(card.textContent).toContain(
+      "信号权重：项目记录趋势：上下文 / 主信号 100%；周一规划节奏（附加）：上下文 / 附加 25%，原始 +78；默认项目规划（附加）：默认兜底 / 附加固定 1 分，原始 +32"
+    );
+    expect(
+      within(card).getByTestId(
+        "dashboard-ai-recommendation-details-quick-project-plan"
+      )
+    ).toBeTruthy();
+
+    const planHref = new URL(
+      within(
+        within(card).getByTestId(
+          "dashboard-ai-recommendation-quick-project-plan"
+        )
+      )
+        .getByRole("link", { name: /运行 项目 AI 规划/ })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(planHref.pathname).toBe("/ai");
+    expect(planHref.searchParams.get("action")).toBe("planning");
+    expect(planHref.searchParams.get("autoRun")).toBe("1");
+  });
+
+  it("honors and updates dashboard AI recommendation snoozes", () => {
+    seedAiRecommendationRecords();
+    mocks.settingsValuesByKey[AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY] =
+      JSON.stringify([
+        {
+          actionId: "quick-project-plan",
+          dismissedUntil: "2026-04-21T10:30:00.000Z",
+          dismissedAt: "2026-04-20T10:30:00.000Z",
+        },
+      ]);
+
+    render(<Dashboard />);
+
+    const card = screen.getByTestId("dashboard-ai-recommendations");
+    expect(card.textContent).toContain("已隐藏 1 个");
+    expect(
+      within(card).queryByTestId("dashboard-ai-recommendation-quick-project-plan")
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "恢复推荐" }));
+    expect(mocks.settingsSetMutate).toHaveBeenCalledWith({
+      key: AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY,
+      value: "[]",
+    });
+
+    fireEvent.click(
+      within(
+        within(card).getByTestId("dashboard-ai-recommendation-quick-ai-memory")
+      ).getByRole("button", {
+        name: /隐藏 7 天 AI 趋势问答/,
+      })
+    );
+    expect(mocks.settingsSetMutate).toHaveBeenLastCalledWith({
+      key: AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY,
+      value: expect.stringContaining("2026-04-27T10:30:00.000Z"),
+    });
+  });
+
+  it("surfaces dashboard custom recommendation rule visibility", () => {
+    seedAiRecommendationRecords();
+    mocks.settingsValuesByKey[AI_PLAYBOOK_CUSTOM_RECOMMENDATION_RULES_KEY] =
+      JSON.stringify([
+        {
+          id: "rule-project",
+          actionId: "quick-project-plan",
+          label: "项目条件",
+          score: 90,
+          enabled: true,
+          conditions: {
+            weekdays: [1],
+            recordTypes: ["project"],
+            minRecentRecords: 2,
+          },
+          createdAt: "2026-04-20T10:00:00.000Z",
+          updatedAt: "2026-04-20T10:00:00.000Z",
+        },
+        {
+          id: "rule-friday",
+          actionId: "quick-ai-review",
+          label: "周五复盘",
+          score: 80,
+          enabled: true,
+          conditions: { weekdays: [5] },
+          createdAt: "2026-04-20T10:00:00.000Z",
+          updatedAt: "2026-04-20T10:00:00.000Z",
+        },
+      ]);
+
+    render(<Dashboard />);
+
+    const card = screen.getByTestId("dashboard-ai-recommendations");
+    expect(card.textContent).toContain("已读取 2 条自定义推荐规则，其中 1 条当前生效");
+    expect(card.textContent).toContain("规则 1/2 生效");
+    expect(card.textContent).toContain("自定义规则：项目条件");
+    expect(card.textContent).toContain("自定义规则：周五复盘");
+    expect(card.textContent).toContain("未生效：当前是");
+    expect(
+      within(card)
+        .getByRole("link", { name: "管理自定义推荐规则" })
+        .getAttribute("href")
+    ).toBe("/ai");
+  });
+
+  it("surfaces enabled AI routines on dashboard without batch execution", () => {
+    mocks.authUser = { id: 1, username: "local" };
+    mocks.settingsValuesByKey[AI_PLAYBOOK_ROUTINES_KEY] = JSON.stringify([
+      {
+        id: "routine-morning",
+        label: "晨间启动",
+        description: "先趋势再规划",
+        actionIds: ["quick-ai-memory", "quick-project-plan"],
+        enabled: true,
+        category: "daily",
+        cadence: "daily",
+        priority: "high",
+        createdAt: "2026-04-30T10:00:00.000Z",
+        updatedAt: "2026-04-30T10:00:00.000Z",
+      },
+      {
+        id: "routine-disabled",
+        label: "停用例程",
+        description: "",
+        actionIds: ["quick-ai-review"],
+        enabled: false,
+        createdAt: "2026-04-30T10:00:00.000Z",
+        updatedAt: "2026-04-30T10:00:00.000Z",
+      },
+      {
+        id: "routine-archived",
+        label: "归档例程",
+        description: "",
+        actionIds: ["quick-ai-review"],
+        enabled: true,
+        archived: true,
+        createdAt: "2026-04-30T10:00:00.000Z",
+        updatedAt: "2026-04-30T10:00:00.000Z",
+      },
+    ]);
+    mocks.settingsValuesByKey[AI_PLAYBOOK_ROUTINE_PROGRESS_KEY] =
+      JSON.stringify([
+        {
+          routineId: "routine-morning",
+          actionId: "quick-ai-memory",
+          localDate: new Date().toISOString().slice(0, 10),
+          completedAt: new Date().toISOString(),
+        },
+      ]);
+
+    render(<Dashboard />);
+
+    const card = screen.getByTestId("dashboard-ai-routines");
+    expect(card.textContent).toContain("AI 例程");
+    expect(card.textContent).toContain("不会批量自动执行");
+    expect(card.textContent).toContain("晨间启动");
+    expect(card.textContent).not.toContain("停用例程");
+    expect(card.textContent).not.toContain("归档例程");
+    expect(card.textContent).toContain("今日优先下一步");
+    expect(card.textContent).toContain("点击仍然只打开这一项");
+    expect(card.textContent).toContain("今日应处理 1 个");
+    expect(card.textContent).toContain("需关注 1 个");
+    expect(card.textContent).toContain("节奏状态：今日应处理");
+    expect(card.textContent).toContain("日常");
+    expect(card.textContent).toContain("每天");
+    expect(card.textContent).toContain("高优先级");
+    expect(card.textContent).toContain("AI 趋势问答 -> 项目 AI 规划");
+    expect(card.textContent).toContain("今日已点击");
+    expect(card.textContent).toContain("下一步：项目 AI 规划");
+    expect(card.textContent).toContain("近 7 天完成率");
+    expect(card.textContent).toContain("健康判断：今日应处理");
+    expect(card.textContent).toContain("建议：可以考虑减少步骤");
+    const maintenanceQueue = within(card).getByTestId(
+      "dashboard-ai-routine-maintenance-queue"
+    );
+    expect(maintenanceQueue.textContent).toContain("例程维护队列");
+    expect(maintenanceQueue.textContent).toContain("晨间启动");
+    expect(maintenanceQueue.textContent).toContain("只读");
+    expect(within(maintenanceQueue).queryAllByRole("link")).toHaveLength(0);
+    const routineArticle = within(card).getByTestId(
+      "dashboard-ai-routine-routine-morning"
+    );
+    expect(
+      within(routineArticle)
+        .getByRole("link", { name: /运行 AI 趋势问答/ })
+        .getAttribute("href")
+    ).toContain("action=memory-query");
+    const planLinks = within(card).getAllByRole("link", {
+      name: /运行 项目 AI 规划/,
+    });
+    expect(planLinks).toHaveLength(2);
+    for (const planLink of planLinks) {
+      expect(planLink.getAttribute("href")).toContain("action=planning");
+    }
+    fireEvent.click(
+      within(routineArticle).getByRole("link", { name: /运行 项目 AI 规划/ })
+    );
+    expect(mocks.settingsSetMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: AI_PLAYBOOK_ROUTINE_PROGRESS_KEY,
+      })
+    );
+    expect(mocks.settingsSetData).toHaveBeenCalledWith(
+      { key: AI_PLAYBOOK_ROUTINE_PROGRESS_KEY },
+      expect.stringContaining("quick-project-plan")
+    );
+    fireEvent.click(
+      within(card).getByRole("button", { name: "重置今日进度" })
+    );
+    expect(mocks.settingsSetData).toHaveBeenCalledWith(
+      { key: AI_PLAYBOOK_ROUTINE_PROGRESS_KEY },
+      "[]"
+    );
+    expect(
+      within(routineArticle)
+        .getByRole("link", { name: /运行 项目 AI 规划/ })
+        .getAttribute("href")
+    ).toContain("action=planning");
+    expect(
+      within(card)
+        .getByRole("link", { name: /管理 AI 例程/ })
+        .getAttribute("href")
+    ).toBe("/ai");
+  });
+
+  it("honors and updates dashboard AI recommendation feedback", () => {
+    seedAiRecommendationRecords();
+    mocks.settingsValuesByKey[AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_KEY] =
+      JSON.stringify([
+        {
+          actionId: "quick-project-plan",
+          reason: "done",
+          feedbackAt: "2026-04-20T10:30:00.000Z",
+          count: 1,
+        },
+      ]);
+
+    render(<Dashboard />);
+
+    const card = screen.getByTestId("dashboard-ai-recommendations");
+    expect(card.textContent).toContain("已反馈 1 个");
+
+    const firstRecommendation = card.querySelector(
+      "[data-testid^='dashboard-ai-recommendation-']"
+    );
+    expect(firstRecommendation?.getAttribute("data-testid")).toBe(
+      "dashboard-ai-recommendation-quick-ai-memory"
+    );
+
+    fireEvent.click(
+      within(
+        within(card).getByTestId("dashboard-ai-recommendation-quick-ai-memory")
+      ).getByRole("button", {
+        name: /不相关 AI 趋势问答/,
+      })
+    );
+    expect(mocks.settingsSetMutate).toHaveBeenCalledWith({
+      key: AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_KEY,
+      value: expect.stringContaining("\"not_relevant\""),
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "重置反馈" }));
+    expect(mocks.settingsSetMutate).toHaveBeenCalledWith({
+      key: AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_KEY,
+      value: "[]",
+    });
+  });
+
+  it("ignores stale dashboard recommendation snooze save failures", () => {
+    seedAiRecommendationRecords();
+    const initialDismissal = JSON.stringify([
+      {
+        actionId: "quick-project-plan",
+        dismissedUntil: "2026-04-21T10:30:00.000Z",
+        dismissedAt: "2026-04-20T10:30:00.000Z",
+      },
+    ]);
+    mocks.settingsValuesByKey[AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY] =
+      initialDismissal;
+
+    render(<Dashboard />);
+
+    fireEvent.click(screen.getByRole("button", { name: "恢复推荐" }));
+    const restoreVariables = mocks.settingsSetMutate.mock.calls.at(-1)?.[0];
+    expect(restoreVariables).toEqual({
+      key: AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY,
+      value: "[]",
+    });
+
+    fireEvent.click(
+      within(
+        screen
+          .getByTestId("dashboard-ai-recommendations")
+          .querySelector(
+            "[data-testid='dashboard-ai-recommendation-quick-ai-memory']"
+          ) as HTMLElement
+      ).getByRole("button", {
+        name: /稍后 1 天 AI 趋势问答/,
+      })
+    );
+    const snoozeVariables = mocks.settingsSetMutate.mock.calls.at(-1)?.[0];
+    expect(snoozeVariables).toMatchObject({
+      key: AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY,
+      value: expect.stringContaining("quick-ai-memory"),
+    });
+
+    mocks.settingsSetData.mockClear();
+    mocks.settingsSetOptions?.onError?.(
+      new Error("stale restore failed"),
+      restoreVariables
+    );
+    expect(mocks.settingsSetData).not.toHaveBeenCalled();
+
+    mocks.settingsSetOptions?.onError?.(
+      new Error("current snooze failed"),
+      snoozeVariables
+    );
+    expect(mocks.settingsSetData).toHaveBeenCalledWith(
+      { key: AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY },
+      initialDismissal
+    );
+  });
+
+  it("uses the latest valid file for a favorite file AI action", () => {
+    mocks.authUser = { id: 1, username: "local" };
+    mocks.settingsValuesByKey[AI_PLAYBOOK_FAVORITES_KEY] = JSON.stringify([
+      "quick-ai-file",
+    ]);
+    mocks.files = [
+      {
+        id: 1,
+        filename: "old-notes.md",
+        createdAt: "2026-04-18T08:00:00.000Z",
+      },
+      {
+        id: 2,
+        filename: "latest-brief.pdf",
+        createdAt: "2026-04-20T08:00:00.000Z",
+      },
+      {
+        id: 0,
+        filename: "invalid-newer.pdf",
+        createdAt: "2026-04-21T08:00:00.000Z",
+      },
+    ];
+
+    render(<Dashboard />);
+
+    const card = screen.getByTestId("dashboard-ai-favorites");
+    const href = new URL(
+      within(card)
+        .getByRole("link", { name: /运行 打开文件智能/ })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("file-analysis");
+    expect(href.searchParams.get("fileId")).toBe("2");
+    expect(href.searchParams.get("autoRun")).toBe("1");
+  });
+
+  it("falls back to upload when a favorite file AI action has no valid file", () => {
+    mocks.authUser = { id: 1, username: "local" };
+    mocks.settingsValuesByKey[AI_PLAYBOOK_FAVORITES_KEY] = JSON.stringify([
+      "quick-file-project-draft",
+    ]);
+    mocks.files = [
+      {
+        id: -1,
+        filename: "invalid.pdf",
+        createdAt: "2026-04-20T08:00:00.000Z",
+      },
+    ];
+
+    render(<Dashboard />);
+
+    const card = screen.getByTestId("dashboard-ai-favorites");
+    expect(
+      within(card)
+        .getByRole("link", { name: /去上传 文件转项目草稿/ })
+        .getAttribute("href")
+    ).toBe("/files?upload=1");
+  });
+
+  it("shows a configuration CTA when saved AI favorites are empty or invalid", () => {
+    mocks.authUser = { id: 1, username: "local" };
+    mocks.settingsValuesByKey[AI_PLAYBOOK_FAVORITES_KEY] = JSON.stringify([
+      "missing-action",
+    ]);
+
+    render(<Dashboard />);
+
+    const card = screen.getByTestId("dashboard-ai-favorites");
+    expect(within(card).getByText("还没有收藏 AI 动作")).toBeTruthy();
+    expect(
+      within(card)
+        .getByRole("link", { name: /去收藏动作/ })
+        .getAttribute("href")
+    ).toBe("/ai");
+  });
+});
