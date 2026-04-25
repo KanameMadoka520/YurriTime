@@ -1,0 +1,1350 @@
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ComposedChart,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  BedDouble,
+  Bot,
+  Calendar,
+  Code2,
+  FileText,
+  Target,
+  Timer,
+  TrendingUp,
+} from "lucide-react";
+import { type ReactNode } from "react";
+import { formatDelta, formatHours } from "@/lib/review";
+
+type NumberSummary = {
+  problems?: number;
+  acRate?: number;
+  contests?: number;
+  ratingChange?: number;
+  activeDays?: number;
+  sessions?: number;
+  minutes?: number;
+  avgHours?: number;
+  avgQuality?: number;
+  days?: number;
+  entries?: number;
+  avgValue?: number;
+  numericTotal?: number;
+  numericCount?: number;
+  templateEntries?: number;
+  freeformEntries?: number;
+  reviewEntries?: number;
+  planEntries?: number;
+  totalEntries?: number;
+};
+
+type ReviewTrendsChartsProps = {
+  period: "week" | "month";
+  currentAlgorithm: Required<
+    Pick<NumberSummary, "problems" | "acRate" | "contests" | "ratingChange">
+  >;
+  previousAlgorithm: Required<
+    Pick<NumberSummary, "problems" | "acRate" | "contests" | "ratingChange">
+  >;
+  currentFocus: Required<Pick<NumberSummary, "sessions" | "minutes">>;
+  previousFocus: Required<Pick<NumberSummary, "sessions" | "minutes">>;
+  currentSleep: Required<
+    Pick<NumberSummary, "avgHours" | "avgQuality" | "days">
+  >;
+  previousSleep: Required<
+    Pick<NumberSummary, "avgHours" | "avgQuality" | "days">
+  >;
+  currentCustom: Required<
+    Pick<
+      NumberSummary,
+      | "entries"
+      | "avgValue"
+      | "numericTotal"
+      | "numericCount"
+      | "activeDays"
+      | "templateEntries"
+    >
+  >;
+  previousCustom: Required<
+    Pick<
+      NumberSummary,
+      | "entries"
+      | "avgValue"
+      | "numericTotal"
+      | "numericCount"
+      | "activeDays"
+      | "templateEntries"
+    >
+  >;
+  currentAiInsight: Required<
+    Pick<
+      NumberSummary,
+      "reviewEntries" | "planEntries" | "totalEntries" | "activeDays"
+    >
+  >;
+  previousAiInsight: Required<
+    Pick<
+      NumberSummary,
+      "reviewEntries" | "planEntries" | "totalEntries" | "activeDays"
+    >
+  >;
+  overviewSeries: Array<{
+    label: string;
+    rangeLabel: string;
+    problems: number;
+    focusSessions: number;
+    customEntries: number;
+    avgSleepHours: number;
+  }>;
+  consistencySeries: Array<{
+    label: string;
+    rangeLabel: string;
+    algorithmDays: number;
+    focusDays: number;
+    sleepDays: number;
+    customDays: number;
+  }>;
+  algorithmSeries: Array<{
+    label: string;
+    rangeLabel: string;
+    problems: number;
+    acProblems: number;
+    contests: number;
+    ratingChange: number;
+    acRate: number;
+    activeDays: number;
+  }>;
+  focusSeries: Array<{
+    label: string;
+    rangeLabel: string;
+    sessions: number;
+    minutes: number;
+    activeDays: number;
+  }>;
+  sleepSeries: Array<{
+    label: string;
+    rangeLabel: string;
+    avgHours: number;
+    avgQuality: number;
+    totalHours: number;
+    totalQuality: number;
+    days: number;
+  }>;
+  customSeries: Array<{
+    label: string;
+    rangeLabel: string;
+    entries: number;
+    numericCount: number;
+    numericTotal: number;
+    avgValue: number;
+    activeDays: number;
+    templateEntries: number;
+    freeformEntries: number;
+  }>;
+  aiInsightSeries: Array<{
+    label: string;
+    rangeLabel: string;
+    reviewEntries: number;
+    planEntries: number;
+    totalEntries: number;
+    activeDays: number;
+  }>;
+  customNumericActive: boolean;
+  recordTypes: string[];
+  selectedRecordType: string;
+  onSelectRecordType: (value: string) => void;
+  currentCustomTypeDistribution: Array<{ recordType: string; count: number }>;
+  currentCustomTagDistribution: Array<{ tag: string; count: number }>;
+  currentCustomTemplateDistribution: Array<{
+    templateName: string;
+    count: number;
+  }>;
+  currentAiFocusDistribution: Array<{ tag: string; count: number }>;
+  recentAiInsightRecords: Array<{
+    id: number;
+    date: string;
+    title: string;
+    recordType: string;
+    summary: string;
+  }>;
+  scheduleOverview: {
+    dayRows: Array<{ day: string; hours: number }>;
+    categoryRows: Array<{ category: string; label: string; hours: number }>;
+    totalHours: number;
+    categoryCount: number;
+    longestBlockHours: number;
+    todayBlocks: number;
+  };
+};
+
+function getDeltaText(
+  current: number,
+  previous: number,
+  unit: string,
+  digits = 1
+) {
+  if (previous === 0 && current === 0) return "与上一周期持平";
+  return `较上一周期 ${formatDelta(current - previous, digits)}${unit}`;
+}
+
+function formatAiInsightRecordTypeLabel(recordType: string) {
+  switch (recordType) {
+    case "ai-weekly-review":
+      return "AI 周复盘";
+    case "ai-monthly-review":
+      return "AI 月复盘";
+    case "ai-daily-plan":
+      return "AI 日计划";
+    case "ai-weekly-plan":
+      return "AI 周计划";
+    default:
+      return recordType;
+  }
+}
+
+function SummaryCard(props: {
+  title: string;
+  value: string;
+  detail: string;
+  icon: ReactNode;
+  accentClassName: string;
+  bgClassName: string;
+}) {
+  return (
+    <Card className="glass-card border-0">
+      <CardContent className="p-4">
+        <div className="flex items-center gap-2 mb-3">
+          <span className={`rounded-xl p-2 ${props.bgClassName}`}>
+            <span className={props.accentClassName}>{props.icon}</span>
+          </span>
+          <span className="text-sm font-medium text-muted-foreground">
+            {props.title}
+          </span>
+        </div>
+        <div className="text-2xl font-semibold tracking-tight">
+          {props.value}
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">{props.detail}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function ReviewTrendsCharts({
+  period,
+  currentAlgorithm,
+  previousAlgorithm,
+  currentFocus,
+  previousFocus,
+  currentSleep,
+  previousSleep,
+  currentCustom,
+  previousCustom,
+  currentAiInsight,
+  previousAiInsight,
+  overviewSeries,
+  consistencySeries,
+  algorithmSeries,
+  focusSeries,
+  sleepSeries,
+  customSeries,
+  aiInsightSeries,
+  customNumericActive,
+  recordTypes,
+  selectedRecordType,
+  onSelectRecordType,
+  currentCustomTypeDistribution,
+  currentCustomTagDistribution,
+  currentCustomTemplateDistribution,
+  currentAiFocusDistribution,
+  recentAiInsightRecords,
+  scheduleOverview,
+}: ReviewTrendsChartsProps) {
+  const currentCustomCoverage =
+    currentCustom.entries === 0
+      ? 0
+      : (currentCustom.templateEntries / currentCustom.entries) * 100;
+  const previousCustomCoverage =
+    previousCustom.entries === 0
+      ? 0
+      : (previousCustom.templateEntries / previousCustom.entries) * 100;
+  const currentTopTag = currentCustomTagDistribution[0] ?? null;
+  const currentTopTemplate = currentCustomTemplateDistribution[0] ?? null;
+  const currentAiFocus = currentAiFocusDistribution[0] ?? null;
+
+  return (
+    <div className="px-4 lg:px-8 space-y-6">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <SummaryCard
+          title={period === "week" ? "本周刷题" : "本月刷题"}
+          value={`${currentAlgorithm.problems}`}
+          detail={getDeltaText(
+            currentAlgorithm.problems,
+            previousAlgorithm.problems,
+            " 题",
+            0
+          )}
+          icon={<Code2 size={18} />}
+          accentClassName="text-indigo-500"
+          bgClassName="bg-indigo-50 dark:bg-indigo-950/30"
+        />
+        <SummaryCard
+          title={period === "week" ? "本周专注" : "本月专注"}
+          value={`${currentFocus.minutes} min`}
+          detail={getDeltaText(
+            currentFocus.minutes,
+            previousFocus.minutes,
+            " min",
+            0
+          )}
+          icon={<Timer size={18} />}
+          accentClassName="text-rose-500"
+          bgClassName="bg-rose-50 dark:bg-rose-950/30"
+        />
+        <SummaryCard
+          title="平均睡眠"
+          value={formatHours(currentSleep.avgHours)}
+          detail={getDeltaText(
+            currentSleep.avgHours,
+            previousSleep.avgHours,
+            "h"
+          )}
+          icon={<BedDouble size={18} />}
+          accentClassName="text-emerald-500"
+          bgClassName="bg-emerald-50 dark:bg-emerald-950/30"
+        />
+        <SummaryCard
+          title={
+            selectedRecordType === "all"
+              ? "自定义记录"
+              : `类型 ${selectedRecordType}`
+          }
+          value={`${currentCustom.entries}`}
+          detail={getDeltaText(
+            currentCustom.entries,
+            previousCustom.entries,
+            " 条",
+            0
+          )}
+          icon={<FileText size={18} />}
+          accentClassName="text-cyan-500"
+          bgClassName="bg-cyan-50 dark:bg-cyan-950/30"
+        />
+      </div>
+
+      <Card className="glass-card border-0">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <TrendingUp size={18} className="text-indigo-500" />
+            跨模块走势
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-[300px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={overviewSeries}>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="var(--border)"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 11 }}
+                  stroke="var(--muted-foreground)"
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  yAxisId="count"
+                  tick={{ fontSize: 11 }}
+                  stroke="var(--muted-foreground)"
+                  axisLine={false}
+                  tickLine={false}
+                  width={32}
+                />
+                <YAxis
+                  yAxisId="sleep"
+                  orientation="right"
+                  tick={{ fontSize: 11 }}
+                  stroke="var(--muted-foreground)"
+                  axisLine={false}
+                  tickLine={false}
+                  width={32}
+                />
+                <Tooltip
+                  contentStyle={{
+                    background: "var(--popover)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "10px",
+                    fontSize: "12px",
+                  }}
+                />
+                <Legend />
+                <Bar
+                  yAxisId="count"
+                  dataKey="problems"
+                  name="刷题数"
+                  fill="#6366f1"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Bar
+                  yAxisId="count"
+                  dataKey="focusSessions"
+                  name="完成番茄"
+                  fill="#fb7185"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Bar
+                  yAxisId="count"
+                  dataKey="customEntries"
+                  name="自定义记录"
+                  fill="#06b6d4"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Line
+                  yAxisId="sleep"
+                  type="monotone"
+                  dataKey="avgSleepHours"
+                  name="平均睡眠"
+                  stroke="#10b981"
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="glass-card border-0">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <Calendar size={18} className="text-sky-500" />
+            活跃天数走势
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-[280px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={consistencySeries}>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="var(--border)"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 11 }}
+                  stroke="var(--muted-foreground)"
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 11 }}
+                  stroke="var(--muted-foreground)"
+                  axisLine={false}
+                  tickLine={false}
+                  width={32}
+                  allowDecimals={false}
+                />
+                <Tooltip
+                  contentStyle={{
+                    background: "var(--popover)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "10px",
+                    fontSize: "12px",
+                  }}
+                />
+                <Legend />
+                <Line
+                  type="monotone"
+                  dataKey="algorithmDays"
+                  name="算法活跃天数"
+                  stroke="#6366f1"
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="focusDays"
+                  name="专注活跃天数"
+                  stroke="#fb7185"
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="sleepDays"
+                  name="睡眠记录天数"
+                  stroke="#10b981"
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="customDays"
+                  name="自定义记录天数"
+                  stroke="#06b6d4"
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <Code2 size={18} className="text-indigo-500" />
+              算法训练趋势
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <SummaryCard
+                title="AC 通过率"
+                value={`${currentAlgorithm.acRate.toFixed(0)}%`}
+                detail={getDeltaText(
+                  currentAlgorithm.acRate,
+                  previousAlgorithm.acRate,
+                  "%",
+                  0
+                )}
+                icon={<Target size={16} />}
+                accentClassName="text-blue-500"
+                bgClassName="bg-blue-50 dark:bg-blue-950/30"
+              />
+              <SummaryCard
+                title="Rating 变化"
+                value={formatDelta(currentAlgorithm.ratingChange, 0)}
+                detail={getDeltaText(
+                  currentAlgorithm.ratingChange,
+                  previousAlgorithm.ratingChange,
+                  "",
+                  0
+                )}
+                icon={<TrendingUp size={16} />}
+                accentClassName="text-violet-500"
+                bgClassName="bg-violet-50 dark:bg-violet-950/30"
+              />
+            </div>
+
+            <div className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={algorithmSeries}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="var(--border)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    yAxisId="count"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                    width={30}
+                  />
+                  <YAxis
+                    yAxisId="rate"
+                    orientation="right"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                    width={32}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      background: "var(--popover)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "10px",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Legend />
+                  <Bar
+                    yAxisId="count"
+                    dataKey="problems"
+                    name="刷题数"
+                    fill="#6366f1"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    yAxisId="count"
+                    dataKey="contests"
+                    name="比赛数"
+                    fill="#94a3b8"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Line
+                    yAxisId="rate"
+                    type="monotone"
+                    dataKey="acRate"
+                    name="AC 率"
+                    stroke="#2563eb"
+                    strokeWidth={2.5}
+                    dot={{ r: 3 }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <Timer size={18} className="text-rose-500" />
+              专注趋势
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <SummaryCard
+                title="完成番茄"
+                value={`${currentFocus.sessions}`}
+                detail={getDeltaText(
+                  currentFocus.sessions,
+                  previousFocus.sessions,
+                  " 次",
+                  0
+                )}
+                icon={<Timer size={16} />}
+                accentClassName="text-rose-500"
+                bgClassName="bg-rose-50 dark:bg-rose-950/30"
+              />
+              <SummaryCard
+                title="平均每次"
+                value={`${currentFocus.sessions === 0 ? 0 : Math.round(currentFocus.minutes / currentFocus.sessions)} min`}
+                detail="仅统计完成的番茄钟"
+                icon={<Target size={16} />}
+                accentClassName="text-amber-500"
+                bgClassName="bg-amber-50 dark:bg-amber-950/30"
+              />
+            </div>
+
+            <div className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={focusSeries}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="var(--border)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    yAxisId="minutes"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                    width={32}
+                  />
+                  <YAxis
+                    yAxisId="sessions"
+                    orientation="right"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                    width={32}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      background: "var(--popover)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "10px",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Legend />
+                  <Bar
+                    yAxisId="minutes"
+                    dataKey="minutes"
+                    name="专注分钟"
+                    fill="#f43f5e"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Line
+                    yAxisId="sessions"
+                    type="monotone"
+                    dataKey="sessions"
+                    name="完成次数"
+                    stroke="#fb7185"
+                    strokeWidth={2.5}
+                    dot={{ r: 3 }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="glass-card border-0">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <Bot size={18} className="text-sky-500" />
+            AI 复盘沉淀
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <SummaryCard
+              title="AI 复盘数"
+              value={`${currentAiInsight.reviewEntries}`}
+              detail={getDeltaText(
+                currentAiInsight.reviewEntries,
+                previousAiInsight.reviewEntries,
+                " 条",
+                0
+              )}
+              icon={<Bot size={16} />}
+              accentClassName="text-sky-500"
+              bgClassName="bg-sky-50 dark:bg-sky-950/30"
+            />
+            <SummaryCard
+              title="AI 计划数"
+              value={`${currentAiInsight.planEntries}`}
+              detail={getDeltaText(
+                currentAiInsight.planEntries,
+                previousAiInsight.planEntries,
+                " 条",
+                0
+              )}
+              icon={<Calendar size={16} />}
+              accentClassName="text-indigo-500"
+              bgClassName="bg-indigo-50 dark:bg-indigo-950/30"
+            />
+            <SummaryCard
+              title="沉淀天数"
+              value={`${currentAiInsight.activeDays}`}
+              detail={getDeltaText(
+                currentAiInsight.activeDays,
+                previousAiInsight.activeDays,
+                " 天",
+                0
+              )}
+              icon={<TrendingUp size={16} />}
+              accentClassName="text-cyan-500"
+              bgClassName="bg-cyan-50 dark:bg-cyan-950/30"
+            />
+            <SummaryCard
+              title="热门关注点"
+              value={currentAiFocus?.tag ?? "暂无"}
+              detail={
+                currentAiFocus
+                  ? `当前周期出现 ${currentAiFocus.count} 次`
+                  : "当前周期没有 AI 复盘关注点标签"
+              }
+              icon={<Target size={16} />}
+              accentClassName="text-amber-500"
+              bgClassName="bg-amber-50 dark:bg-amber-950/30"
+            />
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
+            <div className="h-[260px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={aiInsightSeries}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="var(--border)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                    width={32}
+                    allowDecimals={false}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      background: "var(--popover)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "10px",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Legend />
+                  <Bar
+                    dataKey="reviewEntries"
+                    name="AI 复盘"
+                    fill="#38bdf8"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="planEntries"
+                    name="AI 计划"
+                    fill="#818cf8"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="activeDays"
+                    name="沉淀天数"
+                    stroke="#06b6d4"
+                    strokeWidth={2.5}
+                    dot={{ r: 3 }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="rounded-xl border border-border/60 bg-background/30 p-4">
+              <p className="text-sm font-medium">最近 AI 沉淀</p>
+              <div className="mt-3 space-y-3">
+                {recentAiInsightRecords.length > 0 ? (
+                  recentAiInsightRecords.map(item => (
+                    <div
+                      key={item.id}
+                      className="rounded-lg border border-border/60 bg-background/60 p-3"
+                    >
+                      <p className="text-sm font-medium">{item.title}</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {item.date} ·{" "}
+                        {formatAiInsightRecordTypeLabel(item.recordType)}
+                      </p>
+                      <p className="mt-2 text-xs text-muted-foreground line-clamp-3">
+                        {item.summary || "暂无摘要"}
+                      </p>
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    还没有保存过 AI 周报/月报或计划模板记录。
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <BedDouble size={18} className="text-emerald-500" />
+              睡眠趋势
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <SummaryCard
+                title="平均质量"
+                value={`${currentSleep.avgQuality.toFixed(1)}/5`}
+                detail={getDeltaText(
+                  currentSleep.avgQuality,
+                  previousSleep.avgQuality,
+                  "",
+                  1
+                )}
+                icon={<BedDouble size={16} />}
+                accentClassName="text-emerald-500"
+                bgClassName="bg-emerald-50 dark:bg-emerald-950/30"
+              />
+              <SummaryCard
+                title="记录天数"
+                value={`${currentSleep.days}`}
+                detail={getDeltaText(
+                  currentSleep.days,
+                  previousSleep.days,
+                  " 天",
+                  0
+                )}
+                icon={<Calendar size={16} />}
+                accentClassName="text-sky-500"
+                bgClassName="bg-sky-50 dark:bg-sky-950/30"
+              />
+            </div>
+
+            <div className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={sleepSeries}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="var(--border)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    yAxisId="hours"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                    width={32}
+                  />
+                  <YAxis
+                    yAxisId="quality"
+                    orientation="right"
+                    domain={[0, 5]}
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                    width={32}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      background: "var(--popover)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "10px",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Legend />
+                  <Line
+                    yAxisId="hours"
+                    type="monotone"
+                    dataKey="avgHours"
+                    name="平均睡眠"
+                    stroke="#10b981"
+                    strokeWidth={2.5}
+                    dot={{ r: 3 }}
+                  />
+                  <Line
+                    yAxisId="quality"
+                    type="monotone"
+                    dataKey="avgQuality"
+                    name="平均质量"
+                    stroke="#34d399"
+                    strokeWidth={2.5}
+                    dot={{ r: 3 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <FileText size={18} className="text-cyan-500" />
+                自定义记录趋势
+              </CardTitle>
+              <Select
+                value={selectedRecordType}
+                onValueChange={onSelectRecordType}
+              >
+                <SelectTrigger className="w-full lg:w-[220px]">
+                  <SelectValue placeholder="选择记录类型" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部类型</SelectItem>
+                  {recordTypes.map(recordType => (
+                    <SelectItem key={recordType} value={recordType}>
+                      {recordType}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <SummaryCard
+                title="记录条数"
+                value={`${currentCustom.entries}`}
+                detail={getDeltaText(
+                  currentCustom.entries,
+                  previousCustom.entries,
+                  " 条",
+                  0
+                )}
+                icon={<FileText size={16} />}
+                accentClassName="text-cyan-500"
+                bgClassName="bg-cyan-50 dark:bg-cyan-950/30"
+              />
+              <SummaryCard
+                title="活跃天数"
+                value={`${currentCustom.activeDays}`}
+                detail={getDeltaText(
+                  currentCustom.activeDays,
+                  previousCustom.activeDays,
+                  " 天",
+                  0
+                )}
+                icon={<TrendingUp size={16} />}
+                accentClassName="text-teal-500"
+                bgClassName="bg-teal-50 dark:bg-teal-950/30"
+              />
+              <SummaryCard
+                title="模板覆盖率"
+                value={`${currentCustomCoverage.toFixed(0)}%`}
+                detail={getDeltaText(
+                  currentCustomCoverage,
+                  previousCustomCoverage,
+                  "%",
+                  0
+                )}
+                icon={<Target size={16} />}
+                accentClassName="text-amber-500"
+                bgClassName="bg-amber-50 dark:bg-amber-950/30"
+              />
+              <SummaryCard
+                title="热门标签"
+                value={currentTopTag?.tag ?? "暂无"}
+                detail={
+                  currentTopTag
+                    ? `当前周期出现 ${currentTopTag.count} 次`
+                    : "当前周期没有标签数据"
+                }
+                icon={<TrendingUp size={16} />}
+                accentClassName="text-violet-500"
+                bgClassName="bg-violet-50 dark:bg-violet-950/30"
+              />
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              {currentTopTemplate
+                ? `当前周期最常用模板：${currentTopTemplate.templateName}（${currentTopTemplate.count} 条）`
+                : "当前周期暂无模板记录，适合逐步把高频自由记录沉淀成模板。"}
+            </p>
+
+            <div className="h-[280px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={customSeries}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="var(--border)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    yAxisId="entries"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                    width={32}
+                  />
+                  <YAxis
+                    yAxisId="value"
+                    orientation="right"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                    width={32}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      background: "var(--popover)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "10px",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Legend />
+                  <Bar
+                    yAxisId="entries"
+                    dataKey="freeformEntries"
+                    stackId="entries"
+                    name="自由记录"
+                    fill="#67e8f9"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    yAxisId="entries"
+                    dataKey="templateEntries"
+                    stackId="entries"
+                    name="模板记录"
+                    fill="#0891b2"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  {customNumericActive ? (
+                    <Line
+                      yAxisId="value"
+                      type="monotone"
+                      dataKey="avgValue"
+                      name="平均数值"
+                      stroke="#0f766e"
+                      strokeWidth={2.5}
+                      dot={{ r: 3 }}
+                    />
+                  ) : null}
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="h-[220px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={currentCustomTypeDistribution.slice(0, 8)}>
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke="var(--border)"
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="recordType"
+                      tick={{ fontSize: 11 }}
+                      stroke="var(--muted-foreground)"
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fontSize: 11 }}
+                      stroke="var(--muted-foreground)"
+                      axisLine={false}
+                      tickLine={false}
+                      width={32}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        background: "var(--popover)",
+                        border: "1px solid var(--border)",
+                        borderRadius: "10px",
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Bar
+                      dataKey="count"
+                      name="当前周期条数"
+                      fill="#22d3ee"
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
+              <div className="h-[220px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={currentCustomTagDistribution}
+                    layout="vertical"
+                    margin={{ left: 8 }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke="var(--border)"
+                      horizontal={false}
+                    />
+                    <XAxis
+                      type="number"
+                      tick={{ fontSize: 11 }}
+                      stroke="var(--muted-foreground)"
+                      axisLine={false}
+                      tickLine={false}
+                      allowDecimals={false}
+                    />
+                    <YAxis
+                      dataKey="tag"
+                      type="category"
+                      tick={{ fontSize: 11 }}
+                      stroke="var(--muted-foreground)"
+                      axisLine={false}
+                      tickLine={false}
+                      width={72}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        background: "var(--popover)",
+                        border: "1px solid var(--border)",
+                        borderRadius: "10px",
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Bar
+                      dataKey="count"
+                      name="标签出现次数"
+                      fill="#8b5cf6"
+                      radius={[0, 4, 4, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <Calendar size={18} className="text-amber-500" />
+              当前周计划分布
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <SummaryCard
+                title="计划总时长"
+                value={formatHours(scheduleOverview.totalHours)}
+                detail={`今日安排 ${scheduleOverview.todayBlocks} 个时间块`}
+                icon={<Calendar size={16} />}
+                accentClassName="text-amber-500"
+                bgClassName="bg-amber-50 dark:bg-amber-950/30"
+              />
+              <SummaryCard
+                title="最长时间块"
+                value={formatHours(scheduleOverview.longestBlockHours)}
+                detail={`共 ${scheduleOverview.categoryCount} 个分类`}
+                icon={<TrendingUp size={16} />}
+                accentClassName="text-violet-500"
+                bgClassName="bg-violet-50 dark:bg-violet-950/30"
+              />
+            </div>
+
+            <div className="h-[260px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={scheduleOverview.dayRows}>
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="var(--border)"
+                    vertical={false}
+                  />
+                  <XAxis
+                    dataKey="day"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                    width={32}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      background: "var(--popover)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "10px",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Bar
+                    dataKey="hours"
+                    name="计划小时"
+                    fill="#f59e0b"
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <Target size={18} className="text-amber-500" />
+              当前分类投入
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[360px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={scheduleOverview.categoryRows}
+                  layout="vertical"
+                  margin={{ left: 12 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="var(--border)"
+                    horizontal={false}
+                  />
+                  <XAxis
+                    type="number"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    dataKey="label"
+                    type="category"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                    width={72}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      background: "var(--popover)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "10px",
+                      fontSize: "12px",
+                    }}
+                  />
+                  <Bar
+                    dataKey="hours"
+                    name="计划小时"
+                    fill="#fbbf24"
+                    radius={[0, 4, 4, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
