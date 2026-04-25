@@ -1,0 +1,193 @@
+import * as React from "react";
+import { act, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import SleepHealth from "./SleepHealth";
+
+const mocks = vi.hoisted(() => ({
+  sleepRecords: [] as Array<{
+    id: number;
+    date: string;
+    bedTime: string;
+    wakeTime: string;
+    napMinutes: number;
+    quality: number;
+  }>,
+  scrolledElementIds: [] as string[],
+  invalidateSleepList: vi.fn(),
+  addSleepMutateAsync: vi.fn(),
+  updateSleepMutateAsync: vi.fn(),
+  deleteSleepMutateAsync: vi.fn(),
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+  },
+}));
+
+function omitMotionProps(
+  props: React.HTMLAttributes<HTMLElement> & Record<string, unknown>
+) {
+  const {
+    initial: _initial,
+    animate: _animate,
+    transition: _transition,
+    exit: _exit,
+    whileInView: _whileInView,
+    viewport: _viewport,
+    ...rest
+  } = props;
+
+  return rest;
+}
+
+vi.mock("framer-motion", () => ({
+  motion: new Proxy(
+    {},
+    {
+      get: (_target, tag) =>
+        ({
+          children,
+          ...props
+        }: React.HTMLAttributes<HTMLElement> & Record<string, unknown>) =>
+          React.createElement(
+            tag as string,
+            omitMotionProps(props),
+            children
+          ),
+    }
+  ),
+}));
+
+vi.mock("@/components/DeferredSection", () => ({
+  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+vi.mock("@/components/charts/SleepDurationChart", () => ({
+  default: () => <div>sleep-duration-chart</div>,
+}));
+
+vi.mock("sonner", () => ({
+  toast: mocks.toast,
+}));
+
+vi.mock("wouter", () => ({
+  useSearch: () => window.location.search,
+}));
+
+vi.mock("@/lib/trpc", () => ({
+  trpc: {
+    useUtils: () => ({
+      sleep: {
+        list: {
+          invalidate: mocks.invalidateSleepList,
+        },
+      },
+    }),
+    sleep: {
+      list: {
+        useQuery: () => ({ data: mocks.sleepRecords }),
+      },
+      add: {
+        useMutation: () => ({
+          isPending: false,
+          mutateAsync: mocks.addSleepMutateAsync,
+        }),
+      },
+      update: {
+        useMutation: () => ({
+          isPending: false,
+          mutateAsync: mocks.updateSleepMutateAsync,
+        }),
+      },
+      delete: {
+        useMutation: () => ({
+          isPending: false,
+          mutateAsync: mocks.deleteSleepMutateAsync,
+        }),
+      },
+    },
+  },
+}));
+
+describe("SleepHealth route hydration", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.scrolledElementIds = [];
+    mocks.sleepRecords = [
+      {
+        id: 7,
+        date: "2026-04-21",
+        bedTime: "23:10",
+        wakeTime: "07:20",
+        napMinutes: 15,
+        quality: 4,
+      },
+      {
+        id: 8,
+        date: "2026-04-22",
+        bedTime: "00:00",
+        wakeTime: "07:45",
+        napMinutes: 0,
+        quality: 3,
+      },
+    ];
+    window.history.replaceState({}, "", "/sleep");
+
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: function scrollIntoView(this: HTMLElement) {
+        mocks.scrolledElementIds.push(this.id);
+      },
+    });
+  });
+
+  it("hydrates sleep record focus from the route, clears the query, scrolls, and removes highlight after timeout", () => {
+    vi.useFakeTimers();
+
+    try {
+      window.history.replaceState({}, "", "/sleep?sleepId=7");
+
+      render(<SleepHealth />);
+
+      expect(window.location.search).toBe("");
+      const sleepRecordElement = screen.getByTestId("sleep-record-7");
+      expect(sleepRecordElement.getAttribute("data-highlighted")).toBe("true");
+
+      act(() => {
+        vi.advanceTimersByTime(150);
+      });
+
+      expect(mocks.scrolledElementIds).toContain("sleep-record-7");
+
+      act(() => {
+        vi.advanceTimersByTime(4_100);
+      });
+
+      expect(sleepRecordElement.getAttribute("data-highlighted")).toBe("false");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("re-consumes same-page sleepId query changes", () => {
+    vi.useFakeTimers();
+
+    try {
+      const view = render(<SleepHealth />);
+
+      window.history.replaceState({}, "", "/sleep?sleepId=8");
+      view.rerender(<SleepHealth />);
+
+      const sleepRecordElement = screen.getByTestId("sleep-record-8");
+      expect(sleepRecordElement.getAttribute("data-highlighted")).toBe("true");
+
+      act(() => {
+        vi.advanceTimersByTime(150);
+      });
+
+      expect(mocks.scrolledElementIds).toContain("sleep-record-8");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
