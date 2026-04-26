@@ -1,0 +1,239 @@
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { formatBytes } from "@/lib/formatBytes";
+import type {
+  UserImportMode,
+  UserImportPreview,
+  UserImportPreviewRisk,
+} from "@/lib/userImportPreview";
+import { Download, FileSearch, Upload } from "lucide-react";
+
+export type UserDataImportExportSectionProps = {
+  attachmentCount: number;
+  attachmentTotalBytes: number;
+  importFilename: string | null;
+  importMode: UserImportMode;
+  importPreview: UserImportPreview | null;
+  isExporting: boolean;
+  isImporting: boolean;
+  isImportBlocked: boolean;
+  onExport: () => void;
+  onImportFileChange: (file: File | null) => void;
+  onImportModeChange: (mode: UserImportMode) => void;
+  onImport: () => void;
+};
+
+function formatUserImportRiskLabel(risk: UserImportPreviewRisk) {
+  switch (risk) {
+    case "safe":
+      return "风险较低";
+    case "caution":
+      return "需要谨慎";
+    case "danger":
+    default:
+      return "高风险";
+  }
+}
+
+function formatUserImportRiskTone(risk: UserImportPreviewRisk) {
+  switch (risk) {
+    case "safe":
+      return "border-emerald-300/60 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300";
+    case "caution":
+      return "border-amber-300/60 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300";
+    case "danger":
+    default:
+      return "border-rose-300/60 bg-rose-50 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300";
+  }
+}
+
+function formatAttachmentModeLabel(
+  mode: UserImportPreview["attachments"]["mode"]
+) {
+  switch (mode) {
+    case "embedded":
+      return "已嵌入附件";
+    case "omitted":
+      return "未嵌入附件";
+    case "unknown":
+    default:
+      return "附件状态未知";
+  }
+}
+
+export function UserDataImportExportSection({
+  attachmentCount,
+  attachmentTotalBytes,
+  importFilename,
+  importMode,
+  importPreview,
+  isExporting,
+  isImporting,
+  isImportBlocked,
+  onExport,
+  onImportFileChange,
+  onImportModeChange,
+  onImport,
+}: UserDataImportExportSectionProps) {
+  return (
+    <>
+      <Card className="glass-card border-0">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+            <Download size={18} className="text-indigo-500" />
+            用户导出
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 pb-5">
+          <p className="text-sm text-muted-foreground">
+            导出当前登录用户的数据为
+            JSON。内置模块、自定义记录、目标、设置，以及当前用户的文件附件都会纳入导出；本地
+            server 模式下会把附件二进制一并嵌入文件。
+          </p>
+          <p className="text-xs text-muted-foreground">
+            当前附件：{attachmentCount} 个，约 {formatBytes(attachmentTotalBytes)}
+          </p>
+          <Button onClick={onExport} disabled={isExporting}>
+            <Download />
+            {isExporting ? "导出中..." : "导出我的数据"}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="glass-card border-0">
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+            <Upload size={18} className="text-cyan-500" />
+            用户导入
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4 pb-5">
+          <div className="space-y-2">
+            <Label htmlFor="user-import-file">选择导入文件</Label>
+            <Input
+              id="user-import-file"
+              type="file"
+              accept="application/json,.json"
+              onChange={event => {
+                const file = event.currentTarget.files?.[0] ?? null;
+                event.currentTarget.value = "";
+                onImportFileChange(file);
+              }}
+              disabled={isImporting}
+            />
+            <p className="text-xs text-muted-foreground">
+              当前文件：{importFilename ?? "未选择"}
+            </p>
+          </div>
+
+          {importPreview ? (
+            <div
+              className={`rounded-xl border p-4 text-sm ${formatUserImportRiskTone(
+                importPreview.riskLevel
+              )}`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="flex items-center gap-2 font-medium">
+                    <FileSearch size={16} />
+                    导入预检
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed">
+                    {importPreview.summary}
+                  </p>
+                </div>
+                <Badge
+                  variant="outline"
+                  className={formatUserImportRiskTone(importPreview.riskLevel)}
+                >
+                  {formatUserImportRiskLabel(importPreview.riskLevel)}
+                </Badge>
+              </div>
+
+              <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                <p>版本：{importPreview.version ?? "未知"}</p>
+                <p>
+                  导出时间：
+                  {importPreview.exportedAt
+                    ? new Date(importPreview.exportedAt).toLocaleString("zh-CN")
+                    : "未知"}
+                </p>
+                <p>
+                  来源用户：
+                  {importPreview.sourceUser.name ||
+                    importPreview.sourceUser.openId ||
+                    "未知"}
+                </p>
+                <p>
+                  附件：{formatAttachmentModeLabel(importPreview.attachments.mode)}
+                </p>
+              </div>
+
+              {importPreview.valid ? (
+                <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                  <p>
+                    算法：{importPreview.counts.contests} 场 /{" "}
+                    {importPreview.counts.problems} 题
+                  </p>
+                  <p>自定义记录：{importPreview.counts.customRecords}</p>
+                  <p>
+                    日程/番茄/睡眠：{importPreview.counts.scheduleBlocks} /{" "}
+                    {importPreview.counts.pomodoroSessions} /{" "}
+                    {importPreview.counts.sleepRecords}
+                  </p>
+                  <p>
+                    文件：{importPreview.counts.userFiles} 个记录 /{" "}
+                    {importPreview.attachments.embeddedFiles} 个二进制
+                  </p>
+                </div>
+              ) : null}
+
+              <p className="mt-3 text-xs leading-relaxed">
+                {importPreview.modeWarning}
+              </p>
+              {importPreview.warnings.length > 0 ? (
+                <div className="mt-3 space-y-1 text-xs leading-relaxed">
+                  {importPreview.warnings.slice(0, 5).map(warning => (
+                    <p key={warning}>- {warning}</p>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant={importMode === "merge" ? "default" : "outline"}
+              onClick={() => onImportModeChange("merge")}
+              disabled={isImporting}
+            >
+              合并导入
+            </Button>
+            <Button
+              size="sm"
+              variant={importMode === "replace" ? "default" : "outline"}
+              onClick={() => onImportModeChange("replace")}
+              disabled={isImporting}
+            >
+              替换导入
+            </Button>
+          </div>
+
+          <p className="text-sm text-muted-foreground">
+            `合并导入` 会在现有数据上追加导入。`替换导入`
+            会替换当前用户的结构化数据，并在导出文件包含附件时同步恢复对应文件。
+          </p>
+
+          <Button onClick={onImport} disabled={isImporting || isImportBlocked}>
+            <Upload />
+            {isImporting ? "导入中..." : "开始导入"}
+          </Button>
+        </CardContent>
+      </Card>
+    </>
+  );
+}
