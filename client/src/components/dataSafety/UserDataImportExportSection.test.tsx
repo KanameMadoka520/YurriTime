@@ -1,0 +1,257 @@
+import * as React from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import {
+  UserDataImportExportSection,
+  type UserDataImportExportSectionProps,
+} from "./UserDataImportExportSection";
+import type { UserImportPreview } from "@/lib/userImportPreview";
+
+const emptyCounts = {
+  contests: 0,
+  problems: 0,
+  customRecords: 0,
+  dailyGoals: 0,
+  scheduleBlocks: 0,
+  pomodoroSessions: 0,
+  sleepRecords: 0,
+  userSettings: 0,
+  userFiles: 0,
+  totalStructuredRecords: 0,
+};
+
+const safePreview: UserImportPreview = {
+  valid: true,
+  version: 2,
+  exportedAt: "2026-04-26T08:00:00.000Z",
+  sourceUser: {
+    openId: "local:alice",
+    name: "Alice",
+    email: "alice@example.test",
+    role: "admin",
+  },
+  counts: {
+    contests: 1,
+    problems: 2,
+    customRecords: 3,
+    dailyGoals: 4,
+    scheduleBlocks: 5,
+    pomodoroSessions: 6,
+    sleepRecords: 7,
+    userSettings: 1,
+    userFiles: 8,
+    totalStructuredRecords: 28,
+  },
+  attachments: {
+    supported: true,
+    mode: "embedded",
+    totalFiles: 8,
+    totalBytes: 1536,
+    embeddedFiles: 8,
+    missingFiles: 0,
+  },
+  warnings: ["导出包包含 1 条提醒。"],
+  riskLevel: "safe",
+  summary: "28 条结构化记录 · 1 项设置 · 8 个文件记录 · 8 个附件二进制，约 1.5 KB",
+  modeWarning: "合并导入会在现有数据上追加此包中的 28 条结构化记录。",
+  error: null,
+};
+
+const invalidPreview: UserImportPreview = {
+  valid: false,
+  version: null,
+  exportedAt: null,
+  sourceUser: {
+    openId: null,
+    name: null,
+    email: null,
+    role: null,
+  },
+  counts: emptyCounts,
+  attachments: {
+    supported: false,
+    mode: "unknown",
+    totalFiles: 0,
+    totalBytes: 0,
+    embeddedFiles: 0,
+    missingFiles: 0,
+  },
+  warnings: ["文件结构不符合 YurriTime 用户导出格式。"],
+  riskLevel: "danger",
+  summary: "这不是受支持的 YurriTime 用户导出文件。",
+  modeWarning: "请重新选择从 YurriTime 数据安全页导出的用户 JSON。",
+  error: "文件结构不符合 YurriTime 用户导出格式。",
+};
+
+const dangerPreview: UserImportPreview = {
+  ...safePreview,
+  attachments: {
+    supported: true,
+    mode: "omitted",
+    totalFiles: 0,
+    totalBytes: 0,
+    embeddedFiles: 0,
+    missingFiles: 0,
+  },
+  warnings: ["导出包包含文件记录，但没有嵌入附件二进制。"],
+  riskLevel: "danger",
+  summary: "28 条结构化记录 · 1 项设置 · 8 个文件记录 · 附件二进制未嵌入",
+};
+
+function handlers() {
+  return {
+    onExport: vi.fn(),
+    onImportFileChange: vi.fn(),
+    onImportModeChange: vi.fn(),
+    onImport: vi.fn(),
+  };
+}
+
+function renderSection(
+  overrides: Partial<UserDataImportExportSectionProps> = {}
+) {
+  const callbacks = handlers();
+  const result = render(
+    <UserDataImportExportSection
+      attachmentCount={2}
+      attachmentTotalBytes={1536}
+      importFilename={null}
+      importMode="merge"
+      importPreview={null}
+      isExporting={false}
+      isImporting={false}
+      isImportBlocked={true}
+      {...callbacks}
+      {...overrides}
+    />
+  );
+
+  return { ...result, callbacks };
+}
+
+describe("UserDataImportExportSection", () => {
+  it("renders export summary and wires export callback", () => {
+    const { callbacks, container } = renderSection();
+
+    expect(screen.getByText("用户导出")).toBeTruthy();
+    expect(container.textContent).toContain("当前附件：2 个，约 1.5 KB");
+
+    fireEvent.click(screen.getByRole("button", { name: "导出我的数据" }));
+
+    expect(callbacks.onExport).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows export and import pending states", () => {
+    renderSection({
+      isExporting: true,
+      isImporting: true,
+      isImportBlocked: false,
+    });
+
+    expect(
+      screen.getByRole("button", { name: "导出中..." }).hasAttribute("disabled")
+    ).toBe(true);
+    expect(screen.getByLabelText("选择导入文件").hasAttribute("disabled")).toBe(
+      true
+    );
+    expect(
+      screen.getByRole("button", { name: "合并导入" }).hasAttribute("disabled")
+    ).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "替换导入" }).hasAttribute("disabled")
+    ).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "导入中..." }).hasAttribute("disabled")
+    ).toBe(true);
+  });
+
+  it("wires file selection and import mode callbacks", () => {
+    const { callbacks } = renderSection({
+      importFilename: "export.json",
+    });
+
+    expect(screen.getByText("当前文件：export.json")).toBeTruthy();
+
+    const file = new File(["{}"], "next-export.json", {
+      type: "application/json",
+    });
+    const fileInput = screen.getByLabelText(
+      "选择导入文件"
+    ) as HTMLInputElement;
+    fireEvent.change(fileInput, {
+      target: { files: [file] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "替换导入" }));
+
+    expect(callbacks.onImportFileChange).toHaveBeenCalledWith(file);
+    expect(fileInput.value).toBe("");
+    expect(callbacks.onImportModeChange).toHaveBeenCalledWith("replace");
+  });
+
+  it("renders safe preview details and allows import", () => {
+    const { callbacks, container } = renderSection({
+      importFilename: "safe-export.json",
+      importPreview: safePreview,
+      isImportBlocked: false,
+    });
+
+    expect(screen.getByText("导入预检")).toBeTruthy();
+    expect(screen.getByText("风险较低")).toBeTruthy();
+    expect(container.textContent).toContain("版本：2");
+    expect(container.textContent).toContain("来源用户：Alice");
+    expect(container.textContent).toContain("附件：已嵌入附件");
+    expect(container.textContent).toContain("算法：1 场 / 2 题");
+    expect(container.textContent).toContain("自定义记录：3");
+    expect(container.textContent).toContain("日程/番茄/睡眠：5 / 6 / 7");
+    expect(container.textContent).toContain("文件：8 个记录 / 8 个二进制");
+    expect(container.textContent).toContain("导出包包含 1 条提醒。");
+
+    fireEvent.click(screen.getByRole("button", { name: "开始导入" }));
+
+    expect(callbacks.onImport).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders invalid preview and keeps import blocked", () => {
+    const { callbacks, container } = renderSection({
+      importFilename: "bad.json",
+      importPreview: invalidPreview,
+      isImportBlocked: true,
+    });
+
+    expect(screen.getByText("高风险")).toBeTruthy();
+    expect(container.textContent).toContain(
+      "这不是受支持的 YurriTime 用户导出文件。"
+    );
+    expect(container.textContent).toContain(
+      "文件结构不符合 YurriTime 用户导出格式。"
+    );
+    expect(
+      screen.getByRole("button", { name: "开始导入" }).hasAttribute("disabled")
+    ).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "开始导入" }));
+
+    expect(callbacks.onImport).not.toHaveBeenCalled();
+  });
+
+  it("renders dangerous missing-attachment preview and keeps import blocked", () => {
+    const { callbacks, container } = renderSection({
+      importFilename: "missing-attachments.json",
+      importPreview: dangerPreview,
+      isImportBlocked: true,
+    });
+
+    expect(container.textContent).toContain("附件：未嵌入附件");
+    expect(container.textContent).toContain("附件二进制未嵌入");
+    expect(container.textContent).toContain(
+      "导出包包含文件记录，但没有嵌入附件二进制。"
+    );
+    expect(
+      screen.getByRole("button", { name: "开始导入" }).hasAttribute("disabled")
+    ).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "开始导入" }));
+
+    expect(callbacks.onImport).not.toHaveBeenCalled();
+  });
+});

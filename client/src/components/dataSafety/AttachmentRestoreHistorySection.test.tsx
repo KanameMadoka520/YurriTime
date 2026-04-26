@@ -1,0 +1,84 @@
+import * as React from "react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AttachmentRestoreHistorySection } from "./AttachmentRestoreHistorySection";
+import type { DataSafetyAttachmentRestoreRecord } from "@/lib/dataSafety";
+
+function createHistoryItem(): DataSafetyAttachmentRestoreRecord {
+  return {
+    id: "attachment_restore_1",
+    sourceFileName: "bundle.json",
+    packageSource: "bundle",
+    restoredCount: 2,
+    skippedCount: 1,
+    failedCount: 0,
+    selectedCategories: ["notes"],
+    restoredFiles: ["a.txt", "b.txt"],
+    restoredFingerprints: [
+      "a.txt::text/plain::1::notes::::1111111111111111",
+      "b.txt::text/plain::1::notes::::2222222222222222",
+    ],
+    createdAt: "2026-04-15T08:00:00.000Z",
+  };
+}
+
+describe("AttachmentRestoreHistorySection", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("renders history actions and dispatches callbacks", () => {
+    const onTrimHistory = vi.fn();
+    const onClearHistory = vi.fn();
+    const onReplayCategories = vi.fn();
+    const onReplaySelection = vi.fn();
+    const item = createHistoryItem();
+
+    render(
+      React.createElement(AttachmentRestoreHistorySection, {
+        history: [item],
+        canReplay: true,
+        isSaving: false,
+        onTrimHistory,
+        onClearHistory,
+        onReplayCategories,
+        onReplaySelection,
+      })
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "仅保留最近 5 条" }));
+    fireEvent.click(screen.getByRole("button", { name: "清空历史" }));
+    fireEvent.click(screen.getByRole("button", { name: "回填筛选" }));
+    fireEvent.click(screen.getByRole("button", { name: "回填选择" }));
+
+    expect(onTrimHistory).toHaveBeenCalledWith(5);
+    expect(onClearHistory).toHaveBeenCalledTimes(1);
+    expect(onReplayCategories).toHaveBeenCalledWith(item);
+    expect(onReplaySelection).toHaveBeenCalledWith(item);
+    expect(screen.getByText("最近附件恢复")).toBeTruthy();
+    expect(screen.getByText(/bundle\.json/)).toBeTruthy();
+  });
+
+  it("disables replay buttons when no package is loaded", () => {
+    const item = createHistoryItem();
+
+    render(
+      React.createElement(AttachmentRestoreHistorySection, {
+        history: [item],
+        canReplay: false,
+        isSaving: false,
+        onTrimHistory: vi.fn(),
+        onClearHistory: vi.fn(),
+        onReplayCategories: vi.fn(),
+        onReplaySelection: vi.fn(),
+      })
+    );
+
+    expect(
+      screen.getByRole("button", { name: "回填筛选" }).hasAttribute("disabled")
+    ).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "回填选择" }).hasAttribute("disabled")
+    ).toBe(true);
+  });
+});
