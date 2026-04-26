@@ -1,0 +1,319 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildUserFilesPackageDownloadName,
+  buildUserFilePackageDownloadName,
+  findUserFileImportSelectionKeysByFingerprints,
+  findUserFileImportSelectionKeysByFilenames,
+  filterUserFilePackageEntriesByCategories,
+  getUserFilePackageReplayFingerprint,
+  listUserFileImportCategories,
+  parseUserFileImportPackage,
+  parseUserFilePackage,
+  planUserFilePackageImport,
+  serializeUserFilePackage,
+  serializeUserFilesPackage,
+} from "./filePackages";
+
+describe("filePackages", () => {
+  it("serializes and parses a user file backup package", () => {
+    const serialized = serializeUserFilePackage({
+      filename: "sleep-note.txt",
+      mimeType: "text/plain",
+      size: 12,
+      category: "notes",
+      notes: "用于恢复测试",
+      createdAt: "2026-04-13T08:00:00.000Z",
+      contentBase64: "aGVsbG8gd29ybGQ=",
+      exportedAt: "2026-04-13T12:00:00.000Z",
+    });
+
+    expect(parseUserFilePackage(serialized)).toMatchObject({
+      type: "yurritime-user-file",
+      version: 1,
+      exportedAt: "2026-04-13T12:00:00.000Z",
+      file: {
+        filename: "sleep-note.txt",
+        category: "notes",
+      },
+      attachment: {
+        contentBase64: "aGVsbG8gd29ybGQ=",
+      },
+    });
+  });
+
+  it("builds a safe download filename for exported packages", () => {
+    expect(
+      buildUserFilePackageDownloadName(
+        "Screen Shot 2026/04/13.png",
+        "2026-04-13T12:00:00.000Z"
+      )
+    ).toBe("yurritime-file-2026-04-13-Screen-Shot-2026-04-13.json");
+  });
+
+  it("serializes and parses a multi-file backup package", () => {
+    const serialized = serializeUserFilesPackage({
+      exportedAt: "2026-04-13T12:00:00.000Z",
+      files: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+          createdAt: "2026-04-13T08:00:00.000Z",
+          contentBase64: "YQ==",
+        },
+        {
+          filename: "b.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: "b",
+          createdAt: "2026-04-13T08:05:00.000Z",
+          contentBase64: "Yg==",
+        },
+      ],
+    });
+
+    expect(parseUserFileImportPackage(serialized)).toMatchObject({
+      source: "bundle",
+      exportedAt: "2026-04-13T12:00:00.000Z",
+    });
+    expect(parseUserFileImportPackage(serialized).files).toHaveLength(2);
+  });
+
+  it("parses a single-file backup package into the shared import format", () => {
+    const serialized = serializeUserFilePackage({
+      filename: "single-note.md",
+      mimeType: "text/markdown",
+      size: 24,
+      category: "notes",
+      notes: "single backup",
+      createdAt: "2026-04-20T12:00:00.000Z",
+      contentBase64: "c2luZ2xlIGJhY2t1cA==",
+      exportedAt: "2026-04-20T13:00:00.000Z",
+    });
+
+    expect(parseUserFileImportPackage(serialized)).toMatchObject({
+      source: "single",
+      exportedAt: "2026-04-20T13:00:00.000Z",
+      files: [
+        {
+          filename: "single-note.md",
+          mimeType: "text/markdown",
+          size: 24,
+          category: "notes",
+          notes: "single backup",
+          contentBase64: "c2luZ2xlIGJhY2t1cA==",
+        },
+      ],
+    });
+  });
+
+  it("plans file imports with duplicate skipping", () => {
+    const plan = planUserFilePackageImport({
+      existingFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+        },
+      ],
+      importedFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+          createdAt: null,
+          contentBase64: "YQ==",
+        },
+        {
+          filename: "b.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+          createdAt: null,
+          contentBase64: "Yg==",
+        },
+      ],
+    });
+
+    expect(plan).toMatchObject({
+      total: 2,
+      duplicateCount: 1,
+      importCount: 1,
+    });
+    expect(plan.items[0]?.selectionKey).toContain("a.txt");
+    expect(plan.items[0]?.duplicate).toBe(true);
+    expect(plan.items[1]?.duplicate).toBe(false);
+  });
+
+  it("builds a safe multi-file package filename", () => {
+    expect(
+      buildUserFilesPackageDownloadName(7, "2026-04-13T12:00:00.000Z")
+    ).toBe("yurritime-files-2026-04-13-7.json");
+  });
+
+  it("lists import categories including uncategorized files", () => {
+    expect(
+      listUserFileImportCategories([
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+          createdAt: null,
+          contentBase64: "YQ==",
+        },
+        {
+          filename: "b.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: null,
+          notes: null,
+          createdAt: null,
+          contentBase64: "Yg==",
+        },
+      ])
+    ).toEqual([
+      { key: "notes", label: "notes", count: 1 },
+      { key: "__uncategorized__", label: "未分类", count: 1 },
+    ]);
+  });
+
+  it("filters imported files by selected categories", () => {
+    const filtered = filterUserFilePackageEntriesByCategories(
+      [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+          createdAt: null,
+          contentBase64: "YQ==",
+        },
+        {
+          filename: "b.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: null,
+          notes: null,
+          createdAt: null,
+          contentBase64: "Yg==",
+        },
+      ],
+      ["notes"]
+    );
+
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0]?.filename).toBe("a.txt");
+  });
+
+  it("matches import selection keys by restored filenames in order-aware counts", () => {
+    const plan = planUserFilePackageImport({
+      existingFiles: [],
+      importedFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+          createdAt: null,
+          contentBase64: "YQ==",
+        },
+        {
+          filename: "b.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+          createdAt: null,
+          contentBase64: "Yg==",
+        },
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 2,
+          category: "notes",
+          notes: "second",
+          createdAt: null,
+          contentBase64: "YWE=",
+        },
+      ],
+      deduplicate: false,
+    });
+
+    const matchedSelectionKeys = findUserFileImportSelectionKeysByFilenames(
+      plan,
+      ["a.txt", "a.txt", "missing.txt"]
+    );
+
+    expect(matchedSelectionKeys).toEqual([
+      plan.items[0]!.selectionKey,
+      plan.items[2]!.selectionKey,
+    ]);
+  });
+
+  it("matches import selection keys by fingerprint for duplicate filenames", () => {
+    const plan = planUserFilePackageImport({
+      existingFiles: [],
+      importedFiles: [
+        {
+          filename: "report.pdf",
+          mimeType: "application/pdf",
+          size: 10,
+          category: "notes",
+          notes: "first",
+          createdAt: null,
+          contentBase64: "YQ==",
+        },
+        {
+          filename: "report.pdf",
+          mimeType: "application/pdf",
+          size: 20,
+          category: "archive",
+          notes: "second",
+          createdAt: null,
+          contentBase64: "Yg==",
+        },
+      ],
+      deduplicate: false,
+    });
+
+    const matchedSelectionKeys = findUserFileImportSelectionKeysByFingerprints(
+      plan,
+      [plan.items[1]!.replayFingerprint]
+    );
+
+    expect(matchedSelectionKeys).toEqual([plan.items[1]!.selectionKey]);
+  });
+
+  it("builds different replay fingerprints for same metadata with different content", () => {
+    const first = getUserFilePackageReplayFingerprint({
+      filename: "report.pdf",
+      mimeType: "application/pdf",
+      size: 10,
+      category: "notes",
+      notes: "same-meta",
+      contentBase64: "YQ==",
+    });
+    const second = getUserFilePackageReplayFingerprint({
+      filename: "report.pdf",
+      mimeType: "application/pdf",
+      size: 10,
+      category: "notes",
+      notes: "same-meta",
+      contentBase64: "Yg==",
+    });
+
+    expect(first).not.toBe(second);
+  });
+});
