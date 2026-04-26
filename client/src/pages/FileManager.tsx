@@ -1,0 +1,1132 @@
+/**
+ * File Manager Page
+ * Upload / list / delete user attachments via tRPC backend.
+ */
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  buildUserFilesPackageDownloadName,
+  buildUserFilePackageDownloadName,
+  filterUserFilePackageEntriesByCategories,
+  formatUserFileImportCategoryLabel,
+  listUserFileImportCategories,
+  parseUserFileImportPackage,
+  planUserFilePackageImport,
+  serializeUserFilePackage,
+  serializeUserFilesPackage,
+} from "@/lib/filePackages";
+import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
+import {
+  buildFileManagerHref,
+  parseFileManagerRoute,
+} from "@/lib/filesRoute";
+import { formatBytes } from "@/lib/formatBytes";
+import { useConsumeRouteQuery } from "@/hooks/useConsumeRouteQuery";
+import { useDelayedHighlightScroll } from "@/hooks/useDelayedHighlightScroll";
+import { useScrollTargetRegistry } from "@/hooks/useScrollTargetRegistry";
+import { trpc } from "@/lib/trpc";
+import { motion } from "framer-motion";
+import {
+  Bot,
+  Download,
+  ExternalLink,
+  FileText,
+  Files,
+  Image as ImageIcon,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { useLocation, useSearch } from "wouter";
+
+function downloadJson(filename: string, data: string) {
+  const blob = new Blob([data], {
+    type: "application/json;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  URL.revokeObjectURL(url);
+}
+
+async function readBlobAsBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error ?? new Error("读取文件失败"));
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result !== "string") {
+        reject(new Error("读取文件失败：未知返回类型"));
+        return;
+      }
+      const commaIndex = result.indexOf(",");
+      if (commaIndex === -1) {
+        reject(new Error("读取文件失败：非法 DataURL"));
+        return;
+      }
+      resolve(result.slice(commaIndex + 1));
+    };
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function readFileAsBase64(file: File): Promise<string> {
+  const maxBytes = 30 * 1024 * 1024; // keep a conservative limit on the client
+  if (file.size > maxBytes) {
+    throw new Error("文件过大：请上传 30MB 以内的文件");
+  }
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error ?? new Error("读取文件失败"));
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result !== "string") {
+        reject(new Error("读取文件失败：未知返回类型"));
+        return;
+      }
+      const commaIndex = result.indexOf(",");
+      if (commaIndex === -1) {
+        reject(new Error("读取文件失败：非法 DataURL"));
+        return;
+      }
+      resolve(result.slice(commaIndex + 1));
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export default function FileManager() {
+  const [, setLocation] = useLocation();
+  const routeSearch = useSearch();
+  const { registerScrollTarget, scrollToTarget } =
+    useScrollTargetRegistry<string, HTMLTableRowElement>();
+  const utils = trpc.useUtils();
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [selectedFileIds, setSelectedFileIds] = useState<number[]>([]);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [category, setCategory] = useState("");
+  const [notes, setNotes] = useState("");
+  const [importPackageFile, setImportPackageFile] = useState<File | null>(null);
+  const [importPackagePreview, setImportPackagePreview] = useState<ReturnType<
+    typeof parseUserFileImportPackage
+  > | null>(null);
+  const [skipDuplicateImports, setSkipDuplicateImports] = useState(true);
+  const [selectedImportCategoryKeys, setSelectedImportCategoryKeys] = useState<
+    string[]
+  >([]);
+  const [selectedImportKeys, setSelectedImportKeys] = useState<string[]>([]);
+  const [exportingFileId, setExportingFileId] = useState<number | null>(null);
+  const [exportingBulkPackage, setExportingBulkPackage] = useState(false);
+  const [workflowFileId, setWorkflowFileId] = useState<number | null>(null);
+  const [highlightFileId, setHighlightFileId] = useState<number | null>(null);
+
+  const filesQuery = trpc.file.list.useQuery(undefined, {
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+
+  const uploadMutation = trpc.file.upload.useMutation({
+    onSuccess: async () => {
+      await utils.file.list.invalidate();
+    },
+  });
+
+  const deleteMutation = trpc.file.delete.useMutation({
+    onSuccess: async () => {
+      await utils.file.list.invalidate();
+      toast.success("已删除");
+    },
+    onError: error => toast.error(error.message),
+  });
+
+  const fileWorkflowMutation = trpc.ai.runFileWorkflow.useMutation({
+    onSuccess: async (run, input) => {
+      await utils.ai.listRuns.invalidate();
+      setWorkflowFileId(null);
+      toast.success("文件工作流草稿已生成");
+      setLocation(
+        buildAiAssistantHref({
+          runId: run.id,
+          fileId: input.fileId,
+        })
+      );
+    },
+    onError: error => {
+      setWorkflowFileId(null);
+      toast.error(error.message);
+    },
+  });
+
+  const files = filesQuery.data ?? [];
+  const highlightedFileExists =
+    highlightFileId != null && files.some(file => file.id === highlightFileId);
+
+  const summary = useMemo(() => {
+    const totalBytes = files.reduce((sum, f) => sum + (f.size ?? 0), 0);
+    const imageCount = files.filter(f =>
+      (f.mimeType ?? "").startsWith("image/")
+    ).length;
+    return { totalBytes, imageCount, count: files.length };
+  }, [files]);
+  const selectedFiles = useMemo(
+    () => files.filter(file => selectedFileIds.includes(file.id)),
+    [files, selectedFileIds]
+  );
+  const importPlan = useMemo(
+    () =>
+      importPackagePreview
+        ? planUserFilePackageImport({
+            existingFiles: files.map(file => ({
+              filename: file.filename,
+              mimeType: file.mimeType,
+              size: file.size ?? 0,
+              category: file.category,
+              notes: file.notes,
+            })),
+            importedFiles: filterUserFilePackageEntriesByCategories(
+              importPackagePreview.files,
+              selectedImportCategoryKeys
+            ),
+            deduplicate: skipDuplicateImports,
+          })
+        : null,
+    [files, importPackagePreview, selectedImportCategoryKeys, skipDuplicateImports]
+  );
+  const importCategoryOptions = useMemo(
+    () =>
+      importPackagePreview
+        ? listUserFileImportCategories(importPackagePreview.files)
+        : [],
+    [importPackagePreview]
+  );
+  const selectedImportItems = useMemo(
+    () =>
+      importPlan
+        ? importPlan.items.filter(item =>
+            selectedImportKeys.includes(item.selectionKey)
+          )
+        : [],
+    [importPlan, selectedImportKeys]
+  );
+
+  useConsumeRouteQuery({
+    search: routeSearch,
+    onConsume: () => {
+      const routeIntent = parseFileManagerRoute(routeSearch);
+      let consumed = false;
+
+      if (routeIntent.openUpload) {
+        setUploadOpen(true);
+        setCategory(routeIntent.category);
+        setNotes(routeIntent.notes);
+        consumed = true;
+      }
+
+      if (routeIntent.fileId != null) {
+        setHighlightFileId(routeIntent.fileId);
+        consumed = true;
+      }
+
+      return consumed ? buildFileManagerHref() : null;
+    },
+  });
+
+  useDelayedHighlightScroll({
+    highlightId: highlightFileId,
+    targetExists: highlightedFileExists,
+    onScroll: fileId => {
+      scrollToTarget(`user-file-${fileId}`, {
+        behavior: "smooth",
+        block: "center",
+      });
+    },
+    onClear: fileId => {
+      setHighlightFileId(current => (current === fileId ? null : current));
+    },
+  });
+
+  useEffect(() => {
+    setSelectedFileIds(current =>
+      current.filter(id => files.some(file => file.id === id))
+    );
+  }, [files]);
+
+  useEffect(() => {
+    if (!importPlan) {
+      setSelectedImportKeys([]);
+      return;
+    }
+
+    setSelectedImportKeys(
+      importPlan.items
+        .filter(item => !item.duplicate || !skipDuplicateImports)
+        .map(item => item.selectionKey)
+    );
+  }, [importPlan, skipDuplicateImports]);
+
+  useEffect(() => {
+    if (!importPackagePreview) {
+      setSelectedImportCategoryKeys([]);
+      return;
+    }
+
+    setSelectedImportCategoryKeys(
+      listUserFileImportCategories(importPackagePreview.files).map(
+        option => option.key
+      )
+    );
+  }, [importPackagePreview]);
+
+  const toggleSelectedFile = (fileId: number, checked: boolean) => {
+    setSelectedFileIds(current =>
+      checked
+        ? current.includes(fileId)
+          ? current
+          : [...current, fileId]
+        : current.filter(id => id !== fileId)
+    );
+  };
+
+  const toggleSelectedImportItem = (selectionKey: string, checked: boolean) => {
+    setSelectedImportKeys(current =>
+      checked
+        ? current.includes(selectionKey)
+          ? current
+          : [...current, selectionKey]
+        : current.filter(key => key !== selectionKey)
+    );
+  };
+
+  const handleUpload = async () => {
+    if (!selectedFile) {
+      toast.error("请先选择一个文件");
+      return;
+    }
+
+    try {
+      const base64Data = await readFileAsBase64(selectedFile);
+      await uploadMutation.mutateAsync({
+        filename: selectedFile.name,
+        base64Data,
+        mimeType: selectedFile.type || "application/octet-stream",
+        size: selectedFile.size,
+        category: category.trim() || undefined,
+        notes: notes.trim() || undefined,
+      });
+
+      setSelectedFile(null);
+      setCategory("");
+      setNotes("");
+      setUploadOpen(false);
+      toast.success("上传成功");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const handleExportFilePackage = async (file: (typeof files)[number]) => {
+    if ((file.size ?? 0) > 30 * 1024 * 1024) {
+      toast.error("文件过大：请改用整库备份或直接保留原文件");
+      return;
+    }
+
+    try {
+      setExportingFileId(file.id);
+      const response = await fetch(file.url, {
+        method: "GET",
+        credentials: "include",
+      });
+      if (!response.ok) {
+        throw new Error("下载原文件失败");
+      }
+
+      const blob = await response.blob();
+      const contentBase64 = await readBlobAsBase64(blob);
+      const serialized = serializeUserFilePackage({
+        filename: file.filename,
+        mimeType: file.mimeType,
+        size: file.size ?? blob.size,
+        category: file.category,
+        notes: file.notes,
+        createdAt:
+          typeof file.createdAt === "string"
+            ? file.createdAt
+            : file.createdAt
+              ? new Date(file.createdAt as any).toISOString()
+              : null,
+        contentBase64,
+      });
+
+      downloadJson(
+        buildUserFilePackageDownloadName(file.filename),
+        serialized
+      );
+      toast.success("文件备份包已导出");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "导出文件失败");
+    } finally {
+      setExportingFileId(null);
+    }
+  };
+
+  const handleExportFilesPackage = async (
+    targetFiles: Array<(typeof files)[number]>
+  ) => {
+    if (targetFiles.length === 0) {
+      toast.error("请先选择至少一个文件");
+      return;
+    }
+
+    const oversized = targetFiles.find(file => (file.size ?? 0) > 30 * 1024 * 1024);
+    if (oversized) {
+      toast.error(`文件过大，暂不支持打包：${oversized.filename}`);
+      return;
+    }
+
+    try {
+      setExportingBulkPackage(true);
+      const exportedFiles = [];
+
+      for (const file of targetFiles) {
+        const response = await fetch(file.url, {
+          method: "GET",
+          credentials: "include",
+        });
+        if (!response.ok) {
+          throw new Error(`下载文件失败：${file.filename}`);
+        }
+
+        const blob = await response.blob();
+        exportedFiles.push({
+          filename: file.filename,
+          mimeType: file.mimeType ?? null,
+          size: file.size ?? blob.size,
+          category: file.category ?? null,
+          notes: file.notes ?? null,
+          createdAt:
+            typeof file.createdAt === "string"
+              ? file.createdAt
+              : file.createdAt
+                ? new Date(file.createdAt as any).toISOString()
+                : null,
+          contentBase64: await readBlobAsBase64(blob),
+        });
+      }
+
+      downloadJson(
+        buildUserFilesPackageDownloadName(exportedFiles.length),
+        serializeUserFilesPackage({
+          files: exportedFiles,
+        })
+      );
+      toast.success(`已导出 ${exportedFiles.length} 个文件的备份包`);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "导出多文件包失败");
+    } finally {
+      setExportingBulkPackage(false);
+    }
+  };
+
+  const handleImportPackageFileChange = async (file: File | null) => {
+    setImportPackageFile(file);
+    if (!file) {
+      setImportPackagePreview(null);
+      return;
+    }
+
+    try {
+      const parsed = parseUserFileImportPackage(await file.text());
+      setImportPackagePreview(parsed);
+    } catch (error: unknown) {
+      setImportPackagePreview(null);
+      toast.error(error instanceof Error ? error.message : "解析备份包失败");
+    }
+  };
+
+  const handleImportPackage = async () => {
+    if (!importPackagePreview || !importPlan) {
+      toast.error("请先选择一个有效的文件备份包");
+      return;
+    }
+
+    const filesToImport = selectedImportItems.filter(
+      item => !item.duplicate || !skipDuplicateImports
+    );
+    if (filesToImport.length === 0) {
+      toast.error(
+        skipDuplicateImports
+          ? "当前没有可恢复的已选文件，可能都被判定为重复项"
+          : "请至少勾选一个要恢复的文件"
+      );
+      return;
+    }
+
+    let restoredCount = 0;
+    try {
+      for (const file of filesToImport) {
+        await uploadMutation.mutateAsync({
+          filename: file.filename,
+          base64Data: file.contentBase64,
+          mimeType: file.mimeType ?? "application/octet-stream",
+          size: file.size,
+          category: file.category ?? undefined,
+          notes: file.notes ?? undefined,
+        });
+        restoredCount += 1;
+      }
+    } catch (error: unknown) {
+      toast.error(
+        restoredCount > 0
+          ? `已恢复 ${restoredCount} 个文件，但后续恢复失败：${error instanceof Error ? error.message : "未知错误"}`
+          : error instanceof Error
+            ? error.message
+            : "恢复附件失败"
+      );
+      return;
+    }
+
+    setImportPackageFile(null);
+    setImportPackagePreview(null);
+    setImportOpen(false);
+    setSelectedImportKeys([]);
+    toast.success(
+      skipDuplicateImports && importPlan.duplicateCount > 0
+        ? `已恢复 ${filesToImport.length} 个文件，跳过 ${importPlan.duplicateCount} 个重复项`
+        : `已恢复 ${filesToImport.length} 个文件`
+    );
+  };
+
+  return (
+    <div className="pb-24 lg:pb-8">
+      {/* Header */}
+      <div className="relative overflow-hidden glow-indigo">
+        <div className="relative px-6 lg:px-8 pt-8 pb-6">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35 }}
+          >
+            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight flex items-center gap-2">
+              <Files className="text-violet-500" size={22} />
+              文件管理
+            </h1>
+            <p className="text-muted-foreground mt-1 text-sm lg:text-base max-w-2xl">
+              上传并管理你的截图、笔记附件与资料。支持本地存储（开发环境）或云存储（配置存储代理后）。
+            </p>
+          </motion.div>
+        </div>
+      </div>
+
+      <div className="px-4 lg:px-8 space-y-6">
+        {/* Summary + Upload */}
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <Upload size={18} className="text-indigo-500" />
+                上传与概览
+              </CardTitle>
+              <div className="flex flex-wrap gap-2">
+                <Dialog
+                  open={importOpen}
+                  onOpenChange={open => {
+                    setImportOpen(open);
+                    if (!open) {
+                      setImportPackageFile(null);
+                      setImportPackagePreview(null);
+                      setSkipDuplicateImports(true);
+                      setSelectedImportCategoryKeys([]);
+                      setSelectedImportKeys([]);
+                    }
+                  }}
+                >
+                  <DialogTrigger asChild>
+                    <Button size="sm" variant="outline" className="gap-2">
+                      <Upload size={16} />
+                      导入备份包
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                      <DialogTitle>导入文件备份包</DialogTitle>
+                      <DialogDescription>
+                        从 YurriTime 导出的附件备份包中选择要恢复的文件，并按分类或重复策略过滤导入。
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="import-package-file-input">
+                          选择备份包
+                        </Label>
+                        <Input
+                          id="import-package-file-input"
+                          type="file"
+                          accept="application/json,.json"
+                          aria-label="选择备份包文件"
+                          onChange={event =>
+                            void handleImportPackageFileChange(
+                              event.target.files?.[0] ?? null
+                            )
+                          }
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          当前文件：
+                          {importPackageFile ? importPackageFile.name : "未选择"}
+                        </p>
+                      </div>
+
+                      {importPackagePreview && importPlan ? (
+                        <div className="rounded-xl border border-border/60 bg-background/40 p-4 text-sm">
+                          <p className="font-medium">
+                            {importPackagePreview.source === "bundle"
+                              ? `多文件备份包 · ${importPlan.total} 个文件`
+                              : importPlan.items[0]?.filename}
+                          </p>
+                          <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                            <p>
+                              包类型：
+                              {importPackagePreview.source === "bundle"
+                                ? "多文件备份包"
+                                : "单文件备份包"}
+                            </p>
+                            <p>
+                              导出时间：
+                              {new Date(
+                                importPackagePreview.exportedAt
+                              ).toLocaleString("zh-CN")}
+                            </p>
+                            <p>
+                              计划恢复：{importPlan.importCount} 个
+                            </p>
+                            <p>
+                              重复跳过：{importPlan.duplicateCount} 个
+                            </p>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {importCategoryOptions.length > 0 ? (
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-sm font-medium">按分类过滤恢复</p>
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  setSelectedImportCategoryKeys(
+                                    importCategoryOptions.map(option => option.key)
+                                  )
+                                }
+                              >
+                                全选分类
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setSelectedImportCategoryKeys([])}
+                              >
+                                清空过滤
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {importCategoryOptions.map(option => {
+                              const selected = selectedImportCategoryKeys.includes(
+                                option.key
+                              );
+                              return (
+                                <Button
+                                  key={option.key}
+                                  size="sm"
+                                  variant={selected ? "default" : "outline"}
+                                  onClick={() =>
+                                    setSelectedImportCategoryKeys(current =>
+                                      current.includes(option.key)
+                                        ? current.filter(key => key !== option.key)
+                                        : [...current, option.key]
+                                    )
+                                  }
+                                >
+                                  {formatUserFileImportCategoryLabel(option.key)} ·{" "}
+                                  {option.count}
+                                </Button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : null}
+
+                      <div className="rounded-xl border border-border/60 bg-background/30 p-4">
+                        <div className="flex items-start gap-3">
+                          <Checkbox
+                            checked={skipDuplicateImports}
+                            onCheckedChange={checked =>
+                              setSkipDuplicateImports(checked === true)
+                            }
+                          />
+                          <div className="space-y-1 text-sm">
+                            <p className="font-medium">跳过重复附件</p>
+                            <p className="text-xs text-muted-foreground">
+                              按文件名、大小、类型、分类、备注去重。关闭后会把包内所有文件都恢复为新附件。
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {importPlan ? (
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-sm font-medium">恢复预览</p>
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  setSelectedImportKeys(
+                                    importPlan.items
+                                      .filter(
+                                        item =>
+                                          !item.duplicate ||
+                                          !skipDuplicateImports
+                                      )
+                                      .map(item => item.selectionKey)
+                                  )
+                                }
+                              >
+                                全选可恢复项
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setSelectedImportKeys([])}
+                                disabled={selectedImportKeys.length === 0}
+                              >
+                                清空勾选
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                            {importPlan.items.map((item, index) => (
+                              <div
+                                key={`${item.fingerprint}-${index}`}
+                                className="rounded-xl border border-border/60 bg-background/30 p-3"
+                              >
+                                <div className="flex items-start gap-3">
+                                  <Checkbox
+                                    checked={selectedImportKeys.includes(
+                                      item.selectionKey
+                                    )}
+                                    onCheckedChange={checked =>
+                                      toggleSelectedImportItem(
+                                        item.selectionKey,
+                                        checked === true
+                                      )
+                                    }
+                                    disabled={
+                                      item.duplicate && skipDuplicateImports
+                                    }
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <Badge variant="outline">
+                                        {item.duplicate ? "重复" : "将导入"}
+                                      </Badge>
+                                      <p className="text-sm font-medium">
+                                        {item.filename}
+                                      </p>
+                                    </div>
+                                    <p className="mt-1 text-xs text-muted-foreground">
+                                      {(item.mimeType ??
+                                        "application/octet-stream")}{" "}
+                                      · {formatBytes(item.size)}
+                                      {item.category
+                                        ? ` · ${item.category}`
+                                        : ""}
+                                    </p>
+                                  </div>
+                                </div>
+                              </div>
+                            ))}
+                            <p className="text-xs text-muted-foreground">
+                              当前已勾选 {selectedImportItems.length} 个文件。
+                            </p>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      <p className="text-sm text-muted-foreground">
+                        导入后会恢复为新的附件记录，保留原文件名、分类和备注，但创建时间将以当前导入时间为准。
+                      </p>
+                    </div>
+                    <DialogFooter className="gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setImportOpen(false)}
+                        disabled={uploadMutation.isPending}
+                      >
+                        取消
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={() => void handleImportPackage()}
+                        disabled={uploadMutation.isPending || !importPackagePreview}
+                      >
+                        {uploadMutation.isPending ? "恢复中..." : "恢复附件"}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+
+                <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" className="gap-2">
+                      <Upload size={16} />
+                      上传文件
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-lg">
+                    <DialogHeader>
+                      <DialogTitle>上传文件</DialogTitle>
+                      <DialogDescription>
+                        上传单个附件，并可选填写分类与备注，便于后续检索、导出和 AI 工作流使用。
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="upload-file-input">选择文件</Label>
+                        <Input
+                          id="upload-file-input"
+                          type="file"
+                          aria-label="选择上传文件"
+                          onChange={e =>
+                            setSelectedFile(e.target.files?.[0] ?? null)
+                          }
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          当前选择：
+                          {selectedFile
+                            ? `${selectedFile.name}（${formatBytes(selectedFile.size)}）`
+                            : "未选择"}
+                        </p>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="upload-file-category-input">
+                          分类（可选）
+                        </Label>
+                        <Input
+                          id="upload-file-category-input"
+                          value={category}
+                          onChange={e => setCategory(e.target.value)}
+                          placeholder="例如：notes / screenshot / attachment"
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="upload-file-notes-input">
+                          备注（可选）
+                        </Label>
+                        <Textarea
+                          id="upload-file-notes-input"
+                          value={notes}
+                          onChange={e => setNotes(e.target.value)}
+                          placeholder="写下文件来源、用途或关联任务"
+                          rows={4}
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter className="gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setUploadOpen(false)}
+                        disabled={uploadMutation.isPending}
+                      >
+                        取消
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={handleUpload}
+                        disabled={uploadMutation.isPending}
+                      >
+                        {uploadMutation.isPending ? "上传中..." : "上传"}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="pb-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="secondary">共 {summary.count} 个文件</Badge>
+                <Badge variant="secondary">
+                  总大小 {formatBytes(summary.totalBytes)}
+                </Badge>
+                <Badge variant="secondary">图片 {summary.imageCount}</Badge>
+                <Badge variant="secondary">支持多文件备份包</Badge>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground">
+                  已选 {selectedFileIds.length} 个
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSelectedFileIds(files.map(file => file.id))}
+                  disabled={files.length === 0}
+                >
+                  全选
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSelectedFileIds([])}
+                  disabled={selectedFileIds.length === 0}
+                >
+                  清空
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleExportFilesPackage(selectedFiles)}
+                  disabled={
+                    selectedFileIds.length === 0 || exportingBulkPackage
+                  }
+                >
+                  <Download size={16} />
+                  {exportingBulkPackage ? "打包中..." : "导出选中包"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleExportFilesPackage(files)}
+                  disabled={files.length === 0 || exportingBulkPackage}
+                >
+                  <Download size={16} />
+                  {exportingBulkPackage ? "打包中..." : "导出全部包"}
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* List */}
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <Files size={18} className="text-violet-500" />
+              文件列表
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="pb-5">
+            {filesQuery.isLoading ? (
+              <div className="text-sm text-muted-foreground">加载中...</div>
+            ) : files.length === 0 ? (
+              <Empty className="border-border/50">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <Files />
+                  </EmptyMedia>
+                  <EmptyTitle>还没有文件</EmptyTitle>
+                  <EmptyDescription>
+                    点击右上角“上传文件”开始添加你的第一份资料。
+                  </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button onClick={() => setUploadOpen(true)} className="gap-2">
+                    <Upload size={16} />
+                    上传文件
+                  </Button>
+                </EmptyContent>
+              </Empty>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[48px]">选择</TableHead>
+                    <TableHead>文件</TableHead>
+                    <TableHead>分类</TableHead>
+                    <TableHead>大小</TableHead>
+                    <TableHead>时间</TableHead>
+                    <TableHead className="text-right">操作</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {files.map(file => {
+                    const isImage = (file.mimeType ?? "").startsWith("image/");
+                    const Icon = isImage ? ImageIcon : FileText;
+                    const createdAt = file.createdAt
+                      ? new Date(file.createdAt as any).toLocaleString("zh-CN")
+                      : "-";
+                    return (
+                      <TableRow
+                        key={file.id}
+                        id={`user-file-${file.id}`}
+                        ref={registerScrollTarget(`user-file-${file.id}`)}
+                        data-testid={`file-row-${file.id}`}
+                        data-file-id={file.id}
+                        data-highlighted={
+                          highlightFileId === file.id ? "true" : "false"
+                        }
+                        className={
+                          highlightFileId === file.id
+                            ? "bg-violet-50/80 dark:bg-violet-950/20"
+                            : undefined
+                        }
+                      >
+                        <TableCell>
+                          <Checkbox
+                            checked={selectedFileIds.includes(file.id)}
+                            onCheckedChange={checked =>
+                              toggleSelectedFile(file.id, checked === true)
+                            }
+                          />
+                        </TableCell>
+                        <TableCell className="max-w-[420px]">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="p-1.5 rounded-md bg-muted/60">
+                              <Icon
+                                size={16}
+                                className={
+                                  isImage
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : "text-indigo-600 dark:text-indigo-400"
+                                }
+                              />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="font-medium truncate">
+                                {file.filename}
+                              </div>
+                              <div className="text-xs text-muted-foreground truncate">
+                                {file.mimeType ?? "application/octet-stream"}
+                              </div>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {file.category ? (
+                            <Badge variant="outline">{file.category}</Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">
+                              -
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {formatBytes(file.size ?? 0)}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {createdAt}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <Button
+                              data-testid={`file-export-button-${file.id}`}
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => void handleExportFilePackage(file)}
+                              disabled={exportingFileId === file.id}
+                            >
+                              <Download size={16} />
+                              {exportingFileId === file.id
+                                ? "导出中..."
+                                : "导出包"}
+                            </Button>
+                            <Button
+                              data-testid={`file-ai-workflow-button-${file.id}`}
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                setWorkflowFileId(file.id);
+                                fileWorkflowMutation.mutate({
+                                  fileId: file.id,
+                                  prompt: file.notes?.trim() || undefined,
+                                });
+                              }}
+                              disabled={fileWorkflowMutation.isPending}
+                            >
+                              <Bot size={16} />
+                              {fileWorkflowMutation.isPending &&
+                              workflowFileId === file.id
+                                ? "工作流中..."
+                                : "AI 工作流"}
+                            </Button>
+                            <Button variant="ghost" size="icon" asChild>
+                              <a
+                                data-testid={`file-open-link-${file.id}`}
+                                href={file.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label="打开文件"
+                              >
+                                <ExternalLink size={16} />
+                              </a>
+                            </Button>
+                            <Button
+                              data-testid={`file-delete-button-${file.id}`}
+                              variant="ghost"
+                              size="icon"
+                              onClick={() =>
+                                deleteMutation.mutate({ id: file.id })
+                              }
+                              disabled={deleteMutation.isPending}
+                              aria-label="删除文件"
+                            >
+                              <Trash2 size={16} className="text-red-500" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
