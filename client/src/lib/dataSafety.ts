@@ -1,0 +1,180 @@
+import { z } from "zod";
+import {
+  findUserFileImportSelectionKeysByFingerprints,
+  findUserFileImportSelectionKeysByFilenames,
+  type UserFileImportPlan,
+} from "./filePackages";
+
+export const DATA_SAFETY_ATTACHMENT_RESTORE_HISTORY_KEY =
+  "data-safety-attachment-restore-history-v1";
+
+const dataSafetyAttachmentRestoreRecordSchema = z.object({
+  id: z.string().min(1).max(64),
+  sourceFileName: z.string().trim().min(1).max(256),
+  packageSource: z.enum(["single", "bundle"]),
+  restoredCount: z.number().int().min(0).max(999),
+  skippedCount: z.number().int().min(0).max(999),
+  failedCount: z.number().int().min(0).max(999).default(0),
+  selectedCategories: z.array(z.string().min(1).max(64)).max(32).default([]),
+  restoredFiles: z.array(z.string().min(1).max(256)).max(24).default([]),
+  restoredFingerprints: z.array(z.string().min(1).max(5000)).max(200).default([]),
+  createdAt: z.string().min(1).max(64),
+});
+
+const dataSafetyAttachmentRestoreHistorySchema = z
+  .array(dataSafetyAttachmentRestoreRecordSchema)
+  .max(20)
+  .default([]);
+
+export type DataSafetyAttachmentRestoreRecord = z.infer<
+  typeof dataSafetyAttachmentRestoreRecordSchema
+>;
+export type AttachmentRestoreReplaySelection = {
+  selectedSelectionKeys: string[];
+  duplicateBlockedCount: number;
+  missingCount: number;
+  sourceMismatch: boolean;
+  matchMode: "fingerprint" | "filename";
+};
+export type AttachmentRestoreReplayCategorySelection = {
+  selectedCategories: string[];
+  hasExplicitCategoryFilter: boolean;
+  hasAnyMatchedCategory: boolean;
+  missingCount: number;
+};
+
+function createId(prefix: string) {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function parseAttachmentRestoreHistory(raw: string | null | undefined) {
+  if (!raw) return dataSafetyAttachmentRestoreHistorySchema.parse([]);
+  try {
+    return dataSafetyAttachmentRestoreHistorySchema.parse(JSON.parse(raw));
+  } catch {
+    return dataSafetyAttachmentRestoreHistorySchema.parse([]);
+  }
+}
+
+export function serializeAttachmentRestoreHistory(
+  value: DataSafetyAttachmentRestoreRecord[]
+) {
+  return JSON.stringify(dataSafetyAttachmentRestoreHistorySchema.parse(value));
+}
+
+export function appendAttachmentRestoreHistoryRecord(
+  current: DataSafetyAttachmentRestoreRecord[],
+  input: Omit<DataSafetyAttachmentRestoreRecord, "id" | "createdAt"> & {
+    createdAt?: string | Date;
+  }
+) {
+  const createdAt =
+    input.createdAt instanceof Date
+      ? input.createdAt.toISOString()
+      : input.createdAt ?? new Date().toISOString();
+
+  return dataSafetyAttachmentRestoreHistorySchema.parse([
+    {
+      id: createId("attachment_restore"),
+      sourceFileName: input.sourceFileName,
+      packageSource: input.packageSource,
+      restoredCount: input.restoredCount,
+      skippedCount: input.skippedCount,
+      failedCount: input.failedCount,
+      selectedCategories: input.selectedCategories,
+      restoredFiles: input.restoredFiles,
+      restoredFingerprints: input.restoredFingerprints,
+      createdAt,
+    },
+    ...current,
+  ].slice(0, 20));
+}
+
+export function trimAttachmentRestoreHistory(
+  current: DataSafetyAttachmentRestoreRecord[],
+  limit: number
+) {
+  return dataSafetyAttachmentRestoreHistorySchema.parse(
+    current.slice(0, Math.max(0, limit))
+  );
+}
+
+export function clearAttachmentRestoreHistory() {
+  return dataSafetyAttachmentRestoreHistorySchema.parse([]);
+}
+
+export function formatAttachmentRestoreSourceLabel(
+  source: DataSafetyAttachmentRestoreRecord["packageSource"]
+) {
+  return source === "bundle" ? "多文件备份包" : "单文件备份包";
+}
+
+export function resolveAttachmentRestoreReplayCategories(input: {
+  selectedCategories: string[];
+  availableCategoryKeys: string[];
+}): AttachmentRestoreReplayCategorySelection {
+  const availableCategoryKeySet = new Set(input.availableCategoryKeys);
+  const selectedCategories = input.selectedCategories.filter(key =>
+    availableCategoryKeySet.has(key)
+  );
+
+  return {
+    selectedCategories,
+    hasExplicitCategoryFilter: input.selectedCategories.length > 0,
+    hasAnyMatchedCategory: selectedCategories.length > 0,
+    missingCount: input.selectedCategories.length - selectedCategories.length,
+  };
+}
+
+function isContentAwareReplayFingerprint(value: string) {
+  const parts = value.split("::");
+  if (parts.length !== 6) {
+    return false;
+  }
+
+  return /^[0-9a-f]{16}$/i.test(parts[5] ?? "");
+}
+
+export function resolveAttachmentRestoreReplaySelection(input: {
+  plan: Pick<UserFileImportPlan, "items">;
+  replay: Pick<
+    DataSafetyAttachmentRestoreRecord,
+    "sourceFileName" | "restoredFiles" | "restoredFingerprints"
+  >;
+  skipDuplicateImports: boolean;
+  currentSourceFileName?: string | null;
+}): AttachmentRestoreReplaySelection {
+  const useFingerprintMatch =
+    input.replay.restoredFingerprints.length > 0 &&
+    input.replay.restoredFingerprints.every(isContentAwareReplayFingerprint);
+  const replayTargets = useFingerprintMatch
+    ? input.replay.restoredFingerprints
+    : input.replay.restoredFiles;
+  const matchedSelectionKeys = useFingerprintMatch
+    ? findUserFileImportSelectionKeysByFingerprints(
+        input.plan,
+        input.replay.restoredFingerprints
+      )
+    : findUserFileImportSelectionKeysByFilenames(
+        input.plan,
+        input.replay.restoredFiles
+      );
+  const selectableSelectionKeys = new Set(
+    input.plan.items
+      .filter(item => !item.duplicate || !input.skipDuplicateImports)
+      .map(item => item.selectionKey)
+  );
+  const selectedSelectionKeys = matchedSelectionKeys.filter(selectionKey =>
+    selectableSelectionKeys.has(selectionKey)
+  );
+
+  return {
+    selectedSelectionKeys,
+    duplicateBlockedCount: matchedSelectionKeys.length - selectedSelectionKeys.length,
+    missingCount: replayTargets.length - matchedSelectionKeys.length,
+    sourceMismatch:
+      Boolean(input.currentSourceFileName) &&
+      input.currentSourceFileName !== input.replay.sourceFileName,
+    matchMode: useFingerprintMatch ? "fingerprint" : "filename",
+  };
+}
