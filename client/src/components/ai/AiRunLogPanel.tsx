@@ -1,0 +1,476 @@
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import {
+  aiProviderTypeSchema,
+  aiRunFeatureSchema,
+  aiRunStatusSchema,
+  type AiRunRecord,
+} from "@shared/ai";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { groupAiRunsByDate } from "@/lib/aiRunGroups";
+import {
+  formatFeatureLabel,
+  formatRunStatus,
+  formatRunTime,
+  getRunStatusTone,
+} from "@/lib/aiDisplay";
+import { canReplayAiRun } from "@/lib/aiRunReplay";
+import { filterAiRuns, type AiRunScopeFilter } from "@/lib/aiRunFilters";
+import {
+  Brain,
+  Clock3,
+  Play,
+  RotateCcw,
+  Save,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
+
+const SCOPE_OPTIONS: Array<{ value: AiRunScopeFilter; label: string }> = [
+  { value: "all", label: "全部内容" },
+  { value: "preview-ready", label: "待确认草稿" },
+  { value: "has-artifacts", label: "有步骤轨迹" },
+  { value: "has-error", label: "有错误" },
+  { value: "has-applied", label: "已应用过写入" },
+];
+
+type AiRunLogPanelProps = {
+  runs: AiRunRecord[];
+  activeRunId: string | null;
+  isUndoPending: boolean;
+  isSavingArtifact: boolean;
+  isSavingWorkspaceAsset: boolean;
+  isRerunningRun: boolean;
+  onViewPreview: (runId: string) => void;
+  onReuseRunInput: (run: AiRunRecord) => void;
+  onRerunRun: (run: AiRunRecord) => Promise<unknown>;
+  onUndoRun: (runId: string) => Promise<unknown>;
+  onSaveRunRecipe: (run: AiRunRecord) => Promise<unknown> | unknown;
+  onSaveMemoryCard: (run: AiRunRecord) => Promise<unknown> | unknown;
+  onSaveArtifact: (
+    feature: string,
+    title: string,
+    content: string
+  ) => Promise<unknown>;
+};
+
+export function AiRunLogPanel({
+  runs,
+  activeRunId,
+  isUndoPending,
+  isSavingArtifact,
+  isSavingWorkspaceAsset,
+  isRerunningRun,
+  onViewPreview,
+  onReuseRunInput,
+  onRerunRun,
+  onUndoRun,
+  onSaveRunRecipe,
+  onSaveMemoryCard,
+  onSaveArtifact,
+}: AiRunLogPanelProps) {
+  const [searchText, setSearchText] = useState("");
+  const [featureFilter, setFeatureFilter] = useState<
+    "all" | AiRunRecord["feature"]
+  >("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | AiRunRecord["status"]
+  >("all");
+  const [providerTypeFilter, setProviderTypeFilter] = useState<
+    "all" | AiRunRecord["provider"]["providerType"]
+  >("all");
+  const [scopeFilter, setScopeFilter] = useState<AiRunScopeFilter>("all");
+
+  const deferredSearchText = useDeferredValue(searchText);
+  const filteredRuns = filterAiRuns(runs, {
+    searchText: deferredSearchText,
+    feature: featureFilter,
+    status: statusFilter,
+    providerType: providerTypeFilter,
+    scope: scopeFilter,
+  });
+  const groupedRuns = useMemo(
+    () => groupAiRunsByDate(filteredRuns),
+    [filteredRuns]
+  );
+  const [expandedDateGroups, setExpandedDateGroups] = useState<string[]>([]);
+
+  useEffect(() => {
+    setExpandedDateGroups(current => {
+      const allowed = new Set(groupedRuns.map(group => group.dateKey));
+      const next = current.filter(dateKey => allowed.has(dateKey));
+      return next.length > 0
+        ? next
+        : groupedRuns.slice(0, 3).map(group => group.dateKey);
+    });
+  }, [groupedRuns]);
+
+  const resetFilters = () => {
+    setSearchText("");
+    setFeatureFilter("all");
+    setStatusFilter("all");
+    setProviderTypeFilter("all");
+    setScopeFilter("all");
+  };
+
+  const renderRunCard = (run: AiRunRecord) => (
+    <div
+      key={run.id}
+      className={cn(
+        "rounded-xl border border-border/60 bg-background/40 p-4",
+        activeRunId === run.id &&
+          "border-sky-300 bg-sky-50/60 dark:border-sky-900/50 dark:bg-sky-950/10"
+      )}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-medium">
+              {formatFeatureLabel(run.feature)}
+            </p>
+            <Badge className={getRunStatusTone(run.status)}>
+              {formatRunStatus(run.status)}
+            </Badge>
+            {activeRunId === run.id ? (
+              <Badge variant="outline">当前预览</Badge>
+            ) : null}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {run.provider.providerLabel} · {run.provider.model} ·{" "}
+            {formatRunTime(run.createdAt)}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {run.status === "preview_ready" ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => onViewPreview(run.id)}
+            >
+              查看草稿
+            </Button>
+          ) : null}
+          {canReplayAiRun(run) ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => onReuseRunInput(run)}
+              >
+                回填输入
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => void onRerunRun(run)}
+                disabled={isRerunningRun}
+              >
+                <Play />
+                重跑
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void onSaveRunRecipe(run)}
+                disabled={isSavingWorkspaceAsset}
+              >
+                <Save />
+                保存配方
+              </Button>
+            </>
+          ) : null}
+          {run.responseText ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void onSaveMemoryCard(run)}
+              disabled={isSavingWorkspaceAsset}
+            >
+              <Brain />
+              保存记忆
+            </Button>
+          ) : null}
+          {run.status === "applied" ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void onUndoRun(run.id)}
+              disabled={isUndoPending}
+            >
+              <RotateCcw />
+              撤销
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {run.summary ? (
+        <p className="mt-3 text-sm text-muted-foreground">{run.summary}</p>
+      ) : null}
+
+      {run.artifacts.length > 0 ? (
+        <div className="mt-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs font-medium text-foreground">步骤轨迹</p>
+            <p className="text-xs text-muted-foreground">
+              共 {run.artifacts.length} 段
+            </p>
+          </div>
+          <Accordion
+            type="multiple"
+            defaultValue={run.artifacts.map(
+              (_artifact, index) => `${run.id}-artifact-${index}`
+            )}
+            className="rounded-lg border border-border/60 bg-background/30 px-3"
+          >
+            {run.artifacts.map((artifact, index) => (
+              <AccordionItem
+                key={`${run.id}-${artifact.title}-${index}`}
+                value={`${run.id}-artifact-${index}`}
+              >
+                <AccordionTrigger className="py-3 hover:no-underline">
+                  <div className="flex flex-wrap items-center gap-2 text-left">
+                    <span className="text-xs font-medium text-foreground">
+                      {artifact.title}
+                    </span>
+                    <Badge variant="outline">步骤 {index + 1}</Badge>
+                  </div>
+                </AccordionTrigger>
+                <AccordionContent className="space-y-3 pb-4">
+                  <pre className="whitespace-pre-wrap text-xs leading-6 text-muted-foreground">
+                    {artifact.content}
+                  </pre>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      void onSaveArtifact(
+                        run.feature,
+                        artifact.title,
+                        artifact.content
+                      )
+                    }
+                    disabled={isSavingArtifact}
+                  >
+                    <Save />
+                    保存该步骤
+                  </Button>
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        </div>
+      ) : null}
+
+      {run.error ? (
+        <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
+          {run.error}
+        </div>
+      ) : null}
+
+      <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+        <span>操作数 {run.operations.length}</span>
+        <span>已应用 {run.appliedOperations.length}</span>
+        {run.confirmedAt ? (
+          <span>确认于 {formatRunTime(run.confirmedAt)}</span>
+        ) : null}
+        {run.undoneAt ? (
+          <span>撤销于 {formatRunTime(run.undoneAt)}</span>
+        ) : null}
+      </div>
+    </div>
+  );
+
+  return (
+    <Card className="glass-card border-0">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base font-semibold flex items-center gap-2">
+          <Clock3 size={18} className="text-violet-500" />
+          运行日志
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 pb-5">
+        {runs.length === 0 ? (
+          <div className="rounded-xl border border-border/60 bg-background/40 px-4 py-6 text-sm text-muted-foreground">
+            还没有 AI 运行记录。先保存配置，再做一次连接测试或生成草稿。
+          </div>
+        ) : (
+          <>
+            <div className="rounded-xl border border-border/60 bg-background/30 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium flex items-center gap-2">
+                    <SlidersHorizontal size={16} />
+                    搜索与筛选
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    当前显示 {filteredRuns.length} / {runs.length} 条运行记录
+                  </p>
+                </div>
+                <Button size="sm" variant="outline" onClick={resetFilters}>
+                  重置筛选
+                </Button>
+              </div>
+
+              <div className="mt-4 grid gap-3 lg:grid-cols-[2fr_repeat(4,minmax(0,1fr))]">
+                <div className="space-y-2">
+                  <Label>搜索</Label>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={searchText}
+                      onChange={event => setSearchText(event.target.value)}
+                      placeholder="搜 feature、provider、模型、总结、输入、错误"
+                      className="pl-9"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Feature</Label>
+                  <Select
+                    value={featureFilter}
+                    onValueChange={value =>
+                      setFeatureFilter(value as "all" | AiRunRecord["feature"])
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">全部</SelectItem>
+                      {aiRunFeatureSchema.options.map(feature => (
+                        <SelectItem key={feature} value={feature}>
+                          {formatFeatureLabel(feature)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Status</Label>
+                  <Select
+                    value={statusFilter}
+                    onValueChange={value =>
+                      setStatusFilter(value as "all" | AiRunRecord["status"])
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">全部</SelectItem>
+                      {aiRunStatusSchema.options.map(status => (
+                        <SelectItem key={status} value={status}>
+                          {formatRunStatus(status)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Provider</Label>
+                  <Select
+                    value={providerTypeFilter}
+                    onValueChange={value =>
+                      setProviderTypeFilter(
+                        value as "all" | AiRunRecord["provider"]["providerType"]
+                      )
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">全部</SelectItem>
+                      {aiProviderTypeSchema.options.map(providerType => (
+                        <SelectItem key={providerType} value={providerType}>
+                          {providerType}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>Scope</Label>
+                  <Select
+                    value={scopeFilter}
+                    onValueChange={value =>
+                      setScopeFilter(value as AiRunScopeFilter)
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SCOPE_OPTIONS.map(option => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </div>
+
+            {filteredRuns.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground">
+                当前筛选条件下没有匹配的运行记录。
+              </div>
+            ) : (
+              <Accordion
+                type="multiple"
+                value={expandedDateGroups}
+                onValueChange={value =>
+                  setExpandedDateGroups(value as string[])
+                }
+                className="space-y-3"
+              >
+                {groupedRuns.map(group => (
+                  <AccordionItem
+                    key={group.dateKey}
+                    value={group.dateKey}
+                    className="rounded-xl border border-border/60 bg-background/25 px-4"
+                  >
+                    <AccordionTrigger className="py-4 hover:no-underline">
+                      <div className="flex flex-wrap items-center gap-2 text-left">
+                        <span className="text-sm font-medium">
+                          {group.label}
+                        </span>
+                        <Badge variant="outline">{group.runs.length} 条</Badge>
+                      </div>
+                    </AccordionTrigger>
+                    <AccordionContent className="space-y-3 pb-4">
+                      {group.runs.map(renderRunCard)}
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

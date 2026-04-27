@@ -1,0 +1,442 @@
+import type { AutomationJobRecord } from "@shared/automation";
+import type { AiRunRecord } from "@shared/ai";
+import type { AiDraftInboxItem } from "@/lib/aiWorkspace";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatFeatureLabel, formatRunTime } from "@/lib/aiDisplay";
+import { buildAiWorkbenchState, type WorkbenchFile } from "@/lib/aiWorkbench";
+import {
+  AlarmClockCheck,
+  ArrowDownToLine,
+  Bot,
+  CheckCheck,
+  Files,
+  Inbox,
+  Play,
+  Trash2,
+} from "lucide-react";
+
+type AiWorkbenchPanelProps = {
+  runs: AiRunRecord[];
+  jobs: AutomationJobRecord[];
+  files: WorkbenchFile[];
+  draftInboxItems: AiDraftInboxItem[];
+  isPreviewingDraftInboxItem: boolean;
+  isRetryingAutomationRule: boolean;
+  onOpenRun: (runId: string) => void;
+  onSelectFile: (fileId: string) => void;
+  onApplyDraftInboxItem: (item: AiDraftInboxItem) => void;
+  onPreviewDraftInboxItem: (item: AiDraftInboxItem) => void;
+  onDeleteDraftInboxItem: (itemId: string) => void;
+  onRetryAutomationRule: (ruleId: string) => void;
+  onJumpToFiles: () => void;
+  onJumpToAutomation: () => void;
+};
+
+function formatJobStatus(status: AutomationJobRecord["status"]) {
+  switch (status) {
+    case "pending":
+      return "待执行";
+    case "running":
+      return "执行中";
+    case "completed":
+      return "已完成";
+    case "failed":
+      return "失败";
+  }
+}
+
+function getJobStatusTone(status: AutomationJobRecord["status"]) {
+  switch (status) {
+    case "completed":
+      return "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300";
+    case "running":
+      return "bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300";
+    case "pending":
+      return "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300";
+    case "failed":
+    default:
+      return "bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300";
+  }
+}
+
+function formatAutomationFeature(feature: AutomationJobRecord["feature"]) {
+  switch (feature) {
+    case "alerts":
+      return "AI Alerts";
+    case "review":
+      return "AI 复盘";
+    case "planning":
+      return "AI 规划";
+    case "workflow":
+      return "Agent Workflow";
+  }
+}
+
+export function AiWorkbenchPanel({
+  runs,
+  jobs,
+  files,
+  draftInboxItems,
+  isPreviewingDraftInboxItem,
+  isRetryingAutomationRule,
+  onOpenRun,
+  onSelectFile,
+  onApplyDraftInboxItem,
+  onPreviewDraftInboxItem,
+  onDeleteDraftInboxItem,
+  onRetryAutomationRule,
+  onJumpToFiles,
+  onJumpToAutomation,
+}: AiWorkbenchPanelProps) {
+  const state = buildAiWorkbenchState({ runs, jobs, files, draftInboxItems });
+
+  return (
+    <Card className="glass-card border-0">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base font-semibold flex items-center gap-2">
+          <Inbox size={18} className="text-sky-500" />
+          Inbox 工作台
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-5 pb-5">
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="rounded-xl border border-border/60 bg-background/30 p-4">
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <Inbox size={16} className="text-indigo-500" />
+              草稿 Inbox
+            </div>
+            <p className="mt-2 text-2xl font-semibold">
+              {state.summary.draftInboxCount}
+            </p>
+          </div>
+          <div className="rounded-xl border border-border/60 bg-background/30 p-4">
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <CheckCheck size={16} className="text-emerald-500" />
+              待确认草稿
+            </div>
+            <p className="mt-2 text-2xl font-semibold">
+              {state.summary.pendingPreviewCount}
+            </p>
+          </div>
+          <div className="rounded-xl border border-border/60 bg-background/30 p-4">
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <AlarmClockCheck size={16} className="text-amber-500" />
+              队列中任务
+            </div>
+            <p className="mt-2 text-2xl font-semibold">
+              {state.summary.pendingJobCount}
+            </p>
+          </div>
+          <div className="rounded-xl border border-border/60 bg-background/30 p-4">
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <Bot size={16} className="text-rose-500" />
+              失败任务
+            </div>
+            <p className="mt-2 text-2xl font-semibold">
+              {state.summary.failedJobCount}
+            </p>
+          </div>
+          <div className="rounded-xl border border-border/60 bg-background/30 p-4">
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <Files size={16} className="text-cyan-500" />
+              待处理文件
+            </div>
+            <p className="mt-2 text-2xl font-semibold">
+              {state.summary.recentFileCount}
+            </p>
+          </div>
+        </div>
+
+        <Accordion
+          type="multiple"
+          defaultValue={[
+            "draft-inbox",
+            "pending-previews",
+            "automation-jobs",
+            "recent-files",
+          ]}
+          className="space-y-3"
+        >
+          <AccordionItem
+            value="draft-inbox"
+            className="rounded-xl border border-border/60 bg-background/25 px-4"
+          >
+            <AccordionTrigger className="py-4 hover:no-underline">
+              <div className="flex flex-wrap items-center gap-2 text-left">
+                <span className="text-sm font-medium">草稿收件箱</span>
+                <Badge variant="outline">
+                  {state.draftInboxItems.length} 条
+                </Badge>
+              </div>
+            </AccordionTrigger>
+            <AccordionContent className="space-y-3 pb-4">
+              {state.draftInboxItems.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-border/60 bg-background/30 px-4 py-6 text-sm text-muted-foreground">
+                  当前没有暂存草稿。可以先在自然语言输入区把片段加入 Inbox。
+                </div>
+              ) : (
+                state.draftInboxItems.map(item => (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-border/60 bg-background/40 p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-medium">{item.title}</p>
+                          <Badge variant="outline">
+                            {item.content.length} 字
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          保存于 {formatRunTime(item.createdAt)}
+                        </p>
+                        <p className="text-sm text-muted-foreground line-clamp-3 whitespace-pre-wrap">
+                          {item.content}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onApplyDraftInboxItem(item)}
+                        >
+                          填入草稿
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => onPreviewDraftInboxItem(item)}
+                          disabled={isPreviewingDraftInboxItem}
+                        >
+                          <Play />
+                          直接预览
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => onDeleteDraftInboxItem(item.id)}
+                        >
+                          <Trash2 />
+                          删除
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </AccordionContent>
+          </AccordionItem>
+
+          <AccordionItem
+            value="pending-previews"
+            className="rounded-xl border border-border/60 bg-background/25 px-4"
+          >
+            <AccordionTrigger className="py-4 hover:no-underline">
+              <div className="flex flex-wrap items-center gap-2 text-left">
+                <span className="text-sm font-medium">待确认草稿</span>
+                <Badge variant="outline">
+                  {state.pendingPreviewRuns.length} 条
+                </Badge>
+              </div>
+            </AccordionTrigger>
+            <AccordionContent className="space-y-3 pb-4">
+              {state.pendingPreviewRuns.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-border/60 bg-background/30 px-4 py-6 text-sm text-muted-foreground">
+                  当前没有待确认草稿。
+                </div>
+              ) : (
+                state.pendingPreviewRuns.map(run => (
+                  <div
+                    key={run.id}
+                    className="rounded-xl border border-border/60 bg-background/40 p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-medium">
+                            {formatFeatureLabel(run.feature)}
+                          </p>
+                          <Badge variant="outline">
+                            {run.operations.length} 条操作
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {run.provider.providerLabel} ·{" "}
+                          {formatRunTime(run.updatedAt)}
+                        </p>
+                        <p className="text-sm text-muted-foreground line-clamp-2">
+                          {run.summary || "草稿已准备好，等待你确认。"}
+                        </p>
+                      </div>
+                      <Button size="sm" onClick={() => onOpenRun(run.id)}>
+                        打开草稿
+                      </Button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </AccordionContent>
+          </AccordionItem>
+
+          <AccordionItem
+            value="automation-jobs"
+            className="rounded-xl border border-border/60 bg-background/25 px-4"
+          >
+            <AccordionTrigger className="py-4 hover:no-underline">
+              <div className="flex flex-wrap items-center gap-2 text-left">
+                <span className="text-sm font-medium">自动化任务</span>
+                <Badge variant="outline">
+                  {state.actionableJobs.length} 条
+                </Badge>
+              </div>
+            </AccordionTrigger>
+            <AccordionContent className="space-y-3 pb-4">
+              {state.actionableJobs.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-border/60 bg-background/30 px-4 py-6 text-sm text-muted-foreground">
+                  当前没有需要关注的自动化任务。
+                </div>
+              ) : (
+                state.actionableJobs.map(job => (
+                  <div
+                    key={job.id}
+                    className="rounded-xl border border-border/60 bg-background/40 p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-medium">{job.label}</p>
+                          <Badge className={getJobStatusTone(job.status)}>
+                            {formatJobStatus(job.status)}
+                          </Badge>
+                          <Badge variant="outline">
+                            {formatAutomationFeature(job.feature)}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {job.triggerSource === "manual"
+                            ? "手动任务"
+                            : "定时任务"}{" "}
+                          · {formatRunTime(job.updatedAt)}
+                        </p>
+                        {job.error ? (
+                          <p className="text-sm text-rose-600 dark:text-rose-300">
+                            {job.error}
+                          </p>
+                        ) : (
+                          <p className="text-sm text-muted-foreground line-clamp-2">
+                            {job.resultSummary ||
+                              "自动化任务已完成，查看输出详情。"}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {job.status === "failed" && job.ruleId ? (
+                          <Button
+                            size="sm"
+                            onClick={() => onRetryAutomationRule(job.ruleId)}
+                            disabled={isRetryingAutomationRule}
+                          >
+                            <Play />
+                            重试
+                          </Button>
+                        ) : null}
+                        {job.runId ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => onOpenRun(job.runId!)}
+                          >
+                            打开运行
+                          </Button>
+                        ) : null}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={onJumpToAutomation}
+                        >
+                          去规则区
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </AccordionContent>
+          </AccordionItem>
+
+          <AccordionItem
+            value="recent-files"
+            className="rounded-xl border border-border/60 bg-background/25 px-4"
+          >
+            <AccordionTrigger className="py-4 hover:no-underline">
+              <div className="flex flex-wrap items-center gap-2 text-left">
+                <span className="text-sm font-medium">最近待处理文件</span>
+                <Badge variant="outline">
+                  {state.recentFilesNeedingAttention.length} 份
+                </Badge>
+              </div>
+            </AccordionTrigger>
+            <AccordionContent className="space-y-3 pb-4">
+              {state.recentFilesNeedingAttention.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-border/60 bg-background/30 px-4 py-6 text-sm text-muted-foreground">
+                  最近文件都已有 AI 处理痕迹，或者还没有上传文件。
+                </div>
+              ) : (
+                state.recentFilesNeedingAttention.map(file => (
+                  <div
+                    key={file.id}
+                    className="rounded-xl border border-border/60 bg-background/40 p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-medium">{file.filename}</p>
+                          {file.category ? (
+                            <Badge variant="outline">{file.category}</Badge>
+                          ) : null}
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          上传于{" "}
+                          {formatRunTime(
+                            file.createdAt instanceof Date
+                              ? file.createdAt.toISOString()
+                              : file.createdAt
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => onSelectFile(String(file.id))}
+                        >
+                          选中该文件
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={onJumpToFiles}
+                        >
+                          <ArrowDownToLine />
+                          去文件区
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>
+      </CardContent>
+    </Card>
+  );
+}
