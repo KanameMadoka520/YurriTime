@@ -1,0 +1,143 @@
+import { describe, expect, it } from "vitest";
+import type { AutomationJobRecord } from "@shared/automation";
+import type { AiRunRecord } from "@shared/ai";
+import { buildAiWorkbenchState } from "./aiWorkbench";
+
+function createRun(overrides: Partial<AiRunRecord>): AiRunRecord {
+  return {
+    id: "run_default",
+    feature: "review",
+    status: "completed",
+    createdAt: "2026-04-12T09:00:00.000Z",
+    updatedAt: "2026-04-12T09:00:00.000Z",
+    confirmedAt: null,
+    undoneAt: null,
+    inputText: "",
+    summary: "",
+    warnings: [],
+    followUpQuestions: [],
+    artifacts: [],
+    operations: [],
+    appliedOperations: [],
+    responseText: null,
+    error: null,
+    provider: {
+      providerType: "openai-responses",
+      providerLabel: "OpenAI",
+      baseUrl: "https://api.openai.com/v1",
+      model: "gpt-4o-mini",
+    },
+    ...overrides,
+  };
+}
+
+function createJob(
+  overrides: Partial<AutomationJobRecord>
+): AutomationJobRecord {
+  return {
+    id: "job_default",
+    ruleId: "rule_1",
+    label: "每日提醒",
+    feature: "alerts",
+    triggerSource: "schedule",
+    triggerKey: "daily:2026-04-12",
+    scheduledFor: "2026-04-12T21:00:00.000Z",
+    status: "pending",
+    createdAt: "2026-04-12T21:00:00.000Z",
+    updatedAt: "2026-04-12T21:00:00.000Z",
+    startedAt: null,
+    completedAt: null,
+    error: null,
+    runId: null,
+    resultSummary: "",
+    ...overrides,
+  };
+}
+
+describe("buildAiWorkbenchState", () => {
+  it("surfaces preview runs, actionable jobs and untouched files", () => {
+    const previewRun = createRun({
+      id: "run_preview",
+      feature: "workflow",
+      status: "preview_ready",
+      updatedAt: "2026-04-12T22:00:00.000Z",
+    });
+
+    const processedFileRun = createRun({
+      id: "run_file",
+      feature: "file-analysis",
+      status: "completed",
+      inputText: "file:2:总结一下",
+      updatedAt: "2026-04-12T20:00:00.000Z",
+    });
+
+    const actionableCompletedJob = createJob({
+      id: "job_completed_preview",
+      status: "completed",
+      feature: "workflow",
+      runId: "run_preview",
+    });
+    const failedJob = createJob({
+      id: "job_failed",
+      status: "failed",
+      error: "AI failed",
+    });
+
+    const state = buildAiWorkbenchState({
+      runs: [previewRun, processedFileRun],
+      jobs: [actionableCompletedJob, failedJob],
+      files: [
+        {
+          id: 1,
+          filename: "note-1.md",
+          createdAt: "2026-04-12T19:00:00.000Z",
+        },
+        {
+          id: 2,
+          filename: "note-2.md",
+          createdAt: "2026-04-12T18:00:00.000Z",
+        },
+      ],
+      draftInboxItems: [],
+    });
+
+    expect(state.pendingPreviewRuns.map(run => run.id)).toEqual([
+      "run_preview",
+    ]);
+    expect(state.actionableJobs.map(job => job.id)).toEqual([
+      "job_failed",
+      "job_completed_preview",
+    ]);
+    expect(state.recentFilesNeedingAttention.map(file => file.id)).toEqual([1]);
+    expect(state.summary.pendingPreviewCount).toBe(1);
+    expect(state.summary.failedJobCount).toBe(1);
+  });
+
+  it("includes recent draft inbox items in the workbench summary", () => {
+    const state = buildAiWorkbenchState({
+      runs: [],
+      jobs: [],
+      files: [],
+      draftInboxItems: [
+        {
+          id: "draft_old",
+          title: "旧草稿",
+          content: "先补睡眠",
+          createdAt: "2026-04-12T08:00:00.000Z",
+        },
+        {
+          id: "draft_new",
+          title: "新草稿",
+          content: "下午补项目记录",
+          createdAt: "2026-04-12T10:00:00.000Z",
+        },
+      ],
+    });
+
+    expect(state.draftInboxItems.map(item => item.id)).toEqual([
+      "draft_new",
+      "draft_old",
+    ]);
+    expect(state.summary.draftInboxCount).toBe(2);
+  });
+});
