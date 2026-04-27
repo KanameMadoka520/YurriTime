@@ -1,0 +1,188 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { AiProviderType } from "../shared/ai";
+
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yurri-ai-protocols-"));
+process.env.LOCAL_SERVER_DATA_FILE = path.join(tempDir, "local-server-data.json");
+
+const aiPromise = import("./ai");
+const localDbPromise = import("./localDb");
+
+describe("ai provider adapters", () => {
+  let userId = 0;
+
+  beforeAll(async () => {
+    const localDb = await localDbPromise;
+    const { user } = await localDb.registerLocalAuthUser({
+      username: "proto",
+      name: "Proto User",
+      password: "secret123",
+    });
+    userId = user.id;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  afterAll(() => {
+    delete process.env.LOCAL_SERVER_DATA_FILE;
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  async function runProtocolCase(input: {
+    providerType: AiProviderType;
+    baseUrl: string;
+    model: string;
+    apiKey?: string;
+    anthropicVersion?: string;
+    expectedUrl: string;
+    responseJson: unknown;
+    assertRequest: (body: any, headers: HeadersInit | undefined) => void;
+  }) {
+    const ai = await aiPromise;
+
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      return new Response(JSON.stringify(input.responseJson), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await ai.testAiConnection(userId, {
+      enabled: true,
+      providerType: input.providerType,
+      providerLabel: input.providerType,
+      baseUrl: input.baseUrl,
+      apiKey: input.apiKey,
+      model: input.model,
+      anthropicVersion: input.anthropicVersion,
+      temperature: 0.2,
+      systemPrompt: "",
+      extraHeadersJson: "",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(1);
+    const lastCall = fetchMock.mock.calls.at(-1);
+    expect(lastCall?.[0]).toBe(input.expectedUrl);
+
+    const init = lastCall?.[1];
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    input.assertRequest(body, init?.headers);
+  }
+
+  it("supports OpenAI Responses API", async () => {
+    await runProtocolCase({
+      providerType: "openai-responses",
+      baseUrl: "https://api.openai.com/v1",
+      model: "gpt-4o-mini",
+      apiKey: "test-key",
+      expectedUrl: "https://api.openai.com/v1/responses",
+      responseJson: {
+        output_text: "READY from responses",
+      },
+      assertRequest(body, headers) {
+        expect(body.model).toBe("gpt-4o-mini");
+        expect(body.input).toContain("USER:");
+        expect(body.instructions).toContain("Reply with a short confirmation");
+        expect((headers as Record<string, string>).Authorization).toBe("Bearer test-key");
+      },
+    });
+  }, 30000);
+
+  it("supports OpenAI chat completions", async () => {
+    await runProtocolCase({
+      providerType: "openai-chat-completions",
+      baseUrl: "https://api.openai.com/v1",
+      model: "gpt-4o-mini",
+      apiKey: "test-key",
+      expectedUrl: "https://api.openai.com/v1/chat/completions",
+      responseJson: {
+        choices: [{ message: { content: "READY from chat" } }],
+      },
+      assertRequest(body, headers) {
+        expect(body.messages).toHaveLength(2);
+        expect(body.messages[0].role).toBe("system");
+        expect(body.messages[1].role).toBe("user");
+        expect((headers as Record<string, string>).Authorization).toBe("Bearer test-key");
+      },
+    });
+  }, 30000);
+
+  it("supports OpenAI completions", async () => {
+    await runProtocolCase({
+      providerType: "openai-completions",
+      baseUrl: "https://api.openai.com/v1",
+      model: "gpt-3.5-turbo-instruct",
+      apiKey: "test-key",
+      expectedUrl: "https://api.openai.com/v1/completions",
+      responseJson: {
+        choices: [{ text: "READY from completions" }],
+      },
+      assertRequest(body, headers) {
+        expect(body.prompt).toContain("SYSTEM:");
+        expect(body.prompt).toContain("USER:");
+        expect((headers as Record<string, string>).Authorization).toBe("Bearer test-key");
+      },
+    });
+  }, 30000);
+
+  it("supports Anthropic messages", async () => {
+    await runProtocolCase({
+      providerType: "anthropic-messages",
+      baseUrl: "https://api.anthropic.com",
+      model: "claude-3-5-haiku-latest",
+      apiKey: "anthropic-key",
+      anthropicVersion: "2023-06-01",
+      expectedUrl: "https://api.anthropic.com/v1/messages",
+      responseJson: {
+        content: [{ type: "text", text: "READY from anthropic" }],
+      },
+      assertRequest(body, headers) {
+        expect(body.system).toContain("Reply with a short confirmation");
+        expect(body.messages).toHaveLength(1);
+        const typedHeaders = headers as Record<string, string>;
+        expect(typedHeaders["x-api-key"]).toBe("anthropic-key");
+        expect(typedHeaders["anthropic-version"]).toBe("2023-06-01");
+      },
+    });
+  }, 30000);
+
+  it("supports Ollama chat API", async () => {
+    await runProtocolCase({
+      providerType: "ollama-chat",
+      baseUrl: "http://127.0.0.1:11434",
+      model: "qwen2.5:14b-instruct",
+      expectedUrl: "http://127.0.0.1:11434/api/chat",
+      responseJson: {
+        message: { content: "READY from ollama" },
+      },
+      assertRequest(body) {
+        expect(body.model).toBe("qwen2.5:14b-instruct");
+        expect(body.stream).toBe(false);
+        expect(body.messages).toHaveLength(2);
+      },
+    });
+  }, 30000);
+
+  it("supports Ollama OpenAI-compatible chat", async () => {
+    await runProtocolCase({
+      providerType: "ollama-openai-chat",
+      baseUrl: "http://127.0.0.1:11434/v1",
+      model: "qwen2.5:14b-instruct",
+      expectedUrl: "http://127.0.0.1:11434/v1/chat/completions",
+      responseJson: {
+        choices: [{ message: { content: "READY from ollama compat" } }],
+      },
+      assertRequest(body, headers) {
+        expect(body.messages).toHaveLength(2);
+        expect((headers as Record<string, string>).Authorization).toBe("Bearer ollama");
+      },
+    });
+  }, 30000);
+});
