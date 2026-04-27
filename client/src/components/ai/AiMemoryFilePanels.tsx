@@ -1,0 +1,284 @@
+import type { AiRunRecord } from "@shared/ai";
+import { AiTextOutputCard } from "@/components/ai/AiTextOutputCard";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { getTodayDateString } from "@/lib/aiDisplay";
+import {
+  Brain,
+  FileSearch,
+  GitBranchPlus,
+  MessagesSquare,
+  Sparkles,
+} from "lucide-react";
+
+type TextRun = Pick<AiRunRecord, "id" | "createdAt" | "responseText">;
+type MemoryReviewTarget = {
+  title: string;
+  summary: string;
+};
+
+type FileOption = {
+  id: number;
+  filename: string;
+};
+
+type AiMemoryFilePanelsProps = {
+  memoryQuestion: string;
+  onMemoryQuestionChange: (value: string) => void;
+  onAskMemory: () => void;
+  memoryReviewTarget?: MemoryReviewTarget | null;
+  onClearMemoryReviewTarget: () => void;
+  streamingMemory: boolean;
+  streamingMemoryText: string;
+  latestMemoryRun?: TextRun | null;
+  selectedFileId: string;
+  onSelectedFileIdChange: (value: string) => void;
+  files: FileOption[];
+  filePrompt: string;
+  onFilePromptChange: (value: string) => void;
+  onAnalyzeFile: () => void;
+  onPreviewFileRecords: () => void;
+  onRunFileWorkflow: () => void;
+  streamingFile: boolean;
+  streamingFileText: string;
+  latestFileRun?: TextRun | null;
+  fileQuestion: string;
+  onFileQuestionChange: (value: string) => void;
+  onAskFileQuestion: () => void;
+  streamingFileQuestion: boolean;
+  streamingFileQuestionText: string;
+  latestFileQueryRun?: TextRun | null;
+  isPreviewFilePending: boolean;
+  isFileWorkflowPending: boolean;
+  isSaveRunPending: boolean;
+  isSaveMemoryCardPending: boolean;
+  onSaveRun: (runId: string, fallbackTitle: string) => void;
+  onSaveMemoryCard: (runId: string) => void;
+};
+
+export function AiMemoryFilePanels({
+  memoryQuestion,
+  onMemoryQuestionChange,
+  onAskMemory,
+  memoryReviewTarget,
+  onClearMemoryReviewTarget,
+  streamingMemory,
+  streamingMemoryText,
+  latestMemoryRun,
+  selectedFileId,
+  onSelectedFileIdChange,
+  files,
+  filePrompt,
+  onFilePromptChange,
+  onAnalyzeFile,
+  onPreviewFileRecords,
+  onRunFileWorkflow,
+  streamingFile,
+  streamingFileText,
+  latestFileRun,
+  fileQuestion,
+  onFileQuestionChange,
+  onAskFileQuestion,
+  streamingFileQuestion,
+  streamingFileQuestionText,
+  latestFileQueryRun,
+  isPreviewFilePending,
+  isFileWorkflowPending,
+  isSaveRunPending,
+  isSaveMemoryCardPending,
+  onSaveRun,
+  onSaveMemoryCard,
+}: AiMemoryFilePanelsProps) {
+  const isFileActionDisabled =
+    streamingFile ||
+    streamingFileQuestion ||
+    isFileWorkflowPending ||
+    isPreviewFilePending ||
+    files.length === 0;
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-2">
+      <Card className="glass-card border-0">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <Brain size={18} className="text-emerald-500" />
+            Memory Q&A
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4 pb-5">
+          {memoryReviewTarget ? (
+            <div className="rounded-xl border border-rose-200/60 bg-rose-50/60 px-4 py-3 text-sm dark:border-rose-900/40 dark:bg-rose-950/10">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="font-medium text-foreground">
+                    当前复查目标：{memoryReviewTarget.title}
+                  </p>
+                  <p className="mt-1 text-muted-foreground">
+                    本次数据问答完成后，会自动刷新这张记忆卡片的摘要与复查时间。
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={onClearMemoryReviewTarget}
+                >
+                  取消绑定
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          <Textarea
+            value={memoryQuestion}
+            onChange={event => onMemoryQuestionChange(event.target.value)}
+            rows={4}
+            placeholder="例如：我最近哪种安排最容易睡不好？我这个月时间主要花在哪？"
+          />
+
+          <Button onClick={onAskMemory} disabled={streamingMemory}>
+            <MessagesSquare />
+            {streamingMemory ? "流式回答中..." : "提问我的数据"}
+          </Button>
+
+          <AiTextOutputCard
+            streaming={streamingMemory}
+            streamingText={streamingMemoryText}
+            run={latestMemoryRun}
+            streamingLabel="AI 正在流式回答..."
+            isSaving={isSaveRunPending}
+            isSavingMemoryCard={isSaveMemoryCardPending}
+            saveTitle={`AI 数据问答 ${getTodayDateString()}`}
+            onSave={onSaveRun}
+            onSaveMemoryCard={onSaveMemoryCard}
+          />
+        </CardContent>
+      </Card>
+
+      <Card className="glass-card border-0">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <FileSearch size={18} className="text-cyan-500" />
+            File Intelligence
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4 pb-5">
+          <div className="space-y-2">
+            <Label>选择文件</Label>
+            <Select
+              value={selectedFileId}
+              onValueChange={onSelectedFileIdChange}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="选择一个文本 / PDF / 图片附件" />
+              </SelectTrigger>
+              <SelectContent>
+                {files.length === 0 ? (
+                  <SelectItem value="__empty" disabled>
+                    暂无可分析文件
+                  </SelectItem>
+                ) : (
+                  files.map(file => (
+                    <SelectItem key={file.id} value={String(file.id)}>
+                      {file.filename}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>分析/提取要求（可选）</Label>
+            <Textarea
+              value={filePrompt}
+              onChange={event => onFilePromptChange(event.target.value)}
+              rows={3}
+              placeholder="例如：总结这份笔记并提炼出可以写进 YurriTime 的结构化记录方向"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={onAnalyzeFile} disabled={isFileActionDisabled}>
+              <FileSearch />
+              {streamingFile ? "流式分析中..." : "分析文件"}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={onPreviewFileRecords}
+              disabled={isFileActionDisabled}
+            >
+              <Sparkles />
+              {isPreviewFilePending ? "生成草稿中..." : "生成记录草稿"}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={onRunFileWorkflow}
+              disabled={isFileActionDisabled}
+            >
+              <GitBranchPlus />
+              {isFileWorkflowPending ? "工作流执行中..." : "运行文件工作流"}
+            </Button>
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            当前支持本地文本、PDF 文本提取和图片
+            OCR；抽取后的文本会做本地缓存，便于连续问答和后续工作流复用。
+          </p>
+
+          <AiTextOutputCard
+            streaming={streamingFile}
+            streamingText={streamingFileText}
+            run={latestFileRun}
+            streamingLabel="AI 正在流式分析..."
+            isSaving={isSaveRunPending}
+            isSavingMemoryCard={isSaveMemoryCardPending}
+            saveTitle={`AI 文件分析 ${getTodayDateString()}`}
+            onSave={onSaveRun}
+            onSaveMemoryCard={onSaveMemoryCard}
+          />
+
+          <div className="space-y-2">
+            <Label>针对文件提问</Label>
+            <Textarea
+              value={fileQuestion}
+              onChange={event => onFileQuestionChange(event.target.value)}
+              rows={3}
+              placeholder="例如：这份 PDF 里最值得转成 YurriTime 记录的 3 个信息是什么？"
+            />
+          </div>
+
+          <Button
+            variant="secondary"
+            onClick={onAskFileQuestion}
+            disabled={isFileActionDisabled}
+          >
+            <MessagesSquare />
+            {streamingFileQuestion ? "流式回答中..." : "向文件提问"}
+          </Button>
+
+          <AiTextOutputCard
+            streaming={streamingFileQuestion}
+            streamingText={streamingFileQuestionText}
+            run={latestFileQueryRun}
+            streamingLabel="AI 正在基于文件内容回答..."
+            isSaving={isSaveRunPending}
+            isSavingMemoryCard={isSaveMemoryCardPending}
+            saveTitle={`AI 文件问答 ${getTodayDateString()}`}
+            onSave={onSaveRun}
+            onSaveMemoryCard={onSaveMemoryCard}
+          />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
