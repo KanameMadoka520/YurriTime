@@ -1,0 +1,467 @@
+import type { AutomationStarterKind } from "./aiAutomationRecipes";
+
+const AI_ASSISTANT_SECTION_IDS = [
+  "ai-approval-inbox",
+  "ai-natural-language-draft",
+  "ai-automation-panel",
+  "ai-automation-operations",
+  "ai-automation-rules",
+  "ai-automation-evaluations",
+  "ai-automation-jobs",
+  "ai-review-planning",
+  "ai-memory-file",
+  "ai-alerts-workflow",
+  "ai-pending-preview",
+  "ai-run-log",
+] as const;
+
+const REVIEW_PERIODS = ["week", "month"] as const;
+const PLAN_HORIZONS = ["day", "week"] as const;
+const WORKFLOW_PERIODS = ["week", "month"] as const;
+const WORKFLOW_HORIZONS = ["day", "week"] as const;
+const AUTOMATION_SOURCE_KINDS = ["project"] as const;
+const AUTOMATION_SOURCE_RULE_KINDS = ["planning", "workflow"] as const;
+const AUTOMATION_EVALUATION_SCOPES = [
+  "all",
+  "skipped",
+  "enqueued",
+  "project",
+] as const;
+const AUTOMATION_JOB_STATUS_SCOPES = [
+  "all",
+  "pending",
+  "running",
+  "completed",
+  "failed",
+] as const;
+const AUTOMATION_JOB_SOURCE_SCOPES = ["all", "project", "other"] as const;
+const AUTOMATION_RULE_VIEWS = ["health", "list", "failures"] as const;
+const AUTOMATION_STARTERS = [
+  "alerts",
+  "review",
+  "planning",
+  "workflow",
+] as const;
+const AI_ASSISTANT_ROUTE_ACTIONS = [
+  "inbox-preview",
+  "file-record-preview",
+  "file-query",
+  "file-workflow",
+  "review",
+  "planning",
+  "memory-query",
+  "alerts",
+  "file-analysis",
+  "workflow",
+] as const;
+
+export type AiAssistantSectionId = (typeof AI_ASSISTANT_SECTION_IDS)[number];
+export type AiAssistantRouteAction =
+  (typeof AI_ASSISTANT_ROUTE_ACTIONS)[number];
+
+export type AiAssistantRouteIntent = {
+  runId: string | null;
+  fileId: string | null;
+  sectionId: AiAssistantSectionId | null;
+  draftText: string;
+  reviewPeriod: "week" | "month" | null;
+  reviewFocus: string;
+  planHorizon: "day" | "week" | null;
+  planGoal: string;
+  memoryQuestion: string;
+  filePrompt: string;
+  fileQuestion: string;
+  workflowPeriod: "week" | "month" | null;
+  workflowHorizon: "day" | "week" | null;
+  workflowObjective: string;
+  automationLabel: string;
+  automationStarter: AutomationStarterKind | null;
+  automationSourceKind: "project" | null;
+  automationSourceRecordId: number | null;
+  automationSourceRuleKind: "planning" | "workflow" | null;
+  automationRuleView: "health" | "list" | "failures" | null;
+  automationRuleId: string | null;
+  automationJobId: string | null;
+  automationEvaluationId: string | null;
+  automationEvaluationScope: "all" | "skipped" | "enqueued" | "project" | null;
+  automationJobStatus:
+    | "all"
+    | "pending"
+    | "running"
+    | "completed"
+    | "failed"
+    | null;
+  automationJobSource: "all" | "project" | "other" | null;
+  automationSearch: string;
+  action: AiAssistantRouteAction | null;
+  autoRun: boolean;
+  consumed: boolean;
+};
+
+export type AiAssistantHrefInput = Partial<{
+  runId: string | null;
+  fileId: string | number | null;
+  sectionId: AiAssistantSectionId | null;
+  draftText: string | null;
+  reviewPeriod: "week" | "month" | null;
+  reviewFocus: string | null;
+  planHorizon: "day" | "week" | null;
+  planGoal: string | null;
+  memoryQuestion: string | null;
+  filePrompt: string | null;
+  fileQuestion: string | null;
+  workflowPeriod: "week" | "month" | null;
+  workflowHorizon: "day" | "week" | null;
+  workflowObjective: string | null;
+  automationLabel: string | null;
+  automationStarter: AutomationStarterKind | null;
+  automationSourceKind: "project" | null;
+  automationSourceRecordId: number | null;
+  automationSourceRuleKind: "planning" | "workflow" | null;
+  automationRuleView: "health" | "list" | "failures" | null;
+  automationRuleId: string | null;
+  automationJobId: string | null;
+  automationEvaluationId: string | null;
+  automationEvaluationScope: "all" | "skipped" | "enqueued" | "project" | null;
+  automationJobStatus:
+    | "all"
+    | "pending"
+    | "running"
+    | "completed"
+    | "failed"
+    | null;
+  automationJobSource: "all" | "project" | "other" | null;
+  automationSearch: string | null;
+  action: AiAssistantRouteAction | null;
+  autoRun: boolean | null;
+}>;
+
+function parseEnumParam<T extends readonly string[]>(
+  params: URLSearchParams,
+  key: string,
+  values: T
+): T[number] | null {
+  const value = params.get(key)?.trim();
+  if (!value) return null;
+  return (values as readonly string[]).includes(value)
+    ? (value as T[number])
+    : null;
+}
+
+function parseTextParam(params: URLSearchParams, key: string) {
+  return params.get(key)?.trim() ?? "";
+}
+
+function parseFileId(value: string | null) {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? String(parsed) : null;
+}
+
+function parseBooleanFlag(params: URLSearchParams, key: string) {
+  const value = params.get(key)?.trim().toLowerCase();
+  return value === "1" || value === "true" || value === "yes";
+}
+
+function parsePositiveIntParam(params: URLSearchParams, key: string) {
+  const value = params.get(key)?.trim();
+  if (!value || !/^\d+$/.test(value)) return null;
+
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function appendStringParam(
+  params: URLSearchParams,
+  key: string,
+  value: string | null | undefined
+) {
+  const trimmed = value?.trim();
+  if (trimmed) {
+    params.set(key, trimmed);
+  }
+}
+
+function appendFileIdParam(
+  params: URLSearchParams,
+  key: string,
+  value: string | number | null | undefined
+) {
+  if (value == null) return;
+  const normalized = String(value).trim();
+  if (/^\d+$/.test(normalized)) {
+    const parsed = Number(normalized);
+    if (Number.isSafeInteger(parsed) && parsed > 0) {
+      params.set(key, String(parsed));
+    }
+  }
+}
+
+function appendPositiveIntParam(
+  params: URLSearchParams,
+  key: string,
+  value: number | null | undefined
+) {
+  if (!Number.isInteger(value) || (value ?? 0) <= 0) return;
+  params.set(key, String(value));
+}
+
+function inferProjectAutomationRuleKind(
+  starter: AutomationStarterKind | null | undefined
+) {
+  if (starter === "planning") return "planning";
+  if (starter === "workflow") return "workflow";
+  return null;
+}
+
+export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
+  const normalizedSearch = search.startsWith("?") ? search.slice(1) : search;
+  const params = new URLSearchParams(normalizedSearch);
+
+  const runId = params.get("runId")?.trim() || null;
+  const fileId = parseFileId(params.get("fileId"));
+  const sectionId = parseEnumParam(params, "section", AI_ASSISTANT_SECTION_IDS);
+  const draftText = parseTextParam(params, "draftText");
+  const reviewPeriod = parseEnumParam(params, "reviewPeriod", REVIEW_PERIODS);
+  const reviewFocus = parseTextParam(params, "reviewFocus");
+  const planHorizon = parseEnumParam(params, "planHorizon", PLAN_HORIZONS);
+  const planGoal = parseTextParam(params, "planGoal");
+  const memoryQuestion = parseTextParam(params, "memoryQuestion");
+  const filePrompt = parseTextParam(params, "filePrompt");
+  const fileQuestion = parseTextParam(params, "fileQuestion");
+  const workflowPeriod = parseEnumParam(
+    params,
+    "workflowPeriod",
+    WORKFLOW_PERIODS
+  );
+  const workflowHorizon = parseEnumParam(
+    params,
+    "workflowHorizon",
+    WORKFLOW_HORIZONS
+  );
+  const workflowObjective = parseTextParam(params, "workflowObjective");
+  const automationLabel = parseTextParam(params, "automationLabel");
+  const automationStarter = parseEnumParam(
+    params,
+    "automationStarter",
+    AUTOMATION_STARTERS
+  );
+  const automationSourceKind = parseEnumParam(
+    params,
+    "automationSourceKind",
+    AUTOMATION_SOURCE_KINDS
+  );
+  const automationSourceRecordId = parsePositiveIntParam(
+    params,
+    "automationSourceRecordId"
+  );
+  const automationSourceRuleKind = parseEnumParam(
+    params,
+    "automationSourceRuleKind",
+    AUTOMATION_SOURCE_RULE_KINDS
+  );
+  const automationRuleView = parseEnumParam(
+    params,
+    "automationRuleView",
+    AUTOMATION_RULE_VIEWS
+  );
+  const automationRuleId = params.get("automationRuleId")?.trim() || null;
+  const automationJobId = params.get("automationJobId")?.trim() || null;
+  const automationEvaluationId =
+    params.get("automationEvaluationId")?.trim() || null;
+  const automationEvaluationScope = parseEnumParam(
+    params,
+    "automationEvaluationScope",
+    AUTOMATION_EVALUATION_SCOPES
+  );
+  const automationJobStatus = parseEnumParam(
+    params,
+    "automationJobStatus",
+    AUTOMATION_JOB_STATUS_SCOPES
+  );
+  const automationJobSource = parseEnumParam(
+    params,
+    "automationJobSource",
+    AUTOMATION_JOB_SOURCE_SCOPES
+  );
+  const automationSearch = parseTextParam(params, "automationSearch");
+  const action = parseEnumParam(params, "action", AI_ASSISTANT_ROUTE_ACTIONS);
+  const autoRun = parseBooleanFlag(params, "autoRun");
+
+  return {
+    runId,
+    fileId,
+    sectionId,
+    draftText,
+    reviewPeriod,
+    reviewFocus,
+    planHorizon,
+    planGoal,
+    memoryQuestion,
+    filePrompt,
+    fileQuestion,
+    workflowPeriod,
+    workflowHorizon,
+    workflowObjective,
+    automationLabel,
+    automationStarter,
+    automationSourceKind,
+    automationSourceRecordId,
+    automationSourceRuleKind,
+    automationRuleView,
+    automationRuleId,
+    automationJobId,
+    automationEvaluationId,
+    automationEvaluationScope,
+    automationJobStatus,
+    automationJobSource,
+    automationSearch,
+    action,
+    autoRun,
+    consumed: Boolean(
+      runId ||
+        fileId ||
+        sectionId ||
+        draftText ||
+        reviewPeriod ||
+        reviewFocus ||
+        planHorizon ||
+        planGoal ||
+        memoryQuestion ||
+        filePrompt ||
+        fileQuestion ||
+        workflowPeriod ||
+        workflowHorizon ||
+        workflowObjective ||
+        automationLabel ||
+        automationStarter ||
+        automationSourceKind ||
+        automationSourceRecordId ||
+        automationSourceRuleKind ||
+        automationRuleView ||
+        automationRuleId ||
+        automationJobId ||
+        automationEvaluationId ||
+        automationEvaluationScope ||
+        automationJobStatus ||
+        automationJobSource ||
+        automationSearch ||
+        action ||
+        autoRun
+    ),
+  };
+}
+
+export function getAiAssistantRouteActionSection(
+  action: AiAssistantRouteAction
+): AiAssistantSectionId {
+  switch (action) {
+    case "inbox-preview":
+      return "ai-natural-language-draft";
+    case "review":
+    case "planning":
+      return "ai-review-planning";
+    case "memory-query":
+    case "file-analysis":
+    case "file-record-preview":
+    case "file-query":
+    case "file-workflow":
+      return "ai-memory-file";
+    case "alerts":
+    case "workflow":
+      return "ai-alerts-workflow";
+  }
+}
+
+export function buildAiAssistantHref(input: AiAssistantHrefInput = {}) {
+  const params = new URLSearchParams();
+  const sectionId =
+    input.sectionId ??
+    (input.action ? getAiAssistantRouteActionSection(input.action) : null);
+  const inferredProjectAutomationRuleKind = inferProjectAutomationRuleKind(
+    input.automationStarter
+  );
+  const hasAutomationStarter = input.automationStarter != null;
+  const canAttachProjectAutomationSource =
+    input.automationSourceKind === "project" &&
+    (!hasAutomationStarter ||
+      (inferredProjectAutomationRuleKind != null &&
+        (input.automationSourceRuleKind == null ||
+          input.automationSourceRuleKind ===
+            inferredProjectAutomationRuleKind)));
+
+  appendStringParam(params, "runId", input.runId);
+  appendFileIdParam(params, "fileId", input.fileId);
+  appendStringParam(params, "draftText", input.draftText);
+
+  if (
+    sectionId &&
+    (AI_ASSISTANT_SECTION_IDS as readonly string[]).includes(sectionId)
+  ) {
+    params.set("section", sectionId);
+  }
+
+  if (input.reviewPeriod) params.set("reviewPeriod", input.reviewPeriod);
+  appendStringParam(params, "reviewFocus", input.reviewFocus);
+
+  if (input.planHorizon) params.set("planHorizon", input.planHorizon);
+  appendStringParam(params, "planGoal", input.planGoal);
+  appendStringParam(params, "memoryQuestion", input.memoryQuestion);
+  appendStringParam(params, "filePrompt", input.filePrompt);
+  appendStringParam(params, "fileQuestion", input.fileQuestion);
+
+  if (input.workflowPeriod) params.set("workflowPeriod", input.workflowPeriod);
+  if (input.workflowHorizon) {
+    params.set("workflowHorizon", input.workflowHorizon);
+  }
+  appendStringParam(params, "workflowObjective", input.workflowObjective);
+  appendStringParam(params, "automationLabel", input.automationLabel);
+
+  if (input.automationStarter) {
+    params.set("automationStarter", input.automationStarter);
+  }
+  if (canAttachProjectAutomationSource && input.automationSourceKind) {
+    params.set("automationSourceKind", input.automationSourceKind);
+  }
+  if (canAttachProjectAutomationSource) {
+    appendPositiveIntParam(
+      params,
+      "automationSourceRecordId",
+      input.automationSourceRecordId
+    );
+  }
+  if (canAttachProjectAutomationSource && input.automationSourceRuleKind) {
+    params.set("automationSourceRuleKind", input.automationSourceRuleKind);
+  }
+  if (input.automationRuleView) {
+    params.set("automationRuleView", input.automationRuleView);
+  }
+  appendStringParam(params, "automationRuleId", input.automationRuleId);
+  appendStringParam(params, "automationJobId", input.automationJobId);
+  appendStringParam(
+    params,
+    "automationEvaluationId",
+    input.automationEvaluationId
+  );
+  if (input.automationEvaluationScope) {
+    params.set("automationEvaluationScope", input.automationEvaluationScope);
+  }
+  if (input.automationJobStatus) {
+    params.set("automationJobStatus", input.automationJobStatus);
+  }
+  if (input.automationJobSource) {
+    params.set("automationJobSource", input.automationJobSource);
+  }
+  appendStringParam(params, "automationSearch", input.automationSearch);
+  if (input.action) {
+    params.set("action", input.action);
+  }
+  if (input.action && input.autoRun === true) {
+    params.set("autoRun", "1");
+  }
+
+  const query = params.toString();
+  return query ? `/ai?${query}` : "/ai";
+}

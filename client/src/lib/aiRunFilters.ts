@@ -1,0 +1,103 @@
+import type {
+  AiProviderType,
+  AiRunFeature,
+  AiRunRecord,
+  AiRunStatus,
+} from "@shared/ai";
+import {
+  describeOperation,
+  formatFeatureLabel,
+  formatOperationKindLabel,
+  formatRunStatus,
+} from "./aiDisplay";
+
+export type AiRunScopeFilter =
+  | "all"
+  | "preview-ready"
+  | "has-artifacts"
+  | "has-error"
+  | "has-applied";
+
+export type AiRunFilterState = {
+  searchText: string;
+  feature: AiRunFeature | "all";
+  status: AiRunStatus | "all";
+  providerType: AiProviderType | "all";
+  scope: AiRunScopeFilter;
+};
+
+function buildAiRunSearchText(run: AiRunRecord) {
+  const artifactText = run.artifacts
+    .map(artifact => `${artifact.title} ${artifact.content}`)
+    .join(" ");
+  const operationText = run.operations
+    .map(
+      operation =>
+        `${formatOperationKindLabel(operation.kind)} ${describeOperation(operation)} ${JSON.stringify(operation.data)}`
+    )
+    .join(" ");
+
+  return [
+    run.id,
+    run.feature,
+    formatFeatureLabel(run.feature),
+    run.status,
+    formatRunStatus(run.status),
+    run.provider.providerType,
+    run.provider.providerLabel,
+    run.provider.model,
+    run.summary,
+    run.inputText,
+    run.responseText ?? "",
+    run.error ?? "",
+    run.warnings.join(" "),
+    run.followUpQuestions.join(" "),
+    artifactText,
+    operationText,
+  ]
+    .join(" ")
+    .toLocaleLowerCase();
+}
+
+export function filterAiRuns(runs: AiRunRecord[], filters: AiRunFilterState) {
+  const normalizedSearch = filters.searchText.trim().toLocaleLowerCase();
+
+  return runs.filter(run => {
+    if (filters.feature !== "all" && run.feature !== filters.feature) {
+      return false;
+    }
+
+    if (filters.status !== "all" && run.status !== filters.status) {
+      return false;
+    }
+
+    if (
+      filters.providerType !== "all" &&
+      run.provider.providerType !== filters.providerType
+    ) {
+      return false;
+    }
+
+    if (filters.scope === "preview-ready" && run.status !== "preview_ready") {
+      return false;
+    }
+
+    if (filters.scope === "has-artifacts" && run.artifacts.length === 0) {
+      return false;
+    }
+
+    if (filters.scope === "has-error" && !run.error) {
+      return false;
+    }
+
+    if (filters.scope === "has-applied" && run.appliedOperations.length === 0) {
+      return false;
+    }
+
+    if (normalizedSearch.length === 0) {
+      return true;
+    }
+
+    return buildAiRunSearchText(run).includes(normalizedSearch);
+  });
+}
