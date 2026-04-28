@@ -1,0 +1,349 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildAiPlaybookActions,
+  listRecommendedAiPlaybookActions as listRecommendedAiPlaybookActionsFromRegistry,
+} from "./aiActionRegistry";
+import {
+  AI_PLAYBOOK_RECOMMENDATION_CANDIDATE_COLLECTORS,
+  collectAiPlaybookRecommendationCandidates,
+  listRecommendedAiPlaybookActions,
+} from "./aiRecommendationGenerator";
+
+describe("aiRecommendationGenerator", () => {
+  it("is re-exported by the action registry for compatibility", () => {
+    expect(listRecommendedAiPlaybookActionsFromRegistry).toBe(
+      listRecommendedAiPlaybookActions
+    );
+  });
+
+  it("aggregates direct generator signals with explicit weighting metadata", () => {
+    const actions = buildAiPlaybookActions();
+
+    const recommendations = listRecommendedAiPlaybookActions(actions, {
+      now: "2026-04-20T09:00:00.000Z",
+      customRecords: [
+        {
+          id: 1,
+          date: "2026-04-20",
+          recordType: "project",
+          title: "YurriTime 推荐生成器拆分",
+        },
+        {
+          id: 2,
+          date: "2026-04-19",
+          recordType: "project",
+          title: "AI 工作台",
+        },
+      ],
+    });
+
+    const projectPlan = recommendations.find(
+      item => item.action.id === "quick-project-plan"
+    );
+
+    expect(projectPlan?.score).toBe(109);
+    expect(projectPlan?.scoreBreakdown).toEqual([
+      {
+        label: "项目记录趋势",
+        score: 88,
+        signalType: "context",
+        weightLabel: "主信号 100%",
+        sourceId: "custom-records",
+        sourceLabel: "自定义记录",
+      },
+      {
+        label: "周一规划节奏（附加）",
+        score: 20,
+        signalType: "context",
+        weightLabel: "附加 25%",
+        sourceScore: 78,
+        sourceId: "date-rhythm",
+        sourceLabel: "日期节奏",
+      },
+      {
+        label: "默认项目规划（附加）",
+        score: 1,
+        signalType: "fallback",
+        weightLabel: "附加固定 1 分",
+        sourceScore: 32,
+        sourceId: "fallback",
+        sourceLabel: "默认兜底",
+      },
+    ]);
+    expect(projectPlan?.details.join(" ")).toContain(
+      "附加推荐信号：周一规划节奏（附加） +20；默认项目规划（附加） +1"
+    );
+  });
+
+  it("collects source-tagged recommendation candidates before aggregation", () => {
+    expect(
+      AI_PLAYBOOK_RECOMMENDATION_CANDIDATE_COLLECTORS.map(
+        collector => collector.id
+      )
+    ).toEqual([
+      "pending-approval",
+      "latest-file",
+      "custom-records",
+      "date-rhythm",
+      "custom-rules",
+      "fallback",
+    ]);
+
+    const candidates = collectAiPlaybookRecommendationCandidates({
+      latestFile: {
+        id: 12,
+        filename: "latest-brief.pdf",
+        createdAt: "2026-04-20T08:00:00.000Z",
+      },
+      firstPendingRun: {
+        id: "run_preview_1",
+        status: "preview_ready",
+        createdAt: "2026-04-20T07:00:00.000Z",
+      },
+      now: "2026-04-20T09:00:00.000Z",
+      customRecords: [
+        {
+          id: 1,
+          date: "2026-04-20",
+          recordType: "project",
+          title: "YurriTime 推荐来源拆分",
+        },
+        {
+          id: 2,
+          date: "2026-04-19",
+          recordType: "project",
+          title: "AI 工作台",
+        },
+      ],
+    });
+
+    expect(
+      candidates.find(item => item.id === "quick-ai-approvals")
+    ).toMatchObject({
+      sourceId: "pending-approval",
+      sourceLabel: "待审批草稿",
+      score: 110,
+    });
+    expect(
+      candidates
+        .filter(item => item.id === "quick-project-plan")
+        .map(item => ({
+          sourceId: item.sourceId,
+          sourceLabel: item.sourceLabel,
+          label: item.scoreBreakdown[0]?.label,
+        }))
+    ).toEqual([
+      {
+        sourceId: "custom-records",
+        sourceLabel: "自定义记录",
+        label: "项目记录趋势",
+      },
+      {
+        sourceId: "date-rhythm",
+        sourceLabel: "日期节奏",
+        label: "周一规划节奏",
+      },
+      {
+        sourceId: "fallback",
+        sourceLabel: "默认兜底",
+        label: "默认项目规划",
+      },
+    ]);
+    expect(
+      candidates
+        .filter(item => item.sourceId === "latest-file")
+        .map(item => item.id)
+    ).toEqual([
+      "quick-ai-file",
+      "quick-file-question",
+      "quick-file-project-draft",
+    ]);
+  });
+
+  it("adds safe custom rule candidates without changing action hrefs", () => {
+    const actions = buildAiPlaybookActions();
+    const memoryHref = actions.find(
+      action => action.id === "quick-ai-memory"
+    )?.href;
+
+    const recommendations = listRecommendedAiPlaybookActions(actions, {
+      now: "2026-04-22T09:00:00.000Z",
+      customRecommendationRules: [
+        {
+          id: "rule-memory",
+          actionId: "quick-ai-memory",
+          label: "每天先问趋势",
+          score: 96,
+          enabled: true,
+          createdAt: "2026-04-30T10:00:00.000Z",
+          updatedAt: "2026-04-30T10:00:00.000Z",
+        },
+        {
+          id: "rule-disabled",
+          actionId: "quick-project-plan",
+          label: "禁用规则",
+          score: 120,
+          enabled: false,
+          createdAt: "2026-04-30T10:00:00.000Z",
+          updatedAt: "2026-04-30T10:00:00.000Z",
+        },
+      ],
+    });
+
+    expect(recommendations[0].action.id).toBe("quick-ai-memory");
+    expect(recommendations[0].score).toBe(97);
+    expect(recommendations[0].action.href).toBe(memoryHref);
+    expect(recommendations[0].scoreBreakdown).toEqual([
+      {
+        label: "每天先问趋势",
+        score: 96,
+        signalType: "context",
+        weightLabel: "主信号 100%",
+        sourceId: "custom-rule:rule-memory",
+        sourceLabel: "自定义规则：每天先问趋势",
+      },
+      {
+        label: "默认趋势问答（附加）",
+        score: 1,
+        signalType: "fallback",
+        weightLabel: "附加固定 1 分",
+        sourceScore: 44,
+        sourceId: "fallback",
+        sourceLabel: "默认兜底",
+      },
+    ]);
+    expect(recommendations[0].details.join(" ")).toContain(
+      "不改变动作链接、自动运行或 AI 写入安全流程"
+    );
+    expect(
+      recommendations.some(item =>
+        item.scoreBreakdown.some(score => score.label.includes("禁用规则"))
+      )
+    ).toBe(false);
+  });
+
+  it("applies custom rule weekday and record-type conditions deterministically", () => {
+    const actions = buildAiPlaybookActions();
+    const recommendations = listRecommendedAiPlaybookActions(actions, {
+      now: "2026-04-20T09:00:00.000Z",
+      customRecords: [
+        {
+          id: 1,
+          date: "2026-04-20",
+          recordType: "project",
+          title: "项目复盘",
+        },
+        {
+          id: 2,
+          date: "2026-04-19",
+          recordType: "project",
+          title: "AI 工作台",
+        },
+      ],
+      customRecommendationRules: [
+        {
+          id: "rule-project",
+          actionId: "quick-project-plan",
+          label: "项目记录触发规划",
+          score: 96,
+          enabled: true,
+          conditions: {
+            weekdays: [1],
+            recordTypes: ["project"],
+            minRecentRecords: 2,
+          },
+          createdAt: "2026-04-30T10:00:00.000Z",
+          updatedAt: "2026-04-30T10:00:00.000Z",
+        },
+        {
+          id: "rule-friday",
+          actionId: "quick-ai-review",
+          label: "周五复盘",
+          score: 120,
+          enabled: true,
+          conditions: { weekdays: [5] },
+          createdAt: "2026-04-30T10:00:00.000Z",
+          updatedAt: "2026-04-30T10:00:00.000Z",
+        },
+      ],
+    });
+
+    expect(recommendations[0].action.id).toBe("quick-project-plan");
+    expect(recommendations[0].scoreBreakdown[0]).toMatchObject({
+      label: "项目记录触发规划",
+      sourceId: "custom-rule:rule-project",
+    });
+    expect(recommendations[0].details.join(" ")).toContain(
+      "条件：星期：周一；记录类型：project；最近 7 天至少 2 条记录"
+    );
+    expect(
+      recommendations.some(item =>
+        item.scoreBreakdown.some(score => score.label.includes("周五复盘"))
+      )
+    ).toBe(false);
+  });
+
+  it("allows candidate collection through an injected collector list", () => {
+    const candidates = collectAiPlaybookRecommendationCandidates(
+      {
+        now: "2026-04-24T09:00:00.000Z",
+      },
+      [
+        {
+          id: "test-source",
+          label: "测试来源",
+          collect: () => [
+            {
+              id: "quick-ai-memory",
+              score: 61,
+              scoreBreakdown: [
+                {
+                  label: "测试信号",
+                  score: 61,
+                  signalType: "context",
+                },
+              ],
+              reason: "测试候选来源。",
+              details: ["用于验证 collector 注入。"],
+            },
+          ],
+        },
+      ]
+    );
+
+    expect(candidates).toEqual([
+      {
+        id: "quick-ai-memory",
+        score: 61,
+        scoreBreakdown: [
+          {
+            label: "测试信号",
+            score: 61,
+            signalType: "context",
+          },
+        ],
+        reason: "测试候选来源。",
+        details: ["用于验证 collector 注入。"],
+        sourceId: "test-source",
+        sourceLabel: "测试来源",
+      },
+    ]);
+  });
+
+  it("keeps recommendations as launcher metadata and excludes fallback file actions", () => {
+    const recommendations = listRecommendedAiPlaybookActions(
+      buildAiPlaybookActions(),
+      {
+        now: "2026-04-24T09:00:00.000Z",
+      }
+    );
+
+    expect(recommendations.map(item => item.action.id)).toEqual([
+      "quick-ai-review",
+      "quick-ai-memory",
+      "quick-ai-workflow",
+    ]);
+    expect(recommendations.some(item => item.action.fallback)).toBe(false);
+    expect(recommendations.every(item => item.action.href)).toBe(true);
+  });
+});
