@@ -1,0 +1,594 @@
+import {
+  getAiPlaybookRecommendationFeedbackLabel,
+  getAiPlaybookRecommendationFeedbackPenalty,
+} from "./aiRecommendationFeedbacks";
+import {
+  evaluateAiPlaybookCustomRecommendationRule,
+  type AiPlaybookCustomRecommendationRule,
+} from "./aiRecommendationCustomRules";
+import {
+  getAiPlaybookRecommendationPrimarySignalWeightLabel,
+  getAiPlaybookRecommendationScoreItemSignalType,
+  getAiPlaybookRecommendationSecondarySignalWeightLabel,
+  getAiPlaybookSecondaryRecommendationSignalScore,
+  type AiPlaybookRecommendationScoreBreakdownItem,
+  type AiPlaybookRecommendationSignalType,
+} from "./aiRecommendationSignals";
+import type {
+  AiActionCustomRecord,
+  AiActionFile,
+  AiActionPendingRun,
+  AiPlaybookAction,
+  AiPlaybookRecommendation,
+  AiPlaybookRecommendationContext,
+} from "./aiActionRegistry";
+
+export type AiPlaybookRecommendationCandidateScoreBreakdownItem =
+  AiPlaybookRecommendationScoreBreakdownItem & {
+    signalType: AiPlaybookRecommendationSignalType;
+  };
+
+export type AiPlaybookRecommendationCandidate = {
+  id: string;
+  score: number;
+  scoreBreakdown: AiPlaybookRecommendationCandidateScoreBreakdownItem[];
+  reason: string;
+  details: string[];
+  sourceId?: string;
+  sourceLabel?: string;
+};
+
+export type AiPlaybookRecommendationCandidateCollectorContext = {
+  latestFile: AiActionFile | null;
+  firstPendingRun: AiActionPendingRun | null;
+  now: Date;
+  day: number;
+  customRecords: readonly AiActionCustomRecord[];
+  customRecordSummary: ReturnType<typeof summarizeRecentCustomRecords>;
+  customRecommendationRules: readonly AiPlaybookCustomRecommendationRule[];
+};
+
+export type AiPlaybookRecommendationCandidateCollector = {
+  id: string;
+  label: string;
+  collect: (
+    context: AiPlaybookRecommendationCandidateCollectorContext
+  ) => readonly AiPlaybookRecommendationCandidate[];
+};
+
+function isValidAiActionFileId(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+function toDate(value: Date | string | null | undefined) {
+  if (!value) return new Date();
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? new Date() : date;
+}
+
+function toUtcDayStartTime(value: Date | string | null | undefined) {
+  const date = value instanceof Date ? value : value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return 0;
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
+function formatAiActionFileTimestamp(value: string | Date | null | undefined) {
+  if (!value) return "";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toISOString().slice(0, 16).replace("T", " ");
+}
+
+function formatRecommendationFileName(file: AiActionFile) {
+  return file.filename.trim() || "最新文件";
+}
+
+function formatRecommendationPendingRun(run: AiActionPendingRun) {
+  const timestamp = formatAiActionFileTimestamp(run.createdAt);
+  return `待审批草稿：${run.id}${timestamp ? ` · ${timestamp}` : ""}`;
+}
+
+function formatRecommendationFileDetail(file: AiActionFile) {
+  const timestamp = formatAiActionFileTimestamp(file.createdAt);
+  return `文件：${formatRecommendationFileName(file)}${
+    timestamp ? ` · ${timestamp}` : ""
+  }`;
+}
+
+function formatRecommendationRecordTitle(record: AiActionCustomRecord) {
+  return record.title?.trim() || record.recordType?.trim() || "未命名记录";
+}
+
+function formatRecommendationRecordType(value: string) {
+  return value.trim() || "未分类";
+}
+
+function formatRecommendationRecordDate(record: AiActionCustomRecord) {
+  const dateTime = toUtcDayStartTime(record.date ?? record.createdAt);
+  if (!dateTime) return "";
+  return new Date(dateTime).toISOString().slice(0, 10);
+}
+
+function formatRecommendationRecordDetail(record: AiActionCustomRecord) {
+  const title = formatRecommendationRecordTitle(record);
+  const type = formatRecommendationRecordType(record.recordType ?? "");
+  const date = formatRecommendationRecordDate(record);
+  return `${title} · ${type}${date ? ` · ${date}` : ""}`;
+}
+
+function formatRecommendationRecordExamples(
+  records: readonly AiActionCustomRecord[],
+  limit = 3
+) {
+  return records
+    .slice(0, limit)
+    .map(formatRecommendationRecordDetail)
+    .join("；");
+}
+
+function summarizeRecentCustomRecords(
+  customRecords: readonly AiActionCustomRecord[],
+  now: Date
+) {
+  const nowDayStart = toUtcDayStartTime(now);
+  const sevenDaysAgo = nowDayStart - 6 * 24 * 60 * 60 * 1000;
+  const recentRecords = customRecords.filter(record => {
+    const recordTime = toUtcDayStartTime(record.date ?? record.createdAt);
+    return recordTime >= sevenDaysAgo && recordTime <= nowDayStart;
+  });
+  const recordTypes = new Set(
+    recentRecords
+      .map(record => record.recordType?.trim())
+      .filter((value): value is string => Boolean(value))
+  );
+  const projectRecords = recentRecords.filter(
+    record => record.recordType?.trim() === "project"
+  );
+  const sortedRecentRecords = [...recentRecords].sort(
+    (left, right) =>
+      toUtcDayStartTime(right.date ?? right.createdAt) -
+      toUtcDayStartTime(left.date ?? left.createdAt)
+  );
+  const sortedProjectRecords = [...projectRecords].sort(
+    (left, right) =>
+      toUtcDayStartTime(right.date ?? right.createdAt) -
+      toUtcDayStartTime(left.date ?? left.createdAt)
+  );
+
+  return {
+    total: recentRecords.length,
+    recordTypeCount: recordTypes.size,
+    projectCount: projectRecords.length,
+    recordTypes: Array.from(recordTypes).sort(),
+    recentRecords: sortedRecentRecords,
+    projectRecords: sortedProjectRecords,
+  };
+}
+
+function buildScoreBreakdown(
+  label: string,
+  score: number,
+  signalType: AiPlaybookRecommendationSignalType
+): AiPlaybookRecommendationCandidateScoreBreakdownItem[] {
+  return [{ label, score, signalType }];
+}
+
+function formatRecommendationScoreBreakdown(
+  scoreBreakdown: readonly AiPlaybookRecommendationScoreBreakdownItem[]
+) {
+  return scoreBreakdown.map(item => `${item.label} +${item.score}`).join("；");
+}
+
+function getCandidateSourceBreakdownMetadata(
+  candidate: AiPlaybookRecommendationCandidate,
+  item: AiPlaybookRecommendationScoreBreakdownItem
+) {
+  const sourceId = item.sourceId ?? candidate.sourceId;
+  const sourceLabel = item.sourceLabel ?? candidate.sourceLabel;
+
+  return {
+    ...(sourceId ? { sourceId } : {}),
+    ...(sourceLabel ? { sourceLabel } : {}),
+  };
+}
+
+function collectPendingApprovalRecommendationCandidates({
+  firstPendingRun,
+}: AiPlaybookRecommendationCandidateCollectorContext) {
+  if (!firstPendingRun?.id?.trim()) return [];
+
+  return [
+    {
+      id: "quick-ai-approvals",
+      score: 110,
+      scoreBreakdown: buildScoreBreakdown("待审批草稿", 110, "context"),
+      reason: "有待审批 AI 草稿，优先确认后再继续生成新内容。",
+      details: [
+        formatRecommendationPendingRun(firstPendingRun),
+        "先处理审批可以保持 AI 写入可审计，避免草稿堆积。",
+      ],
+    },
+  ];
+}
+
+function collectLatestFileRecommendationCandidates({
+  latestFile,
+}: AiPlaybookRecommendationCandidateCollectorContext) {
+  if (!latestFile) return [];
+
+  const fileName = formatRecommendationFileName(latestFile);
+  return [
+    {
+      id: "quick-ai-file",
+      score: 90,
+      scoreBreakdown: buildScoreBreakdown("最新文件摘要", 90, "context"),
+      reason: `最近文件 ${fileName} 可先做摘要和行动项提炼。`,
+      details: [
+        formatRecommendationFileDetail(latestFile),
+        "该动作会打开文件分析入口，并沿用 AI 页面已有预览/确认流程。",
+      ],
+    },
+    {
+      id: "quick-file-question",
+      score: 72,
+      scoreBreakdown: buildScoreBreakdown("最新文件追问", 72, "context"),
+      reason: `可以继续追问 ${fileName} 里最值得转化的动作。`,
+      details: [
+        formatRecommendationFileDetail(latestFile),
+        "适合把资料里的待办、风险或问题继续问清楚。",
+      ],
+    },
+    {
+      id: "quick-file-project-draft",
+      score: 66,
+      scoreBreakdown: buildScoreBreakdown("文件项目草稿", 66, "context"),
+      reason: `如果 ${fileName} 是项目资料，可直接提炼项目节点草稿。`,
+      details: [
+        formatRecommendationFileDetail(latestFile),
+        "适合把项目文档转成可确认的结构化记录草稿。",
+      ],
+    },
+  ];
+}
+
+function collectCustomRecordRecommendationCandidates({
+  customRecordSummary,
+}: AiPlaybookRecommendationCandidateCollectorContext) {
+  const candidates: AiPlaybookRecommendationCandidate[] = [];
+
+  if (customRecordSummary.projectCount >= 2) {
+    candidates.push({
+      id: "quick-project-plan",
+      score: 88,
+      scoreBreakdown: buildScoreBreakdown("项目记录趋势", 88, "context"),
+      reason: `最近 7 天有 ${customRecordSummary.projectCount} 条项目记录，适合先整理项目优先级和下一步。`,
+      details: [
+        `最近 7 天项目记录：${customRecordSummary.projectCount} 条`,
+        `项目示例：${formatRecommendationRecordExamples(
+          customRecordSummary.projectRecords
+        )}`,
+      ],
+    });
+  }
+
+  if (customRecordSummary.total >= 5) {
+    candidates.push({
+      id: "quick-ai-memory",
+      score: 84,
+      scoreBreakdown: buildScoreBreakdown("自定义记录活跃", 84, "context"),
+      reason: `最近 7 天新增 ${customRecordSummary.total} 条自定义记录，适合做一次趋势问答。`,
+      details: [
+        `最近 7 天自定义记录：${customRecordSummary.total} 条`,
+        `记录示例：${formatRecommendationRecordExamples(
+          customRecordSummary.recentRecords,
+          5
+        )}`,
+      ],
+    });
+  }
+
+  if (customRecordSummary.recordTypeCount >= 3) {
+    candidates.push({
+      id: "quick-ai-review",
+      score: 80,
+      scoreBreakdown: buildScoreBreakdown("跨类型记录复盘", 80, "context"),
+      reason: `最近 7 天覆盖 ${customRecordSummary.recordTypeCount} 类自定义记录，适合生成跨模块复盘。`,
+      details: [
+        `覆盖类型：${customRecordSummary.recordTypes
+          .map(formatRecommendationRecordType)
+          .join("、")}`,
+        `记录示例：${formatRecommendationRecordExamples(
+          customRecordSummary.recentRecords,
+          5
+        )}`,
+      ],
+    });
+  }
+
+  return candidates;
+}
+
+function collectDateRhythmRecommendationCandidates({
+  day,
+}: AiPlaybookRecommendationCandidateCollectorContext) {
+  const candidates: AiPlaybookRecommendationCandidate[] = [];
+
+  if (day === 1) {
+    candidates.push({
+      id: "quick-project-plan",
+      score: 78,
+      scoreBreakdown: buildScoreBreakdown("周一规划节奏", 78, "context"),
+      reason: "新一周开始，适合先生成项目优先级和周计划。",
+      details: ["当前日期处于周一，适合先把项目优先级整理成周计划。"],
+    });
+  }
+
+  if (day === 5 || day === 6 || day === 0) {
+    candidates.push({
+      id: "quick-ai-review",
+      score: 76,
+      scoreBreakdown: buildScoreBreakdown("周末复盘节奏", 76, "context"),
+      reason: "临近周末或周末，适合生成本周复盘。",
+      details: ["当前日期临近周末或处于周末，适合先回看本周变化。"],
+    });
+  }
+
+  return candidates;
+}
+
+function collectCustomRuleRecommendationCandidates({
+  now,
+  customRecords,
+  customRecommendationRules,
+}: AiPlaybookRecommendationCandidateCollectorContext) {
+  return customRecommendationRules
+    .map(rule =>
+      evaluateAiPlaybookCustomRecommendationRule(rule, {
+        now,
+        customRecords,
+      })
+    )
+    .filter(evaluation => evaluation.active)
+    .map(evaluation => ({
+      id: evaluation.actionId,
+      score: evaluation.contributionScore,
+      scoreBreakdown: buildScoreBreakdown(
+        evaluation.label,
+        evaluation.contributionScore,
+        "context"
+      ),
+      reason: `自定义推荐规则「${evaluation.label}」建议优先使用此动作。`,
+      details: [
+        `自定义规则目标：${evaluation.actionId}`,
+        `条件：${evaluation.conditionSummary}`,
+        `当前状态：${evaluation.reason}`,
+        "自定义规则只影响推荐排序，不改变动作链接、自动运行或 AI 写入安全流程。",
+      ],
+      sourceId: evaluation.sourceId,
+      sourceLabel: evaluation.sourceLabel,
+    }));
+}
+
+function collectFallbackRecommendationCandidates() {
+  return [
+    {
+      id: "quick-ai-memory",
+      score: 44,
+      scoreBreakdown: buildScoreBreakdown("默认趋势问答", 44, "fallback"),
+      reason: "用最近两周记录快速发现变化和模式。",
+      details: ["默认推荐：适合在没有强上下文时先做一轮趋势问答。"],
+    },
+    {
+      id: "quick-ai-workflow",
+      score: 38,
+      scoreBreakdown: buildScoreBreakdown("默认恢复工作流", 38, "fallback"),
+      reason: "需要把复盘转成下一步安排时，可运行恢复型工作流。",
+      details: ["默认推荐：适合把复盘结果转成下一步节奏安排。"],
+    },
+    {
+      id: "quick-ai-alerts-now",
+      score: 34,
+      scoreBreakdown: buildScoreBreakdown("默认风险检查", 34, "fallback"),
+      reason: "检查最近数据中的风险、异常和提醒信号。",
+      details: ["默认推荐：适合主动检查风险、异常和提醒信号。"],
+    },
+    {
+      id: "quick-project-plan",
+      score: 32,
+      scoreBreakdown: buildScoreBreakdown("默认项目规划", 32, "fallback"),
+      reason: "把当前项目状态转成下一周可执行安排。",
+      details: ["默认推荐：适合把项目状态整理成可执行计划。"],
+    },
+    {
+      id: "quick-ai-review",
+      score: 28,
+      scoreBreakdown: buildScoreBreakdown("默认阶段复盘", 28, "fallback"),
+      reason: "需要阶段性总结时，可生成一轮 AI 复盘。",
+      details: ["默认推荐：适合在记录足够后生成阶段性总结。"],
+    },
+  ];
+}
+
+export const AI_PLAYBOOK_RECOMMENDATION_CANDIDATE_COLLECTORS: readonly AiPlaybookRecommendationCandidateCollector[] =
+  [
+    {
+      id: "pending-approval",
+      label: "待审批草稿",
+      collect: collectPendingApprovalRecommendationCandidates,
+    },
+    {
+      id: "latest-file",
+      label: "最新文件",
+      collect: collectLatestFileRecommendationCandidates,
+    },
+    {
+      id: "custom-records",
+      label: "自定义记录",
+      collect: collectCustomRecordRecommendationCandidates,
+    },
+    {
+      id: "date-rhythm",
+      label: "日期节奏",
+      collect: collectDateRhythmRecommendationCandidates,
+    },
+    {
+      id: "custom-rules",
+      label: "自定义规则",
+      collect: collectCustomRuleRecommendationCandidates,
+    },
+    {
+      id: "fallback",
+      label: "默认兜底",
+      collect: collectFallbackRecommendationCandidates,
+    },
+  ];
+
+function buildRecommendationCandidateCollectorContext(
+  context: AiPlaybookRecommendationContext
+): AiPlaybookRecommendationCandidateCollectorContext {
+  const latestFile =
+    context.latestFile && isValidAiActionFileId(context.latestFile.id)
+      ? context.latestFile
+      : null;
+  const now = toDate(context.now);
+
+  return {
+    latestFile,
+    firstPendingRun: context.firstPendingRun ?? null,
+    now,
+    day: now.getDay(),
+    customRecords: context.customRecords ?? [],
+    customRecordSummary: summarizeRecentCustomRecords(
+      context.customRecords ?? [],
+      now
+    ),
+    customRecommendationRules: context.customRecommendationRules ?? [],
+  };
+}
+
+export function collectAiPlaybookRecommendationCandidates(
+  context: AiPlaybookRecommendationContext = {},
+  collectors: readonly AiPlaybookRecommendationCandidateCollector[] = AI_PLAYBOOK_RECOMMENDATION_CANDIDATE_COLLECTORS
+): AiPlaybookRecommendationCandidate[] {
+  const collectorContext =
+    buildRecommendationCandidateCollectorContext(context);
+
+  return collectors.flatMap(collector =>
+    collector.collect(collectorContext).map(candidate => ({
+      ...candidate,
+      sourceId: candidate.sourceId ?? collector.id,
+      sourceLabel: candidate.sourceLabel ?? collector.label,
+    }))
+  );
+}
+
+export function listRecommendedAiPlaybookActions(
+  actions: readonly AiPlaybookAction[],
+  context: AiPlaybookRecommendationContext = {}
+): AiPlaybookRecommendation[] {
+  const actionById = new Map(actions.map(action => [action.id, action]));
+  const feedbackByActionId = new Map(
+    (context.recommendationFeedbacks ?? []).map(feedback => [
+      feedback.actionId,
+      feedback,
+    ])
+  );
+  const candidates = collectAiPlaybookRecommendationCandidates(context);
+
+  const actionOrder = new Map(
+    actions.map((action, index) => [action.id, index])
+  );
+  const candidatesById = new Map<string, AiPlaybookRecommendationCandidate[]>();
+
+  for (const candidate of candidates) {
+    const action = actionById.get(candidate.id);
+    if (!action || action.fallback) continue;
+    const actionCandidates = candidatesById.get(candidate.id) ?? [];
+    actionCandidates.push(candidate);
+    candidatesById.set(candidate.id, actionCandidates);
+  }
+
+  const recommendations = Array.from(candidatesById.entries()).map(
+    ([actionId, actionCandidates]) => {
+      const action = actionById.get(actionId)!;
+      const sortedCandidates = [...actionCandidates].sort(
+        (left, right) => right.score - left.score
+      );
+      const primaryCandidate = sortedCandidates[0]!;
+      const secondaryScoreBreakdown = sortedCandidates
+        .slice(1)
+        .flatMap(candidate =>
+          candidate.scoreBreakdown.map(item => {
+            const signalType =
+              getAiPlaybookRecommendationScoreItemSignalType(item);
+            return {
+              label: `${item.label}（附加）`,
+              score: getAiPlaybookSecondaryRecommendationSignalScore(item),
+              signalType,
+              weightLabel:
+                getAiPlaybookRecommendationSecondarySignalWeightLabel(
+                  signalType
+                ),
+              sourceScore: item.score,
+              ...getCandidateSourceBreakdownMetadata(candidate, item),
+            };
+          })
+        );
+      const primaryScoreBreakdown = primaryCandidate.scoreBreakdown.map(
+        item => ({
+          label: item.label,
+          score: item.score,
+          signalType: item.signalType,
+          weightLabel: getAiPlaybookRecommendationPrimarySignalWeightLabel(),
+          ...getCandidateSourceBreakdownMetadata(primaryCandidate, item),
+        })
+      );
+      const scoreBreakdown = [
+        ...primaryScoreBreakdown,
+        ...secondaryScoreBreakdown,
+      ];
+      const baseScore = scoreBreakdown.reduce(
+        (total, item) => total + item.score,
+        0
+      );
+      const feedback = feedbackByActionId.get(actionId);
+      const feedbackPenalty =
+        getAiPlaybookRecommendationFeedbackPenalty(feedback);
+      const details = [
+        ...primaryCandidate.details,
+        ...(secondaryScoreBreakdown.length > 0
+          ? [
+              `附加推荐信号：${formatRecommendationScoreBreakdown(
+                secondaryScoreBreakdown
+              )}`,
+            ]
+          : []),
+        ...(feedback && feedbackPenalty > 0
+          ? [
+              `你的反馈「${getAiPlaybookRecommendationFeedbackLabel(
+                feedback.reason
+              )}」已降低此推荐优先级。`,
+            ]
+          : []),
+      ];
+
+      return {
+        action,
+        reason: primaryCandidate.reason,
+        details,
+        score: baseScore - feedbackPenalty,
+        scoreBreakdown,
+      };
+    }
+  );
+
+  return recommendations
+    .sort((left, right) => {
+      if (right.score !== left.score) return right.score - left.score;
+      return (
+        (actionOrder.get(left.action.id) ?? Number.MAX_SAFE_INTEGER) -
+        (actionOrder.get(right.action.id) ?? Number.MAX_SAFE_INTEGER)
+      );
+    })
+    .slice(0, Math.max(1, context.limit ?? 3));
+}
