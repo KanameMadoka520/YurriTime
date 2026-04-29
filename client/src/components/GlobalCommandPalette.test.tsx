@@ -1,0 +1,719 @@
+import * as React from "react";
+import type { ChangeEvent, ReactNode } from "react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AI_PLAYBOOK_FAVORITES_KEY } from "@/lib/aiPlaybookFavorites";
+import { AI_PLAYBOOK_ROUTINES_KEY } from "@/lib/aiPlaybookRoutines";
+import GlobalCommandPalette from "./GlobalCommandPalette";
+
+const mocks = vi.hoisted(() => ({
+  setLocation: vi.fn(),
+  onOpenChange: vi.fn(),
+  notificationItems: [] as unknown[],
+  runs: [] as unknown[],
+  customRecords: [] as unknown[],
+  files: [] as unknown[],
+  problems: [] as unknown[],
+  contests: [] as unknown[],
+  pomodoros: [] as unknown[],
+  sleepRecords: [] as unknown[],
+  scheduleBlocks: [] as unknown[],
+  settingsValuesByKey: {} as Record<string, string | null>,
+}));
+
+type ChildrenProps = {
+  children?: ReactNode;
+  className?: string;
+};
+
+vi.mock("wouter", () => ({
+  useLocation: () => ["/", mocks.setLocation] as const,
+}));
+
+vi.mock("@/hooks/useNotificationCenter", () => ({
+  useNotificationCenter: () => ({
+    items: mocks.notificationItems,
+    unreadCount: 0,
+    isLoading: false,
+    isSaving: false,
+    markRead: vi.fn(),
+    markAllRead: vi.fn(),
+    markManyRead: vi.fn(),
+  }),
+}));
+
+vi.mock("@/lib/trpc", () => ({
+  trpc: {
+    ai: {
+      listRuns: {
+        useQuery: () => ({ data: mocks.runs }),
+      },
+    },
+    customRecord: {
+      list: {
+        useQuery: () => ({ data: mocks.customRecords }),
+      },
+    },
+    file: {
+      list: {
+        useQuery: () => ({ data: mocks.files }),
+      },
+    },
+    problem: {
+      list: {
+        useQuery: () => ({ data: mocks.problems }),
+      },
+    },
+    contest: {
+      list: {
+        useQuery: () => ({ data: mocks.contests }),
+      },
+    },
+    pomodoro: {
+      list: {
+        useQuery: () => ({ data: mocks.pomodoros }),
+      },
+    },
+    sleep: {
+      list: {
+        useQuery: () => ({ data: mocks.sleepRecords }),
+      },
+    },
+    schedule: {
+      list: {
+        useQuery: () => ({ data: mocks.scheduleBlocks }),
+      },
+    },
+    settings: {
+      get: {
+        useQuery: (input?: { key?: string }) => ({
+          data: input?.key
+            ? (mocks.settingsValuesByKey[input.key] ?? null)
+            : null,
+        }),
+      },
+    },
+  },
+}));
+
+vi.mock("@/components/ui/command", async () => {
+  const ReactModule = await import("react");
+
+  return {
+    CommandDialog: ({
+      open,
+      title,
+      children,
+    }: ChildrenProps & { open?: boolean; title?: string }) =>
+      open
+        ? ReactModule.createElement(
+            "section",
+            { "aria-label": title ?? "命令面板" },
+            children
+          )
+        : null,
+    CommandInput: ({
+      value,
+      onValueChange,
+      placeholder,
+    }: {
+      value?: string;
+      onValueChange?: (value: string) => void;
+      placeholder?: string;
+    }) =>
+      ReactModule.createElement("input", {
+        value: value ?? "",
+        placeholder,
+        onChange: (event: ChangeEvent<HTMLInputElement>) =>
+          onValueChange?.(event.currentTarget.value),
+      }),
+    CommandList: ({ children }: ChildrenProps) =>
+      ReactModule.createElement("div", null, children),
+    CommandEmpty: ({ children }: ChildrenProps) =>
+      ReactModule.createElement("div", null, children),
+    CommandGroup: ({
+      heading,
+      children,
+    }: ChildrenProps & { heading?: string }) =>
+      ReactModule.createElement(
+        "section",
+        { "aria-label": heading ?? "命令组" },
+        children
+      ),
+    CommandItem: ({
+      children,
+      onSelect,
+      value,
+    }: ChildrenProps & {
+      onSelect?: (value: string) => void;
+      value?: string;
+    }) =>
+      ReactModule.createElement(
+        "button",
+        {
+          type: "button",
+          "data-value": value ?? "",
+          onClick: () => onSelect?.(value ?? ""),
+        },
+        children
+      ),
+    CommandSeparator: () => ReactModule.createElement("hr"),
+    CommandShortcut: ({ children }: ChildrenProps) =>
+      ReactModule.createElement("span", null, children),
+  };
+});
+
+function renderPalette() {
+  return render(
+    <GlobalCommandPalette open={true} onOpenChange={mocks.onOpenChange} />
+  );
+}
+
+function getLastNavigatedHref() {
+  return String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? "");
+}
+
+function getLastNavigatedUrl() {
+  return new URL(getLastNavigatedHref(), "https://example.test");
+}
+
+function clickQuickAction(name: RegExp) {
+  renderPalette();
+  fireEvent.click(screen.getByRole("button", { name }));
+  return getLastNavigatedUrl();
+}
+
+function expectAiRouteParams(
+  href: URL,
+  expectedParams: Record<string, string>,
+  expectedKeys = Object.keys(expectedParams)
+) {
+  expect(href.pathname).toBe("/ai");
+  expect(Array.from(href.searchParams.keys()).sort()).toEqual(
+    [...expectedKeys].sort()
+  );
+  for (const [key, value] of Object.entries(expectedParams)) {
+    expect(href.searchParams.get(key)).toBe(value);
+  }
+}
+
+function expectClosedBeforeNavigation() {
+  expect(mocks.onOpenChange).toHaveBeenCalledWith(false);
+  const closeOrder = mocks.onOpenChange.mock.invocationCallOrder.at(-1) ?? 0;
+  const navigationOrder =
+    mocks.setLocation.mock.invocationCallOrder.at(-1) ?? 0;
+  expect(closeOrder).toBeGreaterThan(0);
+  expect(navigationOrder).toBeGreaterThan(0);
+  expect(closeOrder).toBeLessThan(navigationOrder);
+}
+
+describe("GlobalCommandPalette AI route flows", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.notificationItems = [];
+    mocks.runs = [];
+    mocks.customRecords = [];
+    mocks.files = [];
+    mocks.problems = [];
+    mocks.contests = [];
+    mocks.pomodoros = [];
+    mocks.sleepRecords = [];
+    mocks.scheduleBlocks = [];
+    mocks.settingsValuesByKey = {};
+  });
+
+  it("renders saved AI favorites in a dedicated command group and routes through the shared action href", () => {
+    mocks.settingsValuesByKey[AI_PLAYBOOK_FAVORITES_KEY] = JSON.stringify([
+      "quick-ai-memory",
+      "quick-ai-review",
+    ]);
+
+    renderPalette();
+
+    const favoritesGroup = screen.getByLabelText("收藏的 AI 动作");
+    const memoryFavorite = within(favoritesGroup).getByRole("button", {
+      name: /AI 趋势问答/,
+    });
+    const reviewFavorite = within(favoritesGroup).getByRole("button", {
+      name: /生成 AI 复盘/,
+    });
+    expect(memoryFavorite).toBeTruthy();
+    expect(reviewFavorite).toBeTruthy();
+    expect(memoryFavorite.getAttribute("data-value")).toContain("记忆");
+    expect(reviewFavorite.getAttribute("data-value")).toContain("周报");
+
+    fireEvent.click(memoryFavorite);
+
+    const href = getLastNavigatedUrl();
+    expectAiRouteParams(href, {
+      section: "ai-memory-file",
+      memoryQuestion: "我最近两周最值得复盘的变化是什么？",
+      action: "memory-query",
+      autoRun: "1",
+    });
+    expectClosedBeforeNavigation();
+  });
+
+  it("keeps favorited AI actions out of the generic quick action group", () => {
+    mocks.settingsValuesByKey[AI_PLAYBOOK_FAVORITES_KEY] = JSON.stringify([
+      "quick-ai-memory",
+    ]);
+
+    renderPalette();
+
+    const quickGroup = screen.getByLabelText("快速动作");
+    expect(
+      within(quickGroup).queryByRole("button", { name: /AI 趋势问答/ })
+    ).toBeNull();
+    expect(
+      within(screen.getByLabelText("收藏的 AI 动作")).getByRole("button", {
+        name: /AI 趋势问答/,
+      })
+    ).toBeTruthy();
+  });
+
+  it("surfaces enabled AI routine steps without batch execution", () => {
+    mocks.settingsValuesByKey[AI_PLAYBOOK_ROUTINES_KEY] = JSON.stringify([
+      {
+        id: "routine-morning",
+        label: "晨间启动",
+        description: "先趋势再规划",
+        actionIds: ["quick-ai-memory", "quick-project-plan"],
+        enabled: true,
+        createdAt: "2026-04-30T10:00:00.000Z",
+        updatedAt: "2026-04-30T10:00:00.000Z",
+      },
+      {
+        id: "routine-disabled",
+        label: "停用例程",
+        description: "",
+        actionIds: ["quick-ai-review"],
+        enabled: false,
+        createdAt: "2026-04-30T10:00:00.000Z",
+        updatedAt: "2026-04-30T10:00:00.000Z",
+      },
+    ]);
+
+    renderPalette();
+
+    const routineGroup = screen.getByLabelText("AI 例程");
+    expect(
+      within(routineGroup).getByRole("button", {
+        name: /晨间启动 · AI 趋势问答/,
+      })
+    ).toBeTruthy();
+    expect(routineGroup.textContent).not.toContain("停用例程");
+
+    fireEvent.click(
+      within(routineGroup).getByRole("button", {
+        name: /晨间启动 · 项目 AI 规划/,
+      })
+    );
+
+    const href = getLastNavigatedUrl();
+    expectAiRouteParams(
+      href,
+      {
+        section: "ai-review-planning",
+        planHorizon: "week",
+        action: "planning",
+        autoRun: "1",
+      },
+      ["section", "planHorizon", "planGoal", "action", "autoRun"]
+    );
+    expectClosedBeforeNavigation();
+  });
+
+  it("ignores invalid saved AI favorite ids and keeps normal AI shortcuts available", () => {
+    mocks.settingsValuesByKey[AI_PLAYBOOK_FAVORITES_KEY] = JSON.stringify([
+      "missing-action",
+    ]);
+
+    renderPalette();
+
+    expect(screen.queryByLabelText("收藏的 AI 动作")).toBeNull();
+    expect(
+      within(screen.getByLabelText("快速动作")).getByRole("button", {
+        name: /AI 趋势问答/,
+      })
+    ).toBeTruthy();
+  });
+
+  it("routes a favorite latest-file AI action with current file context", () => {
+    mocks.settingsValuesByKey[AI_PLAYBOOK_FAVORITES_KEY] = JSON.stringify([
+      "quick-file-question",
+    ]);
+    mocks.files = [
+      {
+        id: 3,
+        filename: "old.md",
+        createdAt: "2026-04-20T08:00:00.000Z",
+      },
+      {
+        id: 8,
+        filename: "latest.pdf",
+        createdAt: "2026-04-22T08:00:00.000Z",
+      },
+      {
+        id: 0,
+        filename: "invalid-newer.pdf",
+        createdAt: "2026-04-23T08:00:00.000Z",
+      },
+    ];
+
+    renderPalette();
+
+    fireEvent.click(
+      within(screen.getByLabelText("收藏的 AI 动作")).getByRole("button", {
+        name: /询问最新文件/,
+      })
+    );
+
+    const href = getLastNavigatedUrl();
+    expectAiRouteParams(
+      href,
+      {
+        section: "ai-memory-file",
+        fileId: "8",
+        action: "file-query",
+        autoRun: "1",
+      },
+      ["section", "fileId", "fileQuestion", "action", "autoRun"]
+    );
+    expect(href.searchParams.get("fileQuestion")?.trim()).toBeTruthy();
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes the pending approval shortcut to the first preview-ready run", () => {
+    mocks.runs = [
+      {
+        id: "run_completed",
+        feature: "review",
+        status: "completed",
+        summary: "completed run",
+        responseText: "",
+        inputText: "",
+        createdAt: "2026-04-20T08:00:00.000Z",
+        provider: {
+          providerLabel: "Mock",
+          model: "mock-model",
+        },
+      },
+      {
+        id: "run_preview_1",
+        feature: "planning",
+        status: "preview_ready",
+        summary: "first pending run",
+        responseText: "",
+        inputText: "",
+        createdAt: "2026-04-21T08:00:00.000Z",
+        provider: {
+          providerLabel: "Mock",
+          model: "mock-model",
+        },
+      },
+      {
+        id: "run_preview_2",
+        feature: "alerts",
+        status: "preview_ready",
+        summary: "second pending run",
+        responseText: "",
+        inputText: "",
+        createdAt: "2026-04-22T08:00:00.000Z",
+        provider: {
+          providerLabel: "Mock",
+          model: "mock-model",
+        },
+      },
+    ];
+
+    renderPalette();
+
+    fireEvent.click(screen.getByRole("button", { name: /打开待审批/ }));
+
+    expect(getLastNavigatedHref()).toBe("/ai?runId=run_preview_1");
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes the pending approval shortcut to the oldest preview-ready run when runs are unsorted", () => {
+    mocks.runs = [
+      {
+        id: "run_preview_newer",
+        feature: "alerts",
+        status: "preview_ready",
+        summary: "newer pending run",
+        responseText: "",
+        inputText: "",
+        createdAt: "2026-04-22T08:00:00.000Z",
+        provider: {
+          providerLabel: "Mock",
+          model: "mock-model",
+        },
+      },
+      {
+        id: "run_preview_older",
+        feature: "planning",
+        status: "preview_ready",
+        summary: "older pending run",
+        responseText: "",
+        inputText: "",
+        createdAt: "2026-04-21T08:00:00.000Z",
+        provider: {
+          providerLabel: "Mock",
+          model: "mock-model",
+        },
+      },
+    ];
+
+    renderPalette();
+
+    fireEvent.click(screen.getByRole("button", { name: /打开待审批/ }));
+
+    expect(getLastNavigatedHref()).toBe("/ai?runId=run_preview_older");
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes the pending approval shortcut to the inbox when no preview is waiting", () => {
+    mocks.runs = [
+      {
+        id: "run_completed",
+        feature: "review",
+        status: "completed",
+        summary: "completed run",
+        responseText: "",
+        inputText: "",
+        createdAt: "2026-04-20T08:00:00.000Z",
+        provider: {
+          providerLabel: "Mock",
+          model: "mock-model",
+        },
+      },
+    ];
+
+    renderPalette();
+
+    fireEvent.click(screen.getByRole("button", { name: /打开待审批/ }));
+
+    expect(getLastNavigatedHref()).toBe("/ai?section=ai-approval-inbox");
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes the AI review shortcut to weekly review auto-run", () => {
+    const href = clickQuickAction(/生成 AI 复盘/);
+
+    expectAiRouteParams(href, {
+      section: "ai-review-planning",
+      reviewPeriod: "week",
+      action: "review",
+      autoRun: "1",
+    });
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes the project planning shortcut to weekly planning auto-run", () => {
+    const href = clickQuickAction(/项目 AI 规划/);
+
+    expectAiRouteParams(
+      href,
+      {
+        section: "ai-review-planning",
+        planHorizon: "week",
+        action: "planning",
+        autoRun: "1",
+      },
+      ["section", "planHorizon", "planGoal", "action", "autoRun"]
+    );
+    expect(href.searchParams.get("planGoal")?.trim()).toBeTruthy();
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes the memory shortcut to the expected memory-query auto-run", () => {
+    const href = clickQuickAction(/AI 趋势问答/);
+
+    expectAiRouteParams(href, {
+      section: "ai-memory-file",
+      memoryQuestion: "我最近两周最值得复盘的变化是什么？",
+      action: "memory-query",
+      autoRun: "1",
+    });
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes the alerts shortcut to alerts auto-run", () => {
+    const href = clickQuickAction(/生成 AI Alerts/);
+
+    expectAiRouteParams(href, {
+      section: "ai-alerts-workflow",
+      action: "alerts",
+      autoRun: "1",
+    });
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes the recovery workflow shortcut to workflow auto-run", () => {
+    const href = clickQuickAction(/恢复型工作流/);
+
+    expectAiRouteParams(
+      href,
+      {
+        section: "ai-alerts-workflow",
+        workflowPeriod: "week",
+        workflowHorizon: "week",
+        action: "workflow",
+        autoRun: "1",
+      },
+      [
+        "section",
+        "workflowPeriod",
+        "workflowHorizon",
+        "workflowObjective",
+        "action",
+        "autoRun",
+      ]
+    );
+    expect(href.searchParams.get("workflowObjective")?.trim()).toBeTruthy();
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes latest-file intelligence to ai file analysis auto-run", () => {
+    mocks.files = [
+      {
+        id: 7,
+        filename: "older-note.md",
+        createdAt: "2026-04-20T08:00:00.000Z",
+      },
+      {
+        id: 12,
+        filename: "latest-brief.pdf",
+        createdAt: "2026-04-21T09:30:00.000Z",
+      },
+      {
+        id: 9,
+        filename: "middle-plan.txt",
+        createdAt: "2026-04-20T18:00:00.000Z",
+      },
+    ];
+
+    renderPalette();
+
+    fireEvent.click(screen.getByRole("button", { name: /打开文件智能/ }));
+
+    const href = getLastNavigatedUrl();
+    expectAiRouteParams(
+      href,
+      {
+        section: "ai-memory-file",
+        fileId: "12",
+        action: "file-analysis",
+        autoRun: "1",
+      },
+      ["section", "fileId", "filePrompt", "action", "autoRun"]
+    );
+    expect(href.searchParams.get("filePrompt")?.trim()).toBeTruthy();
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes file intelligence to upload fallback when there are no files", () => {
+    mocks.files = [];
+
+    renderPalette();
+
+    fireEvent.click(screen.getByRole("button", { name: /打开文件智能/ }));
+
+    expect(getLastNavigatedHref()).toBe("/files?upload=1");
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes the file-to-project shortcut to latest-file record preview auto-run", () => {
+    mocks.files = [
+      {
+        id: 7,
+        filename: "older-note.md",
+        createdAt: "2026-04-20T08:00:00.000Z",
+      },
+      {
+        id: 12,
+        filename: "latest-project-brief.pdf",
+        createdAt: "2026-04-21T09:30:00.000Z",
+      },
+    ];
+
+    const href = clickQuickAction(/文件转项目草稿/);
+
+    expectAiRouteParams(
+      href,
+      {
+        section: "ai-memory-file",
+        fileId: "12",
+        action: "file-record-preview",
+        autoRun: "1",
+      },
+      ["section", "fileId", "filePrompt", "action", "autoRun"]
+    );
+    const filePrompt = href.searchParams.get("filePrompt") ?? "";
+    expect(filePrompt).toContain("recordType=project");
+    expect(filePrompt.trim()).toBeTruthy();
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes file-to-project drafts to upload fallback when there are no files", () => {
+    mocks.files = [];
+
+    renderPalette();
+
+    fireEvent.click(screen.getByRole("button", { name: /文件转项目草稿/ }));
+
+    expect(getLastNavigatedHref()).toBe("/files?upload=1");
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes latest-file question shortcut to file-query auto-run", () => {
+    mocks.files = [
+      {
+        id: 12,
+        filename: "latest-brief.pdf",
+        createdAt: "2026-04-21T09:30:00.000Z",
+      },
+    ];
+
+    const href = clickQuickAction(/询问最新文件/);
+
+    expectAiRouteParams(
+      href,
+      {
+        section: "ai-memory-file",
+        fileId: "12",
+        action: "file-query",
+        autoRun: "1",
+      },
+      ["section", "fileId", "fileQuestion", "action", "autoRun"]
+    );
+    expect(href.searchParams.get("fileQuestion")?.trim()).toBeTruthy();
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes latest-file workflow shortcut to file-workflow auto-run", () => {
+    mocks.files = [
+      {
+        id: 12,
+        filename: "latest-brief.pdf",
+        createdAt: "2026-04-21T09:30:00.000Z",
+      },
+    ];
+
+    const href = clickQuickAction(/文件生成工作流/);
+
+    expectAiRouteParams(
+      href,
+      {
+        section: "ai-memory-file",
+        fileId: "12",
+        action: "file-workflow",
+        autoRun: "1",
+      },
+      ["section", "fileId", "filePrompt", "action", "autoRun"]
+    );
+    expect(href.searchParams.get("filePrompt")?.trim()).toBeTruthy();
+    expectClosedBeforeNavigation();
+  });
+});
