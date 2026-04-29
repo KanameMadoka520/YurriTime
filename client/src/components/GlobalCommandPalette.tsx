@@ -1,0 +1,497 @@
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useLocation } from "wouter";
+import {
+  AlarmClockCheck,
+  BedDouble,
+  BellRing,
+  Brain,
+  Bot,
+  Calendar,
+  FileText,
+  Files,
+  GitBranchPlus,
+  ListChecks,
+  Plus,
+  Search,
+  ShieldCheck,
+  Timer,
+  TrendingUp,
+  Upload,
+} from "lucide-react";
+import { useNotificationCenter } from "@/hooks/useNotificationCenter";
+import { trpc } from "@/lib/trpc";
+import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
+import {
+  buildAiPlaybookActions,
+  pickLatestAiActionFile,
+  pickNextPendingAiActionRun,
+  type AiPlaybookIconKey,
+} from "@/lib/aiActionRegistry";
+import {
+  AI_PLAYBOOK_FAVORITES_KEY,
+  listFavoriteAiPlaybookActions,
+  parseAiPlaybookFavoriteIds,
+} from "@/lib/aiPlaybookFavorites";
+import {
+  AI_PLAYBOOK_ROUTINES_KEY,
+  listEnabledAiPlaybookRoutines,
+  parseAiPlaybookRoutines,
+} from "@/lib/aiPlaybookRoutines";
+import { buildFileManagerHref } from "@/lib/filesRoute";
+import { buildGlobalSearchSections } from "@/lib/globalSearch";
+import { buildCustomRecordsHref } from "@/lib/recordsRoute";
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+  CommandShortcut,
+} from "@/components/ui/command";
+
+type GlobalCommandPaletteProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+type QuickAction = {
+  id: string;
+  label: string;
+  description: string;
+  href: string;
+  icon: typeof Search;
+  shortcut?: string;
+  keywords?: readonly string[];
+};
+
+function buildQuickActionValue(action: QuickAction) {
+  return [action.label, action.description, ...(action.keywords ?? [])]
+    .filter(Boolean)
+    .join(" ");
+}
+
+const AI_PLAYBOOK_ICON_MAP = {
+  review: Bot,
+  planning: Bot,
+  approval: BellRing,
+  memory: Brain,
+  file: Files,
+  project: GitBranchPlus,
+  alerts: BellRing,
+  workflow: GitBranchPlus,
+} satisfies Record<AiPlaybookIconKey, typeof Search>;
+
+export default function GlobalCommandPalette({
+  open,
+  onOpenChange,
+}: GlobalCommandPaletteProps) {
+  const [, setLocation] = useLocation();
+  const queryOptions = {
+    retry: false,
+    refetchOnWindowFocus: false,
+  } as const;
+
+  const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
+  const { items: notificationItems } = useNotificationCenter({
+    enabled: open,
+  });
+
+  const runs =
+    trpc.ai.listRuns.useQuery(undefined, {
+      ...queryOptions,
+      enabled: open,
+    }).data ?? [];
+  const customRecords =
+    trpc.customRecord.list.useQuery(undefined, {
+      ...queryOptions,
+      enabled: open,
+    }).data ?? [];
+  const files =
+    trpc.file.list.useQuery(undefined, {
+      ...queryOptions,
+      enabled: open,
+    }).data ?? [];
+  const problems =
+    trpc.problem.list.useQuery(undefined, {
+      ...queryOptions,
+      enabled: open,
+    }).data ?? [];
+  const contests =
+    trpc.contest.list.useQuery(undefined, {
+      ...queryOptions,
+      enabled: open,
+    }).data ?? [];
+  const pomodoros =
+    trpc.pomodoro.list.useQuery(undefined, {
+      ...queryOptions,
+      enabled: open,
+    }).data ?? [];
+  const sleepRecords =
+    trpc.sleep.list.useQuery(undefined, {
+      ...queryOptions,
+      enabled: open,
+    }).data ?? [];
+  const scheduleBlocks =
+    trpc.schedule.list.useQuery(undefined, {
+      ...queryOptions,
+      enabled: open,
+    }).data ?? [];
+  const aiPlaybookFavoritesRaw =
+    trpc.settings.get.useQuery(
+      { key: AI_PLAYBOOK_FAVORITES_KEY },
+      {
+        ...queryOptions,
+        enabled: open,
+      }
+    ).data ?? null;
+  const aiPlaybookRoutinesRaw =
+    trpc.settings.get.useQuery(
+      { key: AI_PLAYBOOK_ROUTINES_KEY },
+      {
+        ...queryOptions,
+        enabled: open,
+      }
+    ).data ?? null;
+
+  const firstPendingRun = useMemo(
+    () => pickNextPendingAiActionRun(runs),
+    [runs]
+  );
+  const latestFile = useMemo(() => pickLatestAiActionFile(files), [files]);
+  const aiPlaybookActions = useMemo(
+    () =>
+      buildAiPlaybookActions({
+        latestFile,
+        firstPendingRun,
+      }),
+    [firstPendingRun, latestFile]
+  );
+  const aiPlaybookActionIds = useMemo(
+    () => aiPlaybookActions.map(action => action.id),
+    [aiPlaybookActions]
+  );
+  const favoriteAiActionIds = useMemo(
+    () =>
+      parseAiPlaybookFavoriteIds(aiPlaybookFavoritesRaw, aiPlaybookActionIds),
+    [aiPlaybookActionIds, aiPlaybookFavoritesRaw]
+  );
+  const favoriteAiActionIdSet = useMemo(
+    () => new Set(favoriteAiActionIds),
+    [favoriteAiActionIds]
+  );
+  const favoriteAiQuickActions = useMemo<QuickAction[]>(
+    () =>
+      listFavoriteAiPlaybookActions(aiPlaybookActions, favoriteAiActionIds)
+        .filter(action => action.showInCommandPalette)
+        .map(action => ({
+          id: `favorite-${action.id}`,
+          label: action.label,
+          description: action.description,
+          href: action.href,
+          icon: AI_PLAYBOOK_ICON_MAP[action.iconKey],
+          keywords: action.keywords,
+        })),
+    [aiPlaybookActions, favoriteAiActionIds]
+  );
+  const aiRoutineQuickActions = useMemo<QuickAction[]>(
+    () =>
+      listEnabledAiPlaybookRoutines(
+        parseAiPlaybookRoutines(aiPlaybookRoutinesRaw),
+        aiPlaybookActions
+      ).flatMap(routine =>
+        routine.actions.map((action, index) => ({
+          id: `routine-${routine.id}-${action.id}`,
+          label: `${routine.label} · ${action.label}`,
+          description: `AI 例程第 ${index + 1} 步：${action.description}`,
+          href: action.href,
+          icon: ListChecks,
+          keywords: [
+            "ai routine",
+            "routine",
+            "例程",
+            "清单",
+            routine.label,
+            routine.description,
+            ...(action.keywords ?? []),
+          ],
+        }))
+      ),
+    [aiPlaybookActions, aiPlaybookRoutinesRaw]
+  );
+  const aiPlaybookQuickActions = useMemo<QuickAction[]>(
+    () =>
+      aiPlaybookActions
+        .filter(action => action.showInCommandPalette)
+        .filter(action => !favoriteAiActionIdSet.has(action.id))
+        .map(action => ({
+          id: action.id,
+          label: action.label,
+          description: action.description,
+          href: action.href,
+          icon: AI_PLAYBOOK_ICON_MAP[action.iconKey],
+          keywords: action.keywords,
+        })),
+    [aiPlaybookActions, favoriteAiActionIdSet]
+  );
+  const quickActions = useMemo<QuickAction[]>(
+    () => [
+      {
+        id: "quick-start-pomodoro",
+        label: "开始番茄钟",
+        description: "直接启动一轮 25 分钟专注",
+        href: "/pomodoro?autostart=1",
+        icon: Timer,
+      },
+      {
+        id: "quick-sleep-record",
+        label: "记录睡眠",
+        description: "直接打开睡眠记录表单",
+        href: "/sleep?new=1",
+        icon: BedDouble,
+      },
+      {
+        id: "quick-schedule-block",
+        label: "添加日程块",
+        description: "直接打开日程块编辑表单",
+        href: "/schedule?new=1",
+        icon: Calendar,
+      },
+      {
+        id: "quick-new-record",
+        label: "新建记录",
+        description: "直接打开自定义记录创建入口",
+        href: buildCustomRecordsHref({
+          createNew: true,
+        }),
+        icon: Plus,
+      },
+      {
+        id: "quick-project-hub",
+        label: "打开项目目标",
+        description: "查看项目节点、下一步动作和 AI 计划归档",
+        href: "/projects",
+        icon: GitBranchPlus,
+      },
+      {
+        id: "quick-project-record",
+        label: "新建项目节点",
+        description: "直接使用项目模板录入状态、影响和下一步",
+        href: buildCustomRecordsHref({
+          templateId: "starter_project",
+        }),
+        icon: GitBranchPlus,
+      },
+      ...aiPlaybookQuickActions,
+      {
+        id: "quick-ai-review-rule",
+        label: "新建复盘自动化",
+        description: "打开自动化编辑器并预填周复盘规则",
+        href: buildAiAssistantHref({
+          sectionId: "ai-automation-panel",
+          automationStarter: "review",
+        }),
+        icon: AlarmClockCheck,
+      },
+      {
+        id: "quick-ai-alerts-rule",
+        label: "新建 Alerts 自动化",
+        description: "打开自动化编辑器并预填每日提醒规则",
+        href: buildAiAssistantHref({
+          sectionId: "ai-automation-panel",
+          automationStarter: "alerts",
+        }),
+        icon: AlarmClockCheck,
+      },
+      {
+        id: "quick-upload-file",
+        label: "上传文件",
+        description: "直接打开文件上传对话框",
+        href: buildFileManagerHref({
+          openUpload: true,
+        }),
+        icon: Upload,
+      },
+      {
+        id: "quick-files",
+        label: "管理文件",
+        description: "打开文件管理和上传入口",
+        href: buildFileManagerHref(),
+        icon: Files,
+      },
+      {
+        id: "quick-review",
+        label: "查看统计复盘",
+        description: "打开周/月趋势分析页",
+        href: "/review",
+        icon: TrendingUp,
+      },
+      {
+        id: "quick-data",
+        label: "数据安全",
+        description: "打开导出、导入和快照管理",
+        href: "/data",
+        icon: ShieldCheck,
+      },
+      {
+        id: "quick-search-page",
+        label: "打开搜索中心",
+        description: "进入完整搜索页查看全部结果",
+        href: "/search",
+        icon: Search,
+        shortcut: "Enter",
+      },
+    ],
+    [aiPlaybookQuickActions]
+  );
+
+  const sections = useMemo(
+    () =>
+      buildGlobalSearchSections({
+        query: deferredQuery,
+        runs,
+        customRecords,
+        files,
+        problems,
+        contests,
+        pomodoros,
+        sleepRecords,
+        scheduleBlocks,
+        notifications: notificationItems,
+      }),
+    [
+      contests,
+      customRecords,
+      deferredQuery,
+      files,
+      notificationItems,
+      pomodoros,
+      problems,
+      runs,
+      scheduleBlocks,
+      sleepRecords,
+    ]
+  );
+
+  useEffect(() => {
+    if (open) return;
+    setQuery("");
+  }, [open]);
+
+  const handleNavigate = (href: string) => {
+    onOpenChange(false);
+    setQuery("");
+    setLocation(href);
+  };
+
+  return (
+    <CommandDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="命令面板"
+      description="搜索页面、记录、文件和快速动作"
+      className="sm:max-w-2xl"
+    >
+      <CommandInput
+        value={query}
+        onValueChange={setQuery}
+        placeholder="搜索页面、记录、文件、AI run，或执行快捷动作..."
+      />
+      <CommandList className="max-h-[70vh]">
+        <CommandEmpty>没有匹配结果。</CommandEmpty>
+        {favoriteAiQuickActions.length > 0 ? (
+          <>
+            <CommandGroup heading="收藏的 AI 动作">
+              {favoriteAiQuickActions.map(action => (
+                <CommandItem
+                  key={action.id}
+                  value={`${buildQuickActionValue(action)} 收藏 常用 AI`}
+                  onSelect={() => handleNavigate(action.href)}
+                >
+                  <action.icon className="text-amber-500" />
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span>{action.label}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {action.description}
+                    </span>
+                  </div>
+                  <CommandShortcut>收藏</CommandShortcut>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+            <CommandSeparator />
+          </>
+        ) : null}
+
+        {aiRoutineQuickActions.length > 0 ? (
+          <>
+            <CommandGroup heading="AI 例程">
+              {aiRoutineQuickActions.map(action => (
+                <CommandItem
+                  key={action.id}
+                  value={`${buildQuickActionValue(action)} AI 例程 清单`}
+                  onSelect={() => handleNavigate(action.href)}
+                >
+                  <action.icon className="text-emerald-500" />
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span>{action.label}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {action.description}
+                    </span>
+                  </div>
+                  <CommandShortcut>逐步打开</CommandShortcut>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+            <CommandSeparator />
+          </>
+        ) : null}
+
+        <CommandGroup heading="快速动作">
+          {quickActions.map(action => (
+            <CommandItem
+              key={action.id}
+              value={buildQuickActionValue(action)}
+              onSelect={() => handleNavigate(action.href)}
+            >
+              <action.icon className="text-sky-500" />
+              <div className="flex min-w-0 flex-1 flex-col">
+                <span>{action.label}</span>
+                <span className="text-xs text-muted-foreground">
+                  {action.description}
+                </span>
+              </div>
+              {action.shortcut ? (
+                <CommandShortcut>{action.shortcut}</CommandShortcut>
+              ) : null}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+
+        <CommandSeparator />
+
+        {sections.map(section => (
+          <CommandGroup key={section.key} heading={section.title}>
+            {section.items.map(item => (
+              <CommandItem
+                key={item.id}
+                value={`${item.title} ${item.subtitle} ${item.badge}`}
+                onSelect={() => handleNavigate(item.href)}
+              >
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span>{item.title}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {item.subtitle}
+                  </span>
+                </div>
+                <CommandShortcut>{item.badge}</CommandShortcut>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        ))}
+      </CommandList>
+    </CommandDialog>
+  );
+}
