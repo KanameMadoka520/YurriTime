@@ -1,0 +1,340 @@
+import { describe, expect, it } from "vitest";
+import type { AiRunRecord } from "@shared/ai";
+import { buildGlobalSearchSections } from "./globalSearch";
+
+function createRun(id: string, feature = "review"): AiRunRecord {
+  return {
+    id,
+    feature: feature as AiRunRecord["feature"],
+    status: "completed",
+    createdAt: "2026-04-12T12:00:00.000Z",
+    updatedAt: "2026-04-12T12:00:00.000Z",
+    confirmedAt: null,
+    undoneAt: null,
+    inputText: "week:睡眠波动",
+    summary: "本周复盘总结",
+    warnings: [],
+    followUpQuestions: [],
+    artifacts: [],
+    operations: [],
+    appliedOperations: [],
+    responseText: "建议下周把作息拉回 7 小时以上",
+    error: null,
+    provider: {
+      providerType: "openai-responses",
+      providerLabel: "OpenAI",
+      baseUrl: "https://api.openai.com/v1",
+      model: "gpt-4o-mini",
+    },
+  };
+}
+
+describe("buildGlobalSearchSections", () => {
+  it("returns recent sections when query is empty", () => {
+    const sections = buildGlobalSearchSections({
+      query: "",
+      runs: [createRun("run_1")],
+      customRecords: [
+        {
+          id: 7,
+          date: "2026-04-11",
+          createdAt: "2026-04-11T08:00:00.000Z",
+          title: "体重记录",
+          recordType: "weight",
+          value: 63.2,
+          unit: "kg",
+          tags: ["health"],
+          notes: "",
+        },
+      ],
+      files: [
+        {
+          id: 3,
+          filename: "review-notes.md",
+          mimeType: "text/markdown",
+          category: "notes",
+          notes: "weekly notes",
+          createdAt: "2026-04-10T09:00:00.000Z",
+        },
+      ],
+      problems: [],
+      contests: [],
+    });
+
+    expect(sections.map(section => section.key)).toEqual([
+      "pages",
+      "recent-runs",
+      "recent-records",
+      "recent-files",
+    ]);
+  });
+
+  it("matches records, files, and ai runs for a text query", () => {
+    const sections = buildGlobalSearchSections({
+      query: "睡眠",
+      runs: [createRun("run_1")],
+      customRecords: [
+        {
+          id: 7,
+          date: "2026-04-11",
+          createdAt: "2026-04-11T08:00:00.000Z",
+          title: "睡眠债观察",
+          recordType: "health",
+          value: null,
+          unit: "",
+          tags: ["sleep"],
+          notes: "最近一周睡眠波动比较大",
+        },
+      ],
+      files: [
+        {
+          id: 3,
+          filename: "sleep-review.md",
+          mimeType: "text/markdown",
+          category: "notes",
+          notes: "睡眠复盘",
+          createdAt: "2026-04-10T09:00:00.000Z",
+        },
+      ],
+      problems: [],
+      contests: [],
+    });
+
+    expect(sections.some(section => section.key === "records")).toBe(true);
+    expect(sections.some(section => section.key === "files")).toBe(true);
+    expect(sections.some(section => section.key === "runs")).toBe(true);
+  });
+
+  it("matches pomodoro, sleep, schedule, and notifications", () => {
+    const sections = buildGlobalSearchSections({
+      query: "睡眠",
+      runs: [],
+      customRecords: [],
+      files: [],
+      problems: [],
+      contests: [],
+      pomodoros: [
+        {
+          id: 1,
+          date: "2026-04-12",
+          startTime: "09:00:00",
+          duration: 25,
+          category: "research",
+          taskNote: "睡眠论文精读",
+          completed: true,
+        },
+      ],
+      sleepRecords: [
+        {
+          id: 2,
+          date: "2026-04-11",
+          bedTime: "23:30",
+          wakeTime: "07:30",
+          napMinutes: 20,
+          quality: 4,
+        },
+      ],
+      scheduleBlocks: [
+        {
+          id: 3,
+          title: "睡眠恢复",
+          category: "sleep",
+          dayOfWeek: 1,
+          startHour: 23,
+          startMinute: 0,
+          endHour: 7,
+          endMinute: 0,
+        },
+      ],
+      notifications: [
+        {
+          id: "approval:run_1",
+          title: "AI 睡眠复盘待审批",
+          body: "需要确认本周睡眠复盘",
+          sourceLabel: "AI 草稿",
+          createdAt: "2026-04-12T12:00:00.000Z",
+          kind: "approval",
+        },
+        {
+          id: "automation-failed:job_21",
+          title: "睡眠项目目标页失败",
+          body: "睡眠模型调用失败",
+          sourceLabel: "自动化任务",
+          createdAt: "2026-04-12T12:30:00.000Z",
+          kind: "automation-failed",
+          sourceRecordId: 21,
+        },
+      ],
+    });
+
+    expect(sections.some(section => section.key === "pomodoro")).toBe(true);
+    expect(sections.some(section => section.key === "sleep")).toBe(true);
+    expect(sections.some(section => section.key === "schedule")).toBe(true);
+    expect(sections.some(section => section.key === "notifications")).toBe(
+      true
+    );
+    const notificationsSection = sections.find(
+      section => section.key === "notifications"
+    );
+    expect(
+      notificationsSection?.items.some(
+        item =>
+          item.href ===
+          "/notifications?scope=failed&notificationId=automation-failed%3Ajob_21&projectId=21"
+      )
+    ).toBe(true);
+    expect(
+      notificationsSection?.items.some(
+        item =>
+          item.href ===
+          "/notifications?scope=approvals&notificationId=approval%3Arun_1"
+      )
+    ).toBe(true);
+  });
+
+  it("builds deep links for algorithm contest and problem results", () => {
+    const sections = buildGlobalSearchSections({
+      query: "path",
+      runs: [],
+      customRecords: [],
+      files: [],
+      problems: [
+        {
+          id: 8,
+          date: "2026-04-19",
+          title: "Longest Path",
+          difficulty: 1600,
+          tags: ["DP"],
+          status: "AC",
+          notes: "状态设计清晰",
+        },
+      ],
+      contests: [
+        {
+          id: 7,
+          date: "2026-04-18",
+          platform: "codeforces",
+          type: "Div.2",
+          notes: "状态稳定",
+          solved: 3,
+          ratingChange: 26,
+        },
+      ],
+    });
+
+    const algorithmSection = sections.find(section => section.key === "algorithm");
+    expect(algorithmSection?.items).toContainEqual(
+      expect.objectContaining({
+        id: "problem:8",
+        href: "/algorithm?tab=problems&problemId=8",
+      })
+    );
+
+    const contestSections = buildGlobalSearchSections({
+      query: "div.2",
+      runs: [],
+      customRecords: [],
+      files: [],
+      problems: [],
+      contests: [
+        {
+          id: 7,
+          date: "2026-04-18",
+          platform: "codeforces",
+          type: "Div.2",
+          notes: "状态稳定",
+          solved: 3,
+          ratingChange: 26,
+        },
+      ],
+    });
+    const contestAlgorithmSection = contestSections.find(
+      section => section.key === "algorithm"
+    );
+    expect(contestAlgorithmSection?.items).toContainEqual(
+      expect.objectContaining({
+        id: "contest:7",
+        href: "/algorithm?tab=contests&contestId=7",
+      })
+    );
+  });
+
+  it("matches every primary app-shell page entry with Chinese and English aliases", () => {
+    const cases = [
+      { queries: ["仪表盘", "dashboard"], title: "仪表盘", href: "/" },
+      { queries: ["搜索", "search"], title: "搜索中心", href: "/search" },
+      { queries: ["算法", "problem"], title: "算法训练", href: "/algorithm" },
+      { queries: ["日程", "schedule"], title: "日程管理", href: "/schedule" },
+      { queries: ["番茄", "pomodoro"], title: "番茄钟", href: "/pomodoro" },
+      { queries: ["睡眠", "sleep"], title: "睡眠健康", href: "/sleep" },
+      { queries: ["记录", "records"], title: "自定义记录", href: "/records" },
+      { queries: ["项目", "project"], title: "项目目标", href: "/projects" },
+      { queries: ["AI", "agent"], title: "AI Agent", href: "/ai" },
+      { queries: ["运行", "operations"], title: "运行健康", href: "/operations" },
+      { queries: ["通知", "notifications"], title: "通知中心", href: "/notifications" },
+      { queries: ["复盘", "review"], title: "统计复盘", href: "/review" },
+      { queries: ["数据", "backup"], title: "数据安全", href: "/data" },
+      { queries: ["文件", "files"], title: "文件管理", href: "/files" },
+    ];
+
+    for (const testCase of cases) {
+      for (const query of testCase.queries) {
+        const sections = buildGlobalSearchSections({
+          query,
+          runs: [],
+          customRecords: [],
+          files: [],
+          problems: [],
+          contests: [],
+        });
+        const pageSection = sections.find(section => section.key === "pages");
+
+        expect(pageSection?.items).toContainEqual(
+          expect.objectContaining({
+            title: testCase.title,
+            href: testCase.href,
+            badge: "页面",
+          })
+        );
+      }
+    }
+  });
+
+  it("matches enabled AI routine step entries without creating batch routes", () => {
+    const sections = buildGlobalSearchSections({
+      query: "晨间",
+      runs: [],
+      customRecords: [],
+      files: [],
+      problems: [],
+      contests: [],
+      aiRoutines: [
+        {
+          id: "routine-morning",
+          label: "晨间启动",
+          description: "先趋势再规划",
+          actions: [
+            {
+              id: "quick-project-plan",
+              label: "项目 AI 规划",
+              description: "生成下一步安排",
+              href: "/ai?action=planning&autoRun=1",
+              keywords: ["规划"],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(
+      sections.find(section => section.key === "ai-routines")?.items
+    ).toEqual([
+      expect.objectContaining({
+        kind: "ai-routine",
+        title: "晨间启动 · 项目 AI 规划",
+        href: "/ai?action=planning&autoRun=1",
+        badge: "AI例程",
+      }),
+    ]);
+  });
+});
