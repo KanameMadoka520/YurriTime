@@ -1,0 +1,684 @@
+import type { AiRunRecord } from "@shared/ai";
+import { buildAlgorithmTrainingHref } from "./algorithmRoute";
+import { formatFeatureLabel, formatRunStatus } from "./aiDisplay";
+import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
+import { buildFileManagerHref } from "./filesRoute";
+import { buildNotificationsHref } from "./notificationsRoute";
+import { buildCustomRecordsHref } from "./recordsRoute";
+
+type SearchPageEntry = {
+  path: string;
+  title: string;
+  description: string;
+  keywords: string[];
+};
+
+type SearchContest = {
+  id: number | string;
+  date: string;
+  platform: string;
+  type: string;
+  notes: string;
+  solved: number;
+  ratingChange: number;
+};
+
+type SearchProblem = {
+  id: number | string;
+  date: string;
+  title: string;
+  difficulty: number;
+  tags: string[];
+  status: string;
+  notes: string;
+};
+
+type SearchCustomRecord = {
+  id: number;
+  date: string;
+  createdAt?: string | Date;
+  title: string;
+  recordType: string;
+  value: number | null;
+  unit: string;
+  tags: string[];
+  notes: string;
+};
+
+type SearchFile = {
+  id: number;
+  filename: string;
+  mimeType: string | null;
+  category: string | null;
+  notes: string | null;
+  createdAt?: string | Date | null;
+};
+
+type SearchPomodoroSession = {
+  id: number;
+  date: string;
+  startTime: string;
+  duration: number;
+  category: string;
+  taskNote: string;
+  completed: boolean;
+};
+
+type SearchSleepRecord = {
+  id: number;
+  date: string;
+  bedTime: string;
+  wakeTime: string;
+  napMinutes: number;
+  quality: number;
+};
+
+type SearchScheduleBlock = {
+  id: number;
+  title: string;
+  category: string;
+  dayOfWeek: number;
+  startHour: number;
+  startMinute: number;
+  endHour: number;
+  endMinute: number;
+};
+
+type SearchNotificationItem = {
+  id: string;
+  title: string;
+  body: string;
+  sourceLabel: string;
+  createdAt: string;
+  kind: string;
+  sourceRecordId?: number | null;
+};
+
+type SearchAiRoutine = {
+  id: string;
+  label: string;
+  description?: string | null;
+  actions: Array<{
+    id: string;
+    label: string;
+    description: string;
+    href: string;
+    keywords?: readonly string[];
+  }>;
+};
+
+export type GlobalSearchItem = {
+  id: string;
+  kind:
+    | "page"
+    | "record"
+    | "file"
+    | "ai-run"
+    | "ai-routine"
+    | "problem"
+    | "contest"
+    | "pomodoro"
+    | "sleep"
+    | "schedule"
+    | "notification";
+  title: string;
+  subtitle: string;
+  href: string;
+  badge: string;
+};
+
+export type GlobalSearchSection = {
+  key: string;
+  title: string;
+  items: GlobalSearchItem[];
+};
+
+const PAGE_ENTRIES: SearchPageEntry[] = [
+  {
+    path: "/",
+    title: "仪表盘",
+    description: "总览今日状态、待办和关键模块摘要",
+    keywords: ["dashboard", "home", "总览"],
+  },
+  {
+    path: "/search",
+    title: "搜索中心",
+    description: "统一搜索记录、文件、AI runs 和页面入口",
+    keywords: ["search", "find", "全局搜索"],
+  },
+  {
+    path: "/ai",
+    title: "AI Agent",
+    description: "生成复盘、规划、文件工作流和审批草稿",
+    keywords: ["agent", "review", "planning", "workflow"],
+  },
+  {
+    path: "/records",
+    title: "自定义记录",
+    description: "记录任意主题，支持模板和字段分析",
+    keywords: ["records", "template", "日志"],
+  },
+  {
+    path: "/files",
+    title: "文件管理",
+    description: "管理附件、截图、笔记和文件工作流",
+    keywords: ["files", "attachments", "upload"],
+  },
+  {
+    path: "/review",
+    title: "统计复盘",
+    description: "查看周/月趋势和跨模块节奏",
+    keywords: ["review", "trend", "analytics", "统计"],
+  },
+  {
+    path: "/notifications",
+    title: "通知中心",
+    description: "集中处理审批、失败任务和结果提醒",
+    keywords: ["notifications", "approval", "提醒"],
+  },
+  {
+    path: "/algorithm",
+    title: "算法训练",
+    description: "查看刷题和比赛记录",
+    keywords: ["problem", "contest", "codeforces", "刷题"],
+  },
+  {
+    path: "/schedule",
+    title: "日程管理",
+    description: "管理周计划、时间块和每日节奏",
+    keywords: ["schedule", "calendar", "time block", "日程", "时间块"],
+  },
+  {
+    path: "/pomodoro",
+    title: "番茄钟",
+    description: "记录专注会话、任务类别和完成情况",
+    keywords: ["pomodoro", "focus", "timer", "专注", "番茄"],
+  },
+  {
+    path: "/sleep",
+    title: "睡眠健康",
+    description: "记录睡眠时间、质量、午睡和作息趋势",
+    keywords: ["sleep", "health", "nap", "睡眠", "作息"],
+  },
+  {
+    path: "/projects",
+    title: "项目目标",
+    description: "查看项目节点、下一步动作、风险和 AI 计划归档",
+    keywords: ["projects", "project", "goal", "milestone", "项目", "目标"],
+  },
+  {
+    path: "/operations",
+    title: "运行健康",
+    description: "查看服务健康、自动化任务、失败事件和运行时间线",
+    keywords: ["operations", "health", "automation", "ops", "运行", "健康"],
+  },
+  {
+    path: "/data",
+    title: "数据安全",
+    description: "管理导出、导入、本地备份、恢复预览和本地访问准备度",
+    keywords: ["data", "safety", "backup", "restore", "export", "数据", "备份"],
+  },
+];
+
+function normalizeSearchText(parts: Array<string | number | null | undefined>) {
+  return parts
+    .map(part =>
+      String(part ?? "")
+        .trim()
+        .toLocaleLowerCase()
+    )
+    .filter(Boolean)
+    .join(" ");
+}
+
+function sortByDateDesc<
+  T extends { date?: string; createdAt?: string | Date | null },
+>(items: T[]) {
+  return [...items].sort((left, right) => {
+    const leftTime = new Date(left.createdAt ?? left.date ?? 0).getTime();
+    const rightTime = new Date(right.createdAt ?? right.date ?? 0).getTime();
+    return rightTime - leftTime;
+  });
+}
+
+function matchesQuery(searchText: string, query: string) {
+  if (!query) return true;
+  return searchText.includes(query);
+}
+
+function limitSectionItems(items: GlobalSearchItem[], limit = 8) {
+  return items.slice(0, limit);
+}
+
+function getNotificationSearchScope(kind: string) {
+  switch (kind) {
+    case "approval":
+      return "approvals" as const;
+    case "automation-failed":
+      return "failed" as const;
+    case "automation-completed":
+      return "completed" as const;
+    case "automation-skipped":
+      return "skipped" as const;
+    default:
+      return null;
+  }
+}
+
+export function buildGlobalSearchSections(input: {
+  query: string;
+  runs: AiRunRecord[];
+  customRecords: SearchCustomRecord[];
+  files: SearchFile[];
+  problems: SearchProblem[];
+  contests: SearchContest[];
+  pomodoros?: SearchPomodoroSession[];
+  sleepRecords?: SearchSleepRecord[];
+  scheduleBlocks?: SearchScheduleBlock[];
+  notifications?: SearchNotificationItem[];
+  aiRoutines?: SearchAiRoutine[];
+}) {
+  const normalizedQuery = input.query.trim().toLocaleLowerCase();
+
+  const pageItems = limitSectionItems(
+    PAGE_ENTRIES.filter(entry =>
+      matchesQuery(
+        normalizeSearchText([
+          entry.title,
+          entry.description,
+          entry.path,
+          ...entry.keywords,
+        ]),
+        normalizedQuery
+      )
+    ).map(entry => ({
+      id: `page:${entry.path}`,
+      kind: "page" as const,
+      title: entry.title,
+      subtitle: entry.description,
+      href: entry.path,
+      badge: "页面",
+    }))
+  );
+
+  const runItems = limitSectionItems(
+    sortByDateDesc(input.runs)
+      .filter(run =>
+        matchesQuery(
+          normalizeSearchText([
+            formatFeatureLabel(run.feature),
+            formatRunStatus(run.status),
+            run.summary,
+            run.responseText,
+            run.inputText,
+            run.provider.providerLabel,
+            run.provider.model,
+          ]),
+          normalizedQuery
+        )
+      )
+      .map(run => ({
+        id: `run:${run.id}`,
+        kind: "ai-run" as const,
+        title: run.summary || formatFeatureLabel(run.feature),
+        subtitle: `${formatFeatureLabel(run.feature)} · ${formatRunStatus(
+          run.status
+        )} · ${run.provider.model}`,
+        href: `/ai?runId=${run.id}`,
+        badge: "AI",
+      }))
+  );
+
+  const customRecordItems = limitSectionItems(
+    sortByDateDesc(input.customRecords)
+      .filter(record => {
+        const parsedNotes = parseStructuredCustomRecordNotes(record.notes);
+        return matchesQuery(
+          normalizeSearchText([
+            record.title,
+            record.recordType,
+            record.value,
+            record.unit,
+            ...record.tags,
+            parsedNotes.plainNotes,
+            parsedNotes.meta?.templateName,
+          ]),
+          normalizedQuery
+        );
+      })
+      .map(record => ({
+        id: `record:${record.id}`,
+        kind: "record" as const,
+        title: record.title,
+        subtitle: `${record.date} · ${record.recordType}${
+          record.value != null
+            ? ` · ${record.value}${record.unit ? ` ${record.unit}` : ""}`
+            : ""
+        }`,
+        href: buildCustomRecordsHref({
+          recordId: record.id,
+        }),
+        badge: "记录",
+      }))
+  );
+
+  const fileItems = limitSectionItems(
+    sortByDateDesc(input.files)
+      .filter(file =>
+        matchesQuery(
+          normalizeSearchText([
+            file.filename,
+            file.mimeType,
+            file.category,
+            file.notes,
+          ]),
+          normalizedQuery
+        )
+      )
+      .map(file => ({
+        id: `file:${file.id}`,
+        kind: "file" as const,
+        title: file.filename,
+        subtitle: `${file.category ?? "未分类"} · ${
+          file.mimeType ?? "application/octet-stream"
+        }`,
+        href: buildFileManagerHref({
+          fileId: file.id,
+        }),
+        badge: "文件",
+      }))
+  );
+
+  const algorithmItems = limitSectionItems(
+    [
+      ...input.problems
+        .filter(problem =>
+          matchesQuery(
+            normalizeSearchText([
+              problem.title,
+              problem.status,
+              problem.difficulty,
+              ...problem.tags,
+              problem.notes,
+            ]),
+            normalizedQuery
+          )
+        )
+        .map(problem => ({
+          id: `problem:${problem.id}`,
+          kind: "problem" as const,
+          title: problem.title,
+          subtitle: `${problem.date} · ${problem.status} · ${problem.difficulty}`,
+          href: buildAlgorithmTrainingHref({
+            problemId: Number(problem.id),
+          }),
+          badge: "题目",
+          date: problem.date,
+        })),
+      ...input.contests
+        .filter(contest =>
+          matchesQuery(
+            normalizeSearchText([
+              contest.platform,
+              contest.type,
+              contest.notes,
+              contest.solved,
+              contest.ratingChange,
+            ]),
+            normalizedQuery
+          )
+        )
+        .map(contest => ({
+          id: `contest:${contest.id}`,
+          kind: "contest" as const,
+          title: `${contest.platform} ${contest.type}`.trim(),
+          subtitle: `${contest.date} · 解出 ${contest.solved} 题 · Rating ${contest.ratingChange}`,
+          href: buildAlgorithmTrainingHref({
+            contestId: Number(contest.id),
+          }),
+          badge: "比赛",
+          date: contest.date,
+        })),
+    ]
+      .sort((left, right) => right.date.localeCompare(left.date))
+      .map(({ date: _date, ...item }) => item)
+  );
+
+  const pomodoroItems = limitSectionItems(
+    sortByDateDesc(input.pomodoros ?? [])
+      .filter(session =>
+        matchesQuery(
+          normalizeSearchText([
+            "番茄钟",
+            "专注",
+            session.date,
+            session.category,
+            session.taskNote,
+            session.duration,
+            session.startTime,
+            session.completed ? "completed" : "incomplete",
+          ]),
+          normalizedQuery
+        )
+      )
+      .map(session => ({
+        id: `pomodoro:${session.id}`,
+        kind: "pomodoro" as const,
+        title: session.taskNote || `番茄钟 · ${session.category}`,
+        subtitle: `${session.date} · ${session.duration} min · ${session.category}`,
+        href: `/pomodoro?sessionId=${session.id}`,
+        badge: "番茄钟",
+      }))
+  );
+
+  const sleepItems = limitSectionItems(
+    sortByDateDesc(input.sleepRecords ?? [])
+      .filter(record =>
+        matchesQuery(
+          normalizeSearchText([
+            "睡眠",
+            "sleep",
+            record.date,
+            record.bedTime,
+            record.wakeTime,
+            record.quality,
+            record.napMinutes,
+          ]),
+          normalizedQuery
+        )
+      )
+      .map(record => ({
+        id: `sleep:${record.id}`,
+        kind: "sleep" as const,
+        title: `${record.bedTime} → ${record.wakeTime}`,
+        subtitle: `${record.date} · 质量 ${record.quality}/5 · 午睡 ${record.napMinutes} min`,
+        href: `/sleep?sleepId=${record.id}`,
+        badge: "睡眠",
+      }))
+  );
+
+  const scheduleItems = limitSectionItems(
+    (input.scheduleBlocks ?? [])
+      .filter(block =>
+        matchesQuery(
+          normalizeSearchText([
+            "日程",
+            "schedule",
+            block.title,
+            block.category,
+            block.dayOfWeek,
+            block.startHour,
+            block.startMinute,
+            block.endHour,
+            block.endMinute,
+          ]),
+          normalizedQuery
+        )
+      )
+      .map(block => ({
+        id: `schedule:${block.id}`,
+        kind: "schedule" as const,
+        title: block.title,
+        subtitle: `周${block.dayOfWeek} · ${String(block.startHour).padStart(
+          2,
+          "0"
+        )}:${String(block.startMinute).padStart(2, "0")} - ${String(
+          block.endHour
+        ).padStart(2, "0")}:${String(block.endMinute).padStart(2, "0")}`,
+        href: `/schedule?blockId=${block.id}`,
+        badge: "日程",
+      }))
+  );
+
+  const notificationItems = limitSectionItems(
+    sortByDateDesc(input.notifications ?? [])
+      .filter(item =>
+        matchesQuery(
+          normalizeSearchText([
+            "通知",
+            item.title,
+            item.body,
+            item.sourceLabel,
+            item.kind,
+          ]),
+          normalizedQuery
+        )
+      )
+      .map(item => ({
+        id: `notification:${item.id}`,
+        kind: "notification" as const,
+        title: item.title,
+        subtitle: `${item.sourceLabel} · ${item.body}`,
+        href: buildNotificationsHref({
+          scope: getNotificationSearchScope(item.kind),
+          projectId: item.sourceRecordId ?? null,
+          notificationId: item.id,
+        }),
+        badge: "通知",
+      }))
+  );
+
+  const aiRoutineItems = limitSectionItems(
+    (input.aiRoutines ?? [])
+      .flatMap(routine =>
+        routine.actions.map((action, index) => ({
+          routine,
+          action,
+          index,
+        }))
+      )
+      .filter(({ routine, action }) =>
+        matchesQuery(
+          normalizeSearchText([
+            "AI 例程",
+            "routine",
+            "清单",
+            routine.label,
+            routine.description,
+            action.label,
+            action.description,
+            ...(action.keywords ?? []),
+          ]),
+          normalizedQuery
+        )
+      )
+      .map(({ routine, action, index }) => ({
+        id: `ai-routine:${routine.id}:${action.id}`,
+        kind: "ai-routine" as const,
+        title: `${routine.label} · ${action.label}`,
+        subtitle: `第 ${index + 1} 步 · ${
+          action.description
+        }。点击只打开这一项，不会批量执行。`,
+        href: action.href,
+        badge: "AI例程",
+      }))
+  );
+
+  if (!normalizedQuery) {
+    return [
+      {
+        key: "pages",
+        title: "页面入口",
+        items: pageItems,
+      },
+      {
+        key: "ai-routines",
+        title: "AI 例程",
+        items: aiRoutineItems.slice(0, 6),
+      },
+      {
+        key: "recent-runs",
+        title: "最近 AI Runs",
+        items: runItems.slice(0, 6),
+      },
+      {
+        key: "recent-records",
+        title: "最近记录",
+        items: customRecordItems.slice(0, 6),
+      },
+      {
+        key: "recent-files",
+        title: "最近文件",
+        items: fileItems.slice(0, 6),
+      },
+      {
+        key: "recent-notifications",
+        title: "最近通知",
+        items: notificationItems.slice(0, 6),
+      },
+    ].filter(section => section.items.length > 0);
+  }
+
+  return [
+    {
+      key: "pages",
+      title: "页面",
+      items: pageItems,
+    },
+    {
+      key: "records",
+      title: "自定义记录",
+      items: customRecordItems,
+    },
+    {
+      key: "files",
+      title: "文件",
+      items: fileItems,
+    },
+    {
+      key: "runs",
+      title: "AI Runs",
+      items: runItems,
+    },
+    {
+      key: "ai-routines",
+      title: "AI 例程",
+      items: aiRoutineItems,
+    },
+    {
+      key: "algorithm",
+      title: "算法记录",
+      items: algorithmItems,
+    },
+    {
+      key: "pomodoro",
+      title: "番茄钟",
+      items: pomodoroItems,
+    },
+    {
+      key: "sleep",
+      title: "睡眠记录",
+      items: sleepItems,
+    },
+    {
+      key: "schedule",
+      title: "日程块",
+      items: scheduleItems,
+    },
+    {
+      key: "notifications",
+      title: "通知",
+      items: notificationItems,
+    },
+  ].filter(section => section.items.length > 0);
+}
