@@ -1,0 +1,535 @@
+import { useMemo, useState } from "react";
+import {
+  BellRing,
+  Bot,
+  Brain,
+  Files,
+  GitBranchPlus,
+  ListChecks,
+  Search,
+  Star,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import {
+  AI_PLAYBOOK_GROUPS,
+  filterAiPlaybookActions,
+  type AiPlaybookAction,
+  type AiPlaybookGroupId,
+  type AiPlaybookIconKey,
+  type AiPlaybookRecommendation,
+} from "@/lib/aiActionRegistry";
+import { AiCustomRecommendationRulesPanel } from "@/components/ai/AiCustomRecommendationRulesPanel";
+import { AiPlaybookRoutinesPanel } from "@/components/ai/AiPlaybookRoutinesPanel";
+import { AiRecommendationActionCard } from "@/components/ai/AiRecommendationActionCard";
+import { AiRecommendationDiagnosticsPanel } from "@/components/ai/AiRecommendationDiagnosticsPanel";
+import type { AiPlaybookRecommendationFeedbackReason } from "@/lib/aiRecommendationFeedbacks";
+import type { AiPlaybookRecommendationSnoozePreset } from "@/lib/aiRecommendationDismissals";
+import type { AiPlaybookRecommendationDiagnosticRow } from "@/lib/aiRecommendationDiagnostics";
+import type {
+  AiPlaybookCustomRecommendationRule,
+  AiPlaybookCustomRecommendationRuleEvaluation,
+  AiPlaybookCustomRecommendationRuleInput,
+} from "@/lib/aiRecommendationCustomRules";
+import { listFavoriteAiPlaybookActions } from "@/lib/aiPlaybookFavorites";
+import type {
+  AiPlaybookRoutine,
+  AiPlaybookRoutineDiagnostic,
+  AiPlaybookRoutineInput,
+  AiPlaybookRoutineMomentum,
+  AiPlaybookRoutineProgressSummary,
+} from "@/lib/aiPlaybookRoutines";
+import {
+  findAiPlaybookRoutineLabelsForAction,
+  listEnabledAiPlaybookRoutines,
+} from "@/lib/aiPlaybookRoutines";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+
+type AiPlaybookCenterProps = {
+  actions: AiPlaybookAction[];
+  favoriteActionIds?: string[];
+  recommendedActions?: AiPlaybookRecommendation[];
+  recommendationDiagnostics?: AiPlaybookRecommendationDiagnosticRow[];
+  hiddenRecommendationCount?: number;
+  recommendationFeedbackCount?: number;
+  routines?: readonly AiPlaybookRoutine[];
+  routineProgressSummaries?: readonly AiPlaybookRoutineProgressSummary[];
+  routineMomentum?: readonly AiPlaybookRoutineMomentum[];
+  routineDiagnostics?: readonly AiPlaybookRoutineDiagnostic[];
+  customRecommendationRules?: readonly AiPlaybookCustomRecommendationRule[];
+  customRecommendationRuleEvaluations?: readonly AiPlaybookCustomRecommendationRuleEvaluation[];
+  onOpenAction: (href: string) => void;
+  onToggleFavorite?: (actionId: string) => void;
+  onUpsertRoutine?: (input: AiPlaybookRoutineInput) => void;
+  onToggleRoutine?: (routineId: string) => void;
+  onDeleteRoutine?: (routineId: string) => void;
+  onReplaceRoutines?: (routines: readonly AiPlaybookRoutine[]) => void;
+  onMergeRoutines?: (routines: readonly AiPlaybookRoutine[]) => void;
+  onCompleteRoutineStep?: (routineId: string, actionId: string) => void;
+  onResetRoutineProgress?: (routineId: string) => void;
+  onMoveRoutine?: (routineId: string, direction: "up" | "down") => void;
+  onDuplicateRoutine?: (routineId: string) => void;
+  onToggleRoutineArchived?: (routineId: string) => void;
+  onUpsertCustomRecommendationRule?: (
+    input: AiPlaybookCustomRecommendationRuleInput
+  ) => void;
+  onToggleCustomRecommendationRule?: (ruleId: string) => void;
+  onDeleteCustomRecommendationRule?: (ruleId: string) => void;
+  onReplaceCustomRecommendationRules?: (
+    rules: readonly AiPlaybookCustomRecommendationRule[]
+  ) => void;
+  onMergeCustomRecommendationRules?: (
+    rules: readonly AiPlaybookCustomRecommendationRule[]
+  ) => void;
+  onSnoozeRecommendation?: (
+    actionId: string,
+    preset: AiPlaybookRecommendationSnoozePreset
+  ) => void;
+  onResetRecommendationSnoozes?: () => void;
+  onFeedbackRecommendation?: (
+    actionId: string,
+    reason: AiPlaybookRecommendationFeedbackReason
+  ) => void;
+  onResetRecommendationFeedbacks?: () => void;
+};
+
+const ICONS = {
+  review: Bot,
+  planning: ListChecks,
+  approval: BellRing,
+  memory: Brain,
+  file: Files,
+  project: GitBranchPlus,
+  alerts: BellRing,
+  workflow: GitBranchPlus,
+} satisfies Record<AiPlaybookIconKey, LucideIcon>;
+
+function getActionButtonLabel(action: AiPlaybookAction) {
+  if (action.fallback) return "去上传";
+  return action.autoRun ? "运行" : "打开";
+}
+
+export function AiPlaybookCenter({
+  actions,
+  favoriteActionIds = [],
+  recommendedActions = [],
+  recommendationDiagnostics = [],
+  hiddenRecommendationCount = 0,
+  recommendationFeedbackCount = 0,
+  routines = [],
+  routineProgressSummaries = [],
+  routineMomentum = [],
+  routineDiagnostics = [],
+  customRecommendationRules = [],
+  customRecommendationRuleEvaluations = [],
+  onOpenAction,
+  onToggleFavorite,
+  onUpsertRoutine,
+  onToggleRoutine,
+  onDeleteRoutine,
+  onReplaceRoutines,
+  onMergeRoutines,
+  onCompleteRoutineStep,
+  onResetRoutineProgress,
+  onMoveRoutine,
+  onDuplicateRoutine,
+  onToggleRoutineArchived,
+  onUpsertCustomRecommendationRule,
+  onToggleCustomRecommendationRule,
+  onDeleteCustomRecommendationRule,
+  onReplaceCustomRecommendationRules,
+  onMergeCustomRecommendationRules,
+  onSnoozeRecommendation,
+  onResetRecommendationSnoozes,
+  onFeedbackRecommendation,
+  onResetRecommendationFeedbacks,
+}: AiPlaybookCenterProps) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [groupFilter, setGroupFilter] = useState<AiPlaybookGroupId | "all">(
+    "all"
+  );
+  const filteredActions = useMemo(
+    () =>
+      filterAiPlaybookActions(actions, {
+        query: searchQuery,
+        groupId: groupFilter,
+      }),
+    [actions, groupFilter, searchQuery]
+  );
+  const favoriteActions = listFavoriteAiPlaybookActions(
+    filteredActions,
+    favoriteActionIds
+  );
+  const filteredActionIdSet = new Set(filteredActions.map(action => action.id));
+  const filteredRecommendedActions = recommendedActions.filter(item =>
+    filteredActionIdSet.has(item.action.id)
+  );
+  const favoriteIdSet = new Set(favoriteActionIds);
+  const hasActiveFilters =
+    searchQuery.trim().length > 0 || groupFilter !== "all";
+  const enabledRoutinesWithActions = useMemo(
+    () => listEnabledAiPlaybookRoutines(routines, actions),
+    [actions, routines]
+  );
+  const routineLabelsByActionId = useMemo(
+    () =>
+      new Map(
+        actions.map(action => [
+          action.id,
+          findAiPlaybookRoutineLabelsForAction(
+            action.id,
+            enabledRoutinesWithActions
+          ),
+        ])
+      ),
+    [actions, enabledRoutinesWithActions]
+  );
+
+  const clearFilters = () => {
+    setSearchQuery("");
+    setGroupFilter("all");
+  };
+
+  const renderActionCard = (
+    action: AiPlaybookAction,
+    options: { testIdPrefix?: string } = {}
+  ) => {
+    const Icon = ICONS[action.iconKey];
+    const buttonLabel = getActionButtonLabel(action);
+    const isFavorite = favoriteIdSet.has(action.id);
+    const testIdPrefix = options.testIdPrefix ?? "ai-playbook-action";
+
+    return (
+      <article
+        key={action.id}
+        className="rounded-xl border border-border/60 bg-background/35 p-4"
+        data-testid={`${testIdPrefix}-${action.id}`}
+      >
+        <div className="flex h-full flex-col gap-4">
+          <div className="flex items-start gap-3">
+            <div className="rounded-lg border border-border/60 bg-background/60 p-2">
+              <Icon size={17} className="text-sky-500" />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <h3 className="text-sm font-semibold">{action.label}</h3>
+              <p className="text-xs leading-5 text-muted-foreground">
+                {action.description}
+              </p>
+            </div>
+            {onToggleFavorite ? (
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                onClick={() => onToggleFavorite(action.id)}
+                aria-label={
+                  isFavorite
+                    ? `取消收藏 ${action.label}`
+                    : `收藏 ${action.label}`
+                }
+              >
+                <Star
+                  className={
+                    isFavorite
+                      ? "fill-amber-400 text-amber-500"
+                      : "text-muted-foreground"
+                  }
+                />
+              </Button>
+            ) : null}
+          </div>
+
+          <div className="mt-auto flex flex-wrap items-center gap-2">
+            {action.autoRun ? (
+              <Badge variant="secondary">自动运行</Badge>
+            ) : (
+              <Badge variant="outline">手动确认</Badge>
+            )}
+            {action.producesDraft ? (
+              <Badge variant="outline">生成草稿</Badge>
+            ) : null}
+            {action.requiresFile ? (
+              <Badge variant="outline">
+                {action.fallback ? "需要文件" : "最新文件"}
+              </Badge>
+            ) : null}
+            {isFavorite ? <Badge variant="outline">常用</Badge> : null}
+          </div>
+
+          <Button
+            size="sm"
+            variant={action.fallback ? "outline" : "default"}
+            onClick={() => onOpenAction(action.href)}
+            aria-label={`${buttonLabel} ${action.label}`}
+          >
+            {buttonLabel}
+          </Button>
+        </div>
+      </article>
+    );
+  };
+
+  return (
+    <Card className="glass-card border-0" data-testid="ai-playbook-center">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base font-semibold flex items-center gap-2">
+          <Bot size={18} className="text-cyan-500" />
+          智能行动中心
+        </CardTitle>
+        <p className="text-sm text-muted-foreground">
+          把常用 AI
+          能力收束成可直接运行的入口：复盘、规划、文件分析、工作流和待审批草稿。
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-5 pb-5">
+        <section className="space-y-3" data-testid="ai-playbook-filters">
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="relative">
+              <Search
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                aria-label="搜索 AI 动作"
+                value={searchQuery}
+                onChange={event => setSearchQuery(event.currentTarget.value)}
+                placeholder="搜索：周报、审批、最新文件、工作流、规划、记忆..."
+                className="pl-9"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline">
+                {filteredActions.length} / {actions.length} 个动作
+              </Badge>
+              {hasActiveFilters ? (
+                <Button size="sm" variant="outline" onClick={clearFilters}>
+                  <X size={14} />
+                  清除筛选
+                </Button>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2" aria-label="AI 动作分组筛选">
+            <Button
+              size="sm"
+              variant={groupFilter === "all" ? "default" : "outline"}
+              aria-pressed={groupFilter === "all"}
+              onClick={() => setGroupFilter("all")}
+            >
+              全部
+            </Button>
+            {AI_PLAYBOOK_GROUPS.map(group => (
+              <Button
+                key={group.id}
+                size="sm"
+                variant={groupFilter === group.id ? "default" : "outline"}
+                aria-pressed={groupFilter === group.id}
+                onClick={() => setGroupFilter(group.id)}
+              >
+                {group.label}
+              </Button>
+            ))}
+          </div>
+        </section>
+
+        {filteredActions.length === 0 ? (
+          <div
+            className="rounded-xl border border-dashed border-border/70 bg-background/35 p-5"
+            data-testid="ai-playbook-empty"
+          >
+            <p className="text-sm font-medium">没有匹配的 AI 动作</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              换一个关键词，或清除筛选后查看全部复盘、规划、文件和审批入口。
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-3"
+              onClick={clearFilters}
+            >
+              清除筛选
+            </Button>
+          </div>
+        ) : null}
+
+        {onUpsertCustomRecommendationRule ||
+        customRecommendationRules.length > 0 ? (
+          <AiCustomRecommendationRulesPanel
+            actions={actions}
+            rules={customRecommendationRules}
+            ruleEvaluations={customRecommendationRuleEvaluations}
+            onUpsertRule={onUpsertCustomRecommendationRule}
+            onToggleRule={onToggleCustomRecommendationRule}
+            onDeleteRule={onDeleteCustomRecommendationRule}
+            onReplaceRules={onReplaceCustomRecommendationRules}
+            onMergeRules={onMergeCustomRecommendationRules}
+          />
+        ) : null}
+
+        {onUpsertRoutine || routines.length > 0 ? (
+          <AiPlaybookRoutinesPanel
+            actions={actions}
+            routines={routines}
+            onOpenAction={onOpenAction}
+            onUpsertRoutine={onUpsertRoutine}
+            onToggleRoutine={onToggleRoutine}
+            onDeleteRoutine={onDeleteRoutine}
+            onReplaceRoutines={onReplaceRoutines}
+            onMergeRoutines={onMergeRoutines}
+            routineProgressSummaries={routineProgressSummaries}
+            routineMomentum={routineMomentum}
+            routineDiagnostics={routineDiagnostics}
+            onCompleteRoutineStep={onCompleteRoutineStep}
+            onResetRoutineProgress={onResetRoutineProgress}
+            onMoveRoutine={onMoveRoutine}
+            onDuplicateRoutine={onDuplicateRoutine}
+            onToggleRoutineArchived={onToggleRoutineArchived}
+          />
+        ) : null}
+
+        {filteredRecommendedActions.length > 0 ||
+        hiddenRecommendationCount > 0 ? (
+          <section
+            className="space-y-3"
+            data-testid="ai-playbook-recommendations"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold">推荐动作</h2>
+                <p className="text-xs text-muted-foreground">
+                  根据最新文件、待审批草稿和当前日期，优先显示最值得运行的 AI
+                  入口。
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">
+                  {filteredRecommendedActions.length} 个推荐
+                </Badge>
+                {hiddenRecommendationCount > 0 ? (
+                  <>
+                    <Badge variant="secondary">
+                      已隐藏 {hiddenRecommendationCount} 个
+                    </Badge>
+                    {onResetRecommendationSnoozes ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={onResetRecommendationSnoozes}
+                      >
+                        恢复推荐
+                      </Button>
+                    ) : null}
+                  </>
+                ) : null}
+                {recommendationFeedbackCount > 0 ? (
+                  <>
+                    <Badge variant="secondary">
+                      已反馈 {recommendationFeedbackCount} 个
+                    </Badge>
+                    {onResetRecommendationFeedbacks ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={onResetRecommendationFeedbacks}
+                      >
+                        重置反馈
+                      </Button>
+                    ) : null}
+                  </>
+                ) : null}
+              </div>
+            </div>
+            {filteredRecommendedActions.length > 0 ? (
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {filteredRecommendedActions.map(item => (
+                  <AiRecommendationActionCard
+                    key={item.action.id}
+                    recommendation={item}
+                    testIdPrefix="ai-playbook-recommendation"
+                    launchMode={{ type: "button", onOpenAction }}
+                    routineLabels={
+                      routineLabelsByActionId.get(item.action.id) ?? []
+                    }
+                    favoriteControl={
+                      onToggleFavorite
+                        ? {
+                            isFavorite: favoriteIdSet.has(item.action.id),
+                            onToggleFavorite,
+                          }
+                        : undefined
+                    }
+                    snoozeControl={
+                      onSnoozeRecommendation
+                        ? { onSnooze: onSnoozeRecommendation }
+                        : undefined
+                    }
+                    feedbackControl={
+                      onFeedbackRecommendation
+                        ? { onFeedback: onFeedbackRecommendation }
+                        : undefined
+                    }
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-border/70 bg-background/35 p-4 text-sm text-muted-foreground">
+                当前筛选下的推荐已隐藏。可以恢复推荐，或继续从下方全部动作中选择。
+              </div>
+            )}
+            <AiRecommendationDiagnosticsPanel
+              rows={recommendationDiagnostics.filter(row =>
+                filteredActionIdSet.has(row.actionId)
+              )}
+              testId="ai-playbook-recommendation-diagnostics"
+            />
+          </section>
+        ) : null}
+
+        {favoriteActions.length > 0 ? (
+          <section className="space-y-3" data-testid="ai-playbook-favorites">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold">常用动作</h2>
+                <p className="text-xs text-muted-foreground">
+                  置顶你最常运行的 AI 工作流，打开 AI 页面后优先处理。
+                </p>
+              </div>
+              <Badge variant="outline">{favoriteActions.length} 个收藏</Badge>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+              {favoriteActions.map(action => renderActionCard(action))}
+            </div>
+          </section>
+        ) : null}
+
+        {AI_PLAYBOOK_GROUPS.map(group => {
+          const groupActions = filteredActions.filter(
+            action => action.groupId === group.id
+          );
+          if (groupActions.length === 0) return null;
+
+          return (
+            <section key={group.id} className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold">{group.label}</h2>
+                  <p className="text-xs text-muted-foreground">
+                    {group.description}
+                  </p>
+                </div>
+                <Badge variant="outline">{groupActions.length} 个动作</Badge>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                {groupActions.map(action => renderActionCard(action))}
+              </div>
+            </section>
+          );
+        })}
+      </CardContent>
+    </Card>
+  );
+}
