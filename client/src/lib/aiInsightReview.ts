@@ -79,6 +79,11 @@ export type AiInsightLoopInsight = {
   suggestedFollowUps: string[];
 };
 
+type AiPlanFollowThroughPromptInput = Pick<
+  AiInsightLoopInsight,
+  "latestPlan" | "topFocus" | "planFollowThrough"
+>;
+
 const AI_REVIEW_TYPES = new Set(["ai-weekly-review", "ai-monthly-review"]);
 const AI_PLAN_TYPES = new Set(["ai-daily-plan", "ai-weekly-plan"]);
 const AI_TAG_BLACKLIST = new Set([
@@ -557,6 +562,62 @@ export function buildAiInsightLoopInsights(
     planFollowThrough,
     suggestedFollowUps,
   };
+}
+
+export function buildAiPlanFollowThroughQuestion(
+  insight: AiPlanFollowThroughPromptInput
+) {
+  const followThrough = insight.planFollowThrough;
+  const lines = [
+    "请复查我最近 AI 计划的执行证据，判断计划是否真的被推进，并给出下一步修正建议。",
+    insight.latestPlan
+      ? `计划：${insight.latestPlan.title}（${insight.latestPlan.date}）`
+      : "计划：当前周期暂无 AI 计划记录",
+    insight.latestPlan?.summary
+      ? `计划摘要：${insight.latestPlan.summary}`
+      : null,
+    `执行状态：${followThrough.status}`,
+    `证据质量：${followThrough.evidenceQuality}，评分 ${followThrough.evidenceScore}，对齐率 ${followThrough.alignmentRate.toFixed(0)}%。`,
+    `后续记录：${followThrough.followUpRecords} 条，其中对齐 ${followThrough.alignedFollowUpRecords} 条，未匹配 ${followThrough.unmatchedFollowUpRecords} 条。`,
+    followThrough.planSignals.length > 0
+      ? `计划信号：${followThrough.planSignals.join("、")}`
+      : "计划信号：暂无明确标签",
+    followThrough.matchingTags.length > 0
+      ? `匹配信号：${followThrough.matchingTags.join("、")}`
+      : "匹配信号：暂无",
+    followThrough.latestFollowUp
+      ? `最新跟进：${followThrough.latestFollowUp.title} · ${followThrough.latestFollowUp.recordType} · ${followThrough.latestFollowUp.date}`
+      : "最新跟进：暂无",
+    insight.topFocus ? `相关复盘关注点：${insight.topFocus.tag}` : null,
+    "请输出：1）哪些证据支持计划确实推进；2）哪些记录可能只是旁路活动；3）今天最小可执行修正动作；4）接下来应该补充哪些记录来提高证据质量。",
+  ];
+
+  return lines.filter((line): line is string => Boolean(line)).join("\n");
+}
+
+export function buildAiPlanFollowThroughReviewFocus(
+  insight: AiPlanFollowThroughPromptInput
+) {
+  const followThrough = insight.planFollowThrough;
+  const planTitle = insight.latestPlan?.title ?? "最近 AI 计划";
+  const qualityMap: Record<AiPlanEvidenceQuality, string> = {
+    none: "暂无执行证据",
+    weak: "执行证据较弱",
+    partial: "执行证据部分对齐",
+    strong: "执行证据较强",
+  };
+
+  return [
+    `${planTitle}的执行复查`,
+    qualityMap[followThrough.evidenceQuality],
+    `后续记录 ${followThrough.followUpRecords} 条`,
+    `对齐率 ${followThrough.alignmentRate.toFixed(0)}%`,
+    followThrough.planSignals.length > 0
+      ? `计划信号：${followThrough.planSignals.join("、")}`
+      : null,
+  ]
+    .filter((item): item is string => Boolean(item))
+    .join("；");
 }
 
 export function listRecentAiInsightRecords(

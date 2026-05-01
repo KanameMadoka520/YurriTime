@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
 import {
+  buildAiPlanFollowThroughQuestion,
+  buildAiPlanFollowThroughReviewFocus,
   buildAiInsightLoopInsights,
   buildAiInsightSeries,
   buildCurrentAiFocusDistribution,
@@ -404,5 +406,44 @@ describe("aiInsightReview", () => {
     expect(staleInsights.suggestedFollowUps.join("\n")).toContain(
       "建议做一次偏差/风险检查"
     );
+  });
+
+  it("builds AI follow-through prompts for memory questions and review focus", () => {
+    const insights = buildAiInsightLoopInsights(
+      [
+        {
+          id: 1,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T08:00:00.000Z",
+          title: "AI 周计划",
+          recordType: "ai-weekly-plan",
+          tags: ["ai", "plan", "week", "project"],
+          notes: "推进项目后端。",
+        },
+        {
+          id: 2,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T09:00:00.000Z",
+          title: "整理生活物品",
+          recordType: "life",
+          tags: ["home"],
+          notes: "弱相关后续记录。",
+        },
+      ],
+      buckets,
+      { now: "2026-04-10T12:00:00.000Z" }
+    );
+
+    const question = buildAiPlanFollowThroughQuestion(insights);
+    const reviewFocus = buildAiPlanFollowThroughReviewFocus(insights);
+
+    expect(question).toContain("请复查我最近 AI 计划的执行证据");
+    expect(question).toContain("计划：AI 周计划");
+    expect(question).toContain("证据质量：weak");
+    expect(question).toContain("计划信号：project");
+    expect(question).toContain("今天最小可执行修正动作");
+    expect(reviewFocus).toContain("AI 周计划的执行复查");
+    expect(reviewFocus).toContain("执行证据较弱");
+    expect(reviewFocus).toContain("对齐率 0%");
   });
 });
