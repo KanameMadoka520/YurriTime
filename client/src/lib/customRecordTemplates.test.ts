@@ -24,6 +24,28 @@ describe("customRecordTemplates", () => {
     expect(field.type).toBe("text");
   });
 
+  it("includes broad starter templates beyond algorithm-focused records", () => {
+    const starterIds = getStarterCustomRecordTemplates().map(
+      template => template.id
+    );
+
+    expect(starterIds).toEqual(
+      expect.arrayContaining([
+        "starter_reading_note",
+        "starter_mood_checkin",
+        "starter_habit_check",
+        "starter_learning_session",
+        "starter_meeting_note",
+        "starter_health_check",
+        "starter_medication",
+        "starter_recovery_log",
+        "starter_travel_log",
+        "starter_idea_capture",
+        "starter_incident_review",
+      ])
+    );
+  });
+
   it("builds a custom record payload from template fields", () => {
     const template = getStarterCustomRecordTemplates().find(
       item => item.id === "starter_expense"
@@ -134,7 +156,9 @@ describe("customRecordTemplates", () => {
       parsed.templates.some(template => template.id === "user_only_template")
     ).toBe(true);
     expect(
-      parsed.templates.some(template => template.id === "starter_ai_monthly_review")
+      parsed.templates.some(
+        template => template.id === "starter_ai_monthly_review"
+      )
     ).toBe(false);
   });
 
@@ -184,9 +208,9 @@ describe("customRecordTemplates", () => {
       mode: "merge",
     });
 
-    expect(merged.find(template => template.id === "shared_template")?.name).toBe(
-      "新版模板"
-    );
+    expect(
+      merged.find(template => template.id === "shared_template")?.name
+    ).toBe("新版模板");
     expect(
       merged.some(template => template.id === "current_only_template")
     ).toBe(true);
@@ -228,12 +252,12 @@ describe("customRecordTemplates", () => {
       mode: "merge",
     });
 
-    expect(merged.find(template => template.id === "starter_expense")?.name).toBe(
-      "我的开销流水"
-    );
     expect(
-      merged.some(template => template.id === "user_only_template")
-    ).toBe(true);
+      merged.find(template => template.id === "starter_expense")?.name
+    ).toBe("我的开销流水");
+    expect(merged.some(template => template.id === "user_only_template")).toBe(
+      true
+    );
   });
 
   it("replaces current templates with imported templates and restores missing starter defaults", () => {
@@ -298,7 +322,9 @@ describe("customRecordTemplates", () => {
     expect(
       replaced.some(template => template.id === "imported_only_template")
     ).toBe(true);
-    expect(replaced.find(template => template.id === "starter_expense")).toMatchObject({
+    expect(
+      replaced.find(template => template.id === "starter_expense")
+    ).toMatchObject({
       name: starterExpense?.name,
       defaultUnit: starterExpense?.defaultUnit,
       defaultTags: starterExpense?.defaultTags,
