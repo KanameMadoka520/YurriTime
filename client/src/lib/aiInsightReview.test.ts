@@ -218,4 +218,100 @@ describe("aiInsightReview", () => {
       ).status
     ).toBe("needs-review");
   });
+
+  it("tracks follow-up records after the latest AI plan", () => {
+    const insights = buildAiInsightLoopInsights(
+      [
+        {
+          id: 1,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T08:00:00.000Z",
+          title: "AI 周计划",
+          recordType: "ai-weekly-plan",
+          tags: ["ai", "plan", "week", "project"],
+          notes: "围绕项目推进生成计划",
+        },
+        {
+          id: 2,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T09:00:00.000Z",
+          title: "完成后端整理",
+          recordType: "project",
+          tags: ["project", "backend"],
+          notes: "按计划完成后端整理。",
+        },
+        {
+          id: 3,
+          date: "2026-04-08",
+          createdAt: "2026-04-08T09:00:00.000Z",
+          title: "计划前记录",
+          recordType: "project",
+          tags: ["project"],
+          notes: "计划前的旧记录不算跟进。",
+        },
+      ],
+      buckets,
+      { now: "2026-04-10T12:00:00.000Z" }
+    );
+
+    expect(insights.planFollowThrough).toMatchObject({
+      status: "active",
+      planAgeDays: 1,
+      followUpRecords: 1,
+      followUpActiveDays: 1,
+      matchingTags: ["project"],
+      latestFollowUp: {
+        title: "完成后端整理",
+        recordType: "project",
+      },
+    });
+    expect(insights.suggestedFollowUps.join("\n")).toContain(
+      "最新 AI 计划后已有 1 条后续记录"
+    );
+  });
+
+  it("marks new plans as waiting and old plans without follow-up as stale", () => {
+    expect(
+      buildAiInsightLoopInsights(
+        [
+          {
+            id: 1,
+            date: "2026-04-10",
+            createdAt: "2026-04-10T08:00:00.000Z",
+            title: "AI 日计划",
+            recordType: "ai-daily-plan",
+            tags: ["ai", "plan", "day"],
+            notes: "今天计划",
+          },
+        ],
+        buckets,
+        { now: "2026-04-10T12:00:00.000Z" }
+      ).planFollowThrough.status
+    ).toBe("waiting");
+
+    const staleInsights = buildAiInsightLoopInsights(
+      [
+        {
+          id: 2,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T08:00:00.000Z",
+          title: "AI 周计划",
+          recordType: "ai-weekly-plan",
+          tags: ["ai", "plan", "week"],
+          notes: "本周计划",
+        },
+      ],
+      buckets,
+      { now: "2026-04-12T12:00:00.000Z" }
+    );
+
+    expect(staleInsights.planFollowThrough).toMatchObject({
+      status: "stale",
+      planAgeDays: 3,
+      followUpRecords: 0,
+    });
+    expect(staleInsights.suggestedFollowUps.join("\n")).toContain(
+      "建议做一次偏差/风险检查"
+    );
+  });
 });

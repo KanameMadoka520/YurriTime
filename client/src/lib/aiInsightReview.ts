@@ -29,6 +29,20 @@ export type AiInsightRecentItem = {
   summary: string;
 };
 
+export type AiPlanFollowThroughStatus =
+  | "no-plan"
+  | "waiting"
+  | "active"
+  | "stale";
+
+export type AiPlanFollowUpItem = {
+  id: number;
+  date: string;
+  title: string;
+  recordType: string;
+  tags: string[];
+};
+
 export type AiInsightLoopStatus =
   | "empty"
   | "needs-plan"
@@ -46,6 +60,14 @@ export type AiInsightLoopInsight = {
   topFocus: { tag: string; count: number } | null;
   latestReview: AiInsightRecentItem | null;
   latestPlan: AiInsightRecentItem | null;
+  planFollowThrough: {
+    status: AiPlanFollowThroughStatus;
+    planAgeDays: number | null;
+    followUpRecords: number;
+    followUpActiveDays: number;
+    matchingTags: string[];
+    latestFollowUp: AiPlanFollowUpItem | null;
+  };
   suggestedFollowUps: string[];
 };
 
@@ -146,6 +168,13 @@ function toTime(value: Date | string | null | undefined) {
   return Number.isNaN(date.getTime()) ? 0 : date.getTime();
 }
 
+function toUtcDayStartTime(value: Date | string | null | undefined) {
+  if (!value) return 0;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return 0;
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
 function toRecentAiInsightItem(record: AiInsightRecord): AiInsightRecentItem {
   const parsed = parseStructuredCustomRecordNotes(record.notes);
   return {
@@ -167,6 +196,95 @@ function sortAiInsightRecordsByRecentTime<T extends AiInsightRecord>(
   );
 }
 
+function normalizeActionTag(tag: string) {
+  const normalized = tag.trim().toLocaleLowerCase();
+  if (!normalized || AI_TAG_BLACKLIST.has(normalized)) return "";
+  if (normalized.length > 32) return "";
+  return normalized;
+}
+
+function toPlanFollowUpItem(record: AiInsightRecord): AiPlanFollowUpItem {
+  return {
+    id: record.id,
+    date: record.date,
+    title: record.title,
+    recordType: record.recordType,
+    tags: record.tags,
+  };
+}
+
+function isFollowUpAfterPlan(record: AiInsightRecord, plan: AiInsightRecord) {
+  if (record.id === plan.id) return false;
+  if (isAiInsightRecordType(record.recordType)) return false;
+
+  if (record.createdAt && plan.createdAt) {
+    return toTime(record.createdAt) >= toTime(plan.createdAt);
+  }
+
+  return toUtcDayStartTime(record.date) >= toUtcDayStartTime(plan.date);
+}
+
+function buildPlanFollowThrough(input: {
+  allCurrentRecords: AiInsightRecord[];
+  latestPlanRecord: AiInsightRecord | null;
+  now: Date | string | null | undefined;
+}): AiInsightLoopInsight["planFollowThrough"] {
+  if (!input.latestPlanRecord) {
+    return {
+      status: "no-plan",
+      planAgeDays: null,
+      followUpRecords: 0,
+      followUpActiveDays: 0,
+      matchingTags: [],
+      latestFollowUp: null,
+    };
+  }
+
+  const latestPlan = input.latestPlanRecord;
+  const followUpRecords = input.allCurrentRecords.filter(record =>
+    isFollowUpAfterPlan(record, latestPlan)
+  );
+  const planTagSet = new Set(
+    latestPlan.tags.map(normalizeActionTag).filter(Boolean)
+  );
+  const matchingTags = Array.from(
+    new Set(
+      followUpRecords.flatMap(record =>
+        record.tags
+          .map(normalizeActionTag)
+          .filter(tag => tag && planTagSet.has(tag))
+      )
+    )
+  ).sort((left, right) => left.localeCompare(right));
+  const planAgeDays = Math.max(
+    0,
+    Math.floor(
+      (toUtcDayStartTime(input.now ?? new Date()) -
+        toUtcDayStartTime(latestPlan.date)) /
+        (24 * 60 * 60 * 1000)
+    )
+  );
+  const latestFollowUp =
+    sortAiInsightRecordsByRecentTime(followUpRecords).map(
+      toPlanFollowUpItem
+    )[0] ?? null;
+
+  return {
+    status:
+      followUpRecords.length > 0
+        ? "active"
+        : planAgeDays <= 1
+          ? "waiting"
+          : "stale",
+    planAgeDays,
+    followUpRecords: followUpRecords.length,
+    followUpActiveDays: new Set(followUpRecords.map(record => record.date))
+      .size,
+    matchingTags,
+    latestFollowUp,
+  };
+}
+
 function getAiLoopStatus(input: {
   reviewEntries: number;
   planEntries: number;
@@ -181,7 +299,10 @@ function getAiLoopStatus(input: {
 
 export function buildAiInsightLoopInsights(
   records: AiInsightRecord[],
-  buckets: TimeBucket[]
+  buckets: TimeBucket[],
+  options?: {
+    now?: Date | string | null;
+  }
 ): AiInsightLoopInsight {
   if (buckets.length === 0) {
     return {
@@ -195,6 +316,14 @@ export function buildAiInsightLoopInsights(
       topFocus: null,
       latestReview: null,
       latestPlan: null,
+      planFollowThrough: {
+        status: "no-plan",
+        planAgeDays: null,
+        followUpRecords: 0,
+        followUpActiveDays: 0,
+        matchingTags: [],
+        latestFollowUp: null,
+      },
       suggestedFollowUps: [
         "当前没有可分析的趋势周期，先积累一轮 AI 复盘或计划记录。",
       ],
@@ -202,12 +331,14 @@ export function buildAiInsightLoopInsights(
   }
 
   const currentBucketIndex = buckets.length - 1;
-  const currentRecords = records.filter(record => {
-    if (!isAiInsightRecordType(record.recordType)) return false;
+  const allCurrentRecords = records.filter(record => {
     return (
       getBucketIndexForDateKey(record.date, buckets) === currentBucketIndex
     );
   });
+  const currentRecords = allCurrentRecords.filter(record =>
+    isAiInsightRecordType(record.recordType)
+  );
   const reviewRecords = currentRecords.filter(record =>
     isAiReviewRecordType(record.recordType)
   );
@@ -234,6 +365,13 @@ export function buildAiInsightLoopInsights(
     sortAiInsightRecordsByRecentTime(planRecords).map(
       toRecentAiInsightItem
     )[0] ?? null;
+  const latestPlanRecord =
+    sortAiInsightRecordsByRecentTime(planRecords)[0] ?? null;
+  const planFollowThrough = buildPlanFollowThrough({
+    allCurrentRecords,
+    latestPlanRecord,
+    now: options?.now ?? new Date(),
+  });
   const suggestedFollowUps: string[] = [];
 
   switch (status) {
@@ -271,6 +409,29 @@ export function buildAiInsightLoopInsights(
     );
   }
 
+  switch (planFollowThrough.status) {
+    case "no-plan":
+      suggestedFollowUps.push(
+        "当前周期没有可追踪的 AI 计划，先形成计划后再观察执行迹象。"
+      );
+      break;
+    case "waiting":
+      suggestedFollowUps.push(
+        "最新 AI 计划刚生成，建议先执行关键动作，并用自定义记录补充执行证据。"
+      );
+      break;
+    case "active":
+      suggestedFollowUps.push(
+        `最新 AI 计划后已有 ${planFollowThrough.followUpRecords} 条后续记录，覆盖 ${planFollowThrough.followUpActiveDays} 个活跃日；下一轮复盘应检查这些记录是否真的推进了计划。`
+      );
+      break;
+    case "stale":
+      suggestedFollowUps.push(
+        `最新 AI 计划已过去 ${planFollowThrough.planAgeDays ?? 0} 天，但当前周期还没有后续记录；建议做一次偏差/风险检查。`
+      );
+      break;
+  }
+
   return {
     status,
     reviewEntries: reviewRecords.length,
@@ -282,6 +443,7 @@ export function buildAiInsightLoopInsights(
     topFocus,
     latestReview,
     latestPlan,
+    planFollowThrough,
     suggestedFollowUps,
   };
 }
