@@ -84,15 +84,28 @@ type AiPlanFollowThroughPromptInput = Pick<
   "latestPlan" | "topFocus" | "planFollowThrough"
 >;
 
-const AI_REVIEW_TYPES = new Set(["ai-weekly-review", "ai-monthly-review"]);
+const AI_REVIEW_TYPES = new Set([
+  "ai-weekly-review",
+  "ai-monthly-review",
+  "ai-plan-followup-review",
+]);
 const AI_PLAN_TYPES = new Set(["ai-daily-plan", "ai-weekly-plan"]);
 const AI_TAG_BLACKLIST = new Set([
   "ai",
   "review",
   "plan",
+  "plan-followup",
   "week",
   "month",
   "day",
+  "no-plan",
+  "waiting",
+  "active",
+  "stale",
+  "none",
+  "weak",
+  "partial",
+  "strong",
 ]);
 
 export function isAiReviewRecordType(recordType: string) {

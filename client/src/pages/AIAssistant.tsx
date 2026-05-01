@@ -4272,6 +4272,7 @@ export default function AIAssistant() {
                 streamingMemory={streamingMemory}
                 streamingMemoryText={streamingMemoryText}
                 latestMemoryRun={latestMemoryRun}
+                capturedStructuredRunIds={capturedStructuredRunIds}
                 selectedFileId={selectedFileId}
                 onSelectedFileIdChange={setSelectedFileId}
                 files={files}
@@ -4293,11 +4294,17 @@ export default function AIAssistant() {
                 isFileWorkflowPending={fileWorkflowMutation.isPending}
                 isSaveRunPending={saveRunMutation.isPending}
                 isSaveMemoryCardPending={saveAssetsSettingMutation.isPending}
+                isSaveStructuredRecordPending={
+                  saveStructuredRecordMutation.isPending
+                }
                 onSaveRun={(runId, fallbackTitle) =>
                   void handleSaveRun(runId, fallbackTitle)
                 }
                 onSaveMemoryCard={runId =>
                   void handleSaveMemoryCardByRunId(runId)
+                }
+                onSaveStructuredRecord={run =>
+                  void handleSaveRunAsStructuredRecord(run)
                 }
               />
             </Suspense>

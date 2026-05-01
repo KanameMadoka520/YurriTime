@@ -14,10 +14,15 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { getTodayDateString } from "@/lib/aiDisplay";
 import {
+  canCreateCustomRecordFromAiRun,
+  getAiRunStructuredRecordLabel,
+} from "@/lib/aiRunStructuredRecords";
+import {
   Brain,
   FileSearch,
   GitBranchPlus,
   MessagesSquare,
+  NotebookPen,
   Sparkles,
 } from "lucide-react";
 
@@ -40,7 +45,8 @@ type AiMemoryFilePanelsProps = {
   onClearMemoryReviewTarget: () => void;
   streamingMemory: boolean;
   streamingMemoryText: string;
-  latestMemoryRun?: TextRun | null;
+  latestMemoryRun?: AiRunRecord | null;
+  capturedStructuredRunIds: ReadonlySet<string>;
   selectedFileId: string;
   onSelectedFileIdChange: (value: string) => void;
   files: FileOption[];
@@ -62,8 +68,10 @@ type AiMemoryFilePanelsProps = {
   isFileWorkflowPending: boolean;
   isSaveRunPending: boolean;
   isSaveMemoryCardPending: boolean;
+  isSaveStructuredRecordPending: boolean;
   onSaveRun: (runId: string, fallbackTitle: string) => void;
   onSaveMemoryCard: (runId: string) => void;
+  onSaveStructuredRecord: (run: AiRunRecord) => void;
 };
 
 export function AiMemoryFilePanels({
@@ -75,6 +83,7 @@ export function AiMemoryFilePanels({
   streamingMemory,
   streamingMemoryText,
   latestMemoryRun,
+  capturedStructuredRunIds,
   selectedFileId,
   onSelectedFileIdChange,
   files,
@@ -96,8 +105,10 @@ export function AiMemoryFilePanels({
   isFileWorkflowPending,
   isSaveRunPending,
   isSaveMemoryCardPending,
+  isSaveStructuredRecordPending,
   onSaveRun,
   onSaveMemoryCard,
+  onSaveStructuredRecord,
 }: AiMemoryFilePanelsProps) {
   const isFileActionDisabled =
     streamingFile ||
@@ -105,6 +116,11 @@ export function AiMemoryFilePanels({
     isFileWorkflowPending ||
     isPreviewFilePending ||
     files.length === 0;
+  const canSaveMemoryStructuredRecord =
+    latestMemoryRun && canCreateCustomRecordFromAiRun(latestMemoryRun);
+  const memoryStructuredRecordSaved = latestMemoryRun
+    ? capturedStructuredRunIds.has(latestMemoryRun.id)
+    : false;
 
   return (
     <div className="grid gap-6 xl:grid-cols-2">
@@ -161,6 +177,24 @@ export function AiMemoryFilePanels({
             onSave={onSaveRun}
             onSaveMemoryCard={onSaveMemoryCard}
           />
+
+          {!streamingMemory &&
+          latestMemoryRun &&
+          canSaveMemoryStructuredRecord ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => onSaveStructuredRecord(latestMemoryRun)}
+              disabled={
+                isSaveStructuredRecordPending || memoryStructuredRecordSaved
+              }
+            >
+              <NotebookPen />
+              {memoryStructuredRecordSaved
+                ? "已存记录"
+                : getAiRunStructuredRecordLabel(latestMemoryRun)}
+            </Button>
+          ) : null}
         </CardContent>
       </Card>
 

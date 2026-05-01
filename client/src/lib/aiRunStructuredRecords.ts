@@ -40,7 +40,23 @@ const AI_RUN_TEMPLATE_IDS = new Set([
   "starter_ai_monthly_review",
   "starter_ai_daily_plan",
   "starter_ai_weekly_plan",
+  "starter_ai_plan_followup_review",
 ]);
+
+const PLAN_FOLLOW_THROUGH_QUESTION_MARKER = "请复查我最近 AI 计划的执行证据";
+
+type ParsedAiPlanFollowThroughQuestion = {
+  sourcePlan: string;
+  planStatus: string | null;
+  evidenceQuality: string | null;
+  evidenceScore: number | null;
+  alignmentRate: number | null;
+  followUpRecords: number | null;
+  alignedRecords: number | null;
+  unmatchedRecords: number | null;
+  planSignals: string[];
+  matchingSignals: string[];
+};
 
 function splitTaggedInput(inputText: string) {
   const splitIndex = inputText.indexOf(":");
@@ -61,6 +77,88 @@ function trimText(value: string, maxLength: number) {
   const trimmed = value.trim();
   if (trimmed.length <= maxLength) return trimmed;
   return `${trimmed.slice(0, maxLength - 3).trimEnd()}...`;
+}
+
+function findLabeledLineValue(lines: readonly string[], label: string) {
+  const prefix = `${label}：`;
+  return (
+    lines
+      .find(line => line.startsWith(prefix))
+      ?.slice(prefix.length)
+      .trim() ?? ""
+  );
+}
+
+function parseFirstNumber(value: string) {
+  const matched = value.match(/-?\d+(?:\.\d+)?/);
+  if (!matched) return null;
+  const parsed = Number(matched[0]);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function parseSignals(value: string) {
+  const normalized = value.trim();
+  if (!normalized || normalized === "暂无" || normalized === "暂无明确标签") {
+    return [];
+  }
+
+  return Array.from(
+    new Set(
+      normalized
+        .split(/[、,，\s]+/)
+        .map(item => item.trim())
+        .filter(Boolean)
+    )
+  );
+}
+
+function parseSourcePlan(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (trimmed.includes("暂无 AI 计划记录")) return "当前周期暂无 AI 计划记录";
+  return trimmed.replace(/（[^）]*）\s*$/, "").trim();
+}
+
+function parsePlanFollowThroughQuestion(
+  inputText: string
+): ParsedAiPlanFollowThroughQuestion | null {
+  if (!inputText.includes(PLAN_FOLLOW_THROUGH_QUESTION_MARKER)) return null;
+
+  const lines = inputText
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean);
+  const evidenceLine = findLabeledLineValue(lines, "证据质量");
+  if (!evidenceLine) return null;
+
+  const followUpLine = findLabeledLineValue(lines, "后续记录");
+  const evidenceQuality = evidenceLine.split(/[，,。.\s]+/)[0]?.trim() || null;
+  const evidenceScore = parseFirstNumber(
+    evidenceLine.match(/评分\s*-?\d+(?:\.\d+)?/)?.[0] ?? ""
+  );
+  const alignmentRate = parseFirstNumber(
+    evidenceLine.match(/对齐率\s*-?\d+(?:\.\d+)?/)?.[0] ?? ""
+  );
+  const followUpRecords = parseFirstNumber(followUpLine);
+  const alignedRecords = parseFirstNumber(
+    followUpLine.match(/对齐\s*\d+/)?.[0] ?? ""
+  );
+  const unmatchedRecords = parseFirstNumber(
+    followUpLine.match(/未匹配\s*\d+/)?.[0] ?? ""
+  );
+
+  return {
+    sourcePlan: parseSourcePlan(findLabeledLineValue(lines, "计划")),
+    planStatus: findLabeledLineValue(lines, "执行状态") || null,
+    evidenceQuality,
+    evidenceScore,
+    alignmentRate,
+    followUpRecords,
+    alignedRecords,
+    unmatchedRecords,
+    planSignals: parseSignals(findLabeledLineValue(lines, "计划信号")),
+    matchingSignals: parseSignals(findLabeledLineValue(lines, "匹配信号")),
+  };
 }
 
 function getRecordDateFromRun(run: Pick<AiRunRecord, "createdAt">) {
@@ -119,6 +217,33 @@ function getRunDescriptor(
         goal: splitTaggedInput(sourceRun.inputText).body,
         source_run_id: sourceRun.id,
       }),
+    };
+  }
+
+  if (
+    run.feature === "memory-query" &&
+    parsePlanFollowThroughQuestion(run.inputText)
+  ) {
+    return {
+      templateId: "starter_ai_plan_followup_review",
+      titlePrefix: "AI 计划复查",
+      buttonLabel: "保存为计划复查记录",
+      buildValues: sourceRun => {
+        const parsed = parsePlanFollowThroughQuestion(sourceRun.inputText);
+        return {
+          source_plan: parsed?.sourcePlan ?? "",
+          plan_status: parsed?.planStatus ?? null,
+          evidence_quality: parsed?.evidenceQuality ?? null,
+          evidence_score: parsed?.evidenceScore ?? null,
+          alignment_rate: parsed?.alignmentRate ?? null,
+          follow_up_records: parsed?.followUpRecords ?? null,
+          aligned_records: parsed?.alignedRecords ?? null,
+          unmatched_records: parsed?.unmatchedRecords ?? null,
+          plan_signals: parsed?.planSignals ?? [],
+          matching_signals: parsed?.matchingSignals ?? [],
+          source_run_id: sourceRun.id,
+        };
+      },
     };
   }
 
@@ -191,6 +316,8 @@ function buildAiRunNotes(run: AiRunStructuredRecordSource) {
   const shouldIncludeResponse =
     responseText &&
     (run.feature === "review" ||
+      (run.feature === "memory-query" &&
+        Boolean(parsePlanFollowThroughQuestion(run.inputText))) ||
       sections.length === 0 ||
       !isJsonLikeText(responseText));
 

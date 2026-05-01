@@ -151,6 +151,69 @@ describe("aiRunStructuredRecords", () => {
     expect(parsedNotes.plainNotes).not.toContain('"operations"');
   });
 
+  it("creates a structured AI plan follow-up review from a memory query run", () => {
+    const run = createRun({
+      id: "run_plan_followup_review",
+      feature: "memory-query",
+      inputText: [
+        "请复查我最近 AI 计划的执行证据，判断计划是否真的被推进，并给出下一步修正建议。",
+        "计划：AI 周计划 2026-05-01（2026-05-01）",
+        "执行状态：active",
+        "证据质量：partial，评分 70，对齐率 50%。",
+        "后续记录：2 条，其中对齐 1 条，未匹配 1 条。",
+        "计划信号：project、backend",
+        "匹配信号：project",
+        "最新跟进：后端整理 · project · 2026-05-01",
+        "请输出：1）哪些证据支持计划确实推进；2）哪些记录可能只是旁路活动；3）今天最小可执行修正动作；4）接下来应该补充哪些记录来提高证据质量。",
+      ].join("\n"),
+      summary: "计划执行证据部分对齐，后端推进有效但旁路活动偏多。",
+      responseText:
+        "1）后端整理支持项目推进。\n2）部分生活记录不直接支持计划。\n3）今天先补一条后端验证记录。",
+    });
+
+    const payload = createCustomRecordPayloadFromAiRun(run);
+    const parsedNotes = parseStructuredCustomRecordNotes(payload?.notes);
+
+    expect(canCreateCustomRecordFromAiRun(run)).toBe(true);
+    expect(getAiRunStructuredRecordLabel(run)).toBe("保存为计划复查记录");
+    expect(payload).toMatchObject({
+      date: "2026-05-01",
+      recordType: "ai-plan-followup-review",
+      title: "AI 计划复查 2026-05-01",
+      value: 50,
+      unit: "%",
+    });
+    expect(payload?.tags).toEqual(
+      expect.arrayContaining([
+        "ai",
+        "review",
+        "plan-followup",
+        "active",
+        "partial",
+        "project",
+        "backend",
+      ])
+    );
+    expect(parsedNotes.meta).toMatchObject({
+      templateId: "starter_ai_plan_followup_review",
+      fieldValues: {
+        source_plan: "AI 周计划 2026-05-01",
+        plan_status: "active",
+        evidence_quality: "partial",
+        evidence_score: 70,
+        alignment_rate: 50,
+        follow_up_records: 2,
+        aligned_records: 1,
+        unmatched_records: 1,
+        plan_signals: ["project", "backend"],
+        matching_signals: ["project"],
+        source_run_id: "run_plan_followup_review",
+      },
+    });
+    expect(parsedNotes.plainNotes).toContain("AI 输出");
+    expect(parsedNotes.plainNotes).toContain("后端验证记录");
+  });
+
   it("rejects unsupported or empty runs", () => {
     expect(
       createCustomRecordPayloadFromAiRun(

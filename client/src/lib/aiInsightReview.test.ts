@@ -30,6 +30,7 @@ const buckets = [
 describe("aiInsightReview", () => {
   it("identifies ai insight record types", () => {
     expect(isAiInsightRecordType("ai-weekly-review")).toBe(true);
+    expect(isAiInsightRecordType("ai-plan-followup-review")).toBe(true);
     expect(isAiInsightRecordType("ai-weekly-plan")).toBe(true);
     expect(isAiInsightRecordType("weight")).toBe(false);
   });
