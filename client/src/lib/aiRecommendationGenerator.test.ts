@@ -498,6 +498,57 @@ describe("aiRecommendationGenerator", () => {
     );
   });
 
+  it("recommends refinement planning after an AI plan follow-up review is saved", () => {
+    const recommendations = listRecommendedAiPlaybookActions(
+      buildAiPlaybookActions(),
+      {
+        now: "2026-04-22T09:00:00.000Z",
+        customRecords: [
+          {
+            id: 41,
+            date: "2026-04-20",
+            createdAt: "2026-04-20T08:00:00.000Z",
+            recordType: "ai-weekly-plan",
+            title: "AI 周计划",
+            tags: ["ai", "plan", "week", "algorithm"],
+          },
+          {
+            id: 42,
+            date: "2026-04-21",
+            createdAt: "2026-04-21T09:00:00.000Z",
+            recordType: "life",
+            title: "整理房间",
+            tags: ["home"],
+          },
+          {
+            id: 43,
+            date: "2026-04-22",
+            createdAt: "2026-04-22T08:00:00.000Z",
+            recordType: "ai-plan-followup-review",
+            title: "AI 计划复查",
+            tags: ["ai", "review", "plan-followup", "weak"],
+          },
+        ],
+      }
+    );
+
+    const refinePlan = recommendations.find(
+      item => item.action.id === "quick-ai-plan-refine"
+    );
+
+    expect(refinePlan?.scoreBreakdown[0]).toMatchObject({
+      label: "AI 计划复查已沉淀",
+      sourceId: "ai-insight-loop",
+    });
+    expect(refinePlan?.reason).toContain("转成下一轮计划");
+    expect(refinePlan?.details.join(" ")).toContain("最新复查：AI 计划复查");
+    expect(
+      recommendations.some(item =>
+        item.scoreBreakdown.some(score => score.label === "AI 计划跟进证据弱")
+      )
+    ).toBe(false);
+  });
+
   it("keeps recommendations as launcher metadata and excludes fallback file actions", () => {
     const recommendations = listRecommendedAiPlaybookActions(
       buildAiPlaybookActions(),

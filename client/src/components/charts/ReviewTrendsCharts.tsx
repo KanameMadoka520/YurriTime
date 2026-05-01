@@ -205,6 +205,7 @@ type ReviewTrendsChartsProps = {
   aiInsightLoopInsights: {
     status: "empty" | "needs-plan" | "needs-review" | "balanced";
     reviewEntries: number;
+    planFollowUpReviewEntries: number;
     planEntries: number;
     totalEntries: number;
     structuredEntries: number;
@@ -212,6 +213,13 @@ type ReviewTrendsChartsProps = {
     structuredCoverage: number;
     topFocus: { tag: string; count: number } | null;
     latestReview: {
+      id: number;
+      date: string;
+      title: string;
+      recordType: string;
+      summary: string;
+    } | null;
+    latestPlanFollowUpReview: {
       id: number;
       date: string;
       title: string;
@@ -273,6 +281,8 @@ function formatAiInsightRecordTypeLabel(recordType: string) {
       return "AI 周复盘";
     case "ai-monthly-review":
       return "AI 月复盘";
+    case "ai-plan-followup-review":
+      return "AI 计划复查";
     case "ai-daily-plan":
       return "AI 日计划";
     case "ai-weekly-plan":
@@ -414,6 +424,12 @@ export default function ReviewTrendsCharts({
     autoRun: true,
     reviewPeriod: "week",
     reviewFocus: aiFollowThroughReviewFocus,
+  });
+  const aiPlanRefinementHref = buildAiAssistantHref({
+    action: "planning",
+    autoRun: true,
+    planHorizon: "week",
+    planGoal: "根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。",
   });
 
   return (
@@ -1003,7 +1019,8 @@ export default function ReviewTrendsCharts({
                 <p className="mt-1 text-xs text-muted-foreground">
                   {formatAiLoopStatusLabel(aiInsightLoopInsights.status)} · 复盘{" "}
                   {aiInsightLoopInsights.reviewEntries} 条 / 计划{" "}
-                  {aiInsightLoopInsights.planEntries} 条
+                  {aiInsightLoopInsights.planEntries} 条 / 复查{" "}
+                  {aiInsightLoopInsights.planFollowUpReviewEntries} 条
                 </p>
               </div>
               <span className="rounded-full bg-background/70 px-2 py-1 text-[11px] text-muted-foreground">
@@ -1012,7 +1029,7 @@ export default function ReviewTrendsCharts({
               </span>
             </div>
 
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
               <div className="rounded-lg border border-border/60 bg-background/50 p-3">
                 <p className="text-xs font-medium text-muted-foreground">
                   最新复盘
@@ -1038,6 +1055,31 @@ export default function ReviewTrendsCharts({
                     {aiInsightLoopInsights.latestPlan.summary}
                   </p>
                 ) : null}
+              </div>
+              <div className="rounded-lg border border-border/60 bg-background/50 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    最新计划复查
+                  </p>
+                  {aiInsightLoopInsights.latestPlanFollowUpReview ? (
+                    <span className="rounded-full bg-background/70 px-2 py-1 text-[11px] text-muted-foreground">
+                      已保存
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-1 text-sm font-medium">
+                  {aiInsightLoopInsights.latestPlanFollowUpReview?.title ??
+                    "暂无"}
+                </p>
+                {aiInsightLoopInsights.latestPlanFollowUpReview?.summary ? (
+                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                    {aiInsightLoopInsights.latestPlanFollowUpReview.summary}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    保存后的计划复查会回流到这里，帮助你看见“复查之后下一步做什么”。
+                  </p>
+                )}
               </div>
             </div>
 
@@ -1109,6 +1151,11 @@ export default function ReviewTrendsCharts({
                 <Button asChild size="sm" variant="outline">
                   <Link href={aiFollowThroughReviewHref}>生成复盘校准</Link>
                 </Button>
+                {aiInsightLoopInsights.latestPlanFollowUpReview ? (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={aiPlanRefinementHref}>转成修正计划</Link>
+                  </Button>
+                ) : null}
               </div>
             </div>
 

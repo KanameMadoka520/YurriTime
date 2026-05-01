@@ -6,6 +6,7 @@ import {
   buildAiInsightLoopInsights,
   buildAiInsightSeries,
   buildCurrentAiFocusDistribution,
+  isAiPlanFollowUpReviewRecordType,
   isAiInsightRecordType,
   listRecentAiInsightRecords,
 } from "./aiInsightReview";
@@ -32,6 +33,9 @@ describe("aiInsightReview", () => {
     expect(isAiInsightRecordType("ai-weekly-review")).toBe(true);
     expect(isAiInsightRecordType("ai-plan-followup-review")).toBe(true);
     expect(isAiInsightRecordType("ai-weekly-plan")).toBe(true);
+    expect(isAiPlanFollowUpReviewRecordType("ai-plan-followup-review")).toBe(
+      true
+    );
     expect(isAiInsightRecordType("weight")).toBe(false);
   });
 
@@ -186,6 +190,67 @@ describe("aiInsightReview", () => {
     expect(insights.suggestedFollowUps.join("\n")).toContain(
       "结构化覆盖率 50%"
     );
+  });
+
+  it("surfaces saved AI plan follow-up reviews inside the loop insights", () => {
+    const insights = buildAiInsightLoopInsights(
+      [
+        {
+          id: 1,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T08:00:00.000Z",
+          title: "AI 周计划",
+          recordType: "ai-weekly-plan",
+          tags: ["ai", "plan", "week", "project"],
+          notes: "围绕项目推进生成计划",
+        },
+        {
+          id: 2,
+          date: "2026-04-10",
+          createdAt: "2026-04-10T08:00:00.000Z",
+          title: "AI 计划复查",
+          recordType: "ai-plan-followup-review",
+          tags: ["ai", "review", "plan-followup", "partial"],
+          notes: buildStructuredCustomRecordNotes(
+            {
+              id: "starter_ai_plan_followup_review",
+              name: "AI 计划复查",
+              description: "",
+              recordType: "ai-plan-followup-review",
+              defaultTitle: "AI 计划复查",
+              defaultUnit: "%",
+              defaultTags: ["ai", "review", "plan-followup"],
+              fields: [],
+            },
+            {
+              source_plan: "AI 周计划",
+              plan_status: "active",
+              evidence_quality: "partial",
+              evidence_score: 70,
+              alignment_rate: 50,
+              follow_up_records: 2,
+              aligned_records: 1,
+              unmatched_records: 1,
+              plan_signals: ["project"],
+              matching_signals: ["project"],
+              source_run_id: "run_plan_followup_review",
+            },
+            "复查后建议把修正动作转成新计划。"
+          ),
+        },
+      ],
+      buckets,
+      { now: "2026-04-10T12:00:00.000Z" }
+    );
+
+    expect(insights).toMatchObject({
+      reviewEntries: 1,
+      planFollowUpReviewEntries: 1,
+      latestPlanFollowUpReview: {
+        title: "AI 计划复查",
+      },
+    });
+    expect(insights.suggestedFollowUps.join("\n")).toContain("最新计划复查");
   });
 
   it("recognizes review-only and plan-only AI loop states", () => {

@@ -14,7 +14,11 @@ import {
   type AiPlaybookRecommendationScoreBreakdownItem,
   type AiPlaybookRecommendationSignalType,
 } from "./aiRecommendationSignals";
-import { isAiPlanRecordType, isAiReviewRecordType } from "./aiInsightReview";
+import {
+  isAiPlanFollowUpReviewRecordType,
+  isAiPlanRecordType,
+  isAiReviewRecordType,
+} from "./aiInsightReview";
 import type {
   AiActionCustomRecord,
   AiActionFile,
@@ -138,9 +142,18 @@ const AI_RECOMMENDATION_SIGNAL_BLACKLIST = new Set([
   "ai",
   "review",
   "plan",
+  "plan-followup",
   "week",
   "month",
   "day",
+  "no-plan",
+  "waiting",
+  "active",
+  "stale",
+  "none",
+  "weak",
+  "partial",
+  "strong",
 ]);
 
 function normalizeRecommendationSignal(value: string | null | undefined) {
@@ -203,6 +216,22 @@ function isRecommendationRecordAfterPlan(
   );
 }
 
+function isRecommendationRecordAtOrAfterPlan(
+  record: AiActionCustomRecord,
+  plan: AiActionCustomRecord
+) {
+  if (record.createdAt && plan.createdAt) {
+    return (
+      toRecommendationRecordTime(record) >= toRecommendationRecordTime(plan)
+    );
+  }
+
+  return (
+    toUtcDayStartTime(record.date ?? record.createdAt) >=
+    toUtcDayStartTime(plan.date ?? plan.createdAt)
+  );
+}
+
 function summarizeRecentCustomRecords(
   customRecords: readonly AiActionCustomRecord[],
   now: Date
@@ -224,6 +253,9 @@ function summarizeRecentCustomRecords(
   const aiReviewRecords = recentRecords.filter(record =>
     isAiReviewRecordType(record.recordType?.trim() ?? "")
   );
+  const aiPlanFollowUpReviewRecords = recentRecords.filter(record =>
+    isAiPlanFollowUpReviewRecordType(record.recordType?.trim() ?? "")
+  );
   const aiPlanRecords = recentRecords.filter(record =>
     isAiPlanRecordType(record.recordType?.trim() ?? "")
   );
@@ -241,6 +273,12 @@ function summarizeRecentCustomRecords(
     (left, right) =>
       toUtcDayStartTime(right.date ?? right.createdAt) -
       toUtcDayStartTime(left.date ?? left.createdAt)
+  );
+  const sortedAiPlanFollowUpReviewRecords = [
+    ...aiPlanFollowUpReviewRecords,
+  ].sort(
+    (left, right) =>
+      toRecommendationRecordTime(right) - toRecommendationRecordTime(left)
   );
   const sortedAiPlanRecords = [...aiPlanRecords].sort(
     (left, right) =>
@@ -273,19 +311,33 @@ function summarizeRecentCustomRecords(
         )
       )
     : null;
+  const latestAiPlanFollowUpReviewRecord =
+    sortedAiPlanFollowUpReviewRecords[0] ?? null;
+  const aiPlanHasFollowUpReview = Boolean(
+    latestAiPlanRecord &&
+      latestAiPlanFollowUpReviewRecord &&
+      isRecommendationRecordAtOrAfterPlan(
+        latestAiPlanFollowUpReviewRecord,
+        latestAiPlanRecord
+      )
+  );
 
   return {
     total: recentRecords.length,
     recordTypeCount: recordTypes.size,
     projectCount: projectRecords.length,
     aiReviewCount: aiReviewRecords.length,
+    aiPlanFollowUpReviewCount: aiPlanFollowUpReviewRecords.length,
     aiPlanCount: aiPlanRecords.length,
     recordTypes: Array.from(recordTypes).sort(),
     recentRecords: sortedRecentRecords,
     projectRecords: sortedProjectRecords,
     aiReviewRecords: sortedAiReviewRecords,
+    aiPlanFollowUpReviewRecords: sortedAiPlanFollowUpReviewRecords,
     aiPlanRecords: sortedAiPlanRecords,
     latestAiPlanRecord,
+    latestAiPlanFollowUpReviewRecord,
+    aiPlanHasFollowUpReview,
     aiPlanFollowUpRecords,
     aiPlanFollowUpCount: aiPlanFollowUpRecords.length,
     aiPlanSignals,
@@ -444,6 +496,29 @@ function collectAiInsightLoopRecommendationCandidates({
   const candidates: AiPlaybookRecommendationCandidate[] = [];
   const latestReview = customRecordSummary.aiReviewRecords[0] ?? null;
   const latestPlan = customRecordSummary.aiPlanRecords[0] ?? null;
+  const latestPlanFollowUpReview =
+    customRecordSummary.latestAiPlanFollowUpReviewRecord;
+
+  if (customRecordSummary.aiPlanHasFollowUpReview) {
+    candidates.push({
+      id: "quick-ai-plan-refine",
+      score: 87,
+      scoreBreakdown: buildScoreBreakdown("AI 计划复查已沉淀", 87, "context"),
+      reason:
+        "最近已保存 AI 计划复查，适合把偏差判断和修正动作转成下一轮计划。",
+      details: [
+        latestPlan
+          ? `最近计划：${formatRecommendationRecordDetail(latestPlan)}`
+          : "最近已有 AI 计划记录。",
+        latestPlanFollowUpReview
+          ? `最新复查：${formatRecommendationRecordDetail(
+              latestPlanFollowUpReview
+            )}`
+          : "最新复查已保存为结构化记录。",
+        "该动作只生成待确认规划草稿，不会自动写入。",
+      ],
+    });
+  }
 
   if (
     customRecordSummary.aiReviewCount > 0 &&
@@ -483,7 +558,8 @@ function collectAiInsightLoopRecommendationCandidates({
 
   if (
     customRecordSummary.aiReviewCount > 0 &&
-    customRecordSummary.aiPlanCount > 0
+    customRecordSummary.aiPlanCount > 0 &&
+    !customRecordSummary.aiPlanHasFollowUpReview
   ) {
     candidates.push({
       id: "quick-ai-memory",
@@ -506,7 +582,8 @@ function collectAiInsightLoopRecommendationCandidates({
   if (
     customRecordSummary.latestAiPlanRecord &&
     customRecordSummary.aiPlanFollowUpCount === 0 &&
-    (customRecordSummary.aiPlanAgeDays ?? 0) >= 2
+    (customRecordSummary.aiPlanAgeDays ?? 0) >= 2 &&
+    !customRecordSummary.aiPlanHasFollowUpReview
   ) {
     candidates.push({
       id: "quick-ai-alerts-now",
@@ -525,7 +602,8 @@ function collectAiInsightLoopRecommendationCandidates({
   if (
     customRecordSummary.latestAiPlanRecord &&
     customRecordSummary.aiPlanFollowUpCount > 0 &&
-    customRecordSummary.aiPlanAlignedFollowUpCount === 0
+    customRecordSummary.aiPlanAlignedFollowUpCount === 0 &&
+    !customRecordSummary.aiPlanHasFollowUpReview
   ) {
     candidates.push({
       id: "quick-ai-memory",

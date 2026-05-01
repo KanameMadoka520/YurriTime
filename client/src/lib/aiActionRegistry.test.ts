@@ -114,6 +114,21 @@ describe("aiActionRegistry", () => {
     );
     expect(planHref.searchParams.get("planGoal")?.trim()).toBeTruthy();
 
+    const planRefineHref = getHref("quick-ai-plan-refine");
+    expectHrefParams(
+      planRefineHref,
+      {
+        section: "ai-review-planning",
+        planHorizon: "week",
+        action: "planning",
+        autoRun: "1",
+      },
+      ["section", "planHorizon", "planGoal", "action", "autoRun"]
+    );
+    expect(planRefineHref.searchParams.get("planGoal")).toContain(
+      "AI 计划复查"
+    );
+
     expect(getHref("quick-ai-memory").searchParams.get("action")).toBe(
       "memory-query"
     );

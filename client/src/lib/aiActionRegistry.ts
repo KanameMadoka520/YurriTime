@@ -120,6 +120,8 @@ export const AI_PLAYBOOK_GROUPS: Array<{
 
 const PROJECT_PLAN_GOAL =
   "梳理当前项目优先级，并给出接下来一周最值得推进的动作。";
+const AI_PLAN_REFINEMENT_GOAL =
+  "根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。";
 const MEMORY_QUESTION = "我最近两周最值得复盘的变化是什么？";
 const FILE_ANALYSIS_PROMPT =
   "总结这份文件，并提炼出值得进入 YurriTime 的记录、行动项和后续追问。";
@@ -275,6 +277,34 @@ export function buildAiPlaybookActions(
         "项目",
         "下一步",
         "优先级",
+      ],
+      producesDraft: true,
+      showInCommandPalette: true,
+    },
+    {
+      id: "quick-ai-plan-refine",
+      label: "修正下一步计划",
+      description: "根据最近 AI 计划复查结果生成下一轮修正计划",
+      href: buildAiAssistantHref({
+        action: "planning",
+        autoRun: true,
+        planHorizon: "week",
+        planGoal: AI_PLAN_REFINEMENT_GOAL,
+      }),
+      groupId: "review-planning",
+      iconKey: "planning",
+      autoRun: true,
+      keywords: [
+        "plan",
+        "planning",
+        "refine",
+        "followup",
+        "follow-up",
+        "复查",
+        "修正",
+        "校准",
+        "偏差",
+        "下一步",
       ],
       producesDraft: true,
       showInCommandPalette: true,

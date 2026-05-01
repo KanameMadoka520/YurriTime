@@ -54,6 +54,7 @@ export type AiInsightLoopStatus =
 export type AiInsightLoopInsight = {
   status: AiInsightLoopStatus;
   reviewEntries: number;
+  planFollowUpReviewEntries: number;
   planEntries: number;
   totalEntries: number;
   structuredEntries: number;
@@ -61,6 +62,7 @@ export type AiInsightLoopInsight = {
   structuredCoverage: number;
   topFocus: { tag: string; count: number } | null;
   latestReview: AiInsightRecentItem | null;
+  latestPlanFollowUpReview: AiInsightRecentItem | null;
   latestPlan: AiInsightRecentItem | null;
   planFollowThrough: {
     status: AiPlanFollowThroughStatus;
@@ -84,10 +86,11 @@ type AiPlanFollowThroughPromptInput = Pick<
   "latestPlan" | "topFocus" | "planFollowThrough"
 >;
 
+const AI_PLAN_FOLLOWUP_REVIEW_TYPE = "ai-plan-followup-review";
 const AI_REVIEW_TYPES = new Set([
   "ai-weekly-review",
   "ai-monthly-review",
-  "ai-plan-followup-review",
+  AI_PLAN_FOLLOWUP_REVIEW_TYPE,
 ]);
 const AI_PLAN_TYPES = new Set(["ai-daily-plan", "ai-weekly-plan"]);
 const AI_TAG_BLACKLIST = new Set([
@@ -110,6 +113,10 @@ const AI_TAG_BLACKLIST = new Set([
 
 export function isAiReviewRecordType(recordType: string) {
   return AI_REVIEW_TYPES.has(recordType);
+}
+
+export function isAiPlanFollowUpReviewRecordType(recordType: string) {
+  return recordType === AI_PLAN_FOLLOWUP_REVIEW_TYPE;
 }
 
 export function isAiPlanRecordType(recordType: string) {
@@ -418,6 +425,7 @@ export function buildAiInsightLoopInsights(
     return {
       status: "empty",
       reviewEntries: 0,
+      planFollowUpReviewEntries: 0,
       planEntries: 0,
       totalEntries: 0,
       structuredEntries: 0,
@@ -425,6 +433,7 @@ export function buildAiInsightLoopInsights(
       structuredCoverage: 0,
       topFocus: null,
       latestReview: null,
+      latestPlanFollowUpReview: null,
       latestPlan: null,
       planFollowThrough: {
         status: "no-plan",
@@ -458,6 +467,9 @@ export function buildAiInsightLoopInsights(
   const reviewRecords = currentRecords.filter(record =>
     isAiReviewRecordType(record.recordType)
   );
+  const planFollowUpReviewRecords = currentRecords.filter(record =>
+    isAiPlanFollowUpReviewRecordType(record.recordType)
+  );
   const planRecords = currentRecords.filter(record =>
     isAiPlanRecordType(record.recordType)
   );
@@ -475,6 +487,10 @@ export function buildAiInsightLoopInsights(
   });
   const latestReview =
     sortAiInsightRecordsByRecentTime(reviewRecords).map(
+      toRecentAiInsightItem
+    )[0] ?? null;
+  const latestPlanFollowUpReview =
+    sortAiInsightRecordsByRecentTime(planFollowUpReviewRecords).map(
       toRecentAiInsightItem
     )[0] ?? null;
   const latestPlan =
@@ -525,6 +541,12 @@ export function buildAiInsightLoopInsights(
     );
   }
 
+  if (latestPlanFollowUpReview) {
+    suggestedFollowUps.push(
+      `最新计划复查「${latestPlanFollowUpReview.title}」已沉淀；下一步适合把修正动作转成新计划，或补充更明确的执行证据。`
+    );
+  }
+
   switch (planFollowThrough.status) {
     case "no-plan":
       suggestedFollowUps.push(
@@ -564,6 +586,7 @@ export function buildAiInsightLoopInsights(
   return {
     status,
     reviewEntries: reviewRecords.length,
+    planFollowUpReviewEntries: planFollowUpReviewRecords.length,
     planEntries: planRecords.length,
     totalEntries,
     structuredEntries,
@@ -571,6 +594,7 @@ export function buildAiInsightLoopInsights(
     structuredCoverage,
     topFocus,
     latestReview,
+    latestPlanFollowUpReview,
     latestPlan,
     planFollowThrough,
     suggestedFollowUps,

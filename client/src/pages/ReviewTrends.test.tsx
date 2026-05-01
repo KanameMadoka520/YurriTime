@@ -119,6 +119,7 @@ type ReviewTrendsChartProps = {
   aiInsightLoopInsights: {
     status: "empty" | "needs-plan" | "needs-review" | "balanced";
     reviewEntries: number;
+    planFollowUpReviewEntries: number;
     planEntries: number;
     totalEntries: number;
     structuredEntries: number;
@@ -126,6 +127,13 @@ type ReviewTrendsChartProps = {
     structuredCoverage: number;
     topFocus: { tag: string; count: number } | null;
     latestReview: {
+      id: number;
+      date: string;
+      title: string;
+      recordType: string;
+      summary: string;
+    } | null;
+    latestPlanFollowUpReview: {
       id: number;
       date: string;
       title: string;
@@ -600,12 +608,14 @@ describe("ReviewTrends", () => {
     expect(props.aiInsightLoopInsights).toMatchObject({
       status: "balanced",
       reviewEntries: 1,
+      planFollowUpReviewEntries: 0,
       planEntries: 1,
       totalEntries: 2,
       structuredEntries: 1,
       freeformEntries: 1,
       topFocus: { tag: "睡眠", count: 1 },
       latestReview: { title: "AI 周复盘" },
+      latestPlanFollowUpReview: null,
       latestPlan: { title: "AI 日计划" },
       planFollowThrough: {
         status: "active",
@@ -638,6 +648,35 @@ describe("ReviewTrends", () => {
       label: "学习",
       hours: 2,
     });
+  });
+
+  it("surfaces saved AI plan follow-up reviews in the chart boundary", async () => {
+    mocks.customRecords = [
+      ...mocks.customRecords,
+      {
+        id: 7,
+        date: "2026-04-27",
+        createdAt: "2026-04-27T11:00:00.000Z",
+        title: "AI 计划复查",
+        recordType: "ai-plan-followup-review",
+        value: null,
+        unit: "%",
+        tags: ["ai", "review", "plan-followup", "partial"],
+        notes: "复查后的下一步应该转成修正计划。",
+      },
+    ];
+
+    render(<ReviewTrends />);
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    const props = latestChartProps();
+    expect(props.aiInsightLoopInsights.planFollowUpReviewEntries).toBe(1);
+    expect(props.aiInsightLoopInsights.latestPlanFollowUpReview).toMatchObject({
+      title: "AI 计划复查",
+    });
+    expect(props.aiInsightLoopInsights.suggestedFollowUps.join("\n")).toContain(
+      "最新计划复查"
+    );
   });
 
   it("updates chart props when a custom record type is selected", async () => {
