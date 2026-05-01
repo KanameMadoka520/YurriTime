@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
 import {
+  buildAiInsightLoopInsights,
   buildAiInsightSeries,
   buildCurrentAiFocusDistribution,
   isAiInsightRecordType,
@@ -116,5 +117,105 @@ describe("aiInsightReview", () => {
     expect(items).toHaveLength(1);
     expect(items[0]?.title).toBe("AI 周计划");
     expect(items[0]?.summary).toContain("第一行");
+  });
+
+  it("builds current-period AI review/plan loop insights", () => {
+    const structuredReviewNotes = buildStructuredCustomRecordNotes(
+      {
+        id: "starter_ai_weekly_review",
+        name: "AI 周复盘",
+        description: "",
+        recordType: "ai-weekly-review",
+        defaultTitle: "AI 周复盘",
+        defaultUnit: "",
+        defaultTags: ["ai", "review", "week"],
+        fields: [],
+      },
+      { focus: "睡眠", source_run_id: "run_review_1" },
+      "本周睡眠波动较大"
+    );
+
+    const insights = buildAiInsightLoopInsights(
+      [
+        {
+          id: 1,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T08:00:00.000Z",
+          title: "AI 周复盘",
+          recordType: "ai-weekly-review",
+          tags: ["ai", "review", "week", "睡眠"],
+          notes: structuredReviewNotes,
+        },
+        {
+          id: 2,
+          date: "2026-04-10",
+          createdAt: "2026-04-10T08:00:00.000Z",
+          title: "AI 周计划",
+          recordType: "ai-weekly-plan",
+          tags: ["ai", "plan", "week"],
+          notes: "下周把训练提前并保留恢复窗口。",
+        },
+      ],
+      buckets
+    );
+
+    expect(insights).toMatchObject({
+      status: "balanced",
+      reviewEntries: 1,
+      planEntries: 1,
+      totalEntries: 2,
+      structuredEntries: 1,
+      freeformEntries: 1,
+      latestReview: {
+        title: "AI 周复盘",
+        summary: "本周睡眠波动较大",
+      },
+      latestPlan: {
+        title: "AI 周计划",
+      },
+      topFocus: {
+        tag: "睡眠",
+        count: 1,
+      },
+    });
+    expect(insights.structuredCoverage).toBe(50);
+    expect(insights.suggestedFollowUps.join("\n")).toContain("AI 闭环已形成");
+    expect(insights.suggestedFollowUps.join("\n")).toContain(
+      "结构化覆盖率 50%"
+    );
+  });
+
+  it("recognizes review-only and plan-only AI loop states", () => {
+    expect(
+      buildAiInsightLoopInsights(
+        [
+          {
+            id: 1,
+            date: "2026-04-09",
+            title: "AI 周复盘",
+            recordType: "ai-weekly-review",
+            tags: ["ai", "review", "week"],
+            notes: "本周复盘",
+          },
+        ],
+        buckets
+      ).status
+    ).toBe("needs-plan");
+
+    expect(
+      buildAiInsightLoopInsights(
+        [
+          {
+            id: 2,
+            date: "2026-04-09",
+            title: "AI 日计划",
+            recordType: "ai-daily-plan",
+            tags: ["ai", "plan", "day"],
+            notes: "今天计划",
+          },
+        ],
+        buckets
+      ).status
+    ).toBe("needs-review");
   });
 });
