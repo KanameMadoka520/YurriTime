@@ -169,6 +169,11 @@ describe("aiWorkspace", () => {
       unit: "",
       tags: ["milestone", "backend"],
       plainNotes: "完成了本地多用户和 AI 深链的整合。",
+      templateName: "项目节点",
+      structuredFields: [
+        { key: "status", label: "状态", text: "done" },
+        { key: "next_step", label: "下一步", text: "补齐复盘联动" },
+      ],
       createdAt: "2026-04-13T09:00:00.000Z",
     });
 
@@ -177,6 +182,10 @@ describe("aiWorkspace", () => {
       sourceRecordId: 12,
     });
     expect(card.summary).toContain("project");
+    expect(card.summary).toContain("模板 项目节点");
+    expect(card.content).toContain("结构化字段");
+    expect(card.content).toContain("下一步：补齐复盘联动");
+    expect(card.tags).toContain("template");
     expect(card.content).toContain("完成了本地多用户");
   });
 
@@ -268,6 +277,8 @@ describe("aiWorkspace", () => {
           plainNotes: "完成了新的功能闭环。",
           value: null,
           unit: "",
+          templateName: "项目节点",
+          structuredFields: [{ key: "status", label: "状态", text: "done" }],
           createdAt: "2026-04-13T10:00:00.000Z",
         },
       ],
@@ -276,6 +287,8 @@ describe("aiWorkspace", () => {
 
     expect(suggestions).toHaveLength(2);
     expect(suggestions[0]?.sourceType).toBe("record");
+    expect(suggestions[0]?.featureLabel).toBe("模板记录 · 项目节点");
+    expect(suggestions[0]?.summary).toContain("状态：done");
     expect(suggestions[1]?.sourceType).toBe("run");
   });
 
@@ -851,12 +864,10 @@ describe("aiWorkspace", () => {
       overlapCount: 1,
       removedCount: 0,
     });
-    expect(replaceDiff.find(item => item.key === "memoryCards")).toMatchObject(
-      {
-        overlapCount: 1,
-        removedCount: 0,
-      }
-    );
+    expect(replaceDiff.find(item => item.key === "memoryCards")).toMatchObject({
+      overlapCount: 1,
+      removedCount: 0,
+    });
   });
 
   it("applies selective workspace import without affecting unselected kinds", () => {
@@ -958,10 +969,7 @@ describe("aiWorkspace", () => {
       })!
     );
 
-    const picked = pickAiWorkspaceAssets(assets, [
-      "runRecipes",
-      "memoryCards",
-    ]);
+    const picked = pickAiWorkspaceAssets(assets, ["runRecipes", "memoryCards"]);
 
     expect(picked.draftInboxItems).toHaveLength(0);
     expect(picked.runRecipes).toHaveLength(1);

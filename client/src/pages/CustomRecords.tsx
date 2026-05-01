@@ -888,6 +888,9 @@ export default function CustomRecords() {
       unit: record.unit,
       tags: record.tags,
       plainNotes: record.plainNotes,
+      templateName:
+        record.template?.name ?? record.structuredMeta?.templateName,
+      structuredFields: record.structuredFields,
       createdAt:
         record.createdAt instanceof Date
           ? record.createdAt.toISOString()

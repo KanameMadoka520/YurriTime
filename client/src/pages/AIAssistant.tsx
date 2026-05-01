@@ -97,6 +97,7 @@ import {
   getStarterCustomRecordTemplates,
   parseCustomRecordTemplates,
   parseStructuredCustomRecordNotes,
+  summarizeStructuredTemplateFields,
 } from "@/lib/customRecordTemplates";
 import {
   getAiAssistantRouteActionSection,
@@ -1442,7 +1443,8 @@ export default function AIAssistant() {
     [aiPlaybookRoutineProgress, enabledAiPlaybookRoutines]
   );
   const aiPlaybookRoutineDiagnostics = useMemo(
-    () => listAiPlaybookRoutineDiagnostics(aiPlaybookRoutines, aiPlaybookActions),
+    () =>
+      listAiPlaybookRoutineDiagnostics(aiPlaybookRoutines, aiPlaybookActions),
     [aiPlaybookActions, aiPlaybookRoutines]
   );
   const aiCustomRecommendationRuleEvaluations = useMemo(
@@ -1507,7 +1509,9 @@ export default function AIAssistant() {
       return;
     }
 
-    setAiPlaybookRoutines(parseAiPlaybookRoutines(aiPlaybookRoutinesQuery.data));
+    setAiPlaybookRoutines(
+      parseAiPlaybookRoutines(aiPlaybookRoutinesQuery.data)
+    );
     setHasHydratedPlaybookRoutines(true);
   }, [
     aiPlaybookRoutinesQuery.data,
@@ -1718,6 +1722,10 @@ export default function AIAssistant() {
         runs,
         records: customRecords.map(record => {
           const parsedNotes = parseStructuredCustomRecordNotes(record.notes);
+          const matchedTemplate =
+            customRecordTemplates.find(
+              template => template.id === parsedNotes.meta?.templateId
+            ) ?? null;
           return {
             id: record.id,
             title: record.title,
@@ -1725,12 +1733,18 @@ export default function AIAssistant() {
             plainNotes: parsedNotes.plainNotes,
             value: record.value,
             unit: record.unit,
+            templateName:
+              matchedTemplate?.name ?? parsedNotes.meta?.templateName ?? null,
+            structuredFields: summarizeStructuredTemplateFields(
+              matchedTemplate,
+              parsedNotes.meta?.fieldValues ?? null
+            ),
             createdAt: record.createdAt,
           };
         }),
         memoryCards: workspaceAssets.memoryCards,
       }),
-    [customRecords, runs, workspaceAssets.memoryCards]
+    [customRecordTemplates, customRecords, runs, workspaceAssets.memoryCards]
   );
   const memoryManagementSuggestions = useMemo(
     () =>
@@ -2969,6 +2983,10 @@ export default function AIAssistant() {
       }
 
       const parsedNotes = parseStructuredCustomRecordNotes(record.notes);
+      const matchedTemplate =
+        customRecordTemplates.find(
+          template => template.id === parsedNotes.meta?.templateId
+        ) ?? null;
       const card = createAiMemoryCardFromCustomRecord({
         id: record.id,
         date: record.date,
@@ -2978,6 +2996,12 @@ export default function AIAssistant() {
         unit: record.unit,
         tags: record.tags,
         plainNotes: parsedNotes.plainNotes,
+        templateName:
+          matchedTemplate?.name ?? parsedNotes.meta?.templateName ?? null,
+        structuredFields: summarizeStructuredTemplateFields(
+          matchedTemplate,
+          parsedNotes.meta?.fieldValues ?? null
+        ),
         createdAt:
           record.createdAt instanceof Date
             ? record.createdAt.toISOString()
@@ -3565,9 +3589,13 @@ export default function AIAssistant() {
     rules: readonly AiPlaybookCustomRecommendationRule[]
   ) => {
     persistAiCustomRecommendationRules(
-      mergeAiPlaybookCustomRecommendationRules(aiCustomRecommendationRules, rules, {
-        validIds: aiPlaybookActionIds,
-      }),
+      mergeAiPlaybookCustomRecommendationRules(
+        aiCustomRecommendationRules,
+        rules,
+        {
+          validIds: aiPlaybookActionIds,
+        }
+      ),
       "已合并自定义推荐规则"
     );
   };
@@ -3673,7 +3701,9 @@ export default function AIAssistant() {
           onReplaceCustomRecommendationRules={
             handleReplaceAiCustomRecommendationRules
           }
-          onMergeCustomRecommendationRules={handleMergeAiCustomRecommendationRules}
+          onMergeCustomRecommendationRules={
+            handleMergeAiCustomRecommendationRules
+          }
           onSnoozeRecommendation={handleSnoozeAiRecommendation}
           onResetRecommendationSnoozes={handleResetAiRecommendationSnoozes}
           onFeedbackRecommendation={handleFeedbackAiRecommendation}

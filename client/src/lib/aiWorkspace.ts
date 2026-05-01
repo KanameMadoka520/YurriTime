@@ -15,8 +15,7 @@ export const AI_ASSISTANT_DRAFTS_KEY = "ai-assistant-drafts-v1";
 export const AI_ASSISTANT_ASSETS_KEY = "ai-assistant-assets-v1";
 export const AI_WORKSPACE_IMPORT_PROFILES_KEY =
   "ai-workspace-import-profiles-v1";
-export const AI_WORKSPACE_IMPORT_HISTORY_KEY =
-  "ai-workspace-import-history-v1";
+export const AI_WORKSPACE_IMPORT_HISTORY_KEY = "ai-workspace-import-history-v1";
 
 export const aiPromptPresetTargetSchema = z.enum([
   "inbox",
@@ -177,7 +176,11 @@ export const AI_WORKSPACE_ASSET_KIND_LABELS: Record<
 const aiWorkspaceImportHistoryItemSchema = z.object({
   id: z.string().min(1).max(64),
   fileName: z.string().trim().min(1).max(256),
-  source: z.enum(["workspace-bundle", "workspace-assets", "data-safety-export"]),
+  source: z.enum([
+    "workspace-bundle",
+    "workspace-assets",
+    "data-safety-export",
+  ]),
   mode: z.enum(["merge", "replace"]),
   selectedKinds: z.array(z.enum(AI_WORKSPACE_ASSET_KINDS)).min(1).max(5),
   importedTotal: z.number().int().min(0).max(999),
@@ -516,15 +519,13 @@ export function upsertAiWorkspaceImportProfile(
     selectedKinds: Array.from(new Set(input.selectedKinds)).slice(0, 5),
     mode: input.mode,
     createdAt:
-      profiles.find(profile => profile.id === input.profileId)?.createdAt ?? now,
+      profiles.find(profile => profile.id === input.profileId)?.createdAt ??
+      now,
     updatedAt: now,
   });
 
   return aiWorkspaceImportProfilesSchema.parse(
-    [
-      nextProfile,
-      ...profiles.filter(profile => profile.id !== nextProfile.id),
-    ]
+    [nextProfile, ...profiles.filter(profile => profile.id !== nextProfile.id)]
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
       .slice(0, 12)
   );
@@ -548,16 +549,18 @@ export function appendAiWorkspaceImportHistory(
   const createdAt =
     input.createdAt instanceof Date
       ? input.createdAt.toISOString()
-      : input.createdAt ?? nowIsoString();
+      : (input.createdAt ?? nowIsoString());
 
-  return aiWorkspaceImportHistorySchema.parse([
-    {
-      id: createAssetId("workspace_import_history"),
-      ...input,
-      createdAt,
-    },
-    ...history,
-  ].slice(0, 16));
+  return aiWorkspaceImportHistorySchema.parse(
+    [
+      {
+        id: createAssetId("workspace_import_history"),
+        ...input,
+        createdAt,
+      },
+      ...history,
+    ].slice(0, 16)
+  );
 }
 
 export function trimAiWorkspaceImportHistory(
@@ -614,9 +617,7 @@ export function parseAiWorkspaceAssets(raw: string | null | undefined) {
   );
 }
 
-export function parseAiWorkspaceImportProfiles(
-  raw: string | null | undefined
-) {
+export function parseAiWorkspaceImportProfiles(raw: string | null | undefined) {
   return parseJsonValue(
     raw,
     DEFAULT_AI_WORKSPACE_IMPORT_PROFILES,
@@ -624,9 +625,7 @@ export function parseAiWorkspaceImportProfiles(
   );
 }
 
-export function parseAiWorkspaceImportHistory(
-  raw: string | null | undefined
-) {
+export function parseAiWorkspaceImportHistory(raw: string | null | undefined) {
   return parseJsonValue(
     raw,
     DEFAULT_AI_WORKSPACE_IMPORT_HISTORY,
@@ -704,7 +703,9 @@ function parseAiWorkspaceImportFromDataSafetyExport(
 
   let explicitKinds: AiWorkspaceAssetKind[] = [];
   try {
-    explicitKinds = listDeclaredAiWorkspaceAssetKinds(JSON.parse(setting.value));
+    explicitKinds = listDeclaredAiWorkspaceAssetKinds(
+      JSON.parse(setting.value)
+    );
   } catch {
     explicitKinds = [];
   }
@@ -718,7 +719,9 @@ function parseAiWorkspaceImportFromDataSafetyExport(
   };
 }
 
-function listDeclaredAiWorkspaceAssetKinds(value: unknown): AiWorkspaceAssetKind[] {
+function listDeclaredAiWorkspaceAssetKinds(
+  value: unknown
+): AiWorkspaceAssetKind[] {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return [];
   }
@@ -1007,7 +1010,9 @@ function compareWorkspaceAssetArrays<T>(input: {
   getTitle: (item: T) => string;
   getTime: (item: T) => string;
 }) {
-  const currentMap = new Map(input.current.map(item => [input.getKey(item), item]));
+  const currentMap = new Map(
+    input.current.map(item => [input.getKey(item), item])
+  );
   const importedMap = new Map(
     input.imported.map(item => [input.getKey(item), item])
   );
@@ -1018,7 +1023,7 @@ function compareWorkspaceAssetArrays<T>(input: {
           input.current as Array<{ createdAt: string } & T>,
           input.imported as Array<{ createdAt: string } & T>,
           input.limit,
-          input.getKey as (item: ({ createdAt: string } & T)) => string
+          input.getKey as (item: { createdAt: string } & T) => string
         );
   const samples: AiWorkspaceImportChangeSample[] = [];
   let addedCount = 0;
@@ -1179,7 +1184,9 @@ export function formatPromptPresetTarget(target: AiPromptPresetTarget) {
   }
 }
 
-export function formatAiMemorySourceLabel(sourceFeature: AiMemoryCard["sourceFeature"]) {
+export function formatAiMemorySourceLabel(
+  sourceFeature: AiMemoryCard["sourceFeature"]
+) {
   if (sourceFeature === "custom-record") {
     return "自定义记录";
   }
@@ -1191,7 +1198,8 @@ export function serializeAiMemoryCardForExport(
   card: AiMemoryCard,
   options?: { exportedAt?: string | Date }
 ) {
-  const exportedAt = toIsoString(options?.exportedAt ?? nowIsoString()) || nowIsoString();
+  const exportedAt =
+    toIsoString(options?.exportedAt ?? nowIsoString()) || nowIsoString();
 
   return JSON.stringify(
     {
@@ -1210,7 +1218,8 @@ export function formatAiMemoryCardAsMarkdown(
   options?: { exportedAt?: string | Date }
 ) {
   const parsedCard = aiMemoryCardSchema.parse(card);
-  const exportedAt = toIsoString(options?.exportedAt ?? nowIsoString()) || nowIsoString();
+  const exportedAt =
+    toIsoString(options?.exportedAt ?? nowIsoString()) || nowIsoString();
   const lines = [
     `# ${parsedCard.title}`,
     "",
@@ -1230,7 +1239,9 @@ export function formatAiMemoryCardAsMarkdown(
     "",
     "## 标签",
     "",
-    parsedCard.tags.length > 0 ? parsedCard.tags.map(tag => `- ${tag}`).join("\n") : "- 无",
+    parsedCard.tags.length > 0
+      ? parsedCard.tags.map(tag => `- ${tag}`).join("\n")
+      : "- 无",
     "",
     "## 完整内容",
     "",
@@ -1241,7 +1252,13 @@ export function formatAiMemoryCardAsMarkdown(
     parsedCard.timelineEvents.length > 0
       ? parsedCard.timelineEvents
           .map(event =>
-            [`### ${event.label}`, `- 类型：${event.type}`, `- 时间：${event.createdAt}`, event.detail ? `- 说明：${event.detail}` : null, ""]
+            [
+              `### ${event.label}`,
+              `- 类型：${event.type}`,
+              `- 时间：${event.createdAt}`,
+              event.detail ? `- 说明：${event.detail}` : null,
+              "",
+            ]
               .filter(Boolean)
               .join("\n")
           )
@@ -1405,23 +1422,40 @@ export function createAiMemoryCardFromCustomRecord(input: {
   unit: string;
   tags: string[];
   plainNotes: string;
+  templateName?: string | null;
+  structuredFields?: readonly { key: string; label: string; text: string }[];
   createdAt: string;
 }) {
+  const structuredFields = (input.structuredFields ?? []).filter(
+    field => field.label.trim() && field.text.trim()
+  );
+  const structuredSummary = structuredFields
+    .slice(0, 3)
+    .map(field => `${field.label}：${field.text}`)
+    .join("；");
   const summaryParts = [
     input.recordType,
+    input.templateName ? `模板 ${input.templateName}` : null,
     input.value != null
       ? `${input.value}${input.unit ? ` ${input.unit}` : ""}`
       : null,
+    structuredSummary || null,
     input.plainNotes ? summarizeMemoryText(input.plainNotes, 120) : null,
   ].filter(Boolean);
 
   const contentLines = [
     `日期：${input.date}`,
     `类型：${input.recordType}`,
+    input.templateName ? `模板：${input.templateName}` : null,
     input.value != null
       ? `数值：${input.value}${input.unit ? ` ${input.unit}` : ""}`
       : null,
     input.tags.length > 0 ? `标签：${input.tags.join(", ")}` : null,
+    structuredFields.length > 0
+      ? `结构化字段：\n${structuredFields
+          .map(field => `- ${field.label}：${field.text}`)
+          .join("\n")}`
+      : null,
     input.plainNotes ? `备注：${input.plainNotes}` : null,
   ].filter(Boolean);
 
@@ -1431,7 +1465,14 @@ export function createAiMemoryCardFromCustomRecord(input: {
     summary: summaryParts.join(" · ") || input.title,
     content: contentLines.join("\n"),
     tags: Array.from(
-      new Set(["record", input.recordType, ...input.tags])
+      new Set(
+        [
+          "record",
+          input.templateName ? "template" : "",
+          input.recordType,
+          ...input.tags,
+        ].filter(Boolean)
+      )
     ).slice(0, 12),
     sourceFeature: "custom-record",
     sourceRunId: null,
@@ -1829,6 +1870,8 @@ export function listAiMemorySuggestions(input: {
     plainNotes: string;
     value: number | null;
     unit: string;
+    templateName?: string | null;
+    structuredFields?: readonly { key: string; label: string; text: string }[];
     createdAt: string | Date;
   }>;
   memoryCards: AiMemoryCard[];
@@ -1868,19 +1911,31 @@ export function listAiMemorySuggestions(input: {
       record =>
         Boolean(record.plainNotes.trim()) ||
         record.value != null ||
-        record.recordType.length > 0
+        record.recordType.length > 0 ||
+        Boolean(record.templateName) ||
+        Boolean(record.structuredFields?.length)
     )
-    .map(record => ({
-      id: `record:${record.id}`,
-      sourceType: "record",
-      sourceRecordId: record.id,
-      title: record.title,
-      summary:
-        summarizeMemoryText(record.plainNotes, 120) ||
-        `${record.recordType}${record.value != null ? ` · ${record.value}${record.unit ? ` ${record.unit}` : ""}` : ""}`,
-      createdAt: toIsoString(record.createdAt),
-      featureLabel: `记录 · ${record.recordType}`,
-    }));
+    .map(record => {
+      const structuredSummary =
+        record.structuredFields
+          ?.slice(0, 3)
+          .map(field => `${field.label}：${field.text}`)
+          .join("；") ?? "";
+      return {
+        id: `record:${record.id}`,
+        sourceType: "record",
+        sourceRecordId: record.id,
+        title: record.title,
+        summary:
+          structuredSummary ||
+          summarizeMemoryText(record.plainNotes, 120) ||
+          `${record.recordType}${record.value != null ? ` · ${record.value}${record.unit ? ` ${record.unit}` : ""}` : ""}`,
+        createdAt: toIsoString(record.createdAt),
+        featureLabel: record.templateName
+          ? `模板记录 · ${record.templateName}`
+          : `记录 · ${record.recordType}`,
+      } satisfies AiMemorySuggestion;
+    });
 
   return [...runSuggestions, ...recordSuggestions]
     .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
