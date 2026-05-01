@@ -22,6 +22,18 @@ export type CustomRecordReviewRow = {
   freeformEntries: number;
 };
 
+export type CustomRecordReviewInsight = {
+  currentTemplateCoverage: number;
+  previousTemplateCoverage: number;
+  templateCoverageDelta: number;
+  freeformEntries: number;
+  templateEntries: number;
+  topRecordType: { recordType: string; count: number } | null;
+  topTag: { tag: string; count: number } | null;
+  topTemplate: { templateName: string; count: number } | null;
+  suggestedFocuses: string[];
+};
+
 export function buildCustomRecordReviewSeries(
   records: CustomReviewRecord[],
   buckets: TimeBucket[],
@@ -177,4 +189,98 @@ export function buildCurrentCustomTemplateDistribution(
       return left.templateName.localeCompare(right.templateName);
     })
     .slice(0, limit);
+}
+
+function calculateTemplateCoverage(
+  row: Pick<CustomRecordReviewRow, "entries" | "templateEntries">
+) {
+  return row.entries === 0 ? 0 : (row.templateEntries / row.entries) * 100;
+}
+
+export function buildCustomRecordReviewInsights(
+  records: CustomReviewRecord[],
+  buckets: TimeBucket[],
+  selectedRecordType: string
+): CustomRecordReviewInsight {
+  const series = buildCustomRecordReviewSeries(
+    records,
+    buckets,
+    selectedRecordType
+  );
+  const current = series[series.length - 1] ?? {
+    entries: 0,
+    templateEntries: 0,
+    freeformEntries: 0,
+    activeDays: 0,
+  };
+  const previous = series[series.length - 2] ?? current;
+  const currentTemplateCoverage = calculateTemplateCoverage(current);
+  const previousTemplateCoverage = calculateTemplateCoverage(previous);
+  const topRecordType =
+    buildCurrentCustomTypeDistribution(records, buckets, 1)[0] ?? null;
+  const topTag =
+    buildCurrentCustomTagDistribution(
+      records,
+      buckets,
+      selectedRecordType,
+      1
+    )[0] ?? null;
+  const topTemplate =
+    buildCurrentCustomTemplateDistribution(
+      records,
+      buckets,
+      selectedRecordType,
+      1
+    )[0] ?? null;
+  const suggestedFocuses: string[] = [];
+
+  if (current.entries === 0) {
+    suggestedFocuses.push(
+      "当前周期没有自定义记录，复盘时先判断是否需要降低记录摩擦。"
+    );
+  } else {
+    suggestedFocuses.push(
+      `当前周期有 ${current.entries} 条自定义记录，覆盖 ${current.activeDays ?? 0} 个活跃日。`
+    );
+  }
+
+  if (current.freeformEntries > current.templateEntries) {
+    suggestedFocuses.push(
+      `自由记录 ${current.freeformEntries} 条多于模板记录 ${current.templateEntries} 条，可挑高频类型沉淀模板。`
+    );
+  }
+
+  if (currentTemplateCoverage < 50 && current.entries > 0) {
+    suggestedFocuses.push(
+      `模板覆盖率 ${currentTemplateCoverage.toFixed(0)}%，AI 复盘应优先识别哪些记录类型需要结构化。`
+    );
+  }
+
+  if (topTemplate) {
+    suggestedFocuses.push(
+      `最常用模板是「${topTemplate.templateName}」，可重点复盘它对应的生活/项目模式。`
+    );
+  } else if (topRecordType) {
+    suggestedFocuses.push(
+      `最高频类型是 ${topRecordType.recordType}，适合检查是否需要创建或优化模板。`
+    );
+  }
+
+  if (topTag) {
+    suggestedFocuses.push(
+      `热门标签「${topTag.tag}」出现 ${topTag.count} 次，可作为 AI 复盘关注点。`
+    );
+  }
+
+  return {
+    currentTemplateCoverage,
+    previousTemplateCoverage,
+    templateCoverageDelta: currentTemplateCoverage - previousTemplateCoverage,
+    freeformEntries: current.freeformEntries,
+    templateEntries: current.templateEntries,
+    topRecordType,
+    topTag,
+    topTemplate,
+    suggestedFocuses: suggestedFocuses.slice(0, 5),
+  };
 }

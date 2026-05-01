@@ -39,7 +39,9 @@ type ReviewTrendsChartProps = {
   >;
   currentFocus: Required<Pick<NumericSummary, "sessions" | "minutes">>;
   previousFocus: Required<Pick<NumericSummary, "sessions" | "minutes">>;
-  currentSleep: Required<Pick<NumericSummary, "avgHours" | "avgQuality" | "days">>;
+  currentSleep: Required<
+    Pick<NumericSummary, "avgHours" | "avgQuality" | "days">
+  >;
   previousSleep: Required<
     Pick<NumericSummary, "avgHours" | "avgQuality" | "days">
   >;
@@ -95,6 +97,17 @@ type ReviewTrendsChartProps = {
     templateName: string;
     count: number;
   }>;
+  customReviewInsights: {
+    currentTemplateCoverage: number;
+    previousTemplateCoverage: number;
+    templateCoverageDelta: number;
+    freeformEntries: number;
+    templateEntries: number;
+    topRecordType: { recordType: string; count: number } | null;
+    topTag: { tag: string; count: number } | null;
+    topTemplate: { templateName: string; count: number } | null;
+    suggestedFocuses: string[];
+  };
   currentAiFocusDistribution: Array<{ tag: string; count: number }>;
   recentAiInsightRecords: Array<{
     id: number;
@@ -143,16 +156,13 @@ vi.mock("framer-motion", () => ({
   motion: new Proxy(
     {},
     {
-      get: (_target, tag) =>
+      get:
+        (_target, tag) =>
         ({
           children,
           ...props
         }: React.HTMLAttributes<HTMLElement> & Record<string, unknown>) =>
-          React.createElement(
-            tag as string,
-            omitMotionProps(props),
-            children
-          ),
+          React.createElement(tag as string, omitMotionProps(props), children),
     }
   ),
 }));
@@ -179,10 +189,7 @@ vi.mock("@/components/charts/ReviewTrendsCharts", () => ({
         <p data-testid="chart-current-custom-entries">
           {props.currentCustom.entries}
         </p>
-        <button
-          type="button"
-          onClick={() => props.onSelectRecordType("mood")}
-        >
+        <button type="button" onClick={() => props.onSelectRecordType("mood")}>
           filter mood records
         </button>
       </div>
@@ -479,9 +486,7 @@ describe("ReviewTrends", () => {
   it("passes weekly built-in, custom, ai, and schedule summaries into the chart boundary", async () => {
     render(<ReviewTrends />);
 
-    expect(
-      screen.getByRole("heading", { name: "统计与复盘" })
-    ).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "统计与复盘" })).toBeTruthy();
     await screen.findByTestId("review-trends-chart-boundary");
 
     const props = latestChartProps();
@@ -567,7 +572,9 @@ describe("ReviewTrends", () => {
     render(<ReviewTrends />);
     await screen.findByTestId("review-trends-chart-boundary");
 
-    fireEvent.click(screen.getByRole("button", { name: "filter mood records" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "filter mood records" })
+    );
 
     await waitFor(() => {
       expect(latestChartProps().selectedRecordType).toBe("mood");
@@ -589,6 +596,14 @@ describe("ReviewTrends", () => {
     expect(props.currentCustomTemplateDistribution).toEqual([
       { templateName: "心情签到", count: 1 },
     ]);
+    expect(props.customReviewInsights).toMatchObject({
+      templateEntries: 1,
+      freeformEntries: 1,
+      topTemplate: { templateName: "心情签到", count: 1 },
+    });
+    expect(props.customReviewInsights.suggestedFocuses.join("\n")).toContain(
+      "AI 复盘关注点"
+    );
   });
 
   it("switches the page from weekly to monthly trend buckets", async () => {

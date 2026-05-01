@@ -176,6 +176,17 @@ type ReviewTrendsChartsProps = {
     templateName: string;
     count: number;
   }>;
+  customReviewInsights: {
+    currentTemplateCoverage: number;
+    previousTemplateCoverage: number;
+    templateCoverageDelta: number;
+    freeformEntries: number;
+    templateEntries: number;
+    topRecordType: { recordType: string; count: number } | null;
+    topTag: { tag: string; count: number } | null;
+    topTemplate: { templateName: string; count: number } | null;
+    suggestedFocuses: string[];
+  };
   currentAiFocusDistribution: Array<{ tag: string; count: number }>;
   recentAiInsightRecords: Array<{
     id: number;
@@ -273,6 +284,7 @@ export default function ReviewTrendsCharts({
   currentCustomTypeDistribution,
   currentCustomTagDistribution,
   currentCustomTemplateDistribution,
+  customReviewInsights,
   currentAiFocusDistribution,
   recentAiInsightRecords,
   scheduleOverview,
@@ -1054,6 +1066,28 @@ export default function ReviewTrendsCharts({
                 ? `当前周期最常用模板：${currentTopTemplate.templateName}（${currentTopTemplate.count} 条）`
                 : "当前周期暂无模板记录，适合逐步把高频自由记录沉淀成模板。"}
             </p>
+
+            <div
+              className="rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-4"
+              data-testid="custom-record-ai-review-hints"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium">AI 复盘提示</p>
+                <span className="rounded-full bg-background/70 px-2 py-1 text-[11px] text-muted-foreground">
+                  覆盖率{" "}
+                  {customReviewInsights.currentTemplateCoverage.toFixed(0)}% （
+                  {formatDelta(customReviewInsights.templateCoverageDelta, 0)}
+                  %）
+                </span>
+              </div>
+              <div className="mt-3 space-y-2">
+                {customReviewInsights.suggestedFocuses.map(focus => (
+                  <p key={focus} className="text-xs text-muted-foreground">
+                    {focus}
+                  </p>
+                ))}
+              </div>
+            </div>
 
             <div className="h-[280px]">
               <ResponsiveContainer width="100%" height="100%">

@@ -21,6 +21,7 @@ import {
   buildCurrentCustomTagDistribution,
   buildCurrentCustomTemplateDistribution,
   buildCurrentCustomTypeDistribution,
+  buildCustomRecordReviewInsights,
   buildCustomRecordReviewSeries,
 } from "@/lib/customRecordReview";
 
@@ -201,6 +202,15 @@ export default function ReviewTrends() {
   const currentCustomTemplateDistribution = useMemo(
     () =>
       buildCurrentCustomTemplateDistribution(
+        customRecords,
+        buckets,
+        selectedRecordType
+      ),
+    [buckets, customRecords, selectedRecordType]
+  );
+  const customReviewInsights = useMemo(
+    () =>
+      buildCustomRecordReviewInsights(
         customRecords,
         buckets,
         selectedRecordType
@@ -422,6 +432,7 @@ export default function ReviewTrends() {
             currentCustomTemplateDistribution={
               currentCustomTemplateDistribution
             }
+            customReviewInsights={customReviewInsights}
             currentAiFocusDistribution={currentAiFocusDistribution}
             recentAiInsightRecords={recentAiInsightRecords}
             scheduleOverview={scheduleOverview}

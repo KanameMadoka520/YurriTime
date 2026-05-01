@@ -5,6 +5,7 @@ import {
   buildCurrentCustomTagDistribution,
   buildCurrentCustomTemplateDistribution,
   buildCurrentCustomTypeDistribution,
+  buildCustomRecordReviewInsights,
   buildCustomRecordReviewSeries,
 } from "./customRecordReview";
 
@@ -132,5 +133,48 @@ describe("custom record review analytics", () => {
     expect(
       buildCurrentCustomTemplateDistribution(records, buckets, "all")
     ).toEqual([{ templateName: "心情签到", count: 1 }]);
+  });
+
+  it("builds AI review hints from custom record template coverage", () => {
+    const records = [
+      {
+        date: "2026-04-09",
+        recordType: "mood",
+        value: 3,
+        tags: ["journal", "sleep"],
+        notes: buildStructuredCustomRecordNotes(
+          moodTemplate,
+          { mood: "ok" },
+          ""
+        ),
+      },
+      {
+        date: "2026-04-10",
+        recordType: "mood",
+        value: 5,
+        tags: ["journal"],
+        notes: "自由记录",
+      },
+      {
+        date: "2026-04-11",
+        recordType: "workout",
+        value: 10,
+        tags: ["health"],
+        notes: "",
+      },
+    ];
+
+    const insights = buildCustomRecordReviewInsights(records, buckets, "all");
+
+    expect(insights.currentTemplateCoverage).toBeCloseTo(33.33, 1);
+    expect(insights.freeformEntries).toBe(2);
+    expect(insights.templateEntries).toBe(1);
+    expect(insights.topRecordType).toEqual({ recordType: "mood", count: 2 });
+    expect(insights.topTemplate).toEqual({
+      templateName: "心情签到",
+      count: 1,
+    });
+    expect(insights.suggestedFocuses.join("\n")).toContain("模板覆盖率");
+    expect(insights.suggestedFocuses.join("\n")).toContain("热门标签");
   });
 });
