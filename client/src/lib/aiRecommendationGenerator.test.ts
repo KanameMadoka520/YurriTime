@@ -456,6 +456,48 @@ describe("aiRecommendationGenerator", () => {
     expect(riskCheck?.details.join(" ")).toContain("不会自动写入或修改计划");
   });
 
+  it("recommends a trend question when AI plan follow-up evidence is weak", () => {
+    const recommendations = listRecommendedAiPlaybookActions(
+      buildAiPlaybookActions(),
+      {
+        now: "2026-04-22T09:00:00.000Z",
+        customRecords: [
+          {
+            id: 31,
+            date: "2026-04-21",
+            createdAt: "2026-04-21T08:00:00.000Z",
+            recordType: "ai-weekly-plan",
+            title: "AI 周计划",
+            tags: ["ai", "plan", "week", "algorithm"],
+          },
+          {
+            id: 32,
+            date: "2026-04-21",
+            createdAt: "2026-04-21T09:00:00.000Z",
+            recordType: "life",
+            title: "整理房间",
+            tags: ["home"],
+          },
+        ],
+      }
+    );
+
+    const weakEvidenceQuestion = recommendations.find(
+      item =>
+        item.action.id === "quick-ai-memory" &&
+        item.scoreBreakdown.some(score => score.label === "AI 计划跟进证据弱")
+    );
+
+    expect(weakEvidenceQuestion?.reason).toContain("暂未匹配计划标签或类型");
+    expect(weakEvidenceQuestion?.details.join(" ")).toContain("对齐率 0%");
+    expect(weakEvidenceQuestion?.details.join(" ")).toContain(
+      "计划信号：algorithm"
+    );
+    expect(weakEvidenceQuestion?.details.join(" ")).toContain(
+      "不代表计划一定没有执行"
+    );
+  });
+
   it("keeps recommendations as launcher metadata and excludes fallback file actions", () => {
     const recommendations = listRecommendedAiPlaybookActions(
       buildAiPlaybookActions(),

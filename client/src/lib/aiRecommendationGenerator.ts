@@ -134,6 +134,55 @@ function toRecommendationRecordTime(record: AiActionCustomRecord) {
   return Number.isNaN(date.getTime()) ? 0 : date.getTime();
 }
 
+const AI_RECOMMENDATION_SIGNAL_BLACKLIST = new Set([
+  "ai",
+  "review",
+  "plan",
+  "week",
+  "month",
+  "day",
+]);
+
+function normalizeRecommendationSignal(value: string | null | undefined) {
+  const normalized = (value ?? "").trim().toLocaleLowerCase();
+  if (!normalized || AI_RECOMMENDATION_SIGNAL_BLACKLIST.has(normalized)) {
+    return "";
+  }
+  if (normalized.length > 32) return "";
+  return normalized;
+}
+
+function extractRecommendationPlanSignals(plan: AiActionCustomRecord | null) {
+  if (!plan) return [];
+  return Array.from(
+    new Set(
+      (plan.tags ?? []).map(normalizeRecommendationSignal).filter(Boolean)
+    )
+  ).sort((left, right) => left.localeCompare(right));
+}
+
+function extractRecommendationRecordSignals(record: AiActionCustomRecord) {
+  return Array.from(
+    new Set(
+      [record.recordType ?? "", ...(record.tags ?? [])]
+        .map(normalizeRecommendationSignal)
+        .filter(Boolean)
+    )
+  ).sort((left, right) => left.localeCompare(right));
+}
+
+function recommendationRecordAlignsWithPlan(
+  record: AiActionCustomRecord,
+  planSignals: readonly string[]
+) {
+  if (planSignals.length === 0) return false;
+  const signalSet = new Set(extractRecommendationRecordSignals(record));
+  const title = formatRecommendationRecordTitle(record).toLocaleLowerCase();
+  return planSignals.some(
+    signal => signalSet.has(signal) || title.includes(signal)
+  );
+}
+
 function isRecommendationRecordAfterPlan(
   record: AiActionCustomRecord,
   plan: AiActionCustomRecord
@@ -204,6 +253,14 @@ function summarizeRecentCustomRecords(
         isRecommendationRecordAfterPlan(record, latestAiPlanRecord)
       )
     : [];
+  const aiPlanSignals = extractRecommendationPlanSignals(latestAiPlanRecord);
+  const aiPlanAlignedFollowUpCount = aiPlanFollowUpRecords.filter(record =>
+    recommendationRecordAlignsWithPlan(record, aiPlanSignals)
+  ).length;
+  const aiPlanFollowUpAlignmentRate =
+    aiPlanFollowUpRecords.length === 0
+      ? 0
+      : (aiPlanAlignedFollowUpCount / aiPlanFollowUpRecords.length) * 100;
   const aiPlanAgeDays = latestAiPlanRecord
     ? Math.max(
         0,
@@ -231,6 +288,9 @@ function summarizeRecentCustomRecords(
     latestAiPlanRecord,
     aiPlanFollowUpRecords,
     aiPlanFollowUpCount: aiPlanFollowUpRecords.length,
+    aiPlanSignals,
+    aiPlanAlignedFollowUpCount,
+    aiPlanFollowUpAlignmentRate,
     aiPlanAgeDays,
   };
 }
@@ -458,6 +518,30 @@ function collectAiInsightLoopRecommendationCandidates({
           customRecordSummary.latestAiPlanRecord
         )}`,
         "该推荐只打开风险检查入口，不会自动写入或修改计划。",
+      ],
+    });
+  }
+
+  if (
+    customRecordSummary.latestAiPlanRecord &&
+    customRecordSummary.aiPlanFollowUpCount > 0 &&
+    customRecordSummary.aiPlanAlignedFollowUpCount === 0
+  ) {
+    candidates.push({
+      id: "quick-ai-memory",
+      score: 79,
+      scoreBreakdown: buildScoreBreakdown("AI 计划跟进证据弱", 79, "context"),
+      reason:
+        "最近 AI 计划后已有后续记录，但这些记录暂未匹配计划标签或类型，适合追问是否真的推进了计划。",
+      details: [
+        `最近计划：${formatRecommendationRecordDetail(
+          customRecordSummary.latestAiPlanRecord
+        )}`,
+        `后续记录 ${customRecordSummary.aiPlanFollowUpCount} 条，对齐率 ${customRecordSummary.aiPlanFollowUpAlignmentRate.toFixed(0)}%。`,
+        customRecordSummary.aiPlanSignals.length > 0
+          ? `计划信号：${customRecordSummary.aiPlanSignals.join("、")}`
+          : "计划缺少可用于匹配的明确标签。",
+        "这只是证据质量提醒，不代表计划一定没有执行。",
       ],
     });
   }
