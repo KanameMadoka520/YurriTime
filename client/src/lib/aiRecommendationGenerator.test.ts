@@ -84,6 +84,7 @@ describe("aiRecommendationGenerator", () => {
       "pending-approval",
       "latest-file",
       "custom-records",
+      "ai-insight-loop",
       "date-rhythm",
       "custom-rules",
       "fallback",
@@ -328,6 +329,93 @@ describe("aiRecommendationGenerator", () => {
         sourceLabel: "测试来源",
       },
     ]);
+  });
+
+  it("recommends the next AI action from recent review/plan loop records", () => {
+    const actions = buildAiPlaybookActions();
+
+    const reviewOnlyRecommendations = listRecommendedAiPlaybookActions(
+      actions,
+      {
+        now: "2026-04-22T09:00:00.000Z",
+        customRecords: [
+          {
+            id: 11,
+            date: "2026-04-21",
+            recordType: "ai-weekly-review",
+            title: "AI 周复盘",
+            tags: ["ai", "review", "week", "睡眠"],
+          },
+        ],
+      }
+    );
+    const reviewToPlan = reviewOnlyRecommendations.find(
+      item => item.action.id === "quick-project-plan"
+    );
+
+    expect(reviewToPlan?.scoreBreakdown[0]).toMatchObject({
+      label: "AI 复盘待转计划",
+      sourceId: "ai-insight-loop",
+      sourceLabel: "AI 闭环",
+    });
+    expect(reviewToPlan?.reason).toContain("适合继续转成可执行计划");
+    expect(reviewToPlan?.details.join(" ")).toContain("不会自动应用");
+
+    const planOnlyRecommendations = listRecommendedAiPlaybookActions(actions, {
+      now: "2026-04-22T09:00:00.000Z",
+      customRecords: [
+        {
+          id: 12,
+          date: "2026-04-21",
+          recordType: "ai-weekly-plan",
+          title: "AI 周计划",
+          tags: ["ai", "plan", "week"],
+        },
+      ],
+    });
+    const planToReview = planOnlyRecommendations.find(
+      item => item.action.id === "quick-ai-review"
+    );
+
+    expect(planToReview?.scoreBreakdown[0]).toMatchObject({
+      label: "AI 计划待复盘",
+      sourceId: "ai-insight-loop",
+    });
+    expect(planToReview?.reason).toContain("适合用复盘校准");
+
+    const closedLoopRecommendations = listRecommendedAiPlaybookActions(
+      actions,
+      {
+        now: "2026-04-22T09:00:00.000Z",
+        customRecords: [
+          {
+            id: 13,
+            date: "2026-04-21",
+            recordType: "ai-weekly-review",
+            title: "AI 周复盘",
+            tags: ["ai", "review", "week"],
+          },
+          {
+            id: 14,
+            date: "2026-04-22",
+            recordType: "ai-weekly-plan",
+            title: "AI 周计划",
+            tags: ["ai", "plan", "week"],
+          },
+        ],
+      }
+    );
+    const loopQuestion = closedLoopRecommendations.find(
+      item => item.action.id === "quick-ai-memory"
+    );
+
+    expect(loopQuestion?.scoreBreakdown[0]).toMatchObject({
+      label: "AI 闭环复查",
+      sourceId: "ai-insight-loop",
+    });
+    expect(loopQuestion?.details.join(" ")).toContain(
+      "AI 复盘 1 条，AI 计划 1 条"
+    );
   });
 
   it("keeps recommendations as launcher metadata and excludes fallback file actions", () => {

@@ -36,6 +36,7 @@ export type AiActionCustomRecord = {
   recordType?: string | null;
   title?: string | null;
   tags?: readonly string[] | null;
+  notes?: string | null;
 };
 
 export type AiPlaybookGroupId =

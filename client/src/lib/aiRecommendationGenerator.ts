@@ -14,6 +14,7 @@ import {
   type AiPlaybookRecommendationScoreBreakdownItem,
   type AiPlaybookRecommendationSignalType,
 } from "./aiRecommendationSignals";
+import { isAiPlanRecordType, isAiReviewRecordType } from "./aiInsightReview";
 import type {
   AiActionCustomRecord,
   AiActionFile,
@@ -144,6 +145,12 @@ function summarizeRecentCustomRecords(
   const projectRecords = recentRecords.filter(
     record => record.recordType?.trim() === "project"
   );
+  const aiReviewRecords = recentRecords.filter(record =>
+    isAiReviewRecordType(record.recordType?.trim() ?? "")
+  );
+  const aiPlanRecords = recentRecords.filter(record =>
+    isAiPlanRecordType(record.recordType?.trim() ?? "")
+  );
   const sortedRecentRecords = [...recentRecords].sort(
     (left, right) =>
       toUtcDayStartTime(right.date ?? right.createdAt) -
@@ -154,14 +161,28 @@ function summarizeRecentCustomRecords(
       toUtcDayStartTime(right.date ?? right.createdAt) -
       toUtcDayStartTime(left.date ?? left.createdAt)
   );
+  const sortedAiReviewRecords = [...aiReviewRecords].sort(
+    (left, right) =>
+      toUtcDayStartTime(right.date ?? right.createdAt) -
+      toUtcDayStartTime(left.date ?? left.createdAt)
+  );
+  const sortedAiPlanRecords = [...aiPlanRecords].sort(
+    (left, right) =>
+      toUtcDayStartTime(right.date ?? right.createdAt) -
+      toUtcDayStartTime(left.date ?? left.createdAt)
+  );
 
   return {
     total: recentRecords.length,
     recordTypeCount: recordTypes.size,
     projectCount: projectRecords.length,
+    aiReviewCount: aiReviewRecords.length,
+    aiPlanCount: aiPlanRecords.length,
     recordTypes: Array.from(recordTypes).sort(),
     recentRecords: sortedRecentRecords,
     projectRecords: sortedProjectRecords,
+    aiReviewRecords: sortedAiReviewRecords,
+    aiPlanRecords: sortedAiPlanRecords,
   };
 }
 
@@ -308,6 +329,74 @@ function collectCustomRecordRecommendationCandidates({
   return candidates;
 }
 
+function collectAiInsightLoopRecommendationCandidates({
+  customRecordSummary,
+}: AiPlaybookRecommendationCandidateCollectorContext) {
+  const candidates: AiPlaybookRecommendationCandidate[] = [];
+  const latestReview = customRecordSummary.aiReviewRecords[0] ?? null;
+  const latestPlan = customRecordSummary.aiPlanRecords[0] ?? null;
+
+  if (
+    customRecordSummary.aiReviewCount > 0 &&
+    customRecordSummary.aiPlanCount === 0
+  ) {
+    candidates.push({
+      id: "quick-project-plan",
+      score: 94,
+      scoreBreakdown: buildScoreBreakdown("AI 复盘待转计划", 94, "context"),
+      reason: `最近 7 天已有 ${customRecordSummary.aiReviewCount} 条 AI 复盘，适合继续转成可执行计划。`,
+      details: [
+        latestReview
+          ? `最近复盘：${formatRecommendationRecordDetail(latestReview)}`
+          : "最近已有 AI 复盘记录。",
+        "该推荐只打开规划入口，不会自动应用任何 AI 草稿写入。",
+      ],
+    });
+  }
+
+  if (
+    customRecordSummary.aiPlanCount > 0 &&
+    customRecordSummary.aiReviewCount === 0
+  ) {
+    candidates.push({
+      id: "quick-ai-review",
+      score: 86,
+      scoreBreakdown: buildScoreBreakdown("AI 计划待复盘", 86, "context"),
+      reason: `最近 7 天已有 ${customRecordSummary.aiPlanCount} 条 AI 计划，适合用复盘校准计划依据和执行风险。`,
+      details: [
+        latestPlan
+          ? `最近计划：${formatRecommendationRecordDetail(latestPlan)}`
+          : "最近已有 AI 计划记录。",
+        "先复盘再继续规划，可以减少计划和实际记录之间的偏差。",
+      ],
+    });
+  }
+
+  if (
+    customRecordSummary.aiReviewCount > 0 &&
+    customRecordSummary.aiPlanCount > 0
+  ) {
+    candidates.push({
+      id: "quick-ai-memory",
+      score: 74,
+      scoreBreakdown: buildScoreBreakdown("AI 闭环复查", 74, "context"),
+      reason:
+        "最近 7 天已有 AI 复盘和计划，适合追问执行偏差、风险和下一步修正。",
+      details: [
+        `AI 复盘 ${customRecordSummary.aiReviewCount} 条，AI 计划 ${customRecordSummary.aiPlanCount} 条。`,
+        latestReview
+          ? `最近复盘：${formatRecommendationRecordDetail(latestReview)}`
+          : "",
+        latestPlan
+          ? `最近计划：${formatRecommendationRecordDetail(latestPlan)}`
+          : "",
+      ].filter(Boolean),
+    });
+  }
+
+  return candidates;
+}
+
 function collectDateRhythmRecommendationCandidates({
   day,
 }: AiPlaybookRecommendationCandidateCollectorContext) {
@@ -425,6 +514,11 @@ export const AI_PLAYBOOK_RECOMMENDATION_CANDIDATE_COLLECTORS: readonly AiPlayboo
       id: "custom-records",
       label: "自定义记录",
       collect: collectCustomRecordRecommendationCandidates,
+    },
+    {
+      id: "ai-insight-loop",
+      label: "AI 闭环",
+      collect: collectAiInsightLoopRecommendationCandidates,
     },
     {
       id: "date-rhythm",
