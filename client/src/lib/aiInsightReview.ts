@@ -35,6 +35,8 @@ export type AiPlanFollowThroughStatus =
   | "active"
   | "stale";
 
+export type AiPlanEvidenceQuality = "none" | "weak" | "partial" | "strong";
+
 export type AiPlanFollowUpItem = {
   id: number;
   date: string;
@@ -65,6 +67,12 @@ export type AiInsightLoopInsight = {
     planAgeDays: number | null;
     followUpRecords: number;
     followUpActiveDays: number;
+    alignedFollowUpRecords: number;
+    unmatchedFollowUpRecords: number;
+    alignmentRate: number;
+    evidenceScore: number;
+    evidenceQuality: AiPlanEvidenceQuality;
+    planSignals: string[];
     matchingTags: string[];
     latestFollowUp: AiPlanFollowUpItem | null;
   };
@@ -203,6 +211,63 @@ function normalizeActionTag(tag: string) {
   return normalized;
 }
 
+function extractPlanSignals(record: AiInsightRecord) {
+  return Array.from(
+    new Set(record.tags.map(normalizeActionTag).filter(Boolean))
+  ).sort((left, right) => left.localeCompare(right));
+}
+
+function extractFollowUpSignals(record: AiInsightRecord) {
+  return Array.from(
+    new Set(
+      [record.recordType, ...record.tags]
+        .map(normalizeActionTag)
+        .filter(Boolean)
+    )
+  ).sort((left, right) => left.localeCompare(right));
+}
+
+function recordAlignsWithPlan(record: AiInsightRecord, planSignals: string[]) {
+  if (planSignals.length === 0) return false;
+
+  const signalSet = new Set(extractFollowUpSignals(record));
+  const title = record.title.trim().toLocaleLowerCase();
+  return planSignals.some(
+    signal => signalSet.has(signal) || title.includes(signal)
+  );
+}
+
+function calculateEvidenceQuality(input: {
+  followUpRecords: number;
+  alignedFollowUpRecords: number;
+}): AiPlanEvidenceQuality {
+  if (input.followUpRecords === 0) return "none";
+  if (input.alignedFollowUpRecords === 0) return "weak";
+  if (input.alignedFollowUpRecords < input.followUpRecords) return "partial";
+  return "strong";
+}
+
+function calculateEvidenceScore(input: {
+  status: AiPlanFollowThroughStatus;
+  evidenceQuality: AiPlanEvidenceQuality;
+  alignmentRate: number;
+}) {
+  if (input.status === "no-plan") return 0;
+  if (input.status === "waiting") return 20;
+  if (input.status === "stale") return 10;
+
+  switch (input.evidenceQuality) {
+    case "strong":
+      return 90;
+    case "partial":
+      return Math.round(60 + input.alignmentRate * 0.2);
+    case "weak":
+      return 45;
+    default:
+      return 0;
+  }
+}
+
 function toPlanFollowUpItem(record: AiInsightRecord): AiPlanFollowUpItem {
   return {
     id: record.id,
@@ -235,6 +300,12 @@ function buildPlanFollowThrough(input: {
       planAgeDays: null,
       followUpRecords: 0,
       followUpActiveDays: 0,
+      alignedFollowUpRecords: 0,
+      unmatchedFollowUpRecords: 0,
+      alignmentRate: 0,
+      evidenceScore: 0,
+      evidenceQuality: "none",
+      planSignals: [],
       matchingTags: [],
       latestFollowUp: null,
     };
@@ -244,9 +315,19 @@ function buildPlanFollowThrough(input: {
   const followUpRecords = input.allCurrentRecords.filter(record =>
     isFollowUpAfterPlan(record, latestPlan)
   );
-  const planTagSet = new Set(
-    latestPlan.tags.map(normalizeActionTag).filter(Boolean)
-  );
+  const planSignals = extractPlanSignals(latestPlan);
+  const planTagSet = new Set(planSignals);
+  const alignedFollowUpRecords = followUpRecords.filter(record =>
+    recordAlignsWithPlan(record, planSignals)
+  ).length;
+  const alignmentRate =
+    followUpRecords.length === 0
+      ? 0
+      : (alignedFollowUpRecords / followUpRecords.length) * 100;
+  const evidenceQuality = calculateEvidenceQuality({
+    followUpRecords: followUpRecords.length,
+    alignedFollowUpRecords,
+  });
   const matchingTags = Array.from(
     new Set(
       followUpRecords.flatMap(record =>
@@ -268,18 +349,29 @@ function buildPlanFollowThrough(input: {
     sortAiInsightRecordsByRecentTime(followUpRecords).map(
       toPlanFollowUpItem
     )[0] ?? null;
+  const status =
+    followUpRecords.length > 0
+      ? "active"
+      : planAgeDays <= 1
+        ? "waiting"
+        : "stale";
 
   return {
-    status:
-      followUpRecords.length > 0
-        ? "active"
-        : planAgeDays <= 1
-          ? "waiting"
-          : "stale",
+    status,
     planAgeDays,
     followUpRecords: followUpRecords.length,
     followUpActiveDays: new Set(followUpRecords.map(record => record.date))
       .size,
+    alignedFollowUpRecords,
+    unmatchedFollowUpRecords: followUpRecords.length - alignedFollowUpRecords,
+    alignmentRate,
+    evidenceScore: calculateEvidenceScore({
+      status,
+      evidenceQuality,
+      alignmentRate,
+    }),
+    evidenceQuality,
+    planSignals,
     matchingTags,
     latestFollowUp,
   };
@@ -321,6 +413,12 @@ export function buildAiInsightLoopInsights(
         planAgeDays: null,
         followUpRecords: 0,
         followUpActiveDays: 0,
+        alignedFollowUpRecords: 0,
+        unmatchedFollowUpRecords: 0,
+        alignmentRate: 0,
+        evidenceScore: 0,
+        evidenceQuality: "none",
+        planSignals: [],
         matchingTags: [],
         latestFollowUp: null,
       },
@@ -424,6 +522,19 @@ export function buildAiInsightLoopInsights(
       suggestedFollowUps.push(
         `最新 AI 计划后已有 ${planFollowThrough.followUpRecords} 条后续记录，覆盖 ${planFollowThrough.followUpActiveDays} 个活跃日；下一轮复盘应检查这些记录是否真的推进了计划。`
       );
+      if (planFollowThrough.evidenceQuality === "strong") {
+        suggestedFollowUps.push(
+          `后续记录与计划信号高度一致（对齐率 ${planFollowThrough.alignmentRate.toFixed(0)}%），适合把这些记录纳入下一轮复盘证据。`
+        );
+      } else if (planFollowThrough.evidenceQuality === "partial") {
+        suggestedFollowUps.push(
+          `后续记录只有部分对齐计划（对齐率 ${planFollowThrough.alignmentRate.toFixed(0)}%），复盘时需要区分真实推进和旁路记录。`
+        );
+      } else if (planFollowThrough.evidenceQuality === "weak") {
+        suggestedFollowUps.push(
+          "后续记录存在，但暂未匹配到计划标签或类型；建议补充更明确的标签，或用 AI 趋势问答判断是否真的执行了计划。"
+        );
+      }
       break;
     case "stale":
       suggestedFollowUps.push(

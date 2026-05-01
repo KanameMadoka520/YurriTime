@@ -259,6 +259,12 @@ describe("aiInsightReview", () => {
       planAgeDays: 1,
       followUpRecords: 1,
       followUpActiveDays: 1,
+      alignedFollowUpRecords: 1,
+      unmatchedFollowUpRecords: 0,
+      alignmentRate: 100,
+      evidenceQuality: "strong",
+      evidenceScore: 90,
+      planSignals: ["project"],
       matchingTags: ["project"],
       latestFollowUp: {
         title: "完成后端整理",
@@ -267,6 +273,91 @@ describe("aiInsightReview", () => {
     });
     expect(insights.suggestedFollowUps.join("\n")).toContain(
       "最新 AI 计划后已有 1 条后续记录"
+    );
+    expect(insights.suggestedFollowUps.join("\n")).toContain("对齐率 100%");
+  });
+
+  it("marks plan follow-up evidence as weak or partial when records diverge", () => {
+    const weakInsights = buildAiInsightLoopInsights(
+      [
+        {
+          id: 1,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T08:00:00.000Z",
+          title: "AI 周计划",
+          recordType: "ai-weekly-plan",
+          tags: ["ai", "plan", "week", "algorithm"],
+          notes: "本周做算法训练",
+        },
+        {
+          id: 2,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T09:00:00.000Z",
+          title: "整理厨房",
+          recordType: "life",
+          tags: ["home"],
+          notes: "和算法计划无关的跟进记录。",
+        },
+      ],
+      buckets,
+      { now: "2026-04-10T12:00:00.000Z" }
+    );
+
+    expect(weakInsights.planFollowThrough).toMatchObject({
+      evidenceQuality: "weak",
+      evidenceScore: 45,
+      alignedFollowUpRecords: 0,
+      unmatchedFollowUpRecords: 1,
+      alignmentRate: 0,
+    });
+    expect(weakInsights.suggestedFollowUps.join("\n")).toContain(
+      "暂未匹配到计划标签或类型"
+    );
+
+    const partialInsights = buildAiInsightLoopInsights(
+      [
+        {
+          id: 3,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T08:00:00.000Z",
+          title: "AI 周计划",
+          recordType: "ai-weekly-plan",
+          tags: ["ai", "plan", "week", "project"],
+          notes: "本周推进项目",
+        },
+        {
+          id: 4,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T09:00:00.000Z",
+          title: "项目后端推进",
+          recordType: "project",
+          tags: ["backend"],
+          notes: "标题和类型都对齐 project。",
+        },
+        {
+          id: 5,
+          date: "2026-04-10",
+          createdAt: "2026-04-10T09:00:00.000Z",
+          title: "晚间散步",
+          recordType: "health",
+          tags: ["walk"],
+          notes: "不对齐项目计划。",
+        },
+      ],
+      buckets,
+      { now: "2026-04-10T12:00:00.000Z" }
+    );
+
+    expect(partialInsights.planFollowThrough).toMatchObject({
+      evidenceQuality: "partial",
+      followUpRecords: 2,
+      alignedFollowUpRecords: 1,
+      unmatchedFollowUpRecords: 1,
+      alignmentRate: 50,
+      evidenceScore: 70,
+    });
+    expect(partialInsights.suggestedFollowUps.join("\n")).toContain(
+      "只有部分对齐计划"
     );
   });
 
