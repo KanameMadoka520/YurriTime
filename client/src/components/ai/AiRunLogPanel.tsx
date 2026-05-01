@@ -36,12 +36,17 @@ import { filterAiRuns, type AiRunScopeFilter } from "@/lib/aiRunFilters";
 import {
   Brain,
   Clock3,
+  NotebookPen,
   Play,
   RotateCcw,
   Save,
   Search,
   SlidersHorizontal,
 } from "lucide-react";
+import {
+  canCreateCustomRecordFromAiRun,
+  getAiRunStructuredRecordLabel,
+} from "@/lib/aiRunStructuredRecords";
 
 const SCOPE_OPTIONS: Array<{ value: AiRunScopeFilter; label: string }> = [
   { value: "all", label: "全部内容" },
@@ -57,13 +62,16 @@ type AiRunLogPanelProps = {
   isUndoPending: boolean;
   isSavingArtifact: boolean;
   isSavingWorkspaceAsset: boolean;
+  isSavingStructuredRecord: boolean;
   isRerunningRun: boolean;
+  capturedStructuredRunIds: ReadonlySet<string>;
   onViewPreview: (runId: string) => void;
   onReuseRunInput: (run: AiRunRecord) => void;
   onRerunRun: (run: AiRunRecord) => Promise<unknown>;
   onUndoRun: (runId: string) => Promise<unknown>;
   onSaveRunRecipe: (run: AiRunRecord) => Promise<unknown> | unknown;
   onSaveMemoryCard: (run: AiRunRecord) => Promise<unknown> | unknown;
+  onSaveStructuredRecord: (run: AiRunRecord) => Promise<unknown> | unknown;
   onSaveArtifact: (
     feature: string,
     title: string,
@@ -77,13 +85,16 @@ export function AiRunLogPanel({
   isUndoPending,
   isSavingArtifact,
   isSavingWorkspaceAsset,
+  isSavingStructuredRecord,
   isRerunningRun,
+  capturedStructuredRunIds,
   onViewPreview,
   onReuseRunInput,
   onRerunRun,
   onUndoRun,
   onSaveRunRecipe,
   onSaveMemoryCard,
+  onSaveStructuredRecord,
   onSaveArtifact,
 }: AiRunLogPanelProps) {
   const [searchText, setSearchText] = useState("");
@@ -130,173 +141,192 @@ export function AiRunLogPanel({
     setScopeFilter("all");
   };
 
-  const renderRunCard = (run: AiRunRecord) => (
-    <div
-      key={run.id}
-      className={cn(
-        "rounded-xl border border-border/60 bg-background/40 p-4",
-        activeRunId === run.id &&
-          "border-sky-300 bg-sky-50/60 dark:border-sky-900/50 dark:bg-sky-950/10"
-      )}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-medium">
-              {formatFeatureLabel(run.feature)}
-            </p>
-            <Badge className={getRunStatusTone(run.status)}>
-              {formatRunStatus(run.status)}
-            </Badge>
-            {activeRunId === run.id ? (
-              <Badge variant="outline">当前预览</Badge>
-            ) : null}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {run.provider.providerLabel} · {run.provider.model} ·{" "}
-            {formatRunTime(run.createdAt)}
-          </p>
-        </div>
+  const renderRunCard = (run: AiRunRecord) => {
+    const canSaveStructuredRecord = canCreateCustomRecordFromAiRun(run);
+    const structuredRecordSaved = capturedStructuredRunIds.has(run.id);
 
-        <div className="flex flex-wrap gap-2">
-          {run.status === "preview_ready" ? (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => onViewPreview(run.id)}
-            >
-              查看草稿
-            </Button>
-          ) : null}
-          {canReplayAiRun(run) ? (
-            <>
+    return (
+      <div
+        key={run.id}
+        className={cn(
+          "rounded-xl border border-border/60 bg-background/40 p-4",
+          activeRunId === run.id &&
+            "border-sky-300 bg-sky-50/60 dark:border-sky-900/50 dark:bg-sky-950/10"
+        )}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-medium">
+                {formatFeatureLabel(run.feature)}
+              </p>
+              <Badge className={getRunStatusTone(run.status)}>
+                {formatRunStatus(run.status)}
+              </Badge>
+              {activeRunId === run.id ? (
+                <Badge variant="outline">当前预览</Badge>
+              ) : null}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {run.provider.providerLabel} · {run.provider.model} ·{" "}
+              {formatRunTime(run.createdAt)}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {run.status === "preview_ready" ? (
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => onReuseRunInput(run)}
+                onClick={() => onViewPreview(run.id)}
               >
-                回填输入
+                查看草稿
               </Button>
-              <Button
-                size="sm"
-                onClick={() => void onRerunRun(run)}
-                disabled={isRerunningRun}
-              >
-                <Play />
-                重跑
-              </Button>
+            ) : null}
+            {canReplayAiRun(run) ? (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onReuseRunInput(run)}
+                >
+                  回填输入
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => void onRerunRun(run)}
+                  disabled={isRerunningRun}
+                >
+                  <Play />
+                  重跑
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void onSaveRunRecipe(run)}
+                  disabled={isSavingWorkspaceAsset}
+                >
+                  <Save />
+                  保存配方
+                </Button>
+              </>
+            ) : null}
+            {run.responseText ? (
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => void onSaveRunRecipe(run)}
+                onClick={() => void onSaveMemoryCard(run)}
                 disabled={isSavingWorkspaceAsset}
               >
-                <Save />
-                保存配方
+                <Brain />
+                保存记忆
               </Button>
-            </>
-          ) : null}
-          {run.responseText ? (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void onSaveMemoryCard(run)}
-              disabled={isSavingWorkspaceAsset}
-            >
-              <Brain />
-              保存记忆
-            </Button>
-          ) : null}
-          {run.status === "applied" ? (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void onUndoRun(run.id)}
-              disabled={isUndoPending}
-            >
-              <RotateCcw />
-              撤销
-            </Button>
-          ) : null}
-        </div>
-      </div>
-
-      {run.summary ? (
-        <p className="mt-3 text-sm text-muted-foreground">{run.summary}</p>
-      ) : null}
-
-      {run.artifacts.length > 0 ? (
-        <div className="mt-3 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs font-medium text-foreground">步骤轨迹</p>
-            <p className="text-xs text-muted-foreground">
-              共 {run.artifacts.length} 段
-            </p>
-          </div>
-          <Accordion
-            type="multiple"
-            defaultValue={run.artifacts.map(
-              (_artifact, index) => `${run.id}-artifact-${index}`
-            )}
-            className="rounded-lg border border-border/60 bg-background/30 px-3"
-          >
-            {run.artifacts.map((artifact, index) => (
-              <AccordionItem
-                key={`${run.id}-${artifact.title}-${index}`}
-                value={`${run.id}-artifact-${index}`}
+            ) : null}
+            {canSaveStructuredRecord ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void onSaveStructuredRecord(run)}
+                disabled={isSavingStructuredRecord || structuredRecordSaved}
               >
-                <AccordionTrigger className="py-3 hover:no-underline">
-                  <div className="flex flex-wrap items-center gap-2 text-left">
-                    <span className="text-xs font-medium text-foreground">
-                      {artifact.title}
-                    </span>
-                    <Badge variant="outline">步骤 {index + 1}</Badge>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="space-y-3 pb-4">
-                  <pre className="whitespace-pre-wrap text-xs leading-6 text-muted-foreground">
-                    {artifact.content}
-                  </pre>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      void onSaveArtifact(
-                        run.feature,
-                        artifact.title,
-                        artifact.content
-                      )
-                    }
-                    disabled={isSavingArtifact}
-                  >
-                    <Save />
-                    保存该步骤
-                  </Button>
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
+                <NotebookPen />
+                {structuredRecordSaved
+                  ? "已存记录"
+                  : getAiRunStructuredRecordLabel(run)}
+              </Button>
+            ) : null}
+            {run.status === "applied" ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void onUndoRun(run.id)}
+                disabled={isUndoPending}
+              >
+                <RotateCcw />
+                撤销
+              </Button>
+            ) : null}
+          </div>
         </div>
-      ) : null}
 
-      {run.error ? (
-        <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
-          {run.error}
+        {run.summary ? (
+          <p className="mt-3 text-sm text-muted-foreground">{run.summary}</p>
+        ) : null}
+
+        {run.artifacts.length > 0 ? (
+          <div className="mt-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs font-medium text-foreground">步骤轨迹</p>
+              <p className="text-xs text-muted-foreground">
+                共 {run.artifacts.length} 段
+              </p>
+            </div>
+            <Accordion
+              type="multiple"
+              defaultValue={run.artifacts.map(
+                (_artifact, index) => `${run.id}-artifact-${index}`
+              )}
+              className="rounded-lg border border-border/60 bg-background/30 px-3"
+            >
+              {run.artifacts.map((artifact, index) => (
+                <AccordionItem
+                  key={`${run.id}-${artifact.title}-${index}`}
+                  value={`${run.id}-artifact-${index}`}
+                >
+                  <AccordionTrigger className="py-3 hover:no-underline">
+                    <div className="flex flex-wrap items-center gap-2 text-left">
+                      <span className="text-xs font-medium text-foreground">
+                        {artifact.title}
+                      </span>
+                      <Badge variant="outline">步骤 {index + 1}</Badge>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-3 pb-4">
+                    <pre className="whitespace-pre-wrap text-xs leading-6 text-muted-foreground">
+                      {artifact.content}
+                    </pre>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        void onSaveArtifact(
+                          run.feature,
+                          artifact.title,
+                          artifact.content
+                        )
+                      }
+                      disabled={isSavingArtifact}
+                    >
+                      <Save />
+                      保存该步骤
+                    </Button>
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </div>
+        ) : null}
+
+        {run.error ? (
+          <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
+            {run.error}
+          </div>
+        ) : null}
+
+        <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
+          <span>操作数 {run.operations.length}</span>
+          <span>已应用 {run.appliedOperations.length}</span>
+          {structuredRecordSaved ? <span>已沉淀结构化记录</span> : null}
+          {run.confirmedAt ? (
+            <span>确认于 {formatRunTime(run.confirmedAt)}</span>
+          ) : null}
+          {run.undoneAt ? (
+            <span>撤销于 {formatRunTime(run.undoneAt)}</span>
+          ) : null}
         </div>
-      ) : null}
-
-      <div className="mt-3 flex flex-wrap gap-2 text-xs text-muted-foreground">
-        <span>操作数 {run.operations.length}</span>
-        <span>已应用 {run.appliedOperations.length}</span>
-        {run.confirmedAt ? (
-          <span>确认于 {formatRunTime(run.confirmedAt)}</span>
-        ) : null}
-        {run.undoneAt ? (
-          <span>撤销于 {formatRunTime(run.undoneAt)}</span>
-        ) : null}
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <Card className="glass-card border-0">

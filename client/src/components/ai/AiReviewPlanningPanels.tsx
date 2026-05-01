@@ -28,12 +28,15 @@ type AiReviewPlanningPanelsProps = {
   streamingReview: boolean;
   streamingReviewText: string;
   latestReviewRun?: TextRun | null;
+  latestPlanningRun?: TextRun | null;
   isSaveRunPending: boolean;
   isSaveMemoryCardPending: boolean;
   onSaveRun: (runId: string, fallbackTitle: string) => void;
   onSaveMemoryCard: (runId: string) => void;
   isSaveReviewTemplatePending: boolean;
   onSaveReviewAsTemplateRecord: () => void;
+  isSavePlanningTemplatePending: boolean;
+  onSavePlanningAsTemplateRecord: () => void;
   planHorizon: "day" | "week";
   onPlanHorizonChange: (value: "day" | "week") => void;
   planGoal: string;
@@ -51,12 +54,15 @@ export function AiReviewPlanningPanels({
   streamingReview,
   streamingReviewText,
   latestReviewRun,
+  latestPlanningRun,
   isSaveRunPending,
   isSaveMemoryCardPending,
   onSaveRun,
   onSaveMemoryCard,
   isSaveReviewTemplatePending,
   onSaveReviewAsTemplateRecord,
+  isSavePlanningTemplatePending,
+  onSavePlanningAsTemplateRecord,
   planHorizon,
   onPlanHorizonChange,
   planGoal,
@@ -66,6 +72,8 @@ export function AiReviewPlanningPanels({
 }: AiReviewPlanningPanelsProps) {
   const reviewTemplateLabel =
     latestReviewRun?.inputText.split(":")[0] === "month" ? "月" : "周";
+  const planningTemplateLabel =
+    latestPlanningRun?.inputText.split(":")[0] === "day" ? "日" : "周";
 
   return (
     <div className="grid gap-6 xl:grid-cols-2">
@@ -176,6 +184,25 @@ export function AiReviewPlanningPanels({
             <GitBranchPlus />
             {isPlanningPending ? "规划中..." : "生成计划草稿"}
           </Button>
+
+          {!isPlanningPending && latestPlanningRun ? (
+            <div className="rounded-xl border border-amber-200/70 bg-amber-50/60 p-4 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-100">
+              <p className="mb-3">
+                最近的 AI
+                计划草稿可以先沉淀为结构化记录；这不会自动应用草稿操作，写入仍需在审批队列中确认。
+              </p>
+              <Button
+                variant="outline"
+                onClick={onSavePlanningAsTemplateRecord}
+                disabled={isSavePlanningTemplatePending}
+              >
+                <NotebookPen />
+                {isSavePlanningTemplatePending
+                  ? "保存中..."
+                  : `保存为${planningTemplateLabel}计划模板记录`}
+              </Button>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
     </div>

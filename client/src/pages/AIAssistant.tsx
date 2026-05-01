@@ -93,12 +93,15 @@ import {
 } from "@/lib/aiWorkspace";
 import {
   CUSTOM_RECORD_TEMPLATES_KEY,
-  buildCustomRecordPayloadFromTemplate,
   getStarterCustomRecordTemplates,
   parseCustomRecordTemplates,
   parseStructuredCustomRecordNotes,
   summarizeStructuredTemplateFields,
 } from "@/lib/customRecordTemplates";
+import {
+  createCustomRecordPayloadFromAiRun,
+  listCapturedAiRunStructuredRecordIds,
+} from "@/lib/aiRunStructuredRecords";
 import {
   getAiAssistantRouteActionSection,
   parseAiAssistantRoute,
@@ -601,6 +604,8 @@ export default function AIAssistant() {
   const [workspaceAssets, setWorkspaceAssets] = useState<AiWorkspaceAssets>(
     getDefaultAiWorkspaceAssets
   );
+  const [locallyCapturedStructuredRunIds, setLocallyCapturedStructuredRunIds] =
+    useState<Set<string>>(() => new Set());
   const [workspaceImportProfiles, setWorkspaceImportProfiles] = useState<
     AiWorkspaceImportProfile[]
   >([]);
@@ -1634,6 +1639,11 @@ export default function AIAssistant() {
     () => runs.find(run => run.feature === "review" && run.status !== "failed"),
     [runs]
   );
+  const latestPlanningRun = useMemo(
+    () =>
+      runs.find(run => run.feature === "planning" && run.status !== "failed"),
+    [runs]
+  );
   const latestMemoryRun = useMemo(
     () =>
       runs.find(
@@ -1709,6 +1719,11 @@ export default function AIAssistant() {
         : getStarterCustomRecordTemplates(),
     [customRecordTemplatesQuery.data, customRecordTemplatesQuery.isSuccess]
   );
+  const capturedStructuredRunIds = useMemo(() => {
+    const captured = listCapturedAiRunStructuredRecordIds(customRecords);
+    locallyCapturedStructuredRunIds.forEach(runId => captured.add(runId));
+    return captured;
+  }, [customRecords, locallyCapturedStructuredRunIds]);
 
   const previewQueue = useMemo(
     () => getAiPreviewQueueState(runs, activeRunId),
@@ -2286,45 +2301,43 @@ export default function AIAssistant() {
     });
   };
 
+  const handleSaveRunAsStructuredRecord = async (run: AiRunRecord) => {
+    if (capturedStructuredRunIds.has(run.id)) {
+      toast.info("这次 AI 运行已经沉淀为结构化记录");
+      return;
+    }
+
+    const payload = createCustomRecordPayloadFromAiRun(run, {
+      templates: customRecordTemplates,
+    });
+    if (!payload) {
+      toast.error("当前 AI 运行暂不支持沉淀为结构化记录");
+      return;
+    }
+
+    await saveStructuredRecordMutation.mutateAsync(payload);
+    setLocallyCapturedStructuredRunIds(current => {
+      const next = new Set(current);
+      next.add(run.id);
+      return next;
+    });
+    toast.success(`已保存结构化记录：${payload.title}`);
+  };
+
   const handleSaveReviewAsTemplateRecord = async () => {
-    if (!latestReviewRun?.responseText?.trim()) {
+    if (!latestReviewRun) {
       toast.error("当前还没有可保存的 AI 复盘文本");
       return;
     }
+    await handleSaveRunAsStructuredRecord(latestReviewRun);
+  };
 
-    const reviewPeriodTag =
-      latestReviewRun.inputText.split(":")[0] === "month" ? "month" : "week";
-    const templateId =
-      reviewPeriodTag === "month"
-        ? "starter_ai_monthly_review"
-        : "starter_ai_weekly_review";
-    const template =
-      customRecordTemplates.find(item => item.id === templateId) ?? null;
-
-    if (!template) {
-      toast.error("当前未找到 AI 复盘模板");
+  const handleSavePlanningAsTemplateRecord = async () => {
+    if (!latestPlanningRun) {
+      toast.error("当前还没有可保存的 AI 计划草稿");
       return;
     }
-
-    const focus = latestReviewRun.inputText
-      .split(":")
-      .slice(1)
-      .join(":")
-      .trim();
-    const payload = buildCustomRecordPayloadFromTemplate({
-      template,
-      date: getTodayDateString(),
-      values: {
-        focus,
-        source_run_id: latestReviewRun.id,
-      },
-      userNotes: latestReviewRun.responseText.trim(),
-    });
-
-    await saveStructuredRecordMutation.mutateAsync(payload);
-    toast.success(
-      `已保存为${reviewPeriodTag === "month" ? "月" : "周"}复盘模板记录`
-    );
+    await handleSaveRunAsStructuredRecord(latestPlanningRun);
   };
 
   const persistWorkspaceAssets = async (
@@ -4185,6 +4198,7 @@ export default function AIAssistant() {
               streamingReview={streamingReview}
               streamingReviewText={streamingReviewText}
               latestReviewRun={latestReviewRun}
+              latestPlanningRun={latestPlanningRun}
               isSaveRunPending={saveRunMutation.isPending}
               isSaveMemoryCardPending={saveAssetsSettingMutation.isPending}
               onSaveRun={(runId, fallbackTitle) =>
@@ -4198,6 +4212,12 @@ export default function AIAssistant() {
               }
               onSaveReviewAsTemplateRecord={() =>
                 void handleSaveReviewAsTemplateRecord()
+              }
+              isSavePlanningTemplatePending={
+                saveStructuredRecordMutation.isPending
+              }
+              onSavePlanningAsTemplateRecord={() =>
+                void handleSavePlanningAsTemplateRecord()
               }
               planHorizon={planHorizon}
               onPlanHorizonChange={setPlanHorizon}
@@ -4439,6 +4459,13 @@ export default function AIAssistant() {
                 onUndoRun={runId => undoMutation.mutateAsync({ runId })}
                 onSaveRunRecipe={handleSaveRunRecipe}
                 onSaveMemoryCard={run => void handleSaveMemoryCard(run)}
+                isSavingStructuredRecord={
+                  saveStructuredRecordMutation.isPending
+                }
+                capturedStructuredRunIds={capturedStructuredRunIds}
+                onSaveStructuredRecord={run =>
+                  void handleSaveRunAsStructuredRecord(run)
+                }
                 onSaveArtifact={handleSaveArtifact}
               />
             </Suspense>
