@@ -224,6 +224,12 @@ type ReviewTrendsChartsProps = {
       planAgeDays: number | null;
       followUpRecords: number;
       followUpActiveDays: number;
+      alignedFollowUpRecords: number;
+      unmatchedFollowUpRecords: number;
+      alignmentRate: number;
+      evidenceScore: number;
+      evidenceQuality: "none" | "weak" | "partial" | "strong";
+      planSignals: string[];
       matchingTags: string[];
       latestFollowUp: {
         id: number;
@@ -297,6 +303,21 @@ function formatPlanFollowThroughStatusLabel(
       return "缺少后续记录";
     default:
       return "暂无计划";
+  }
+}
+
+function formatEvidenceQualityLabel(
+  quality: ReviewTrendsChartsProps["aiInsightLoopInsights"]["planFollowThrough"]["evidenceQuality"]
+) {
+  switch (quality) {
+    case "strong":
+      return "强证据";
+    case "partial":
+      return "部分对齐";
+    case "weak":
+      return "弱证据";
+    default:
+      return "暂无证据";
   }
 }
 
@@ -1014,6 +1035,19 @@ export default function ReviewTrendsCharts({
                 活跃日{" "}
                 {aiInsightLoopInsights.planFollowThrough.followUpActiveDays} 天
               </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                证据质量：
+                {formatEvidenceQualityLabel(
+                  aiInsightLoopInsights.planFollowThrough.evidenceQuality
+                )}{" "}
+                · 对齐{" "}
+                {aiInsightLoopInsights.planFollowThrough.alignedFollowUpRecords}
+                /{aiInsightLoopInsights.planFollowThrough.followUpRecords} ·{" "}
+                {aiInsightLoopInsights.planFollowThrough.alignmentRate.toFixed(
+                  0
+                )}
+                % · 评分 {aiInsightLoopInsights.planFollowThrough.evidenceScore}
+              </p>
               {aiInsightLoopInsights.planFollowThrough.latestFollowUp ? (
                 <p className="mt-1 text-xs text-muted-foreground">
                   最新跟进：
@@ -1030,8 +1064,17 @@ export default function ReviewTrendsCharts({
               {aiInsightLoopInsights.planFollowThrough.matchingTags.length >
               0 ? (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  匹配标签：
+                  匹配信号：
                   {aiInsightLoopInsights.planFollowThrough.matchingTags.join(
+                    "、"
+                  )}
+                </p>
+              ) : null}
+              {aiInsightLoopInsights.planFollowThrough.planSignals.length >
+              0 ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  计划信号：
+                  {aiInsightLoopInsights.planFollowThrough.planSignals.join(
                     "、"
                   )}
                 </p>

@@ -144,6 +144,12 @@ type ReviewTrendsChartProps = {
       planAgeDays: number | null;
       followUpRecords: number;
       followUpActiveDays: number;
+      alignedFollowUpRecords: number;
+      unmatchedFollowUpRecords: number;
+      alignmentRate: number;
+      evidenceScore: number;
+      evidenceQuality: "none" | "weak" | "partial" | "strong";
+      planSignals: string[];
       matchingTags: string[];
       latestFollowUp: {
         id: number;
@@ -446,7 +452,7 @@ function resetReviewMocks() {
       recordType: "workout",
       value: 10,
       unit: "sets",
-      tags: ["health"],
+      tags: ["health", "算法"],
       notes: "",
     },
     {
@@ -605,6 +611,12 @@ describe("ReviewTrends", () => {
         status: "active",
         followUpRecords: 2,
         followUpActiveDays: 1,
+        alignedFollowUpRecords: 1,
+        unmatchedFollowUpRecords: 1,
+        alignmentRate: 50,
+        evidenceQuality: "partial",
+        evidenceScore: 70,
+        planSignals: ["算法"],
         latestFollowUp: { title: "力量训练" },
       },
     });
