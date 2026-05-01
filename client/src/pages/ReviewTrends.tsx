@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import DeferredSection from "@/components/DeferredSection";
 import { trpc } from "@/lib/trpc";
 import {
+  buildAiInsightLoopInsights,
   buildAiInsightSeries,
   buildCurrentAiFocusDistribution,
   listRecentAiInsightRecords,
@@ -229,6 +230,10 @@ export default function ReviewTrends() {
     () => listRecentAiInsightRecords(customRecords, 5),
     [customRecords]
   );
+  const aiInsightLoopInsights = useMemo(
+    () => buildAiInsightLoopInsights(customRecords, buckets),
+    [buckets, customRecords]
+  );
 
   const scheduleOverview = useMemo(() => {
     const dayRows = DAYS.map((day, dayOfWeek) => ({
@@ -435,6 +440,7 @@ export default function ReviewTrends() {
             customReviewInsights={customReviewInsights}
             currentAiFocusDistribution={currentAiFocusDistribution}
             recentAiInsightRecords={recentAiInsightRecords}
+            aiInsightLoopInsights={aiInsightLoopInsights}
             scheduleOverview={scheduleOverview}
           />
         </Suspense>

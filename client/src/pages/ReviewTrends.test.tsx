@@ -116,6 +116,31 @@ type ReviewTrendsChartProps = {
     recordType: string;
     summary: string;
   }>;
+  aiInsightLoopInsights: {
+    status: "empty" | "needs-plan" | "needs-review" | "balanced";
+    reviewEntries: number;
+    planEntries: number;
+    totalEntries: number;
+    structuredEntries: number;
+    freeformEntries: number;
+    structuredCoverage: number;
+    topFocus: { tag: string; count: number } | null;
+    latestReview: {
+      id: number;
+      date: string;
+      title: string;
+      recordType: string;
+      summary: string;
+    } | null;
+    latestPlan: {
+      id: number;
+      date: string;
+      title: string;
+      recordType: string;
+      summary: string;
+    } | null;
+    suggestedFollowUps: string[];
+  };
   scheduleOverview: {
     dayRows: Array<{ day: string; hours: number }>;
     categoryRows: Array<{ category: string; label: string; hours: number }>;
@@ -551,6 +576,21 @@ describe("ReviewTrends", () => {
     ]);
     expect(props.recentAiInsightRecords[1]?.summary).toContain(
       "睡眠节奏有所改善"
+    );
+    expect(props.aiInsightLoopInsights).toMatchObject({
+      status: "balanced",
+      reviewEntries: 1,
+      planEntries: 1,
+      totalEntries: 2,
+      structuredEntries: 1,
+      freeformEntries: 1,
+      topFocus: { tag: "睡眠", count: 1 },
+      latestReview: { title: "AI 周复盘" },
+      latestPlan: { title: "AI 日计划" },
+    });
+    expect(props.aiInsightLoopInsights.structuredCoverage).toBe(50);
+    expect(props.aiInsightLoopInsights.suggestedFollowUps.join("\n")).toContain(
+      "AI 闭环已形成"
     );
     expect(props.scheduleOverview).toMatchObject({
       totalHours: 4.5,

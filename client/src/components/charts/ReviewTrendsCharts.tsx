@@ -26,6 +26,7 @@ import {
   Calendar,
   Code2,
   FileText,
+  GitBranchPlus,
   Target,
   Timer,
   TrendingUp,
@@ -195,6 +196,31 @@ type ReviewTrendsChartsProps = {
     recordType: string;
     summary: string;
   }>;
+  aiInsightLoopInsights: {
+    status: "empty" | "needs-plan" | "needs-review" | "balanced";
+    reviewEntries: number;
+    planEntries: number;
+    totalEntries: number;
+    structuredEntries: number;
+    freeformEntries: number;
+    structuredCoverage: number;
+    topFocus: { tag: string; count: number } | null;
+    latestReview: {
+      id: number;
+      date: string;
+      title: string;
+      recordType: string;
+      summary: string;
+    } | null;
+    latestPlan: {
+      id: number;
+      date: string;
+      title: string;
+      recordType: string;
+      summary: string;
+    } | null;
+    suggestedFollowUps: string[];
+  };
   scheduleOverview: {
     dayRows: Array<{ day: string; hours: number }>;
     categoryRows: Array<{ category: string; label: string; hours: number }>;
@@ -227,6 +253,21 @@ function formatAiInsightRecordTypeLabel(recordType: string) {
       return "AI 周计划";
     default:
       return recordType;
+  }
+}
+
+function formatAiLoopStatusLabel(
+  status: ReviewTrendsChartsProps["aiInsightLoopInsights"]["status"]
+) {
+  switch (status) {
+    case "needs-plan":
+      return "待转计划";
+    case "needs-review":
+      return "待复盘校准";
+    case "balanced":
+      return "复盘计划闭环";
+    default:
+      return "待开始";
   }
 }
 
@@ -287,6 +328,7 @@ export default function ReviewTrendsCharts({
   customReviewInsights,
   currentAiFocusDistribution,
   recentAiInsightRecords,
+  aiInsightLoopInsights,
   scheduleOverview,
 }: ReviewTrendsChartsProps) {
   const currentCustomCoverage =
@@ -872,6 +914,66 @@ export default function ReviewTrendsCharts({
                   </p>
                 )}
               </div>
+            </div>
+          </div>
+
+          <div
+            className="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-4"
+            data-testid="ai-insight-loop-insights"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium flex items-center gap-2">
+                  <GitBranchPlus size={16} className="text-indigo-500" />
+                  AI 复盘-计划闭环
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {formatAiLoopStatusLabel(aiInsightLoopInsights.status)} · 复盘{" "}
+                  {aiInsightLoopInsights.reviewEntries} 条 / 计划{" "}
+                  {aiInsightLoopInsights.planEntries} 条
+                </p>
+              </div>
+              <span className="rounded-full bg-background/70 px-2 py-1 text-[11px] text-muted-foreground">
+                结构化覆盖 {aiInsightLoopInsights.structuredCoverage.toFixed(0)}
+                %
+              </span>
+            </div>
+
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              <div className="rounded-lg border border-border/60 bg-background/50 p-3">
+                <p className="text-xs font-medium text-muted-foreground">
+                  最新复盘
+                </p>
+                <p className="mt-1 text-sm font-medium">
+                  {aiInsightLoopInsights.latestReview?.title ?? "暂无"}
+                </p>
+                {aiInsightLoopInsights.latestReview?.summary ? (
+                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                    {aiInsightLoopInsights.latestReview.summary}
+                  </p>
+                ) : null}
+              </div>
+              <div className="rounded-lg border border-border/60 bg-background/50 p-3">
+                <p className="text-xs font-medium text-muted-foreground">
+                  最新计划
+                </p>
+                <p className="mt-1 text-sm font-medium">
+                  {aiInsightLoopInsights.latestPlan?.title ?? "暂无"}
+                </p>
+                {aiInsightLoopInsights.latestPlan?.summary ? (
+                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                    {aiInsightLoopInsights.latestPlan.summary}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-2">
+              {aiInsightLoopInsights.suggestedFollowUps.map(item => (
+                <p key={item} className="text-xs text-muted-foreground">
+                  {item}
+                </p>
+              ))}
             </div>
           </div>
         </CardContent>
