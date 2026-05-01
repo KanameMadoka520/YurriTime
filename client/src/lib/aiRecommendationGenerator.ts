@@ -127,6 +127,33 @@ function formatRecommendationRecordExamples(
     .join("；");
 }
 
+function toRecommendationRecordTime(record: AiActionCustomRecord) {
+  const value = record.createdAt ?? record.date;
+  if (!value) return 0;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? 0 : date.getTime();
+}
+
+function isRecommendationRecordAfterPlan(
+  record: AiActionCustomRecord,
+  plan: AiActionCustomRecord
+) {
+  if (record.id === plan.id) return false;
+  if (isAiReviewRecordType(record.recordType?.trim() ?? "")) return false;
+  if (isAiPlanRecordType(record.recordType?.trim() ?? "")) return false;
+
+  if (record.createdAt && plan.createdAt) {
+    return (
+      toRecommendationRecordTime(record) >= toRecommendationRecordTime(plan)
+    );
+  }
+
+  return (
+    toUtcDayStartTime(record.date ?? record.createdAt) >=
+    toUtcDayStartTime(plan.date ?? plan.createdAt)
+  );
+}
+
 function summarizeRecentCustomRecords(
   customRecords: readonly AiActionCustomRecord[],
   now: Date
@@ -171,6 +198,24 @@ function summarizeRecentCustomRecords(
       toUtcDayStartTime(right.date ?? right.createdAt) -
       toUtcDayStartTime(left.date ?? left.createdAt)
   );
+  const latestAiPlanRecord = sortedAiPlanRecords[0] ?? null;
+  const aiPlanFollowUpRecords = latestAiPlanRecord
+    ? sortedRecentRecords.filter(record =>
+        isRecommendationRecordAfterPlan(record, latestAiPlanRecord)
+      )
+    : [];
+  const aiPlanAgeDays = latestAiPlanRecord
+    ? Math.max(
+        0,
+        Math.floor(
+          (nowDayStart -
+            toUtcDayStartTime(
+              latestAiPlanRecord.date ?? latestAiPlanRecord.createdAt
+            )) /
+            (24 * 60 * 60 * 1000)
+        )
+      )
+    : null;
 
   return {
     total: recentRecords.length,
@@ -183,6 +228,10 @@ function summarizeRecentCustomRecords(
     projectRecords: sortedProjectRecords,
     aiReviewRecords: sortedAiReviewRecords,
     aiPlanRecords: sortedAiPlanRecords,
+    latestAiPlanRecord,
+    aiPlanFollowUpRecords,
+    aiPlanFollowUpCount: aiPlanFollowUpRecords.length,
+    aiPlanAgeDays,
   };
 }
 
@@ -391,6 +440,25 @@ function collectAiInsightLoopRecommendationCandidates({
           ? `最近计划：${formatRecommendationRecordDetail(latestPlan)}`
           : "",
       ].filter(Boolean),
+    });
+  }
+
+  if (
+    customRecordSummary.latestAiPlanRecord &&
+    customRecordSummary.aiPlanFollowUpCount === 0 &&
+    (customRecordSummary.aiPlanAgeDays ?? 0) >= 2
+  ) {
+    candidates.push({
+      id: "quick-ai-alerts-now",
+      score: 82,
+      scoreBreakdown: buildScoreBreakdown("AI 计划无后续记录", 82, "context"),
+      reason: `最近 AI 计划已过去 ${customRecordSummary.aiPlanAgeDays} 天，但还没有后续自定义记录，适合检查风险和执行偏差。`,
+      details: [
+        `最近计划：${formatRecommendationRecordDetail(
+          customRecordSummary.latestAiPlanRecord
+        )}`,
+        "该推荐只打开风险检查入口，不会自动写入或修改计划。",
+      ],
     });
   }
 

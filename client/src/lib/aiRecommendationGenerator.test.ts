@@ -418,6 +418,44 @@ describe("aiRecommendationGenerator", () => {
     );
   });
 
+  it("recommends a risk check when an AI plan has no follow-up records", () => {
+    const recommendations = listRecommendedAiPlaybookActions(
+      buildAiPlaybookActions(),
+      {
+        now: "2026-04-22T09:00:00.000Z",
+        customRecords: [
+          {
+            id: 21,
+            date: "2026-04-18",
+            createdAt: "2026-04-18T08:00:00.000Z",
+            recordType: "ai-weekly-plan",
+            title: "AI 周计划",
+            tags: ["ai", "plan", "week"],
+          },
+          {
+            id: 22,
+            date: "2026-04-17",
+            createdAt: "2026-04-17T08:00:00.000Z",
+            recordType: "project",
+            title: "计划前项目记录",
+            tags: ["project"],
+          },
+        ],
+      }
+    );
+
+    const riskCheck = recommendations.find(
+      item => item.action.id === "quick-ai-alerts-now"
+    );
+
+    expect(riskCheck?.scoreBreakdown[0]).toMatchObject({
+      label: "AI 计划无后续记录",
+      sourceId: "ai-insight-loop",
+    });
+    expect(riskCheck?.reason).toContain("还没有后续自定义记录");
+    expect(riskCheck?.details.join(" ")).toContain("不会自动写入或修改计划");
+  });
+
   it("keeps recommendations as launcher metadata and excludes fallback file actions", () => {
     const recommendations = listRecommendedAiPlaybookActions(
       buildAiPlaybookActions(),
