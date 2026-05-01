@@ -70,6 +70,12 @@ import {
   buildCustomRecordsHref,
   parseCustomRecordsRoute,
 } from "@/lib/recordsRoute";
+import {
+  buildCustomRecordTemplateRecommendations,
+  getCustomRecordTemplateUsageStats,
+  summarizeCustomRecordTemplateUsage,
+  type CustomRecordTemplateRecommendation,
+} from "@/lib/customRecordTemplateInsights";
 import { motion } from "framer-motion";
 import {
   Brain,
@@ -158,6 +164,27 @@ function parseTags(value: string) {
     .split(",")
     .map(tag => tag.trim())
     .filter(Boolean);
+}
+
+function formatUsageRatio(value: number) {
+  return `${Math.round(value * 100)}%`;
+}
+
+function formatTemplateLastUsedLabel(value: string | null) {
+  return value ? `最近 ${value}` : "尚未使用";
+}
+
+function createTemplateDraftFromRecommendation(
+  recommendation: CustomRecordTemplateRecommendation
+): CustomRecordTemplate {
+  const recordType = recommendation.recordType ?? "";
+  return {
+    ...createDefaultTemplate(),
+    name: recordType ? `${recordType} 模板` : "新的记录模板",
+    recordType,
+    defaultTitle: recordType ? `${recordType} 记录` : "",
+    defaultTags: recordType ? [recordType] : [],
+  };
 }
 
 function createTemplateEntryFormState(
@@ -351,7 +378,10 @@ export default function CustomRecords() {
   const starterTemplatesById = useMemo(
     () =>
       new Map(
-        getStarterCustomRecordTemplates().map(template => [template.id, template])
+        getStarterCustomRecordTemplates().map(template => [
+          template.id,
+          template,
+        ])
       ),
     []
   );
@@ -502,6 +532,39 @@ export default function CustomRecords() {
     };
   }, [enrichedRecords, recordTypes.length, templates.length]);
 
+  const templateUsageStats = useMemo(
+    () =>
+      getCustomRecordTemplateUsageStats({
+        templates,
+        records: enrichedRecords,
+      }),
+    [enrichedRecords, templates]
+  );
+  const templateUsageStatsById = useMemo(
+    () =>
+      new Map(
+        templateUsageStats.map(statsItem => [statsItem.template.id, statsItem])
+      ),
+    [templateUsageStats]
+  );
+  const templateUsageSummary = useMemo(
+    () =>
+      summarizeCustomRecordTemplateUsage({
+        templates,
+        records: enrichedRecords,
+      }),
+    [enrichedRecords, templates]
+  );
+  const templateRecommendations = useMemo(
+    () =>
+      buildCustomRecordTemplateRecommendations({
+        templates,
+        records: enrichedRecords,
+        limit: 5,
+      }),
+    [enrichedRecords, templates]
+  );
+
   const savedMemoryRecordIds = useMemo(
     () =>
       new Set(
@@ -572,6 +635,26 @@ export default function CustomRecords() {
     setEditingTemplateId(template?.id ?? null);
     setTemplateForm(createTemplateFormState(template));
     setTemplateEditorOpen(true);
+  };
+
+  const handleTemplateRecommendationAction = (
+    recommendation: CustomRecordTemplateRecommendation
+  ) => {
+    const template = recommendation.templateId
+      ? templates.find(item => item.id === recommendation.templateId)
+      : null;
+
+    if (template && recommendation.kind === "simplify-template") {
+      beginCreateTemplate(template);
+      return;
+    }
+
+    if (template) {
+      beginTemplateCreate(template);
+      return;
+    }
+
+    beginCreateTemplate(createTemplateDraftFromRecommendation(recommendation));
   };
 
   const handleSubmit = async () => {
@@ -709,7 +792,9 @@ export default function CustomRecords() {
     try {
       const starterTemplate = starterTemplatesById.get(templateId);
       if (starterTemplate) {
-        const nextTemplates = templates.some(template => template.id === templateId)
+        const nextTemplates = templates.some(
+          template => template.id === templateId
+        )
           ? templates.map(template =>
               template.id === templateId ? starterTemplate : template
             )
@@ -754,7 +839,9 @@ export default function CustomRecords() {
     templateImportInputRef.current?.click();
   };
 
-  const handleImportTemplates = async (event: ChangeEvent<HTMLInputElement>) => {
+  const handleImportTemplates = async (
+    event: ChangeEvent<HTMLInputElement>
+  ) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
@@ -785,9 +872,7 @@ export default function CustomRecords() {
           : `已合并导入 ${importedPackage.templates.length} 个模板`
       );
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "模板包导入失败"
-      );
+      toast.error(error instanceof Error ? error.message : "模板包导入失败");
     }
   };
 
@@ -969,7 +1054,8 @@ export default function CustomRecords() {
                           : "编辑自定义记录"}
                       </DialogTitle>
                       <DialogDescription>
-                        填写任意类型的自定义记录，可用于长期追踪、统计复盘和 AI 记忆沉淀。
+                        填写任意类型的自定义记录，可用于长期追踪、统计复盘和 AI
+                        记忆沉淀。
                       </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4">
@@ -1308,7 +1394,9 @@ export default function CustomRecords() {
                                 }))
                               }
                             >
-                              <SelectTrigger aria-label={`字段类型 ${field.label || field.id}`}>
+                              <SelectTrigger
+                                aria-label={`字段类型 ${field.label || field.id}`}
+                              >
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
@@ -1335,7 +1423,9 @@ export default function CustomRecords() {
                                 }))
                               }
                             >
-                              <SelectTrigger aria-label={`映射位置 ${field.label || field.id}`}>
+                              <SelectTrigger
+                                aria-label={`映射位置 ${field.label || field.id}`}
+                              >
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
@@ -1351,7 +1441,9 @@ export default function CustomRecords() {
                             </Select>
                           </div>
                           <div className="space-y-2">
-                            <Label htmlFor={`template-field-default-${field.id}`}>
+                            <Label
+                              htmlFor={`template-field-default-${field.id}`}
+                            >
                               默认值
                             </Label>
                             <Input
@@ -1370,7 +1462,9 @@ export default function CustomRecords() {
 
                         <div className="grid gap-3 lg:grid-cols-2">
                           <div className="space-y-2">
-                            <Label htmlFor={`template-field-placeholder-${field.id}`}>
+                            <Label
+                              htmlFor={`template-field-placeholder-${field.id}`}
+                            >
                               占位提示
                             </Label>
                             <Input
@@ -1386,7 +1480,9 @@ export default function CustomRecords() {
                             />
                           </div>
                           <div className="space-y-2">
-                            <Label htmlFor={`template-field-options-${field.id}`}>
+                            <Label
+                              htmlFor={`template-field-options-${field.id}`}
+                            >
                               选项（select 时）
                             </Label>
                             <Input
@@ -1635,77 +1731,176 @@ export default function CustomRecords() {
               </div>
 
               <div className="rounded-xl border border-dashed border-border/60 bg-background/40 px-4 py-3 text-xs text-muted-foreground">
-                模板包适合在不同用户、设备或本地实例之间复用结构化记录方案。合并导入会保留现有模板并覆盖同 ID 项，替换导入会用模板包重建当前模板集合，同时自动补回系统 starter 模板。系统 starter 模板会始终保留，点击“恢复默认”可撤销对 starter 的自定义修改。
+                模板包适合在不同用户、设备或本地实例之间复用结构化记录方案。合并导入会保留现有模板并覆盖同
+                ID 项，替换导入会用模板包重建当前模板集合，同时自动补回系统
+                starter 模板。系统 starter
+                模板会始终保留，点击“恢复默认”可撤销对 starter 的自定义修改。
+              </div>
+
+              <div
+                className="grid gap-3 lg:grid-cols-[1fr_1.4fr]"
+                data-testid="custom-record-template-insights"
+              >
+                <div className="rounded-xl border border-border/60 bg-background/40 p-4">
+                  <p className="text-sm font-medium">模板使用洞察</p>
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+                    <span className="rounded-lg bg-muted/60 px-3 py-2">
+                      已使用 {templateUsageSummary.usedTemplates}/
+                      {templateUsageSummary.totalTemplates}
+                    </span>
+                    <span className="rounded-lg bg-muted/60 px-3 py-2">
+                      结构化 {templateUsageSummary.structuredRecordCount} 条
+                    </span>
+                    <span className="rounded-lg bg-muted/60 px-3 py-2">
+                      最近活跃 {templateUsageSummary.recentTemplateCount} 个
+                    </span>
+                    <span className="rounded-lg bg-muted/60 px-3 py-2">
+                      字段覆盖{" "}
+                      {formatUsageRatio(
+                        templateUsageSummary.averageFieldCoverageRatio
+                      )}
+                    </span>
+                  </div>
+                  {templateUsageSummary.recordTypesWithoutTemplate.length >
+                  0 ? (
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      未覆盖类型：
+                      {templateUsageSummary.recordTypesWithoutTemplate
+                        .slice(0, 5)
+                        .join("、")}
+                    </p>
+                  ) : (
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      当前记录类型都已有模板覆盖，后续重点是保持结构化录入。
+                    </p>
+                  )}
+                </div>
+
+                <div
+                  className="rounded-xl border border-border/60 bg-background/40 p-4"
+                  data-testid="custom-record-template-recommendations"
+                >
+                  <p className="text-sm font-medium">下一步建议</p>
+                  {templateRecommendations.length > 0 ? (
+                    <div className="mt-3 space-y-2">
+                      {templateRecommendations.map(recommendation => (
+                        <div
+                          key={recommendation.id}
+                          className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border/50 bg-background/50 p-3"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-medium">
+                              {recommendation.title}
+                            </p>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {recommendation.description}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              handleTemplateRecommendationAction(recommendation)
+                            }
+                          >
+                            {recommendation.actionLabel}
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      暂无模板建议。继续积累记录后，这里会提示该复用、精简或新增哪些模板。
+                    </p>
+                  )}
+                </div>
               </div>
 
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                 {templates.map(template => {
-                  const isStarterTemplate = starterTemplatesById.has(template.id);
+                  const isStarterTemplate = starterTemplatesById.has(
+                    template.id
+                  );
+                  const usageStats = templateUsageStatsById.get(template.id);
                   return (
                     <div
                       key={template.id}
                       data-testid={`custom-record-template-card-${template.id}`}
                       className="rounded-xl border border-border/60 bg-background/40 p-4 space-y-3"
                     >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-medium">{template.name}</p>
-                        <span className="rounded-full bg-cyan-500/10 px-2 py-1 text-[11px] font-medium text-cyan-600 dark:text-cyan-300">
-                          {template.recordType}
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-medium">{template.name}</p>
+                          <span className="rounded-full bg-cyan-500/10 px-2 py-1 text-[11px] font-medium text-cyan-600 dark:text-cyan-300">
+                            {template.recordType}
+                          </span>
+                          {isStarterTemplate ? (
+                            <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                              系统 starter
+                            </span>
+                          ) : null}
+                        </div>
+                        {template.description ? (
+                          <p className="text-xs text-muted-foreground line-clamp-2">
+                            {template.description}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        <span className="rounded-full bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground">
+                          {template.fields.length} 个字段
                         </span>
-                        {isStarterTemplate ? (
-                          <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                            系统 starter
+                        <span className="rounded-full bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground">
+                          {usageStats?.count ?? 0} 条记录
+                        </span>
+                        <span className="rounded-full bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground">
+                          {formatTemplateLastUsedLabel(
+                            usageStats?.lastUsedAt ?? null
+                          )}
+                        </span>
+                        {usageStats?.structuredCount ? (
+                          <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-700 dark:text-emerald-300">
+                            结构化 {usageStats.structuredCount}
+                          </span>
+                        ) : null}
+                        {template.defaultUnit ? (
+                          <span className="rounded-full bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground">
+                            单位 {template.defaultUnit}
                           </span>
                         ) : null}
                       </div>
-                      {template.description ? (
-                        <p className="text-xs text-muted-foreground line-clamp-2">
-                          {template.description}
-                        </p>
-                      ) : null}
-                    </div>
 
-                    <div className="flex flex-wrap gap-1.5">
-                      <span className="rounded-full bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground">
-                        {template.fields.length} 个字段
-                      </span>
-                      {template.defaultUnit ? (
-                        <span className="rounded-full bg-muted/60 px-2 py-1 text-[11px] text-muted-foreground">
-                          单位 {template.defaultUnit}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        data-testid={`custom-record-template-entry-button-${template.id}`}
-                        size="sm"
-                        variant="outline"
-                        onClick={() => beginTemplateCreate(template)}
-                      >
-                        <Sparkles size={14} />
-                        按模板录入
-                      </Button>
-                      <Button
-                        data-testid={`custom-record-template-edit-button-${template.id}`}
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => beginCreateTemplate(template)}
-                      >
-                        <Pencil size={14} />
-                        编辑
-                      </Button>
-                      <Button
-                        data-testid={`custom-record-template-delete-button-${template.id}`}
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => void handleDeleteTemplate(template.id)}
-                      >
-                        <Trash2 size={14} />
-                        {isStarterTemplate ? "恢复默认" : "删除"}
-                      </Button>
-                    </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          data-testid={`custom-record-template-entry-button-${template.id}`}
+                          size="sm"
+                          variant="outline"
+                          onClick={() => beginTemplateCreate(template)}
+                        >
+                          <Sparkles size={14} />
+                          按模板录入
+                        </Button>
+                        <Button
+                          data-testid={`custom-record-template-edit-button-${template.id}`}
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => beginCreateTemplate(template)}
+                        >
+                          <Pencil size={14} />
+                          编辑
+                        </Button>
+                        <Button
+                          data-testid={`custom-record-template-delete-button-${template.id}`}
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void handleDeleteTemplate(template.id)}
+                        >
+                          <Trash2 size={14} />
+                          {isStarterTemplate ? "恢复默认" : "删除"}
+                        </Button>
+                      </div>
                     </div>
                   );
                 })}
