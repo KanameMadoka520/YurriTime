@@ -139,6 +139,20 @@ type ReviewTrendsChartProps = {
       recordType: string;
       summary: string;
     } | null;
+    planFollowThrough: {
+      status: "no-plan" | "waiting" | "active" | "stale";
+      planAgeDays: number | null;
+      followUpRecords: number;
+      followUpActiveDays: number;
+      matchingTags: string[];
+      latestFollowUp: {
+        id: number;
+        date: string;
+        title: string;
+        recordType: string;
+        tags: string[];
+      } | null;
+    };
     suggestedFollowUps: string[];
   };
   scheduleOverview: {
@@ -587,6 +601,12 @@ describe("ReviewTrends", () => {
       topFocus: { tag: "睡眠", count: 1 },
       latestReview: { title: "AI 周复盘" },
       latestPlan: { title: "AI 日计划" },
+      planFollowThrough: {
+        status: "active",
+        followUpRecords: 2,
+        followUpActiveDays: 1,
+        latestFollowUp: { title: "力量训练" },
+      },
     });
     expect(props.aiInsightLoopInsights.structuredCoverage).toBe(50);
     expect(props.aiInsightLoopInsights.suggestedFollowUps.join("\n")).toContain(

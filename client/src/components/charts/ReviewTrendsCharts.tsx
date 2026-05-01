@@ -219,6 +219,20 @@ type ReviewTrendsChartsProps = {
       recordType: string;
       summary: string;
     } | null;
+    planFollowThrough: {
+      status: "no-plan" | "waiting" | "active" | "stale";
+      planAgeDays: number | null;
+      followUpRecords: number;
+      followUpActiveDays: number;
+      matchingTags: string[];
+      latestFollowUp: {
+        id: number;
+        date: string;
+        title: string;
+        recordType: string;
+        tags: string[];
+      } | null;
+    };
     suggestedFollowUps: string[];
   };
   scheduleOverview: {
@@ -268,6 +282,21 @@ function formatAiLoopStatusLabel(
       return "复盘计划闭环";
     default:
       return "待开始";
+  }
+}
+
+function formatPlanFollowThroughStatusLabel(
+  status: ReviewTrendsChartsProps["aiInsightLoopInsights"]["planFollowThrough"]["status"]
+) {
+  switch (status) {
+    case "active":
+      return "已有跟进";
+    case "waiting":
+      return "等待执行";
+    case "stale":
+      return "缺少后续记录";
+    default:
+      return "暂无计划";
   }
 }
 
@@ -966,6 +995,47 @@ export default function ReviewTrendsCharts({
                   </p>
                 ) : null}
               </div>
+            </div>
+
+            <div className="mt-4 rounded-lg border border-border/60 bg-background/45 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  计划执行跟踪
+                </p>
+                <span className="rounded-full bg-background/70 px-2 py-1 text-[11px] text-muted-foreground">
+                  {formatPlanFollowThroughStatusLabel(
+                    aiInsightLoopInsights.planFollowThrough.status
+                  )}
+                </span>
+              </div>
+              <p className="mt-2 text-sm font-medium">
+                后续记录{" "}
+                {aiInsightLoopInsights.planFollowThrough.followUpRecords} 条 ·
+                活跃日{" "}
+                {aiInsightLoopInsights.planFollowThrough.followUpActiveDays} 天
+              </p>
+              {aiInsightLoopInsights.planFollowThrough.latestFollowUp ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  最新跟进：
+                  {
+                    aiInsightLoopInsights.planFollowThrough.latestFollowUp.title
+                  }{" "}
+                  ·{" "}
+                  {
+                    aiInsightLoopInsights.planFollowThrough.latestFollowUp
+                      .recordType
+                  }
+                </p>
+              ) : null}
+              {aiInsightLoopInsights.planFollowThrough.matchingTags.length >
+              0 ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  匹配标签：
+                  {aiInsightLoopInsights.planFollowThrough.matchingTags.join(
+                    "、"
+                  )}
+                </p>
+              ) : null}
             </div>
 
             <div className="mt-4 space-y-2">
