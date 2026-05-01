@@ -43,6 +43,8 @@ const AI_ASSISTANT_ASSETS_KEY = "ai-assistant-assets-v1";
 const MAX_STORED_RUNS = 15;
 const MAX_STORED_FILE_CACHE_ENTRIES = 4;
 const MAX_STORED_FILE_CACHE_TEXT = 10000;
+const CUSTOM_RECORD_META_START = "[[YURRITIME_CUSTOM_RECORD_META]]";
+const CUSTOM_RECORD_META_END = "[[/YURRITIME_CUSTOM_RECORD_META]]";
 
 const aiFileCacheEntrySchema = z.object({
   fileId: z.number().int().positive(),
@@ -105,6 +107,89 @@ function trimArtifactContent(value: string | null | undefined, max = 4000) {
 
 function sanitizeString(value: string | null | undefined, fallback = "") {
   return (value ?? fallback).trim();
+}
+
+function parseStructuredCustomRecordNotes(notes: string | null | undefined) {
+  const raw = notes ?? "";
+  if (!raw.startsWith(CUSTOM_RECORD_META_START)) {
+    return {
+      plainNotes: raw,
+      meta: null as null | {
+        templateId: string;
+        templateName: string;
+        fieldValues: Record<string, unknown>;
+      },
+    };
+  }
+
+  const endIndex = raw.indexOf(CUSTOM_RECORD_META_END);
+  if (endIndex < 0) {
+    return { plainNotes: raw, meta: null };
+  }
+
+  try {
+    const parsed = JSON.parse(
+      raw.slice(CUSTOM_RECORD_META_START.length, endIndex)
+    ) as {
+      version?: unknown;
+      templateId?: unknown;
+      templateName?: unknown;
+      fieldValues?: unknown;
+    };
+    const fieldValues =
+      parsed.fieldValues &&
+      typeof parsed.fieldValues === "object" &&
+      !Array.isArray(parsed.fieldValues)
+        ? (parsed.fieldValues as Record<string, unknown>)
+        : {};
+
+    if (
+      parsed.version !== 1 ||
+      typeof parsed.templateId !== "string" ||
+      typeof parsed.templateName !== "string"
+    ) {
+      return { plainNotes: raw, meta: null };
+    }
+
+    return {
+      plainNotes: raw
+        .slice(endIndex + CUSTOM_RECORD_META_END.length)
+        .replace(/^\n+/, ""),
+      meta: {
+        templateId: parsed.templateId,
+        templateName: parsed.templateName,
+        fieldValues,
+      },
+    };
+  } catch {
+    return { plainNotes: raw, meta: null };
+  }
+}
+
+function formatStructuredCustomRecordFieldValue(value: unknown) {
+  if (value == null) return "";
+  if (Array.isArray(value)) {
+    return value
+      .filter((item): item is string => typeof item === "string")
+      .join(", ");
+  }
+  if (typeof value === "boolean") return value ? "是" : "否";
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? String(value) : "";
+  }
+  return String(value).trim();
+}
+
+function summarizeStructuredCustomRecordFields(
+  fieldValues: Record<string, unknown>
+) {
+  return Object.entries(fieldValues)
+    .map(([key, value]) => ({
+      key,
+      value: formatStructuredCustomRecordFieldValue(value),
+    }))
+    .filter(item => item.value)
+    .slice(0, 8);
 }
 
 function parseJsonSetting<T>(
@@ -589,7 +674,10 @@ function ensureAiConfigUsable(
   }
 }
 
-function compareIsoDescending(left: string | null | undefined, right: string | null | undefined) {
+function compareIsoDescending(
+  left: string | null | undefined,
+  right: string | null | undefined
+) {
   if (!left && !right) return 0;
   if (!left) return 1;
   if (!right) return -1;
@@ -1051,6 +1139,76 @@ function upsertStoredAiMemoryCard(
   );
 }
 
+function buildCustomRecordTemplateStats(
+  customRecords: Awaited<ReturnType<typeof db.getCustomRecords>>,
+  windows: { weekStart: Date; monthStart: Date }
+) {
+  const templateCounts = new Map<
+    string,
+    {
+      templateId: string;
+      templateName: string;
+      count: number;
+      weeklyCount: number;
+      monthlyCount: number;
+      latestDate: string;
+    }
+  >();
+  let structuredRecords = 0;
+  let weeklyStructuredRecords = 0;
+  let monthlyStructuredRecords = 0;
+
+  for (const record of customRecords) {
+    const parsed = parseStructuredCustomRecordNotes(record.notes);
+    if (!parsed.meta) continue;
+
+    structuredRecords += 1;
+    if (inDateWindow(record.date, windows.weekStart)) {
+      weeklyStructuredRecords += 1;
+    }
+    if (inDateWindow(record.date, windows.monthStart)) {
+      monthlyStructuredRecords += 1;
+    }
+
+    const current = templateCounts.get(parsed.meta.templateId) ?? {
+      templateId: parsed.meta.templateId,
+      templateName: parsed.meta.templateName,
+      count: 0,
+      weeklyCount: 0,
+      monthlyCount: 0,
+      latestDate: record.date,
+    };
+
+    current.count += 1;
+    current.latestDate =
+      record.date.localeCompare(current.latestDate) > 0
+        ? record.date
+        : current.latestDate;
+    if (inDateWindow(record.date, windows.weekStart)) {
+      current.weeklyCount += 1;
+    }
+    if (inDateWindow(record.date, windows.monthStart)) {
+      current.monthlyCount += 1;
+    }
+    templateCounts.set(parsed.meta.templateId, current);
+  }
+
+  return {
+    structuredRecords,
+    freeformRecords: Math.max(customRecords.length - structuredRecords, 0),
+    weeklyStructuredRecords,
+    monthlyStructuredRecords,
+    topTemplates: Array.from(templateCounts.values())
+      .sort(
+        (left, right) =>
+          right.count - left.count ||
+          right.latestDate.localeCompare(left.latestDate) ||
+          left.templateName.localeCompare(right.templateName)
+      )
+      .slice(0, 8),
+  };
+}
+
 async function buildUserDataContext(userId: number) {
   const [
     contests,
@@ -1091,6 +1249,13 @@ async function buildUserDataContext(userId: number) {
         Number(right.pinned) - Number(left.pinned) ||
         new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime()
     );
+  const customRecordTemplateStats = buildCustomRecordTemplateStats(
+    customRecords,
+    {
+      weekStart,
+      monthStart,
+    }
+  );
 
   return {
     today: getTodayDateString(),
@@ -1105,6 +1270,7 @@ async function buildUserDataContext(userId: number) {
       files: files.length,
       memoryCards: memoryCards.length,
     },
+    customRecordTemplateStats,
     weeklyStats: {
       contests: contests.filter(item => inDateWindow(item.date, weekStart))
         .length,
@@ -1121,6 +1287,8 @@ async function buildUserDataContext(userId: number) {
       customRecords: customRecords.filter(item =>
         inDateWindow(item.date, weekStart)
       ).length,
+      structuredCustomRecords:
+        customRecordTemplateStats.weeklyStructuredRecords,
     },
     monthlyStats: {
       contests: contests.filter(item => inDateWindow(item.date, monthStart))
@@ -1138,6 +1306,8 @@ async function buildUserDataContext(userId: number) {
       customRecords: customRecords.filter(item =>
         inDateWindow(item.date, monthStart)
       ).length,
+      structuredCustomRecords:
+        customRecordTemplateStats.monthlyStructuredRecords,
       memoryCards: activeMemoryCards.length,
     },
     recent: {
@@ -1187,14 +1357,24 @@ async function buildUserDataContext(userId: number) {
         })),
       customRecords: sortByDateDesc(customRecords)
         .slice(0, 18)
-        .map(item => ({
-          date: item.date,
-          recordType: item.recordType,
-          title: item.title,
-          value: item.value,
-          unit: item.unit,
-          notes: trimStoredText(item.notes, 200) ?? "",
-        })),
+        .map(item => {
+          const parsedNotes = parseStructuredCustomRecordNotes(item.notes);
+          return {
+            date: item.date,
+            recordType: item.recordType,
+            title: item.title,
+            value: item.value,
+            unit: item.unit,
+            notes: trimStoredText(parsedNotes.plainNotes, 200) ?? "",
+            templateId: parsedNotes.meta?.templateId ?? null,
+            templateName: parsedNotes.meta?.templateName ?? null,
+            structuredFields: parsedNotes.meta
+              ? summarizeStructuredCustomRecordFields(
+                  parsedNotes.meta.fieldValues
+                )
+              : [],
+          };
+        }),
       scheduleBlocks: [...scheduleBlocks]
         .sort(
           (a, b) =>
@@ -2136,10 +2316,10 @@ export async function getAiSystemHealth(
 
       const latestSuccessfulAt = maxIso(
         latestConfigTest?.status === "tested"
-          ? latestConfigTest.updatedAt ?? latestConfigTest.createdAt
+          ? (latestConfigTest.updatedAt ?? latestConfigTest.createdAt)
           : null,
         latestWorkflowRun && latestWorkflowRun.status !== "failed"
-          ? latestWorkflowRun.updatedAt ?? latestWorkflowRun.createdAt
+          ? (latestWorkflowRun.updatedAt ?? latestWorkflowRun.createdAt)
           : null
       );
 
@@ -2172,7 +2352,10 @@ export async function getAiSystemHealth(
         staleUsers += 1;
       }
     } catch (error) {
-      console.warn(`[AI] Failed to build system health for user ${userId}:`, error);
+      console.warn(
+        `[AI] Failed to build system health for user ${userId}:`,
+        error
+      );
       degradedUsers += 1;
     }
   }

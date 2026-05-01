@@ -12,6 +12,22 @@ process.env.LOCAL_SERVER_DATA_FILE = path.join(
 const aiPromise = import("./ai");
 const dbPromise = import("./db");
 
+function buildStructuredCustomRecordNotes(input: {
+  templateId: string;
+  templateName: string;
+  fieldValues: Record<string, unknown>;
+  plainNotes?: string;
+}) {
+  return `[[YURRITIME_CUSTOM_RECORD_META]]${JSON.stringify({
+    version: 1,
+    templateId: input.templateId,
+    templateName: input.templateName,
+    fieldValues: input.fieldValues,
+  })}[[/YURRITIME_CUSTOM_RECORD_META]]${
+    input.plainNotes ? `\n${input.plainNotes}` : ""
+  }`;
+}
+
 describe("ai memory cards", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -173,5 +189,75 @@ describe("ai memory cards", () => {
     expect(parsedAssets.memoryCards?.[0]?.tags).toEqual(
       expect.arrayContaining(["automation", "alert", "ai"])
     );
+  }, 30000);
+
+  it("includes structured custom record template context in review prompts", async () => {
+    const ai = await aiPromise;
+    const db = await dbPromise;
+
+    let lastBody: Record<string, unknown> | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        lastBody = JSON.parse(String(init?.body ?? "{}")) as Record<
+          string,
+          unknown
+        >;
+        return new Response(
+          JSON.stringify({ output_text: "总体判断：阅读记录值得继续沉淀。" }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }
+        );
+      })
+    );
+
+    const { user } = await db.registerLocalAuthUser({
+      username: "structured_review_user",
+      name: "Structured Review User",
+      password: "secret123",
+    });
+
+    await ai.saveAiConfig(user.id, {
+      enabled: true,
+      providerType: "openai-responses",
+      providerLabel: "OpenAI",
+      baseUrl: "https://api.openai.com/v1",
+      apiKey: "test-key",
+      model: "gpt-4o-mini",
+      temperature: 0.2,
+    });
+
+    await db.addCustomRecord({
+      userId: user.id,
+      date: "2026-05-01",
+      recordType: "reading",
+      title: "数据库论文",
+      value: 18,
+      unit: "pages",
+      tags: JSON.stringify(["reading", "database"]),
+      notes: buildStructuredCustomRecordNotes({
+        templateId: "starter_reading_note",
+        templateName: "阅读笔记",
+        fieldValues: {
+          title: "数据库论文",
+          pages: 18,
+          topic: "database",
+          excerpt: "索引策略值得复盘",
+        },
+        plainNotes: "重点看查询规划。",
+      }),
+    });
+
+    await ai.generateAiReview(user.id, { period: "week", focus: "阅读" });
+
+    const instructions = String(lastBody?.instructions ?? "");
+    expect(instructions).toContain("customRecordTemplateStats");
+    expect(instructions).toContain("structuredCustomRecords");
+    expect(instructions).toContain("阅读笔记");
+    expect(instructions).toContain("starter_reading_note");
+    expect(instructions).toContain("structuredFields");
+    expect(instructions).toContain("索引策略值得复盘");
   }, 30000);
 });
