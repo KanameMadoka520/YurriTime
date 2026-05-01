@@ -33,6 +33,12 @@ import {
 } from "lucide-react";
 import { type ReactNode } from "react";
 import { formatDelta, formatHours } from "@/lib/review";
+import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
+import {
+  buildAiPlanFollowThroughQuestion,
+  buildAiPlanFollowThroughReviewFocus,
+} from "@/lib/aiInsightReview";
+import { Link } from "wouter";
 
 type NumberSummary = {
   problems?: number;
@@ -392,6 +398,23 @@ export default function ReviewTrendsCharts({
   const currentTopTag = currentCustomTagDistribution[0] ?? null;
   const currentTopTemplate = currentCustomTemplateDistribution[0] ?? null;
   const currentAiFocus = currentAiFocusDistribution[0] ?? null;
+  const aiFollowThroughQuestion = buildAiPlanFollowThroughQuestion(
+    aiInsightLoopInsights
+  );
+  const aiFollowThroughReviewFocus = buildAiPlanFollowThroughReviewFocus(
+    aiInsightLoopInsights
+  );
+  const aiFollowThroughQuestionHref = buildAiAssistantHref({
+    action: "memory-query",
+    autoRun: true,
+    memoryQuestion: aiFollowThroughQuestion,
+  });
+  const aiFollowThroughReviewHref = buildAiAssistantHref({
+    action: "review",
+    autoRun: true,
+    reviewPeriod: "week",
+    reviewFocus: aiFollowThroughReviewFocus,
+  });
 
   return (
     <div className="px-4 lg:px-8 space-y-6">
@@ -1079,6 +1102,14 @@ export default function ReviewTrendsCharts({
                   )}
                 </p>
               ) : null}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button asChild size="sm" variant="outline">
+                  <Link href={aiFollowThroughQuestionHref}>追问执行偏差</Link>
+                </Button>
+                <Button asChild size="sm" variant="outline">
+                  <Link href={aiFollowThroughReviewHref}>生成复盘校准</Link>
+                </Button>
+              </div>
             </div>
 
             <div className="mt-4 space-y-2">
