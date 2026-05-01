@@ -1,0 +1,196 @@
+import { describe, expect, it } from "vitest";
+import type { AiRunRecord } from "@shared/ai";
+import {
+  canCreateCustomRecordFromAiRun,
+  createCustomRecordPayloadFromAiRun,
+  getAiRunSourceIdFromStructuredRecord,
+  getAiRunStructuredRecordLabel,
+  listCapturedAiRunStructuredRecordIds,
+} from "./aiRunStructuredRecords";
+import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
+
+const provider: AiRunRecord["provider"] = {
+  providerType: "openai-chat-completions",
+  providerLabel: "OpenAI",
+  baseUrl: "https://api.openai.com/v1",
+  model: "gpt-4o-mini",
+  configFingerprint: "test",
+};
+
+function createRun(overrides: Partial<AiRunRecord>): AiRunRecord {
+  return {
+    id: "run_test",
+    feature: "review",
+    status: "completed",
+    createdAt: "2026-05-01T09:30:00.000Z",
+    updatedAt: "2026-05-01T09:31:00.000Z",
+    confirmedAt: null,
+    undoneAt: null,
+    inputText: "week:",
+    summary: "",
+    warnings: [],
+    followUpQuestions: [],
+    artifacts: [],
+    operations: [],
+    appliedOperations: [],
+    responseText: null,
+    error: null,
+    provider,
+    ...overrides,
+  };
+}
+
+describe("aiRunStructuredRecords", () => {
+  it("creates a structured weekly review custom record from an AI run", () => {
+    const run = createRun({
+      id: "run_review_week",
+      inputText: "week:睡眠波动",
+      summary: "最近一周睡眠有两次明显下探。",
+      responseText: "结论：晚间训练后睡眠波动更明显。\n建议：提前结束训练。",
+    });
+
+    const payload = createCustomRecordPayloadFromAiRun(run);
+    const parsedNotes = parseStructuredCustomRecordNotes(payload?.notes);
+
+    expect(canCreateCustomRecordFromAiRun(run)).toBe(true);
+    expect(getAiRunStructuredRecordLabel(run)).toBe("保存为周复盘记录");
+    expect(payload).toMatchObject({
+      date: "2026-05-01",
+      recordType: "ai-weekly-review",
+      title: "AI 周复盘 2026-05-01",
+      value: null,
+    });
+    expect(payload?.tags).toEqual(
+      expect.arrayContaining(["ai", "review", "week", "睡眠波动"])
+    );
+    expect(parsedNotes.meta).toMatchObject({
+      templateId: "starter_ai_weekly_review",
+      fieldValues: {
+        focus: "睡眠波动",
+        source_run_id: "run_review_week",
+      },
+    });
+    expect(parsedNotes.plainNotes).toContain("AI 输出");
+    expect(parsedNotes.plainNotes).toContain("晚间训练后睡眠波动");
+  });
+
+  it("maps monthly review runs to the monthly review template", () => {
+    const payload = createCustomRecordPayloadFromAiRun(
+      createRun({
+        id: "run_review_month",
+        inputText: "month:项目推进",
+        responseText: "本月主线推进稳定，但复盘密度偏低。",
+      })
+    );
+
+    const parsedNotes = parseStructuredCustomRecordNotes(payload?.notes);
+
+    expect(payload).toMatchObject({
+      recordType: "ai-monthly-review",
+      title: "AI 月复盘 2026-05-01",
+    });
+    expect(parsedNotes.meta?.templateId).toBe("starter_ai_monthly_review");
+    expect(parsedNotes.meta?.fieldValues.focus).toBe("项目推进");
+  });
+
+  it("creates a structured daily plan record from a planning preview run", () => {
+    const run = createRun({
+      id: "run_plan_day",
+      feature: "planning",
+      status: "preview_ready",
+      inputText: "day:补齐复盘并整理明天任务",
+      summary: "生成 2 个待确认动作。",
+      warnings: ["计划会新增自定义记录，请确认后再写入。"],
+      operations: [
+        {
+          kind: "addCustomRecord",
+          data: {
+            date: "2026-05-01",
+            recordType: "project",
+            title: "执行偏差复盘",
+            value: null,
+            unit: "",
+            tags: ["review"],
+            notes: "今天先做偏差记录。",
+          },
+        },
+        {
+          kind: "setDailyGoal",
+          data: {
+            date: "2026-05-02",
+            targetProblems: 2,
+          },
+        },
+      ],
+      responseText: JSON.stringify({
+        summary: "生成 2 个待确认动作。",
+        operations: [],
+      }),
+    });
+
+    const payload = createCustomRecordPayloadFromAiRun(run);
+    const parsedNotes = parseStructuredCustomRecordNotes(payload?.notes);
+
+    expect(payload).toMatchObject({
+      date: "2026-05-01",
+      recordType: "ai-daily-plan",
+      title: "AI 日计划 2026-05-01",
+    });
+    expect(payload?.tags).toEqual(
+      expect.arrayContaining(["ai", "plan", "day", "补齐复盘并整理明天任务"])
+    );
+    expect(parsedNotes.meta).toMatchObject({
+      templateId: "starter_ai_daily_plan",
+      fieldValues: {
+        goal: "补齐复盘并整理明天任务",
+        source_run_id: "run_plan_day",
+      },
+    });
+    expect(parsedNotes.plainNotes).toContain("草稿操作");
+    expect(parsedNotes.plainNotes).toContain("自定义记录 · 执行偏差复盘");
+    expect(parsedNotes.plainNotes).not.toContain('"operations"');
+  });
+
+  it("rejects unsupported or empty runs", () => {
+    expect(
+      createCustomRecordPayloadFromAiRun(
+        createRun({
+          feature: "memory-query",
+          inputText: "最近状态如何？",
+          responseText: "状态稳定。",
+        })
+      )
+    ).toBeNull();
+
+    expect(
+      canCreateCustomRecordFromAiRun(
+        createRun({
+          id: "empty_review",
+          inputText: "week:",
+          responseText: null,
+          summary: "",
+        })
+      )
+    ).toBe(false);
+  });
+
+  it("extracts captured source run ids from structured custom records", () => {
+    const payload = createCustomRecordPayloadFromAiRun(
+      createRun({
+        id: "run_review_saved",
+        inputText: "week:节奏",
+        responseText: "本周节奏较稳定。",
+      })
+    );
+
+    expect(getAiRunSourceIdFromStructuredRecord(payload!)).toBe(
+      "run_review_saved"
+    );
+    expect(
+      listCapturedAiRunStructuredRecordIds([
+        payload!,
+        { notes: "普通非结构化记录" },
+      ]).has("run_review_saved")
+    ).toBe(true);
+  });
+});
