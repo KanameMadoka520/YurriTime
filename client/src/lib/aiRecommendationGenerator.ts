@@ -14,6 +14,7 @@ import {
   type AiPlaybookRecommendationScoreBreakdownItem,
   type AiPlaybookRecommendationSignalType,
 } from "./aiRecommendationSignals";
+import { buildAiAssistantHref } from "./aiAssistantRoute";
 import {
   isAiPlanFollowUpReviewRecordType,
   isAiPlanEvidenceRecordType,
@@ -40,6 +41,7 @@ export type AiPlaybookRecommendationCandidate = {
   scoreBreakdown: AiPlaybookRecommendationCandidateScoreBreakdownItem[];
   reason: string;
   details: string[];
+  href?: string;
   sourceId?: string;
   sourceLabel?: string;
 };
@@ -120,6 +122,28 @@ function formatRecommendationRecordDetail(record: AiActionCustomRecord) {
   const type = formatRecommendationRecordType(record.recordType ?? "");
   const date = formatRecommendationRecordDate(record);
   return `${title} · ${type}${date ? ` · ${date}` : ""}`;
+}
+
+function buildAiPlanEvidenceReviewQuestion(input: {
+  plan: AiActionCustomRecord;
+  evidence: AiActionCustomRecord | null;
+  followUpCount: number;
+  explicitEvidenceCount: number;
+  alignmentRate: number;
+  planSignals: readonly string[];
+}) {
+  return [
+    "请复查我最近 AI 计划后的显式执行证据，判断这些证据是否足以说明计划被推进，并给出下一步修正。",
+    `最近计划：${formatRecommendationRecordDetail(input.plan)}`,
+    input.evidence
+      ? `最新执行证据：${formatRecommendationRecordDetail(input.evidence)}`
+      : `显式执行证据：${input.explicitEvidenceCount} 条`,
+    `后续记录：${input.followUpCount} 条；显式执行证据：${input.explicitEvidenceCount} 条；对齐率：${input.alignmentRate.toFixed(0)}%。`,
+    input.planSignals.length > 0
+      ? `计划信号：${input.planSignals.join("、")}`
+      : "计划信号：暂无明确标签",
+    "请输出：1）证据是否覆盖计划信号；2）还缺哪些证据；3）今天最小修正动作；4）是否需要转成新修正计划。",
+  ].join("\n");
 }
 
 function formatRecommendationRecordExamples(
@@ -545,6 +569,19 @@ function collectAiInsightLoopRecommendationCandidates({
           : `显式执行证据 ${customRecordSummary.aiPlanExplicitEvidenceCount} 条。`,
         `后续记录 ${customRecordSummary.aiPlanFollowUpCount} 条，对齐率 ${customRecordSummary.aiPlanFollowUpAlignmentRate.toFixed(0)}%。`,
       ],
+      href: buildAiAssistantHref({
+        action: "memory-query",
+        autoRun: true,
+        memoryQuestion: buildAiPlanEvidenceReviewQuestion({
+          plan: customRecordSummary.latestAiPlanRecord,
+          evidence: latestPlanEvidence,
+          followUpCount: customRecordSummary.aiPlanFollowUpCount,
+          explicitEvidenceCount:
+            customRecordSummary.aiPlanExplicitEvidenceCount,
+          alignmentRate: customRecordSummary.aiPlanFollowUpAlignmentRate,
+          planSignals: customRecordSummary.aiPlanSignals,
+        }),
+      }),
     });
   }
 
@@ -946,7 +983,9 @@ export function listRecommendedAiPlaybookActions(
       ];
 
       return {
-        action,
+        action: primaryCandidate.href
+          ? { ...action, href: primaryCandidate.href }
+          : action,
         reason: primaryCandidate.reason,
         details,
         score: baseScore - feedbackPenalty,

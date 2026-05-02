@@ -532,6 +532,17 @@ describe("aiRecommendationGenerator", () => {
       label: "AI 计划执行证据已补记",
       sourceId: "ai-insight-loop",
     });
+    const evidenceReviewHref = new URL(
+      evidenceReview?.action.href ?? "",
+      "http://localhost"
+    );
+    expect(evidenceReviewHref.searchParams.get("action")).toBe("memory-query");
+    expect(evidenceReviewHref.searchParams.get("memoryQuestion")).toContain(
+      "最新执行证据：AI 执行证据：完成算法训练"
+    );
+    expect(evidenceReviewHref.searchParams.get("memoryQuestion")).toContain(
+      "是否需要转成新修正计划"
+    );
     expect(evidenceReview?.reason).toContain("显式执行证据");
     expect(evidenceReview?.details.join(" ")).toContain("最新证据");
     expect(
