@@ -180,6 +180,17 @@ describe("aiActionRegistry", () => {
       "不会自动调用 AI"
     );
 
+    const evidenceGapsHref = getHref("quick-ai-evidence-gaps");
+    const evidenceGapsAction = getAction("quick-ai-evidence-gaps");
+    expect(evidenceGapsHref.pathname).toBe("/search");
+    expect(evidenceGapsHref.searchParams.get("q")).toBe("证据缺口");
+    expect(evidenceGapsAction.launchKind).toBe("search");
+    expect(getAiPlaybookActionButtonLabel(evidenceGapsAction)).toBe("查找");
+    expect(getAiPlaybookActionModeBadgeLabel(evidenceGapsAction)).toBe("搜索");
+    expect(getAiPlaybookActionLaunchHint(evidenceGapsAction)).toContain(
+      "搜索中心"
+    );
+
     expect(getHref("quick-ai-memory").searchParams.get("action")).toBe(
       "memory-query"
     );
@@ -277,6 +288,11 @@ describe("aiActionRegistry", () => {
         action => action.id
       )
     ).toEqual(["quick-ai-plan-evidence"]);
+    expect(
+      filterAiPlaybookActions(actions, { query: "证据缺口" }).map(
+        action => action.id
+      )
+    ).toEqual(["quick-ai-evidence-gaps"]);
   });
 
   it("filters AI playbook actions by group and keyword together", () => {

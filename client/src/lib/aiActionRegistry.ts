@@ -1,6 +1,7 @@
 import { buildAiAssistantHref } from "./aiAssistantRoute";
 import { buildAiPlanEvidenceTemplateHref } from "./aiPlanEvidenceHref";
 import { buildFileManagerHref } from "./filesRoute";
+import { buildSearchCenterHref } from "./searchRoute";
 import type { AiPlaybookRecommendationFeedback } from "./aiRecommendationFeedbacks";
 import type { AiPlaybookCustomRecommendationRule } from "./aiRecommendationCustomRules";
 import type { AiPlaybookRecommendationScoreBreakdownItem } from "./aiRecommendationSignals";
@@ -56,7 +57,7 @@ export type AiPlaybookIconKey =
   | "alerts"
   | "workflow";
 
-export type AiPlaybookActionLaunchKind = "record-template";
+export type AiPlaybookActionLaunchKind = "record-template" | "search";
 
 export type AiPlaybookAction = {
   id: string;
@@ -234,6 +235,7 @@ export function getAiPlaybookActionButtonLabel(
   action: AiPlaybookActionLaunchDisplayInput
 ) {
   if (action.fallback) return "去上传";
+  if (action.launchKind === "search") return "查找";
   return action.autoRun ? "运行" : "打开";
 }
 
@@ -242,6 +244,7 @@ export function getAiPlaybookActionModeBadgeLabel(
   options: { manualLabel?: string } = {}
 ) {
   if (action.launchKind === "record-template") return "记录模板";
+  if (action.launchKind === "search") return "搜索";
   return action.autoRun ? "自动运行" : (options.manualLabel ?? "手动确认");
 }
 
@@ -250,6 +253,9 @@ export function getAiPlaybookActionLaunchHint(
 ) {
   if (action.launchKind === "record-template") {
     return "打开预填记录模板，不会自动调用 AI。";
+  }
+  if (action.launchKind === "search") {
+    return "打开搜索中心，不会自动调用 AI。";
   }
   return "";
 }
@@ -384,6 +390,33 @@ export function buildAiPlaybookActions(
         "补记",
         "记录",
         "跟进",
+      ],
+      showInCommandPalette: true,
+    },
+    {
+      id: "quick-ai-evidence-gaps",
+      label: "查找证据缺口",
+      description: "打开搜索中心，列出缺验证或缺产物的 AI 计划执行证据",
+      href: buildSearchCenterHref({
+        query: "证据缺口",
+      }),
+      groupId: "review-planning",
+      iconKey: "project",
+      autoRun: false,
+      launchKind: "search",
+      keywords: [
+        "plan",
+        "evidence",
+        "gap",
+        "support",
+        "search",
+        "缺口",
+        "缺验证",
+        "缺产物",
+        "证据缺口",
+        "支撑缺口",
+        "查找",
+        "搜索",
       ],
       showInCommandPalette: true,
     },

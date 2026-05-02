@@ -550,6 +550,48 @@ describe("GlobalCommandPalette AI route flows", () => {
     expectClosedBeforeNavigation();
   });
 
+  it("routes the evidence gap shortcut to a prefilled search center query", () => {
+    renderPalette();
+
+    const quickGroup = screen.getByLabelText("快速动作");
+    const gapAction = within(quickGroup).getByRole("button", {
+      name: /查找证据缺口/,
+    });
+
+    expect(gapAction.textContent).toContain("搜索");
+    expect(gapAction.textContent).toContain("搜索中心");
+
+    fireEvent.click(gapAction);
+
+    const href = getLastNavigatedUrl();
+    expect(href.pathname).toBe("/search");
+    expect(href.searchParams.get("q")).toBe("证据缺口");
+    expectClosedBeforeNavigation();
+  });
+
+  it("carries the current command query into the full search center", () => {
+    renderPalette();
+
+    fireEvent.change(
+      screen.getByPlaceholderText(/搜索页面、记录、文件、AI run/),
+      {
+        target: { value: "缺产物" },
+      }
+    );
+    const searchAction = within(screen.getByLabelText("快速动作"))
+      .getAllByRole("button")
+      .find(button =>
+        button.getAttribute("data-value")?.startsWith("打开搜索中心 ")
+      );
+    expect(searchAction).toBeTruthy();
+    fireEvent.click(searchAction!);
+
+    const href = getLastNavigatedUrl();
+    expect(href.pathname).toBe("/search");
+    expect(href.searchParams.get("q")).toBe("缺产物");
+    expectClosedBeforeNavigation();
+  });
+
   it("routes the memory shortcut to the expected memory-query auto-run", () => {
     const href = clickQuickAction(/AI 趋势问答/);
 

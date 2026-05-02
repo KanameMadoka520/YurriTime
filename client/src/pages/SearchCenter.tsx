@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useNotificationCenter } from "@/hooks/useNotificationCenter";
 import { buildFileManagerHref } from "@/lib/filesRoute";
@@ -15,21 +15,27 @@ import {
   parseAiPlaybookRoutines,
 } from "@/lib/aiPlaybookRoutines";
 import { buildCustomRecordsHref } from "@/lib/recordsRoute";
+import { parseSearchCenterRoute } from "@/lib/searchRoute";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 
 export default function SearchCenter() {
   const { loading } = useAuth({ redirectOnUnauthenticated: true });
   const [, setLocation] = useLocation();
+  const routeSearch = useSearch();
+  const routeIntent = useMemo(
+    () => parseSearchCenterRoute(routeSearch),
+    [routeSearch]
+  );
   const queryOptions = {
     retry: false,
     refetchOnWindowFocus: false,
   } as const;
 
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(routeIntent.query);
   const deferredQuery = useDeferredValue(query);
   const { items: notificationItems } = useNotificationCenter({
     enabled: !loading,
@@ -76,6 +82,10 @@ export default function SearchCenter() {
       ),
     [aiPlaybookActions, aiPlaybookRoutinesRaw]
   );
+
+  useEffect(() => {
+    setQuery(routeIntent.query);
+  }, [routeIntent.query]);
 
   const sections = useMemo(
     () =>

@@ -299,7 +299,12 @@ function listAiPlanEvidenceSupportSearchValues(record: SearchCustomRecord) {
   if (record.recordType !== "ai-plan-evidence") return [];
 
   const support = extractAiPlanEvidenceSupportFromNotes(record.notes);
-  return getAiPlanEvidenceSupportBadges(support);
+  const supportGaps = getAiPlanEvidenceSupportGaps(support);
+  return [
+    ...getAiPlanEvidenceSupportBadges(support),
+    supportGaps.length > 0 ? "证据缺口" : "证据完整",
+    supportGaps.length > 0 ? "支撑缺口" : "支撑完整",
+  ];
 }
 
 function buildAiPlanEvidenceSupportAction(record: SearchCustomRecord) {

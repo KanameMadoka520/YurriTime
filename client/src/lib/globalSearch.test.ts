@@ -233,6 +233,80 @@ describe("buildGlobalSearchSections", () => {
     );
   });
 
+  it("matches incomplete AI plan evidence records by generic evidence gap", () => {
+    const sections = buildGlobalSearchSections({
+      query: "证据缺口",
+      runs: [],
+      customRecords: [
+        {
+          id: 11,
+          date: "2026-04-12",
+          createdAt: "2026-04-12T08:00:00.000Z",
+          title: "AI 执行证据：缺验证",
+          recordType: "ai-plan-evidence",
+          value: 65,
+          unit: "%",
+          tags: ["ai", "plan-evidence"],
+          notes: buildStructuredCustomRecordNotes(
+            {
+              id: "starter_ai_plan_evidence",
+              name: "AI 计划执行证据",
+              description: "",
+              recordType: "ai-plan-evidence",
+              defaultTitle: "AI 执行证据",
+              defaultUnit: "%",
+              defaultTags: ["ai", "plan-evidence"],
+              fields: [],
+            },
+            {
+              verification_method: "",
+              artifact_ref: "evidence-report.md",
+            },
+            ""
+          ),
+        },
+        {
+          id: 12,
+          date: "2026-04-12",
+          createdAt: "2026-04-12T09:00:00.000Z",
+          title: "AI 执行证据：完整",
+          recordType: "ai-plan-evidence",
+          value: 95,
+          unit: "%",
+          tags: ["ai", "plan-evidence"],
+          notes: buildStructuredCustomRecordNotes(
+            {
+              id: "starter_ai_plan_evidence",
+              name: "AI 计划执行证据",
+              description: "",
+              recordType: "ai-plan-evidence",
+              defaultTitle: "AI 执行证据",
+              defaultUnit: "%",
+              defaultTags: ["ai", "plan-evidence"],
+              fields: [],
+            },
+            {
+              verification_method: "人工验收通过",
+              artifact_ref: "commit abc123",
+            },
+            ""
+          ),
+        },
+      ],
+      files: [],
+      problems: [],
+      contests: [],
+    });
+
+    expect(sections.find(section => section.key === "records")?.items).toEqual([
+      expect.objectContaining({
+        id: "record:11",
+        title: "AI 执行证据：缺验证",
+        subtitle: expect.stringContaining("缺验证 / 带产物"),
+      }),
+    ]);
+  });
+
   it("matches pomodoro, sleep, schedule, and notifications", () => {
     const sections = buildGlobalSearchSections({
       query: "睡眠",

@@ -37,6 +37,7 @@ vi.mock("@/hooks/useNotificationCenter", () => ({
 
 vi.mock("wouter", () => ({
   useLocation: () => ["/search", mocks.setLocation] as const,
+  useSearch: () => window.location.search,
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -112,6 +113,7 @@ async function searchAndClickPage(query: string, title: string) {
 describe("SearchCenter primary page entries", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.history.replaceState({}, "", "/search");
     mocks.notificationItems = [];
     mocks.runs = [];
     mocks.customRecords = [];
@@ -180,6 +182,16 @@ describe("SearchCenter primary page entries", () => {
     expect(href.searchParams.get("field.evidence_status")).toBe("partial");
     expect(screen.getByText("记录模板")).toBeTruthy();
     expect(screen.getByText(/不会自动调用 AI/)).toBeTruthy();
+  });
+
+  it("prefills the search box from route query params", async () => {
+    window.history.replaceState({}, "", "/search?q=backup");
+    render(<SearchCenter />);
+
+    expect(screen.getByDisplayValue("backup")).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByText("数据安全")).toBeTruthy();
+    });
   });
 
   it("keeps AI evidence search primary navigation separate from the fill-gap action", async () => {

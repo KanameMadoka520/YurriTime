@@ -43,6 +43,7 @@ import {
 import { buildFileManagerHref } from "@/lib/filesRoute";
 import { buildGlobalSearchSections } from "@/lib/globalSearch";
 import { buildCustomRecordsHref } from "@/lib/recordsRoute";
+import { buildSearchCenterHref } from "@/lib/searchRoute";
 import {
   CommandDialog,
   CommandEmpty,
@@ -380,13 +381,17 @@ export default function GlobalCommandPalette({
       {
         id: "quick-search-page",
         label: "打开搜索中心",
-        description: "进入完整搜索页查看全部结果",
-        href: "/search",
+        description: query.trim()
+          ? `进入完整搜索页继续查看「${query.trim()}」`
+          : "进入完整搜索页查看全部结果",
+        href: buildSearchCenterHref({
+          query,
+        }),
         icon: Search,
         shortcut: "Enter",
       },
     ],
-    [aiPlaybookQuickActions]
+    [aiPlaybookQuickActions, query]
   );
 
   const sections = useMemo(
