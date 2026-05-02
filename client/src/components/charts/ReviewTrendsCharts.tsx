@@ -34,6 +34,7 @@ import {
 import { type ReactNode } from "react";
 import { formatDelta, formatHours } from "@/lib/review";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
+import { buildCustomRecordsHref } from "@/lib/recordsRoute";
 import {
   buildAiPlanFollowThroughQuestion,
   buildAiPlanFollowThroughReviewFocus,
@@ -433,6 +434,30 @@ export default function ReviewTrendsCharts({
     planHorizon: "week",
     planGoal: "根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。",
   });
+  const aiPlanEvidenceHref = aiInsightLoopInsights.latestPlan
+    ? buildCustomRecordsHref({
+        createNew: true,
+        type: "ai-plan-evidence",
+        title: `执行证据：${aiInsightLoopInsights.latestPlan.title}`,
+        tags: [
+          "ai",
+          "plan-evidence",
+          ...aiInsightLoopInsights.planFollowThrough.planSignals,
+        ],
+        notes: [
+          `来源计划：${aiInsightLoopInsights.latestPlan.title}（${aiInsightLoopInsights.latestPlan.date}）`,
+          aiInsightLoopInsights.latestPlan.summary
+            ? `计划摘要：${aiInsightLoopInsights.latestPlan.summary}`
+            : null,
+          aiInsightLoopInsights.planFollowThrough.planSignals.length > 0
+            ? `计划信号：${aiInsightLoopInsights.planFollowThrough.planSignals.join("、")}`
+            : null,
+          "请补充：实际完成了什么、对应哪个计划信号、下一步还缺什么证据。",
+        ]
+          .filter((line): line is string => Boolean(line))
+          .join("\n"),
+      })
+    : null;
 
   return (
     <div className="px-4 lg:px-8 space-y-6">
@@ -1156,6 +1181,11 @@ export default function ReviewTrendsCharts({
                 {aiInsightLoopInsights.latestPlanFollowUpReview ? (
                   <Button asChild size="sm" variant="outline">
                     <Link href={aiPlanRefinementHref}>转成修正计划</Link>
+                  </Button>
+                ) : null}
+                {aiPlanEvidenceHref ? (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={aiPlanEvidenceHref}>补记执行证据</Link>
                   </Button>
                 ) : null}
               </div>

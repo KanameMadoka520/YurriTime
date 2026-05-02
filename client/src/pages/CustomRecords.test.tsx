@@ -1,5 +1,11 @@
 import * as React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AI_ASSISTANT_ASSETS_KEY,
@@ -46,7 +52,8 @@ vi.mock("framer-motion", () => ({
   motion: new Proxy(
     {},
     {
-      get: () =>
+      get:
+        () =>
         ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) =>
           React.createElement("div", props, children),
     }
@@ -113,7 +120,9 @@ vi.mock("@/lib/trpc", () => ({
           isSuccess: true,
           data:
             key === CUSTOM_RECORD_TEMPLATES_KEY
-              ? serializeCustomRecordTemplates(getStarterCustomRecordTemplates())
+              ? serializeCustomRecordTemplates(
+                  getStarterCustomRecordTemplates()
+                )
               : key === AI_ASSISTANT_ASSETS_KEY
                 ? serializeAiWorkspaceAssets(getDefaultAiWorkspaceAssets())
                 : null,
@@ -221,29 +230,31 @@ describe("CustomRecords", () => {
     window.history.replaceState(
       {},
       "",
-      "/records?new=1&type=reading&title=%E8%AF%BB%E4%B9%A6%E5%A4%8D%E7%9B%98&unit=pages"
+      "/records?new=1&type=reading&title=%E8%AF%BB%E4%B9%A6%E5%A4%8D%E7%9B%98&value=12&unit=pages&tags=reading%2Cdeep-work&notes=%E8%BF%99%E5%91%A8%E6%8A%8A%E9%80%9A%E7%9F%A5%E9%97%AD%E7%8E%AF%E8%A1%A5%E9%BD%90%E3%80%82"
     );
 
     render(<CustomRecords />);
 
     expect(window.location.search).toBe("");
     expect(screen.getByText("添加自定义记录")).toBeTruthy();
-    expect(
-      (screen.getByLabelText("记录类型") as HTMLInputElement).value
-    ).toBe("reading");
+    expect((screen.getByLabelText("记录类型") as HTMLInputElement).value).toBe(
+      "reading"
+    );
     expect((screen.getByLabelText("标题") as HTMLInputElement).value).toBe(
       "读书复盘"
     );
     expect(
       (screen.getByLabelText("单位（可选）") as HTMLInputElement).value
     ).toBe("pages");
-
-    fireEvent.change(screen.getByLabelText("标签（可选）"), {
-      target: { value: "reading, deep-work" },
-    });
-    fireEvent.change(screen.getByLabelText("备注（可选）"), {
-      target: { value: "这周把通知闭环补齐。" },
-    });
+    expect(
+      (screen.getByLabelText("数值（可选）") as HTMLInputElement).value
+    ).toBe("12");
+    expect(
+      (screen.getByLabelText("标签（可选）") as HTMLInputElement).value
+    ).toBe("reading,deep-work");
+    expect(
+      (screen.getByLabelText("备注（可选）") as HTMLTextAreaElement).value
+    ).toBe("这周把通知闭环补齐。");
 
     fireEvent.click(screen.getByRole("button", { name: "保存记录" }));
 
@@ -252,7 +263,7 @@ describe("CustomRecords", () => {
         expect.objectContaining({
           recordType: "reading",
           title: "读书复盘",
-          value: null,
+          value: 12,
           unit: "pages",
           tags: ["reading", "deep-work"],
           notes: "这周把通知闭环补齐。",
@@ -387,7 +398,9 @@ describe("CustomRecords", () => {
 
       expect(mocks.settingsSetData).not.toHaveBeenCalled();
       expect(mocks.settingsSetMutateAsync).not.toHaveBeenCalled();
-      expect(mocks.toast.success).not.toHaveBeenCalledWith("已替换导入 1 个模板");
+      expect(mocks.toast.success).not.toHaveBeenCalledWith(
+        "已替换导入 1 个模板"
+      );
       expect(mocks.toast.error).not.toHaveBeenCalled();
     } finally {
       confirmSpy.mockRestore();
@@ -595,10 +608,14 @@ describe("CustomRecords", () => {
       previousSerialized
     );
 
-    const optimisticSerialized = mocks.settingsSetData.mock.calls[0]?.[1] as string;
-    const optimisticTemplates = parseCustomRecordTemplates(optimisticSerialized);
+    const optimisticSerialized = mocks.settingsSetData.mock
+      .calls[0]?.[1] as string;
+    const optimisticTemplates =
+      parseCustomRecordTemplates(optimisticSerialized);
     expect(
-      optimisticTemplates.some(template => template.id === "imported_only_template")
+      optimisticTemplates.some(
+        template => template.id === "imported_only_template"
+      )
     ).toBe(true);
   });
 
@@ -662,10 +679,14 @@ describe("CustomRecords", () => {
         previousSerialized
       );
 
-      const optimisticSerialized = mocks.settingsSetData.mock.calls[0]?.[1] as string;
-      const optimisticTemplates = parseCustomRecordTemplates(optimisticSerialized);
+      const optimisticSerialized = mocks.settingsSetData.mock
+        .calls[0]?.[1] as string;
+      const optimisticTemplates =
+        parseCustomRecordTemplates(optimisticSerialized);
       expect(
-        optimisticTemplates.some(template => template.id === "replace_only_template")
+        optimisticTemplates.some(
+          template => template.id === "replace_only_template"
+        )
       ).toBe(true);
     } finally {
       confirmSpy.mockRestore();
@@ -753,7 +774,9 @@ describe("CustomRecords", () => {
   it("edits an existing starter template and persists the updated values", async () => {
     render(<CustomRecords />);
 
-    fireEvent.click(screen.getByTestId("custom-record-template-edit-button-starter_project"));
+    fireEvent.click(
+      screen.getByTestId("custom-record-template-edit-button-starter_project")
+    );
 
     expect((screen.getByLabelText("模板名称") as HTMLInputElement).value).toBe(
       "项目节点"
@@ -799,7 +822,9 @@ describe("CustomRecords", () => {
   it("restores a starter template to its default definition instead of deleting it", async () => {
     render(<CustomRecords />);
 
-    fireEvent.click(screen.getByTestId("custom-record-template-edit-button-starter_project"));
+    fireEvent.click(
+      screen.getByTestId("custom-record-template-edit-button-starter_project")
+    );
     fireEvent.change(screen.getByLabelText("描述（可选）"), {
       target: { value: "临时改过的 starter 描述" },
     });

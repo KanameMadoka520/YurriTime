@@ -951,7 +951,10 @@ export default function CustomRecords() {
         beginCreate({
           recordType: routeIntent.type,
           title: routeIntent.title,
+          value: routeIntent.value,
           unit: routeIntent.unit,
+          tagsText: routeIntent.tags,
+          notes: routeIntent.notes,
         });
         consumed = true;
       }
@@ -1111,8 +1114,11 @@ export default function CustomRecords() {
 
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-2">
-                          <Label>数值（可选）</Label>
+                          <Label htmlFor="custom-record-value-input">
+                            数值（可选）
+                          </Label>
                           <Input
+                            id="custom-record-value-input"
                             value={form.value}
                             onChange={event =>
                               setForm(prev => ({
