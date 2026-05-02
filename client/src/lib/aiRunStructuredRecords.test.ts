@@ -274,6 +274,62 @@ describe("aiRunStructuredRecords", () => {
     expect(parsedNotes.plainNotes).toContain("后端验证记录");
   });
 
+  it("creates a structured AI plan follow-up review from explicit evidence review questions", () => {
+    const run = createRun({
+      id: "run_explicit_evidence_review",
+      feature: "memory-query",
+      inputText: [
+        "请复查我最近 AI 计划后的显式执行证据，判断这些证据是否足以说明计划被推进，并给出下一步修正。",
+        "最近计划：AI 周计划 2026-05-01 · ai-weekly-plan · 2026-05-01",
+        "最新执行证据：AI 执行证据：完成后端整理 · ai-plan-evidence · 2026-05-02",
+        "后续记录：3 条；显式执行证据：1 条；对齐率：67%。",
+        "计划信号：project、backend",
+        "请输出：1）证据是否覆盖计划信号；2）还缺哪些证据；3）今天最小修正动作；4）是否需要转成新修正计划。",
+      ].join("\n"),
+      summary:
+        "显式执行证据覆盖了 project/backend 的主要方向，但仍缺验证记录。",
+      responseText:
+        "1）证据基本覆盖计划信号。\n2）还缺测试验证。\n3）今天补一条验证记录。\n4）需要转成修正计划。",
+    });
+
+    const payload = createCustomRecordPayloadFromAiRun(run);
+    const parsedNotes = parseStructuredCustomRecordNotes(payload?.notes);
+
+    expect(canCreateCustomRecordFromAiRun(run)).toBe(true);
+    expect(getAiRunStructuredRecordLabel(run)).toBe("保存为计划复查记录");
+    expect(payload).toMatchObject({
+      recordType: "ai-plan-followup-review",
+      title: "AI 计划复查 2026-05-01",
+      value: 67,
+      unit: "%",
+    });
+    expect(payload?.tags).toEqual(
+      expect.arrayContaining([
+        "ai",
+        "review",
+        "plan-followup",
+        "active",
+        "partial",
+        "project",
+        "backend",
+      ])
+    );
+    expect(parsedNotes.meta).toMatchObject({
+      templateId: "starter_ai_plan_followup_review",
+      fieldValues: {
+        source_plan: "AI 周计划 2026-05-01",
+        plan_status: "active",
+        evidence_quality: "partial",
+        alignment_rate: 67,
+        follow_up_records: 3,
+        plan_signals: ["project", "backend"],
+        matching_signals: ["project", "backend"],
+        source_run_id: "run_explicit_evidence_review",
+      },
+    });
+    expect(parsedNotes.plainNotes).toContain("需要转成修正计划");
+  });
+
   it("rejects unsupported or empty runs", () => {
     expect(
       createCustomRecordPayloadFromAiRun(

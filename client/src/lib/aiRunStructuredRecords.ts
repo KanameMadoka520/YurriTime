@@ -45,6 +45,8 @@ const AI_RUN_TEMPLATE_IDS = new Set([
 ]);
 
 const PLAN_FOLLOW_THROUGH_QUESTION_MARKER = "请复查我最近 AI 计划的执行证据";
+const PLAN_EXPLICIT_EVIDENCE_REVIEW_QUESTION_MARKER =
+  "请复查我最近 AI 计划后的显式执行证据";
 const PLAN_REFINEMENT_GOAL_MARKER = "根据最近 AI 计划复查结果";
 
 type ParsedAiPlanFollowThroughQuestion = {
@@ -118,28 +120,53 @@ function parseSourcePlan(value: string) {
   const trimmed = value.trim();
   if (!trimmed) return "";
   if (trimmed.includes("暂无 AI 计划记录")) return "当前周期暂无 AI 计划记录";
-  return trimmed.replace(/（[^）]*）\s*$/, "").trim();
+  return (
+    trimmed
+      .split(" · ")[0]
+      ?.replace(/（[^）]*）\s*$/, "")
+      .trim() ?? ""
+  );
+}
+
+function getPlanFollowThroughQuestionMode(inputText: string) {
+  if (inputText.includes(PLAN_FOLLOW_THROUGH_QUESTION_MARKER)) {
+    return "standard";
+  }
+  if (inputText.includes(PLAN_EXPLICIT_EVIDENCE_REVIEW_QUESTION_MARKER)) {
+    return "explicit-evidence";
+  }
+  return null;
 }
 
 function parsePlanFollowThroughQuestion(
   inputText: string
 ): ParsedAiPlanFollowThroughQuestion | null {
-  if (!inputText.includes(PLAN_FOLLOW_THROUGH_QUESTION_MARKER)) return null;
+  const mode = getPlanFollowThroughQuestionMode(inputText);
+  if (!mode) return null;
 
   const lines = inputText
     .split(/\r?\n/)
     .map(line => line.trim())
     .filter(Boolean);
   const evidenceLine = findLabeledLineValue(lines, "证据质量");
-  if (!evidenceLine) return null;
+  if (!evidenceLine && mode === "standard") return null;
 
   const followUpLine = findLabeledLineValue(lines, "后续记录");
-  const evidenceQuality = evidenceLine.split(/[，,。.\s]+/)[0]?.trim() || null;
+  const explicitEvidenceCount = parseFirstNumber(
+    followUpLine.match(/显式执行证据：?\s*\d+/)?.[0] ?? ""
+  );
+  const evidenceQuality =
+    evidenceLine.split(/[，,。.\s]+/)[0]?.trim() ||
+    (explicitEvidenceCount != null && explicitEvidenceCount > 0
+      ? "partial"
+      : null);
   const evidenceScore = parseFirstNumber(
     evidenceLine.match(/评分\s*-?\d+(?:\.\d+)?/)?.[0] ?? ""
   );
   const alignmentRate = parseFirstNumber(
-    evidenceLine.match(/对齐率\s*-?\d+(?:\.\d+)?/)?.[0] ?? ""
+    evidenceLine.match(/对齐率\s*-?\d+(?:\.\d+)?/)?.[0] ??
+      followUpLine.match(/对齐率：?\s*-?\d+(?:\.\d+)?/)?.[0] ??
+      ""
   );
   const followUpRecords = parseFirstNumber(followUpLine);
   const alignedRecords = parseFirstNumber(
@@ -149,17 +176,25 @@ function parsePlanFollowThroughQuestion(
     followUpLine.match(/未匹配\s*\d+/)?.[0] ?? ""
   );
 
+  const planSignals = parseSignals(findLabeledLineValue(lines, "计划信号"));
+  const matchingSignals = parseSignals(findLabeledLineValue(lines, "匹配信号"));
+
   return {
-    sourcePlan: parseSourcePlan(findLabeledLineValue(lines, "计划")),
-    planStatus: findLabeledLineValue(lines, "执行状态") || null,
+    sourcePlan: parseSourcePlan(
+      findLabeledLineValue(lines, "计划") ||
+        findLabeledLineValue(lines, "最近计划")
+    ),
+    planStatus:
+      findLabeledLineValue(lines, "执行状态") ||
+      (followUpRecords != null && followUpRecords > 0 ? "active" : null),
     evidenceQuality,
     evidenceScore,
     alignmentRate,
     followUpRecords,
     alignedRecords,
     unmatchedRecords,
-    planSignals: parseSignals(findLabeledLineValue(lines, "计划信号")),
-    matchingSignals: parseSignals(findLabeledLineValue(lines, "匹配信号")),
+    planSignals,
+    matchingSignals: matchingSignals.length > 0 ? matchingSignals : planSignals,
   };
 }
 
