@@ -332,6 +332,25 @@ function formatAiInsightRecordTypeLabel(recordType: string) {
   }
 }
 
+function getAiPlanEvidenceSupportBadges(item: {
+  recordType: string;
+  verificationMethod?: string;
+  artifactRef?: string;
+}) {
+  if (item.recordType !== "ai-plan-evidence") return [];
+
+  return [
+    item.verificationMethod?.trim() ? "带验证" : "缺验证",
+    item.artifactRef?.trim() ? "带产物" : "缺产物",
+  ];
+}
+
+function getAiPlanEvidenceSupportBadgeClassName(label: string) {
+  return label.startsWith("缺")
+    ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+}
+
 function formatAiLoopStatusLabel(
   status: ReviewTrendsChartsProps["aiInsightLoopInsights"]["status"]
 ) {
@@ -1121,21 +1140,37 @@ export default function ReviewTrendsCharts({
               <p className="text-sm font-medium">最近 AI 沉淀</p>
               <div className="mt-3 space-y-3">
                 {recentAiInsightRecords.length > 0 ? (
-                  recentAiInsightRecords.map(item => (
-                    <div
-                      key={item.id}
-                      className="rounded-lg border border-border/60 bg-background/60 p-3"
-                    >
-                      <p className="text-sm font-medium">{item.title}</p>
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        {item.date} ·{" "}
-                        {formatAiInsightRecordTypeLabel(item.recordType)}
-                      </p>
-                      <p className="mt-2 text-xs text-muted-foreground line-clamp-3">
-                        {item.summary || "暂无摘要"}
-                      </p>
-                    </div>
-                  ))
+                  recentAiInsightRecords.map(item => {
+                    const supportBadges = getAiPlanEvidenceSupportBadges(item);
+
+                    return (
+                      <div
+                        key={item.id}
+                        className="rounded-lg border border-border/60 bg-background/60 p-3"
+                      >
+                        <p className="text-sm font-medium">{item.title}</p>
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          {item.date} ·{" "}
+                          {formatAiInsightRecordTypeLabel(item.recordType)}
+                        </p>
+                        {supportBadges.length > 0 ? (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {supportBadges.map(label => (
+                              <span
+                                key={label}
+                                className={`rounded-full border px-2 py-0.5 text-[11px] ${getAiPlanEvidenceSupportBadgeClassName(label)}`}
+                              >
+                                {label}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                        <p className="mt-2 text-xs text-muted-foreground line-clamp-3">
+                          {item.summary || "暂无摘要"}
+                        </p>
+                      </div>
+                    );
+                  })
                 ) : (
                   <p className="text-sm text-muted-foreground">
                     还没有保存过 AI 周报/月报、计划或执行证据记录。

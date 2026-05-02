@@ -223,4 +223,25 @@ describe("ReviewTrendsCharts", () => {
 
     expect(screen.queryByTestId("latest-plan-evidence-support-gap")).toBeNull();
   });
+
+  it("marks AI plan evidence support status in recent insight records", () => {
+    render(
+      <ReviewTrendsCharts
+        {...baseProps}
+        recentAiInsightRecords={[
+          {
+            id: 12,
+            date: "2026-04-21",
+            title: "AI 执行证据：完成算法训练",
+            recordType: "ai-plan-evidence",
+            summary: "完成算法训练，但还没有证据产物。",
+            verificationMethod: "Vitest 通过，人工复盘完成。",
+          },
+        ]}
+      />
+    );
+
+    expect(screen.getByText("带验证")).toBeTruthy();
+    expect(screen.getByText("缺产物")).toBeTruthy();
+  });
 });
