@@ -97,6 +97,7 @@ import {
   buildCurrentAiFocusDistribution,
   listRecentAiInsightRecords,
 } from "@/lib/aiInsightReview";
+import { getAiPlanEvidenceSupportBadges } from "@/lib/aiPlanEvidenceSupport";
 import { createTimeBuckets } from "@/lib/review";
 
 const DashboardCharts = lazy(
@@ -116,6 +117,49 @@ type RecentActivityItem = {
   icon: typeof Trophy;
   time: number;
 };
+
+function getDashboardAiPlanEvidenceSupportBadges(item: {
+  recordType: string;
+  verificationMethod?: string;
+  artifactRef?: string;
+}) {
+  if (item.recordType !== "ai-plan-evidence") return [];
+
+  return getAiPlanEvidenceSupportBadges({
+    verificationMethod: item.verificationMethod,
+    artifactRef: item.artifactRef,
+  });
+}
+
+function getDashboardAiPlanEvidenceBadgeClassName(label: string) {
+  return label.startsWith("缺")
+    ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+}
+
+function AiPlanEvidenceSupportBadges(props: {
+  item: {
+    recordType: string;
+    verificationMethod?: string;
+    artifactRef?: string;
+  };
+}) {
+  const supportBadges = getDashboardAiPlanEvidenceSupportBadges(props.item);
+  if (supportBadges.length === 0) return null;
+
+  return (
+    <div className="mt-2 flex flex-wrap gap-1">
+      {supportBadges.map(label => (
+        <span
+          key={label}
+          className={`rounded-full border px-2 py-0.5 text-[11px] ${getDashboardAiPlanEvidenceBadgeClassName(label)}`}
+        >
+          {label}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 function toTimestamp(value: unknown, fallback?: string) {
   if (value instanceof Date) return value.getTime();
@@ -1551,6 +1595,9 @@ export default function Dashboard() {
                                 <p className="mt-1 text-[11px] text-muted-foreground">
                                   {latestAiInsight.date}
                                 </p>
+                                <AiPlanEvidenceSupportBadges
+                                  item={latestAiInsight}
+                                />
                               </>
                             ) : (
                               <p className="mt-2 text-sm font-medium">暂无</p>
@@ -1594,6 +1641,7 @@ export default function Dashboard() {
                                 <p className="mt-1 text-[11px] text-muted-foreground">
                                   {item.date}
                                 </p>
+                                <AiPlanEvidenceSupportBadges item={item} />
                                 {item.summary ? (
                                   <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
                                     {item.summary}

@@ -564,6 +564,8 @@ describe("Dashboard", () => {
     expect(alert.textContent).toContain("计划证据需要补强");
     expect(alert.textContent).toContain("缺少验证方式或证据产物");
     expect(alert.textContent).toContain("支撑缺口：缺验证 1 条，缺产物 1 条");
+    expect(screen.getAllByText("缺验证").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("缺产物").length).toBeGreaterThan(0);
 
     const supportHref = new URL(
       within(alert)
