@@ -38,6 +38,7 @@ import { buildCustomRecordsHref } from "@/lib/recordsRoute";
 import {
   buildAiPlanFollowThroughQuestion,
   buildAiPlanFollowThroughReviewFocus,
+  buildAiPlanRefinementGoal,
 } from "@/lib/aiInsightReview";
 import { Link } from "wouter";
 
@@ -438,6 +439,7 @@ export default function ReviewTrendsCharts({
   const aiFollowThroughReviewFocus = buildAiPlanFollowThroughReviewFocus(
     aiInsightLoopInsights
   );
+  const aiPlanRefinementGoal = buildAiPlanRefinementGoal(aiInsightLoopInsights);
   const aiFollowThroughQuestionHref = buildAiAssistantHref({
     action: "memory-query",
     autoRun: true,
@@ -453,7 +455,7 @@ export default function ReviewTrendsCharts({
     action: "planning",
     autoRun: true,
     planHorizon: "week",
-    planGoal: "根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。",
+    planGoal: aiPlanRefinementGoal,
   });
   const aiPlanEvidenceHref = aiInsightLoopInsights.latestPlan
     ? buildCustomRecordsHref({

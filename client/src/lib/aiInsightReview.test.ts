@@ -3,6 +3,7 @@ import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
 import {
   buildAiPlanFollowThroughQuestion,
   buildAiPlanFollowThroughReviewFocus,
+  buildAiPlanRefinementGoal,
   buildAiInsightLoopInsights,
   buildAiInsightSeries,
   buildCurrentAiFocusDistribution,
@@ -446,6 +447,12 @@ describe("aiInsightReview", () => {
     expect(buildAiPlanFollowThroughReviewFocus(insights)).toContain(
       "最新证据：AI 执行证据：完成算法训练"
     );
+
+    const refinementGoal = buildAiPlanRefinementGoal(insights);
+    expect(refinementGoal).toContain("修正下一步计划");
+    expect(refinementGoal).toContain("最新计划：AI 周计划");
+    expect(refinementGoal).toContain("最新执行证据：AI 执行证据：完成算法训练");
+    expect(refinementGoal).toContain("显式执行证据：1 条");
   });
 
   it("marks plan follow-up evidence as weak or partial when records diverge", () => {

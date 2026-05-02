@@ -90,6 +90,14 @@ type AiPlanFollowThroughPromptInput = Pick<
   "latestPlan" | "latestPlanEvidence" | "topFocus" | "planFollowThrough"
 >;
 
+type AiPlanRefinementGoalInput = Pick<
+  AiInsightLoopInsight,
+  | "latestPlan"
+  | "latestPlanFollowUpReview"
+  | "latestPlanEvidence"
+  | "planFollowThrough"
+>;
+
 const AI_PLAN_FOLLOWUP_REVIEW_TYPE = "ai-plan-followup-review";
 const AI_REVIEW_TYPES = new Set([
   "ai-weekly-review",
@@ -719,6 +727,42 @@ export function buildAiPlanFollowThroughReviewFocus(
   ]
     .filter((item): item is string => Boolean(item))
     .join("；");
+}
+
+export function buildAiPlanRefinementGoal(insight: AiPlanRefinementGoalInput) {
+  const followThrough = insight.planFollowThrough;
+  const lines = [
+    "根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。",
+    insight.latestPlan
+      ? `最新计划：${insight.latestPlan.title}（${insight.latestPlan.date}）`
+      : "最新计划：暂无",
+    insight.latestPlan?.summary
+      ? `计划摘要：${insight.latestPlan.summary}`
+      : null,
+    insight.latestPlanFollowUpReview
+      ? `最新计划复查：${insight.latestPlanFollowUpReview.title}（${insight.latestPlanFollowUpReview.date}）`
+      : "最新计划复查：暂无",
+    insight.latestPlanFollowUpReview?.summary
+      ? `复查摘要：${insight.latestPlanFollowUpReview.summary}`
+      : null,
+    insight.latestPlanEvidence
+      ? `最新执行证据：${insight.latestPlanEvidence.title}（${insight.latestPlanEvidence.date}）`
+      : "最新执行证据：暂无",
+    insight.latestPlanEvidence?.summary
+      ? `证据摘要：${insight.latestPlanEvidence.summary}`
+      : null,
+    `执行状态：${followThrough.status}；证据质量：${followThrough.evidenceQuality}；评分：${followThrough.evidenceScore}；对齐率：${followThrough.alignmentRate.toFixed(0)}%。`,
+    `后续记录：${followThrough.followUpRecords} 条；显式执行证据：${followThrough.explicitEvidenceRecords} 条；未匹配：${followThrough.unmatchedFollowUpRecords} 条。`,
+    followThrough.planSignals.length > 0
+      ? `计划信号：${followThrough.planSignals.join("、")}`
+      : "计划信号：暂无明确标签",
+    followThrough.matchingTags.length > 0
+      ? `已匹配信号：${followThrough.matchingTags.join("、")}`
+      : "已匹配信号：暂无",
+    "请输出：1）下一轮修正计划的目标；2）今天最小动作；3）需要新增的执行证据；4）风险和回滚判断。",
+  ];
+
+  return lines.filter((line): line is string => Boolean(line)).join("\n");
 }
 
 export function listRecentAiInsightRecords(
