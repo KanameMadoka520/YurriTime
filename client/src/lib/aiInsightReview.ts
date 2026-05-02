@@ -319,6 +319,24 @@ function getEvidenceSupportLevelLabel(level: AiPlanEvidenceSupportLevel) {
   }
 }
 
+function getPlanEvidenceSupportGaps(
+  evidence: Pick<
+    AiInsightRecentItem,
+    "verificationMethod" | "artifactRef"
+  > | null
+) {
+  if (!evidence) return [];
+
+  return [
+    evidence.verificationMethod?.trim() ? null : "验证方式",
+    evidence.artifactRef?.trim() ? null : "证据产物",
+  ].filter((item): item is string => Boolean(item));
+}
+
+function formatPlanEvidenceSupportGaps(gaps: readonly string[]) {
+  return gaps.join("和");
+}
+
 function sortAiInsightRecordsByRecentTime<T extends AiInsightRecord>(
   records: readonly T[]
 ) {
@@ -663,6 +681,8 @@ export function buildAiInsightLoopInsights(
     latestPlanRecord,
     now: options?.now ?? new Date(),
   });
+  const latestPlanEvidenceSupportGaps =
+    getPlanEvidenceSupportGaps(latestPlanEvidence);
   const suggestedFollowUps: string[] = [];
 
   switch (status) {
@@ -709,6 +729,12 @@ export function buildAiInsightLoopInsights(
   if (evidenceRecords.length > 0) {
     suggestedFollowUps.push(
       `当前周期已保存 ${evidenceRecords.length} 条 AI 计划执行证据；下一轮复查应优先核对这些证据是否覆盖最新计划信号。`
+    );
+  }
+
+  if (latestPlanEvidenceSupportGaps.length > 0) {
+    suggestedFollowUps.push(
+      `最新执行证据「${latestPlanEvidence?.title ?? "未命名证据"}」缺少${formatPlanEvidenceSupportGaps(latestPlanEvidenceSupportGaps)}；建议补齐测试、日志、附件、commit 或记录 ID，让证据可回溯。`
     );
   }
 
@@ -772,6 +798,9 @@ export function buildAiPlanFollowThroughQuestion(
   insight: AiPlanFollowThroughPromptInput
 ) {
   const followThrough = insight.planFollowThrough;
+  const latestPlanEvidenceSupportGaps = getPlanEvidenceSupportGaps(
+    insight.latestPlanEvidence
+  );
   const lines = [
     "请复查我最近 AI 计划的执行证据，判断计划是否真的被推进，并给出下一步修正建议。",
     insight.latestPlan
@@ -792,6 +821,9 @@ export function buildAiPlanFollowThroughQuestion(
       : null,
     insight.latestPlanEvidence?.artifactRef
       ? `最新证据产物：${insight.latestPlanEvidence.artifactRef}`
+      : null,
+    latestPlanEvidenceSupportGaps.length > 0
+      ? `最新证据缺口：缺少${formatPlanEvidenceSupportGaps(latestPlanEvidenceSupportGaps)}，需要补齐测试、日志、附件、commit 或记录 ID。`
       : null,
     followThrough.planSignals.length > 0
       ? `计划信号：${followThrough.planSignals.join("、")}`
@@ -814,6 +846,9 @@ export function buildAiPlanFollowThroughReviewFocus(
 ) {
   const followThrough = insight.planFollowThrough;
   const planTitle = insight.latestPlan?.title ?? "最近 AI 计划";
+  const latestPlanEvidenceSupportGaps = getPlanEvidenceSupportGaps(
+    insight.latestPlanEvidence
+  );
   const qualityMap: Record<AiPlanEvidenceQuality, string> = {
     none: "暂无执行证据",
     weak: "执行证据较弱",
@@ -840,6 +875,9 @@ export function buildAiPlanFollowThroughReviewFocus(
     insight.latestPlanEvidence?.artifactRef
       ? `证据产物：${insight.latestPlanEvidence.artifactRef}`
       : null,
+    latestPlanEvidenceSupportGaps.length > 0
+      ? `最新证据缺少${formatPlanEvidenceSupportGaps(latestPlanEvidenceSupportGaps)}`
+      : null,
     `对齐率 ${followThrough.alignmentRate.toFixed(0)}%`,
     followThrough.planSignals.length > 0
       ? `计划信号：${followThrough.planSignals.join("、")}`
@@ -851,6 +889,9 @@ export function buildAiPlanFollowThroughReviewFocus(
 
 export function buildAiPlanRefinementGoal(insight: AiPlanRefinementGoalInput) {
   const followThrough = insight.planFollowThrough;
+  const latestPlanEvidenceSupportGaps = getPlanEvidenceSupportGaps(
+    insight.latestPlanEvidence
+  );
   const lines = [
     "根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。",
     insight.latestPlan
@@ -876,6 +917,9 @@ export function buildAiPlanRefinementGoal(insight: AiPlanRefinementGoalInput) {
       : null,
     insight.latestPlanEvidence?.artifactRef
       ? `证据产物：${insight.latestPlanEvidence.artifactRef}`
+      : null,
+    latestPlanEvidenceSupportGaps.length > 0
+      ? `证据缺口：最新执行证据缺少${formatPlanEvidenceSupportGaps(latestPlanEvidenceSupportGaps)}，修正计划需要安排补证据动作。`
       : null,
     `执行状态：${followThrough.status}；证据质量：${followThrough.evidenceQuality}；评分：${followThrough.evidenceScore}；对齐率：${followThrough.alignmentRate.toFixed(0)}%。`,
     `后续记录：${followThrough.followUpRecords} 条；显式执行证据：${followThrough.explicitEvidenceRecords} 条；带验证方式：${followThrough.verifiedEvidenceRecords} 条；带证据产物：${followThrough.artifactEvidenceRecords} 条；未匹配：${followThrough.unmatchedFollowUpRecords} 条。`,

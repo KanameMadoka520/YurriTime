@@ -534,6 +534,60 @@ describe("aiInsightReview", () => {
     );
   });
 
+  it("surfaces latest AI plan evidence support gaps in follow-up suggestions and prompts", () => {
+    const insights = buildAiInsightLoopInsights(
+      [
+        {
+          id: 1,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T08:00:00.000Z",
+          title: "AI 周计划",
+          recordType: "ai-weekly-plan",
+          tags: ["ai", "plan", "week", "algorithm"],
+          notes: "围绕算法训练生成计划",
+        },
+        {
+          id: 2,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T10:00:00.000Z",
+          title: "AI 执行证据：完成算法训练",
+          recordType: "ai-plan-evidence",
+          tags: ["ai", "plan-evidence"],
+          notes: buildAiPlanEvidenceNotes(
+            {
+              evidence_title: "AI 执行证据：完成算法训练",
+              evidence_result: "完成算法训练，但还没有补齐验收信息。",
+              verification_method: "",
+              artifact_ref: "",
+            },
+            "完成计划内算法训练。"
+          ),
+        },
+      ],
+      buckets,
+      { now: "2026-04-10T12:00:00.000Z" }
+    );
+
+    expect(insights.planFollowThrough).toMatchObject({
+      explicitEvidenceRecords: 1,
+      verifiedEvidenceRecords: 0,
+      artifactEvidenceRecords: 0,
+      evidenceSupportLevel: "described",
+    });
+    expect(insights.suggestedFollowUps.join("\n")).toContain(
+      "缺少验证方式和证据产物"
+    );
+    expect(buildAiPlanFollowThroughQuestion(insights)).toContain(
+      "最新证据缺口：缺少验证方式和证据产物"
+    );
+    expect(buildAiPlanFollowThroughReviewFocus(insights)).toContain(
+      "最新证据缺少验证方式和证据产物"
+    );
+    expect(buildAiPlanRefinementGoal(insights)).toContain(
+      "证据缺口：最新执行证据缺少验证方式和证据产物"
+    );
+  });
+
   it("marks plan follow-up evidence as weak or partial when records diverge", () => {
     const weakInsights = buildAiInsightLoopInsights(
       [
