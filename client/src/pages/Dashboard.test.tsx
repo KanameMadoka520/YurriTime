@@ -313,6 +313,20 @@ describe("Dashboard", () => {
     expect(
       screen.getByRole("link", { name: /开始一轮专注/ }).getAttribute("href")
     ).toBe("/pomodoro");
+
+    const evidenceHref = new URL(
+      screen.getByRole("link", { name: /补记计划证据/ }).getAttribute("href") ??
+        "/records",
+      "https://example.test"
+    );
+    expect(evidenceHref.pathname).toBe("/records");
+    expect(evidenceHref.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(evidenceHref.searchParams.get("field.evidence_status")).toBe(
+      "partial"
+    );
+    expect(screen.getByText(/不会自动调用 AI/)).toBeTruthy();
   });
 
   it("uses the custom record deep-link for recent activity items", () => {

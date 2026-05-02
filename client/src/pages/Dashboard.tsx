@@ -18,6 +18,7 @@ import { buildAiApprovalState } from "@/lib/aiApprovals";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import {
   buildAiPlaybookActions,
+  getAiPlaybookActionLaunchHint,
   listRecommendedAiPlaybookActions,
   pickLatestAiActionFile,
   pickNextPendingAiActionRun,
@@ -459,9 +460,15 @@ export default function Dashboard() {
     () => listFavoriteAiPlaybookActions(aiPlaybookActions, favoriteAiActionIds),
     [aiPlaybookActions, favoriteAiActionIds]
   );
-  const aiPlaybookRoutines = useMemo(
+  const aiPlanEvidenceAction = useMemo(
     () =>
-      parseAiPlaybookRoutines(aiPlaybookRoutinesRaw),
+      aiPlaybookActions.find(
+        action => action.id === "quick-ai-plan-evidence"
+      ) ?? null,
+    [aiPlaybookActions]
+  );
+  const aiPlaybookRoutines = useMemo(
+    () => parseAiPlaybookRoutines(aiPlaybookRoutinesRaw),
     [aiPlaybookRoutinesRaw]
   );
   const enabledAiPlaybookRoutines = useMemo(
@@ -1256,6 +1263,16 @@ export default function Dashboard() {
                     icon: FileText,
                     note: "阅读、体重、习惯、项目节点",
                   },
+                  aiPlanEvidenceAction
+                    ? {
+                        href: aiPlanEvidenceAction.href,
+                        label: aiPlanEvidenceAction.label,
+                        icon: GitBranchPlus,
+                        note:
+                          getAiPlaybookActionLaunchHint(aiPlanEvidenceAction) ||
+                          aiPlanEvidenceAction.description,
+                      }
+                    : null,
                   {
                     href: "/projects",
                     label: "打开项目目标",
@@ -1276,29 +1293,33 @@ export default function Dashboard() {
                     icon: Files,
                     note: "截图、笔记、参考文件",
                   },
-                ].map(action => (
-                  <Button
-                    key={action.label}
-                    asChild
-                    variant="outline"
-                    className="h-auto justify-between px-4 py-3"
-                  >
-                    <Link href={action.href}>
-                      <span className="flex items-center gap-3">
-                        <action.icon className="text-primary" />
-                        <span className="text-left">
-                          <span className="block text-sm font-medium">
-                            {action.label}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            {action.note}
+                ]
+                  .filter((action): action is NonNullable<typeof action> =>
+                    Boolean(action)
+                  )
+                  .map(action => (
+                    <Button
+                      key={action.label}
+                      asChild
+                      variant="outline"
+                      className="h-auto justify-between px-4 py-3"
+                    >
+                      <Link href={action.href}>
+                        <span className="flex items-center gap-3">
+                          <action.icon className="text-primary" />
+                          <span className="text-left">
+                            <span className="block text-sm font-medium">
+                              {action.label}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              {action.note}
+                            </span>
                           </span>
                         </span>
-                      </span>
-                      <ArrowRight className="text-muted-foreground" />
-                    </Link>
-                  </Button>
-                ))}
+                        <ArrowRight className="text-muted-foreground" />
+                      </Link>
+                    </Button>
+                  ))}
               </CardContent>
             </Card>
           </motion.div>
