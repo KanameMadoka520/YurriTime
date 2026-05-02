@@ -8,6 +8,27 @@ import {
   collectAiPlaybookRecommendationCandidates,
   listRecommendedAiPlaybookActions,
 } from "./aiRecommendationGenerator";
+import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
+
+function buildAiPlanEvidenceNotes(
+  values: Record<string, string | number | boolean | string[] | null>,
+  userNotes = "完成计划内动作。"
+) {
+  return buildStructuredCustomRecordNotes(
+    {
+      id: "starter_ai_plan_evidence",
+      name: "AI 计划执行证据",
+      description: "",
+      recordType: "ai-plan-evidence",
+      defaultTitle: "AI 执行证据",
+      defaultUnit: "%",
+      defaultTags: ["ai", "plan-evidence", "evidence"],
+      fields: [],
+    },
+    values,
+    userNotes
+  );
+}
 
 describe("aiRecommendationGenerator", () => {
   it("is re-exported by the action registry for compatibility", () => {
@@ -618,6 +639,14 @@ describe("aiRecommendationGenerator", () => {
             recordType: "ai-plan-evidence",
             title: "AI 执行证据：完成算法训练",
             tags: ["ai", "plan-evidence"],
+            notes: buildAiPlanEvidenceNotes(
+              {
+                evidence_title: "AI 执行证据：完成算法训练",
+                verification_method: "Vitest 通过，题解复盘完成。",
+                artifact_ref: "commit abc123 / algorithm-notes.md",
+              },
+              "完成算法训练并提交产物。"
+            ),
           },
         ],
       }
@@ -640,10 +669,25 @@ describe("aiRecommendationGenerator", () => {
       "最新执行证据：AI 执行证据：完成算法训练"
     );
     expect(evidenceReviewHref.searchParams.get("memoryQuestion")).toContain(
+      "带验证方式 1 条；带证据产物 1 条"
+    );
+    expect(evidenceReviewHref.searchParams.get("memoryQuestion")).toContain(
+      "最新证据验证方式：Vitest 通过，题解复盘完成。"
+    );
+    expect(evidenceReviewHref.searchParams.get("memoryQuestion")).toContain(
+      "最新证据产物：commit abc123 / algorithm-notes.md"
+    );
+    expect(evidenceReviewHref.searchParams.get("memoryQuestion")).toContain(
       "是否需要转成新修正计划"
     );
     expect(evidenceReview?.reason).toContain("显式执行证据");
     expect(evidenceReview?.details.join(" ")).toContain("最新证据");
+    expect(evidenceReview?.details.join(" ")).toContain(
+      "显式证据支撑：带验证 1 条，带产物 1 条"
+    );
+    expect(evidenceReview?.details.join(" ")).toContain(
+      "最新证据产物：commit abc123 / algorithm-notes.md"
+    );
     expect(
       recommendations.some(item =>
         item.scoreBreakdown.some(score => score.label === "AI 计划跟进证据弱")

@@ -15,6 +15,7 @@ import {
   type AiPlaybookRecommendationSignalType,
 } from "./aiRecommendationSignals";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
+import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
 import {
   isAiPlanFollowUpReviewRecordType,
   isAiPlanEvidenceRecordType,
@@ -125,26 +126,72 @@ function formatRecommendationRecordDetail(record: AiActionCustomRecord) {
   return `${title} · ${type}${date ? ` · ${date}` : ""}`;
 }
 
+function formatRecommendationStructuredFieldValue(value: unknown) {
+  if (Array.isArray(value)) {
+    return value
+      .map(item => String(item ?? "").trim())
+      .filter(Boolean)
+      .join("、");
+  }
+  if (value == null) return "";
+  return String(value).trim();
+}
+
+function extractRecommendationPlanEvidenceSupport(
+  record: AiActionCustomRecord | null
+) {
+  if (!record || !isAiPlanEvidenceRecordType(record.recordType?.trim() ?? "")) {
+    return {
+      verificationMethod: "",
+      artifactRef: "",
+    };
+  }
+
+  const parsed = parseStructuredCustomRecordNotes(record.notes);
+  return {
+    verificationMethod: formatRecommendationStructuredFieldValue(
+      parsed.meta?.fieldValues.verification_method
+    ),
+    artifactRef: formatRecommendationStructuredFieldValue(
+      parsed.meta?.fieldValues.artifact_ref
+    ),
+  };
+}
+
 function buildAiPlanEvidenceReviewQuestion(input: {
   plan: AiActionCustomRecord;
   evidence: AiActionCustomRecord | null;
   followUpCount: number;
   explicitEvidenceCount: number;
+  verifiedEvidenceCount: number;
+  artifactEvidenceCount: number;
   alignmentRate: number;
   planSignals: readonly string[];
 }) {
+  const latestEvidenceSupport = extractRecommendationPlanEvidenceSupport(
+    input.evidence
+  );
+
   return [
     "请复查我最近 AI 计划后的显式执行证据，判断这些证据是否足以说明计划被推进，并给出下一步修正。",
     `最近计划：${formatRecommendationRecordDetail(input.plan)}`,
     input.evidence
       ? `最新执行证据：${formatRecommendationRecordDetail(input.evidence)}`
       : `显式执行证据：${input.explicitEvidenceCount} 条`,
-    `后续记录：${input.followUpCount} 条；显式执行证据：${input.explicitEvidenceCount} 条；对齐率：${input.alignmentRate.toFixed(0)}%。`,
+    `后续记录：${input.followUpCount} 条；显式执行证据：${input.explicitEvidenceCount} 条；带验证方式 ${input.verifiedEvidenceCount} 条；带证据产物 ${input.artifactEvidenceCount} 条；对齐率：${input.alignmentRate.toFixed(0)}%。`,
+    latestEvidenceSupport.verificationMethod
+      ? `最新证据验证方式：${latestEvidenceSupport.verificationMethod}`
+      : null,
+    latestEvidenceSupport.artifactRef
+      ? `最新证据产物：${latestEvidenceSupport.artifactRef}`
+      : null,
     input.planSignals.length > 0
       ? `计划信号：${input.planSignals.join("、")}`
       : "计划信号：暂无明确标签",
     "请输出：1）证据是否覆盖计划信号；2）还缺哪些证据；3）今天最小修正动作；4）是否需要转成新修正计划。",
-  ].join("\n");
+  ]
+    .filter((line): line is string => Boolean(line))
+    .join("\n");
 }
 
 function calculateAiPlanRecommendationEvidenceScore(input: {
@@ -408,8 +455,18 @@ function summarizeRecentCustomRecords(
   const aiPlanAlignedFollowUpCount = aiPlanFollowUpRecords.filter(record =>
     recommendationRecordAlignsWithPlan(record, aiPlanSignals)
   ).length;
-  const aiPlanExplicitEvidenceCount = aiPlanFollowUpRecords.filter(record =>
+  const aiPlanExplicitEvidenceRecords = aiPlanFollowUpRecords.filter(record =>
     isAiPlanEvidenceRecordType(record.recordType?.trim() ?? "")
+  );
+  const aiPlanExplicitEvidenceCount = aiPlanExplicitEvidenceRecords.length;
+  const aiPlanExplicitEvidenceSupport = aiPlanExplicitEvidenceRecords.map(
+    extractRecommendationPlanEvidenceSupport
+  );
+  const aiPlanVerifiedEvidenceCount = aiPlanExplicitEvidenceSupport.filter(
+    support => support.verificationMethod
+  ).length;
+  const aiPlanArtifactEvidenceCount = aiPlanExplicitEvidenceSupport.filter(
+    support => support.artifactRef
   ).length;
   const aiPlanFollowUpAlignmentRate =
     aiPlanFollowUpRecords.length === 0
@@ -459,6 +516,8 @@ function summarizeRecentCustomRecords(
     aiPlanFollowUpRecords,
     aiPlanFollowUpCount: aiPlanFollowUpRecords.length,
     aiPlanExplicitEvidenceCount,
+    aiPlanVerifiedEvidenceCount,
+    aiPlanArtifactEvidenceCount,
     aiPlanSignals,
     aiPlanAlignedFollowUpCount,
     aiPlanFollowUpAlignmentRate,
@@ -625,6 +684,8 @@ function collectAiInsightLoopRecommendationCandidates({
     customRecordSummary.aiPlanExplicitEvidenceCount > 0 &&
     !customRecordSummary.aiPlanHasFollowUpReview
   ) {
+    const latestEvidenceSupport =
+      extractRecommendationPlanEvidenceSupport(latestPlanEvidence);
     candidates.push({
       id: "quick-ai-memory",
       score: 83,
@@ -642,6 +703,13 @@ function collectAiInsightLoopRecommendationCandidates({
         latestPlanEvidence
           ? `最新证据：${formatRecommendationRecordDetail(latestPlanEvidence)}`
           : `显式执行证据 ${customRecordSummary.aiPlanExplicitEvidenceCount} 条。`,
+        `显式证据支撑：带验证 ${customRecordSummary.aiPlanVerifiedEvidenceCount} 条，带产物 ${customRecordSummary.aiPlanArtifactEvidenceCount} 条。`,
+        latestEvidenceSupport.verificationMethod
+          ? `最新证据验证方式：${latestEvidenceSupport.verificationMethod}`
+          : "最新证据还缺验证方式。",
+        latestEvidenceSupport.artifactRef
+          ? `最新证据产物：${latestEvidenceSupport.artifactRef}`
+          : "最新证据还缺证据产物。",
         `后续记录 ${customRecordSummary.aiPlanFollowUpCount} 条，对齐率 ${customRecordSummary.aiPlanFollowUpAlignmentRate.toFixed(0)}%。`,
       ],
       href: buildAiAssistantHref({
@@ -653,6 +721,10 @@ function collectAiInsightLoopRecommendationCandidates({
           followUpCount: customRecordSummary.aiPlanFollowUpCount,
           explicitEvidenceCount:
             customRecordSummary.aiPlanExplicitEvidenceCount,
+          verifiedEvidenceCount:
+            customRecordSummary.aiPlanVerifiedEvidenceCount,
+          artifactEvidenceCount:
+            customRecordSummary.aiPlanArtifactEvidenceCount,
           alignmentRate: customRecordSummary.aiPlanFollowUpAlignmentRate,
           planSignals: customRecordSummary.aiPlanSignals,
         }),
