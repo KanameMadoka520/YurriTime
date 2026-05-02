@@ -15,6 +15,7 @@ import {
   type AiPlaybookRecommendationSignalType,
 } from "./aiRecommendationSignals";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
+import { buildCustomRecordsHref } from "./recordsRoute";
 import {
   isAiPlanFollowUpReviewRecordType,
   isAiPlanEvidenceRecordType,
@@ -144,6 +145,28 @@ function buildAiPlanEvidenceReviewQuestion(input: {
       : "计划信号：暂无明确标签",
     "请输出：1）证据是否覆盖计划信号；2）还缺哪些证据；3）今天最小修正动作；4）是否需要转成新修正计划。",
   ].join("\n");
+}
+
+function buildAiPlanEvidenceTemplateHref(plan: AiActionCustomRecord) {
+  const planDate = formatRecommendationRecordDate(plan);
+  const planTitle = formatRecommendationRecordTitle(plan);
+  const planSignals = extractRecommendationPlanSignals(plan);
+
+  return buildCustomRecordsHref({
+    templateId: "starter_ai_plan_evidence",
+    templateValues: {
+      evidence_title: `执行证据：${planTitle}`,
+      source_plan: `${planTitle}${planDate ? `（${planDate}）` : ""}`,
+      plan_signals: planSignals,
+    },
+    notes: [
+      `来源计划：${formatRecommendationRecordDetail(plan)}`,
+      planSignals.length > 0 ? `计划信号：${planSignals.join("、")}` : null,
+      "请补充：实际完成了什么、对应哪个计划信号、下一步还缺什么证据。",
+    ]
+      .filter((line): line is string => Boolean(line))
+      .join("\n"),
+  });
 }
 
 function formatRecommendationRecordExamples(
@@ -672,16 +695,19 @@ function collectAiInsightLoopRecommendationCandidates({
     !customRecordSummary.aiPlanHasFollowUpReview
   ) {
     candidates.push({
-      id: "quick-ai-alerts-now",
-      score: 82,
-      scoreBreakdown: buildScoreBreakdown("AI 计划无后续记录", 82, "context"),
-      reason: `最近 AI 计划已过去 ${customRecordSummary.aiPlanAgeDays} 天，但还没有后续自定义记录，适合检查风险和执行偏差。`,
+      id: "quick-ai-plan-evidence",
+      score: 84,
+      scoreBreakdown: buildScoreBreakdown("AI 计划缺执行证据", 84, "context"),
+      reason: `最近 AI 计划已过去 ${customRecordSummary.aiPlanAgeDays} 天，但还没有后续自定义记录，适合先补记执行证据。`,
       details: [
         `最近计划：${formatRecommendationRecordDetail(
           customRecordSummary.latestAiPlanRecord
         )}`,
-        "该推荐只打开风险检查入口，不会自动写入或修改计划。",
+        "该推荐只打开预填好的执行证据模板，不会自动写入记录。",
       ],
+      href: buildAiPlanEvidenceTemplateHref(
+        customRecordSummary.latestAiPlanRecord
+      ),
     });
   }
 

@@ -418,7 +418,7 @@ describe("aiRecommendationGenerator", () => {
     );
   });
 
-  it("recommends a risk check when an AI plan has no follow-up records", () => {
+  it("recommends recording execution evidence when an AI plan has no follow-up records", () => {
     const recommendations = listRecommendedAiPlaybookActions(
       buildAiPlaybookActions(),
       {
@@ -444,16 +444,28 @@ describe("aiRecommendationGenerator", () => {
       }
     );
 
-    const riskCheck = recommendations.find(
-      item => item.action.id === "quick-ai-alerts-now"
+    const evidenceRecord = recommendations.find(
+      item => item.action.id === "quick-ai-plan-evidence"
+    );
+    const evidenceHref = new URL(
+      evidenceRecord?.action.href ?? "",
+      "http://localhost"
     );
 
-    expect(riskCheck?.scoreBreakdown[0]).toMatchObject({
-      label: "AI 计划无后续记录",
+    expect(evidenceRecord?.scoreBreakdown[0]).toMatchObject({
+      label: "AI 计划缺执行证据",
       sourceId: "ai-insight-loop",
     });
-    expect(riskCheck?.reason).toContain("还没有后续自定义记录");
-    expect(riskCheck?.details.join(" ")).toContain("不会自动写入或修改计划");
+    expect(evidenceRecord?.reason).toContain("先补记执行证据");
+    expect(evidenceRecord?.details.join(" ")).toContain("不会自动写入记录");
+    expect(evidenceHref.pathname).toBe("/records");
+    expect(evidenceHref.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(evidenceHref.searchParams.get("field.evidence_title")).toContain(
+      "AI 周计划"
+    );
+    expect(evidenceHref.searchParams.get("notes")).toContain("来源计划");
   });
 
   it("recommends a trend question when AI plan follow-up evidence is weak", () => {

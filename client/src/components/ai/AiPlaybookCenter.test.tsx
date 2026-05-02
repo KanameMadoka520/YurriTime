@@ -58,7 +58,9 @@ function renderCenter(
     onResetRoutineProgress?: React.ComponentProps<
       typeof AiPlaybookCenter
     >["onResetRoutineProgress"];
-    onMoveRoutine?: React.ComponentProps<typeof AiPlaybookCenter>["onMoveRoutine"];
+    onMoveRoutine?: React.ComponentProps<
+      typeof AiPlaybookCenter
+    >["onMoveRoutine"];
     onDuplicateRoutine?: React.ComponentProps<
       typeof AiPlaybookCenter
     >["onDuplicateRoutine"];
@@ -118,7 +120,9 @@ function renderCenter(
       onReplaceCustomRecommendationRules={
         overrides.onReplaceCustomRecommendationRules
       }
-      onMergeCustomRecommendationRules={overrides.onMergeCustomRecommendationRules}
+      onMergeCustomRecommendationRules={
+        overrides.onMergeCustomRecommendationRules
+      }
     />
   );
 }
@@ -180,7 +184,7 @@ describe("AiPlaybookCenter", () => {
     expect(
       screen.queryByTestId("ai-playbook-action-quick-ai-memory")
     ).toBeNull();
-    expect(screen.getByText("1 / 10 个动作")).toBeTruthy();
+    expect(screen.getByText("1 / 12 个动作")).toBeTruthy();
   });
 
   it("filters actions by group while preserving current action route behavior", () => {
@@ -193,7 +197,7 @@ describe("AiPlaybookCenter", () => {
       screen.queryByTestId("ai-playbook-action-quick-ai-review")
     ).toBeNull();
     expect(screen.getByTestId("ai-playbook-action-quick-ai-file")).toBeTruthy();
-    expect(screen.getByText("5 / 10 个动作")).toBeTruthy();
+    expect(screen.getByText("5 / 12 个动作")).toBeTruthy();
 
     fireEvent.click(
       within(screen.getByTestId("ai-playbook-action-quick-ai-file")).getByRole(
@@ -602,7 +606,9 @@ describe("AiPlaybookCenter", () => {
     fireEvent.change(within(routines).getByLabelText("AI 例程名称"), {
       target: { value: "晨间启动 v2" },
     });
-    fireEvent.click(within(routines).getByRole("button", { name: "添加动作槽" }));
+    fireEvent.click(
+      within(routines).getByRole("button", { name: "添加动作槽" })
+    );
     fireEvent.click(within(routines).getByRole("button", { name: "保存例程" }));
     expect(onUpsertRoutine).toHaveBeenLastCalledWith({
       id: "routine-morning",
@@ -730,9 +736,7 @@ describe("AiPlaybookCenter", () => {
       ],
     });
 
-    const queue = screen.getByTestId(
-      "ai-playbook-routine-maintenance-queue"
-    );
+    const queue = screen.getByTestId("ai-playbook-routine-maintenance-queue");
     expect(queue.textContent).toContain("例程维护队列");
     expect(queue.textContent).toContain("停滞例程");
     expect(queue.textContent).toContain("高优先维护");
@@ -790,7 +794,9 @@ describe("AiPlaybookCenter", () => {
       target: { value: "归档" },
     });
 
-    expect(screen.queryByTestId("ai-playbook-routine-routine-project")).toBeNull();
+    expect(
+      screen.queryByTestId("ai-playbook-routine-routine-project")
+    ).toBeNull();
     const archivedRoutine = screen.getByTestId(
       "ai-playbook-routine-routine-archived"
     );
@@ -843,12 +849,18 @@ describe("AiPlaybookCenter", () => {
     fireEvent.change(within(rules).getByLabelText("自定义推荐规则星期条件"), {
       target: { value: "1" },
     });
-    fireEvent.change(within(rules).getByLabelText("自定义推荐规则记录类型条件"), {
-      target: { value: "project, health" },
-    });
-    fireEvent.change(within(rules).getByLabelText("自定义推荐规则最近记录下限"), {
-      target: { value: "2" },
-    });
+    fireEvent.change(
+      within(rules).getByLabelText("自定义推荐规则记录类型条件"),
+      {
+        target: { value: "project, health" },
+      }
+    );
+    fireEvent.change(
+      within(rules).getByLabelText("自定义推荐规则最近记录下限"),
+      {
+        target: { value: "2" },
+      }
+    );
     fireEvent.click(within(rules).getByRole("button", { name: "添加规则" }));
 
     expect(onUpsertCustomRecommendationRule).toHaveBeenCalledWith({
@@ -901,7 +913,7 @@ describe("AiPlaybookCenter", () => {
     });
 
     expect(screen.getByTestId("ai-playbook-empty")).toBeTruthy();
-    expect(screen.getByText("0 / 10 个动作")).toBeTruthy();
+    expect(screen.getByText("0 / 12 个动作")).toBeTruthy();
 
     fireEvent.click(
       within(screen.getByTestId("ai-playbook-empty")).getByRole("button", {
@@ -910,7 +922,7 @@ describe("AiPlaybookCenter", () => {
     );
 
     expect(screen.queryByTestId("ai-playbook-empty")).toBeNull();
-    expect(screen.getByText("10 / 10 个动作")).toBeTruthy();
+    expect(screen.getByText("12 / 12 个动作")).toBeTruthy();
     expect(
       (screen.getByLabelText("搜索 AI 动作") as HTMLInputElement).value
     ).toBe("");

@@ -129,6 +129,11 @@ describe("aiActionRegistry", () => {
       "AI 计划复查"
     );
 
+    const evidenceHref = getHref("quick-ai-plan-evidence");
+    expectHrefParams(evidenceHref, {
+      templateId: "starter_ai_plan_evidence",
+    });
+
     expect(getHref("quick-ai-memory").searchParams.get("action")).toBe(
       "memory-query"
     );
@@ -221,6 +226,11 @@ describe("aiActionRegistry", () => {
         action => action.id
       )
     ).toEqual(["quick-ai-file", "quick-file-question"]);
+    expect(
+      filterAiPlaybookActions(actions, { query: "补记 证据" }).map(
+        action => action.id
+      )
+    ).toEqual(["quick-ai-plan-evidence"]);
   });
 
   it("filters AI playbook actions by group and keyword together", () => {

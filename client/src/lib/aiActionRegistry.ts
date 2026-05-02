@@ -1,5 +1,6 @@
 import { buildAiAssistantHref } from "./aiAssistantRoute";
 import { buildFileManagerHref } from "./filesRoute";
+import { buildCustomRecordsHref } from "./recordsRoute";
 import type { AiPlaybookRecommendationFeedback } from "./aiRecommendationFeedbacks";
 import type { AiPlaybookCustomRecommendationRule } from "./aiRecommendationCustomRules";
 import type { AiPlaybookRecommendationScoreBreakdownItem } from "./aiRecommendationSignals";
@@ -307,6 +308,32 @@ export function buildAiPlaybookActions(
         "下一步",
       ],
       producesDraft: true,
+      showInCommandPalette: true,
+    },
+    {
+      id: "quick-ai-plan-evidence",
+      label: "补记计划证据",
+      description: "打开 AI 计划执行证据模板，补齐计划后的实际推进记录",
+      href: buildCustomRecordsHref({
+        templateId: "starter_ai_plan_evidence",
+      }),
+      groupId: "review-planning",
+      iconKey: "project",
+      autoRun: false,
+      keywords: [
+        "plan",
+        "evidence",
+        "record",
+        "execution",
+        "followup",
+        "follow-up",
+        "计划",
+        "证据",
+        "执行",
+        "补记",
+        "记录",
+        "跟进",
+      ],
       showInCommandPalette: true,
     },
     {
