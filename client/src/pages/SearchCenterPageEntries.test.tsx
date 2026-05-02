@@ -1,5 +1,11 @@
 import * as React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AI_PLAYBOOK_ROUTINES_KEY } from "@/lib/aiPlaybookRoutines";
 import { buildStructuredCustomRecordNotes } from "@/lib/customRecordTemplates";
@@ -231,18 +237,26 @@ describe("SearchCenter primary page entries", () => {
       target: { value: "缺产物" },
     });
 
-    await waitFor(() => {
-      expect(screen.getByText("AI 执行证据：产品复盘")).toBeTruthy();
-    });
+    await screen.findByText("自定义记录");
+    const gapQueue = screen.getByTestId("search-ai-plan-evidence-gap-queue");
+    const recordsCard = screen
+      .getAllByText("AI 执行证据：产品复盘")
+      .map(element => element.closest('[data-slot="card"]'))
+      .find(card => card && !gapQueue.contains(card));
+    expect(recordsCard).toBeTruthy();
 
-    const titleTrigger = screen
+    const titleTrigger = within(recordsCard as HTMLElement)
       .getByText("AI 执行证据：产品复盘")
       .closest("button");
     expect(titleTrigger).toBeTruthy();
     fireEvent.click(titleTrigger!);
     expect(mocks.setLocation).toHaveBeenLastCalledWith("/records?recordId=42");
 
-    fireEvent.click(screen.getByRole("button", { name: "补齐证据" }));
+    fireEvent.click(
+      within(recordsCard as HTMLElement).getByRole("button", {
+        name: "补齐证据",
+      })
+    );
     const href = new URL(
       String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
       "https://example.test"
@@ -258,6 +272,110 @@ describe("SearchCenter primary page entries", () => {
     );
     expect(href.searchParams.get("field.artifact_ref")).toContain(
       "请填写能回溯的产物引用"
+    );
+  });
+
+  it("surfaces an actionable AI evidence gap queue with filters", async () => {
+    mocks.customRecords = [
+      {
+        id: 51,
+        date: "2026-04-13",
+        createdAt: "2026-04-13T08:00:00.000Z",
+        title: "AI 执行证据：缺产物",
+        recordType: "ai-plan-evidence",
+        value: 70,
+        unit: "%",
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "人工复盘完成",
+            artifact_ref: "",
+          },
+          ""
+        ),
+      },
+      {
+        id: 52,
+        date: "2026-04-14",
+        createdAt: "2026-04-14T08:00:00.000Z",
+        title: "AI 执行证据：双缺口",
+        recordType: "ai-plan-evidence",
+        value: null,
+        unit: "%",
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "",
+            artifact_ref: "",
+          },
+          ""
+        ),
+      },
+    ];
+    render(<SearchCenter />);
+
+    const queue = screen.getByTestId("search-ai-plan-evidence-gap-queue");
+    expect(queue.textContent).toContain("待补 2 条");
+    expect(queue.textContent).toContain("缺验证 1 条");
+    expect(queue.textContent).toContain("缺产物 2 条");
+    expect(queue.textContent).toContain("AI 执行证据：双缺口");
+    expect(queue.textContent).toContain("AI 执行证据：缺产物");
+
+    fireEvent.click(within(queue).getByRole("button", { name: "只看缺验证" }));
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      "/search?q=%E7%BC%BA%E9%AA%8C%E8%AF%81"
+    );
+
+    fireEvent.click(within(queue).getByRole("button", { name: "只看缺产物" }));
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      "/search?q=%E7%BC%BA%E4%BA%A7%E7%89%A9"
+    );
+
+    fireEvent.click(
+      within(queue).getByRole("button", { name: "查看全部缺口" })
+    );
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      "/search?q=%E8%AF%81%E6%8D%AE%E7%BC%BA%E5%8F%A3"
+    );
+
+    fireEvent.click(
+      within(queue).getAllByRole("button", { name: "打开记录" })[0]
+    );
+    expect(mocks.setLocation).toHaveBeenLastCalledWith("/records?recordId=52");
+
+    fireEvent.click(
+      within(queue).getAllByRole("button", { name: "补齐证据" })[0]
+    );
+    const href = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(href.pathname).toBe("/records");
+    expect(href.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(href.searchParams.get("field.next_gap")).toContain(
+      "缺少验证方式和证据产物"
     );
   });
 });

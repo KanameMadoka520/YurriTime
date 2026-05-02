@@ -1,0 +1,128 @@
+import {
+  extractAiPlanEvidenceSupportFromNotes,
+  formatAiPlanEvidenceSupportGaps,
+  getAiPlanEvidenceSupportBadges,
+  getAiPlanEvidenceSupportGaps,
+  type AiPlanEvidenceSupportGap,
+} from "./aiPlanEvidenceSupport";
+import { buildAiPlanEvidenceTemplateHref } from "./aiPlanEvidenceHref";
+import { buildCustomRecordsHref } from "./recordsRoute";
+
+export type AiPlanEvidenceGapRecord = {
+  id: number;
+  date: string;
+  createdAt?: string | Date | null;
+  title: string;
+  recordType: string;
+  value: number | null;
+  unit?: string | null;
+  tags: readonly string[];
+  notes: string | null | undefined;
+};
+
+export type AiPlanEvidenceGapItem = {
+  id: number;
+  title: string;
+  date: string;
+  value: number | null;
+  unit: string;
+  supportGaps: AiPlanEvidenceSupportGap[];
+  supportGapText: string;
+  supportBadges: string[];
+  recordHref: string;
+  fillHref: string;
+};
+
+export type AiPlanEvidenceGapQueue = {
+  total: number;
+  missingVerification: number;
+  missingArtifact: number;
+  items: AiPlanEvidenceGapItem[];
+};
+
+function isAiPlanEvidenceRecord(record: AiPlanEvidenceGapRecord) {
+  return record.recordType === "ai-plan-evidence";
+}
+
+function toTime(record: AiPlanEvidenceGapRecord) {
+  const time = new Date(record.createdAt ?? record.date).getTime();
+  return Number.isNaN(time) ? 0 : time;
+}
+
+export function buildAiPlanEvidenceGapFillHref(
+  record: AiPlanEvidenceGapRecord
+) {
+  if (!isAiPlanEvidenceRecord(record)) return null;
+
+  const support = extractAiPlanEvidenceSupportFromNotes(record.notes);
+  const supportGaps = getAiPlanEvidenceSupportGaps(support);
+  if (supportGaps.length === 0) return null;
+
+  return buildAiPlanEvidenceTemplateHref({
+    plan: {
+      title: record.title,
+      date: record.date,
+      createdAt: record.createdAt,
+      recordType: record.recordType,
+      tags: record.tags,
+    },
+    evidenceStatus: "partial",
+    evidenceScore: record.value,
+    evidenceResult: `补齐已有证据「${record.title}」的验证支撑，避免只留下描述性执行记录。`,
+    verificationMethod:
+      support.verificationMethod ||
+      "请补充这条证据如何验证，例如测试通过、运行日志、复盘截图、人工验收或对照记录。",
+    artifactRef:
+      support.artifactRef ||
+      "请填写能回溯的产物引用，例如文件名、附件、commit、记录 ID、链接或截图说明。",
+    nextGap: `当前执行证据缺少${formatAiPlanEvidenceSupportGaps(supportGaps)}；请优先补齐可回溯支撑。`,
+    noteLines: [
+      `搜索命中：${record.title}（${record.date}）`,
+      `缺少字段：${supportGaps.join("、")}`,
+    ],
+  });
+}
+
+export function buildAiPlanEvidenceGapQueue(
+  records: readonly AiPlanEvidenceGapRecord[]
+): AiPlanEvidenceGapQueue {
+  const items = records
+    .filter(isAiPlanEvidenceRecord)
+    .flatMap(record => {
+      const support = extractAiPlanEvidenceSupportFromNotes(record.notes);
+      const supportGaps = getAiPlanEvidenceSupportGaps(support);
+      const fillHref = buildAiPlanEvidenceGapFillHref(record);
+
+      if (supportGaps.length === 0 || !fillHref) return [];
+
+      return [
+        {
+          id: record.id,
+          title: record.title,
+          date: record.date,
+          value: record.value,
+          unit: record.unit?.trim() ?? "",
+          supportGaps,
+          supportGapText: formatAiPlanEvidenceSupportGaps(supportGaps),
+          supportBadges: getAiPlanEvidenceSupportBadges(support),
+          recordHref: buildCustomRecordsHref({
+            recordId: record.id,
+          }),
+          fillHref,
+          time: toTime(record),
+        },
+      ];
+    })
+    .sort((left, right) => right.time - left.time)
+    .map(({ time: _time, ...item }) => item);
+
+  return {
+    total: items.length,
+    missingVerification: items.filter(item =>
+      item.supportGaps.includes("验证方式")
+    ).length,
+    missingArtifact: items.filter(item => item.supportGaps.includes("证据产物"))
+      .length,
+    items,
+  };
+}

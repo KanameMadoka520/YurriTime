@@ -8,6 +8,7 @@ import {
   pickLatestAiActionFile,
   pickNextPendingAiActionRun,
 } from "@/lib/aiActionRegistry";
+import { buildAiPlanEvidenceGapQueue } from "@/lib/aiPlanEvidenceGaps";
 import { buildGlobalSearchSections } from "@/lib/globalSearch";
 import {
   AI_PLAYBOOK_ROUTINES_KEY,
@@ -15,7 +16,10 @@ import {
   parseAiPlaybookRoutines,
 } from "@/lib/aiPlaybookRoutines";
 import { buildCustomRecordsHref } from "@/lib/recordsRoute";
-import { parseSearchCenterRoute } from "@/lib/searchRoute";
+import {
+  buildSearchCenterHref,
+  parseSearchCenterRoute,
+} from "@/lib/searchRoute";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -81,6 +85,10 @@ export default function SearchCenter() {
         aiPlaybookActions
       ),
     [aiPlaybookActions, aiPlaybookRoutinesRaw]
+  );
+  const aiPlanEvidenceGapQueue = useMemo(
+    () => buildAiPlanEvidenceGapQueue(customRecords),
+    [customRecords]
   );
 
   useEffect(() => {
@@ -174,6 +182,127 @@ export default function SearchCenter() {
             </p>
           </CardContent>
         </Card>
+
+        {aiPlanEvidenceGapQueue.total > 0 ? (
+          <Card
+            className="glass-card border-0 border-l-4 border-l-amber-500"
+            data-testid="search-ai-plan-evidence-gap-queue"
+          >
+            <CardHeader className="pb-2">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                  <CardTitle className="text-base font-semibold">
+                    AI 证据缺口队列
+                  </CardTitle>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    待补 {aiPlanEvidenceGapQueue.total} 条，缺验证{" "}
+                    {aiPlanEvidenceGapQueue.missingVerification} 条，缺产物{" "}
+                    {aiPlanEvidenceGapQueue.missingArtifact} 条。
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setLocation(
+                        buildSearchCenterHref({
+                          query: "缺验证",
+                        })
+                      )
+                    }
+                  >
+                    只看缺验证
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setLocation(
+                        buildSearchCenterHref({
+                          query: "缺产物",
+                        })
+                      )
+                    }
+                  >
+                    只看缺产物
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      setLocation(
+                        buildSearchCenterHref({
+                          query: "证据缺口",
+                        })
+                      )
+                    }
+                  >
+                    查看全部缺口
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-2 pb-5">
+              {aiPlanEvidenceGapQueue.items.slice(0, 4).map(item => (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3"
+                >
+                  <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-sm font-medium">{item.title}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {item.date} · 缺少{item.supportGapText}
+                        {item.value != null
+                          ? ` · ${item.value}${item.unit ? ` ${item.unit}` : ""}`
+                          : ""}
+                      </p>
+                      <div className="flex flex-wrap gap-1">
+                        {item.supportBadges.map(label => (
+                          <span
+                            key={label}
+                            className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground"
+                          >
+                            {label}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setLocation(item.recordHref)}
+                      >
+                        打开记录
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setLocation(item.fillHref)}
+                      >
+                        补齐证据
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+
+              {aiPlanEvidenceGapQueue.total > 4 ? (
+                <p className="text-xs text-muted-foreground">
+                  还有 {aiPlanEvidenceGapQueue.total - 4}{" "}
+                  条未展示，可点击“查看全部缺口”进入完整结果。
+                </p>
+              ) : null}
+            </CardContent>
+          </Card>
+        ) : null}
 
         {sections.length === 0 ? (
           <Card className="glass-card border-0">
