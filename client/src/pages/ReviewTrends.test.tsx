@@ -156,6 +156,8 @@ type ReviewTrendsChartProps = {
       title: string;
       recordType: string;
       summary: string;
+      verificationMethod?: string;
+      artifactRef?: string;
     } | null;
     latestPlan: {
       id: number;
@@ -172,6 +174,13 @@ type ReviewTrendsChartProps = {
       alignedFollowUpRecords: number;
       unmatchedFollowUpRecords: number;
       explicitEvidenceRecords: number;
+      verifiedEvidenceRecords: number;
+      artifactEvidenceRecords: number;
+      evidenceSupportLevel:
+        | "none"
+        | "described"
+        | "verified"
+        | "artifact-backed";
       alignmentRate: number;
       evidenceScore: number;
       evidenceQuality: "none" | "weak" | "partial" | "strong";
@@ -713,7 +722,24 @@ describe("ReviewTrends", () => {
         value: 85,
         unit: "%",
         tags: ["ai", "plan-evidence", "算法"],
-        notes: "完成计划内算法训练。",
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence", "evidence"],
+            fields: [],
+          },
+          {
+            evidence_title: "AI 执行证据：算法计划",
+            verification_method: "Vitest 通过，人工复盘完成。",
+            artifact_ref: "commit abc123 / algorithm-notes.md",
+          },
+          "完成计划内算法训练。"
+        ),
       },
     ];
 
@@ -732,17 +758,24 @@ describe("ReviewTrends", () => {
     expect(props.recentAiInsightRecords[0]).toMatchObject({
       title: "AI 执行证据：算法计划",
       recordType: "ai-plan-evidence",
+      verificationMethod: "Vitest 通过，人工复盘完成。",
+      artifactRef: "commit abc123 / algorithm-notes.md",
     });
     expect(props.aiInsightLoopInsights).toMatchObject({
       evidenceEntries: 1,
       latestPlanEvidence: {
         title: "AI 执行证据：算法计划",
+        verificationMethod: "Vitest 通过，人工复盘完成。",
+        artifactRef: "commit abc123 / algorithm-notes.md",
       },
       planFollowThrough: {
         followUpRecords: 3,
         alignedFollowUpRecords: 2,
         unmatchedFollowUpRecords: 1,
         explicitEvidenceRecords: 1,
+        verifiedEvidenceRecords: 1,
+        artifactEvidenceRecords: 1,
+        evidenceSupportLevel: "artifact-backed",
         evidenceQuality: "partial",
       },
     });

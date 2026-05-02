@@ -1212,6 +1212,22 @@ export default function ReviewTrendsCharts({
                     显式证据会优先用于判断 AI 计划是否真的被执行。
                   </p>
                 )}
+                {aiInsightLoopInsights.latestPlanEvidence
+                  ?.verificationMethod ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    验证方式：
+                    {
+                      aiInsightLoopInsights.latestPlanEvidence
+                        .verificationMethod
+                    }
+                  </p>
+                ) : null}
+                {aiInsightLoopInsights.latestPlanEvidence?.artifactRef ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    证据产物：
+                    {aiInsightLoopInsights.latestPlanEvidence.artifactRef}
+                  </p>
+                ) : null}
               </div>
             </div>
 
