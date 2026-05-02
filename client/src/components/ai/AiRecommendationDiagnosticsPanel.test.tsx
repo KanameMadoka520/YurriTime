@@ -9,6 +9,7 @@ const DIAGNOSTIC_ROWS = [
     label: "打开文件智能",
     href: "/ai?action=file-analysis&autoRun=1",
     reason: "最近文件可先做摘要。",
+    details: ["文件：latest-brief.pdf", "适合先提炼行动项。"],
     status: "visible" as const,
     statusLabel: "展示中",
     baseScore: 90,
@@ -32,6 +33,7 @@ const DIAGNOSTIC_ROWS = [
     label: "打开待审批",
     href: "/ai?section=ai-approval-inbox",
     reason: "有待审批 AI 草稿。",
+    details: ["待审批草稿：run_preview_1"],
     status: "hidden" as const,
     statusLabel: "已隐藏",
     baseScore: 110,
@@ -54,6 +56,7 @@ const DIAGNOSTIC_ROWS = [
     label: "恢复型工作流",
     href: "/ai?action=workflow&autoRun=1",
     reason: "未入选：当前提醒或工作流信号弱于已展示的推荐。",
+    details: [],
     status: "not_selected" as const,
     statusLabel: "未入选",
     baseScore: 0,
@@ -108,6 +111,8 @@ describe("AiRecommendationDiagnosticsPanel", () => {
     expect(fileRow.textContent).toContain("反馈降权：-48");
     expect(fileRow.textContent).toContain("最终分：42");
     expect(fileRow.textContent).toContain("反馈：太频繁 x2");
+    expect(fileRow.textContent).toContain("文件：latest-brief.pdf");
+    expect(fileRow.textContent).toContain("适合先提炼行动项");
 
     const hiddenRow = within(panel).getByTestId(
       "ai-recommendation-diagnostics-quick-ai-approvals"

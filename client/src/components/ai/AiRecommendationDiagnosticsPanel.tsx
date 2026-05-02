@@ -269,6 +269,13 @@ export function AiRecommendationDiagnosticsPanel({
                   <p className="mt-2 line-clamp-2 text-muted-foreground">
                     {row.reason}
                   </p>
+                  {row.details.length > 0 ? (
+                    <div className="mt-2 grid gap-1 text-muted-foreground">
+                      {row.details.slice(0, 4).map(detail => (
+                        <p key={detail}>{detail}</p>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               ))}
             </div>

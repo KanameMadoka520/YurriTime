@@ -152,6 +152,7 @@ function renderCenterWithRecommendations(
           label: "打开待审批",
           href: "/ai?section=ai-approval-inbox",
           reason: "有待审批 AI 草稿。",
+          details: [],
           status: "visible",
           statusLabel: "展示中",
           baseScore: 110,

@@ -21,6 +21,7 @@ export type AiPlaybookRecommendationDiagnosticRow = {
   label: string;
   href: string;
   reason: string;
+  details: readonly string[];
   status: AiPlaybookRecommendationDiagnosticStatus;
   statusLabel: string;
   baseScore: number;
@@ -146,6 +147,7 @@ export function buildAiPlaybookRecommendationDiagnostics(input: {
       label: recommendation.action.label,
       href: recommendation.action.href,
       reason: recommendation.reason,
+      details: recommendation.details,
       status,
       statusLabel: status === "visible" ? "展示中" : "已隐藏",
       baseScore,
@@ -171,6 +173,7 @@ export function buildAiPlaybookRecommendationDiagnostics(input: {
       label: action.label,
       href: action.href,
       reason: getNotSelectedReason(action),
+      details: [],
       status: "not_selected" as const,
       statusLabel: "未入选",
       baseScore: 0,
@@ -188,6 +191,7 @@ export function buildAiPlaybookRecommendationDiagnostics(input: {
         label: `自定义规则：${evaluation.label}`,
         href: action?.href ?? "",
         reason: `未生效：${evaluation.reason}`,
+        details: [],
         status: "not_selected" as const,
         statusLabel: "未生效",
         baseScore: evaluation.contributionScore,

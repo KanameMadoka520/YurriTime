@@ -6,8 +6,29 @@ import {
 import { filterAiPlaybookRecommendationsByDismissals } from "./aiRecommendationDismissals";
 import { buildAiPlaybookRecommendationDiagnostics } from "./aiRecommendationDiagnostics";
 import { listAiPlaybookCustomRecommendationRuleEvaluations } from "./aiRecommendationCustomRules";
+import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
 
 const NOW = "2026-04-21T10:00:00.000Z";
+
+function buildAiPlanEvidenceNotes(
+  values: Record<string, string | number | boolean | string[] | null>,
+  userNotes = "完成计划内动作。"
+) {
+  return buildStructuredCustomRecordNotes(
+    {
+      id: "starter_ai_plan_evidence",
+      name: "AI 计划执行证据",
+      description: "",
+      recordType: "ai-plan-evidence",
+      defaultTitle: "AI 执行证据",
+      defaultUnit: "%",
+      defaultTags: ["ai", "plan-evidence", "evidence"],
+      fields: [],
+    },
+    values,
+    userNotes
+  );
+}
 
 describe("aiRecommendationDiagnostics", () => {
   it("summarizes visible, hidden, feedback, and score state", () => {
@@ -71,6 +92,9 @@ describe("aiRecommendationDiagnostics", () => {
       label: "打开文件智能",
       status: "visible",
       scoreBreakdown: [{ label: "最新文件摘要", score: 90 }],
+      details: expect.arrayContaining([
+        expect.stringContaining("latest-brief.pdf"),
+      ]),
       feedbackLabel: "太频繁",
       feedbackCount: 2,
       feedbackPenalty: 48,
@@ -124,6 +148,59 @@ describe("aiRecommendationDiagnostics", () => {
       status: "not_selected",
       reason:
         "未入选：当前没有已过观察期且缺少后续记录的 AI 计划，或已有更高优先级的执行复查建议。",
+    });
+  });
+
+  it("passes AI plan evidence support gap details into diagnostic rows", () => {
+    const actions = buildAiPlaybookActions();
+    const recommendations = listRecommendedAiPlaybookActions(actions, {
+      now: "2026-04-22T09:00:00.000Z",
+      customRecords: [
+        {
+          id: 31,
+          date: "2026-04-20",
+          createdAt: "2026-04-20T08:00:00.000Z",
+          recordType: "ai-weekly-plan",
+          title: "AI 周计划",
+          tags: ["ai", "plan", "week", "algorithm"],
+        },
+        {
+          id: 32,
+          date: "2026-04-21",
+          createdAt: "2026-04-21T09:00:00.000Z",
+          recordType: "ai-plan-evidence",
+          title: "AI 执行证据：完成算法训练",
+          tags: ["ai", "plan-evidence"],
+          notes: buildAiPlanEvidenceNotes(
+            {
+              evidence_title: "AI 执行证据：完成算法训练",
+              evidence_status: "partial",
+              evidence_score: 70,
+              evidence_result: "完成算法训练，但还没有补齐验收信息。",
+              verification_method: "",
+              artifact_ref: "",
+            },
+            "完成算法训练，待补验证方式和产物。"
+          ),
+        },
+      ],
+    });
+
+    const rows = buildAiPlaybookRecommendationDiagnostics({
+      actions,
+      recommendations,
+      visibleRecommendations: recommendations,
+      now: NOW,
+    });
+
+    expect(
+      rows.find(row => row.actionId === "quick-ai-plan-evidence")
+    ).toMatchObject({
+      label: "补记计划证据",
+      reason: expect.stringContaining("缺少验证方式或证据产物"),
+      details: expect.arrayContaining([
+        expect.stringContaining("支撑缺口：缺验证 1 条，缺产物 1 条"),
+      ]),
     });
   });
 
