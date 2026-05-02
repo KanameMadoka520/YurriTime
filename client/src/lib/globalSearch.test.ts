@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AiRunRecord } from "@shared/ai";
+import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
 import { buildGlobalSearchSections } from "./globalSearch";
 
 function createRun(id: string, feature = "review"): AiRunRecord {
@@ -103,6 +104,53 @@ describe("buildGlobalSearchSections", () => {
     expect(sections.some(section => section.key === "records")).toBe(true);
     expect(sections.some(section => section.key === "files")).toBe(true);
     expect(sections.some(section => section.key === "runs")).toBe(true);
+  });
+
+  it("matches custom records by structured template field values", () => {
+    const sections = buildGlobalSearchSections({
+      query: "commit abc123",
+      runs: [],
+      customRecords: [
+        {
+          id: 9,
+          date: "2026-04-12",
+          createdAt: "2026-04-12T08:00:00.000Z",
+          title: "AI 执行证据",
+          recordType: "ai-plan-evidence",
+          value: 95,
+          unit: "%",
+          tags: ["ai", "plan-evidence"],
+          notes: buildStructuredCustomRecordNotes(
+            {
+              id: "starter_ai_plan_evidence",
+              name: "AI 计划执行证据",
+              description: "",
+              recordType: "ai-plan-evidence",
+              defaultTitle: "AI 执行证据",
+              defaultUnit: "%",
+              defaultTags: ["ai", "plan-evidence"],
+              fields: [],
+            },
+            {
+              verification_method: "Vitest 通过",
+              artifact_ref: "commit abc123 / evidence-report.md",
+            },
+            "普通备注里不重复写产物。"
+          ),
+        },
+      ],
+      files: [],
+      problems: [],
+      contests: [],
+    });
+
+    expect(sections.find(section => section.key === "records")?.items).toEqual([
+      expect.objectContaining({
+        id: "record:9",
+        title: "AI 执行证据",
+        href: "/records?recordId=9",
+      }),
+    ]);
   });
 
   it("matches pomodoro, sleep, schedule, and notifications", () => {

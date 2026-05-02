@@ -268,6 +268,22 @@ function limitSectionItems(items: GlobalSearchItem[], limit = 8) {
   return items.slice(0, limit);
 }
 
+function listStructuredFieldSearchValues(
+  values: Record<string, unknown> | null | undefined
+) {
+  return Object.entries(values ?? {}).flatMap(([key, value]) => {
+    if (Array.isArray(value)) {
+      return [
+        key,
+        ...value.map(item => String(item ?? "").trim()).filter(Boolean),
+      ];
+    }
+    if (value == null) return [key];
+    const normalizedValue = String(value).trim();
+    return normalizedValue ? [key, normalizedValue] : [key];
+  });
+}
+
 function getNotificationSearchScope(kind: string) {
   switch (kind) {
     case "approval":
@@ -361,6 +377,7 @@ export function buildGlobalSearchSections(input: {
             ...record.tags,
             parsedNotes.plainNotes,
             parsedNotes.meta?.templateName,
+            ...listStructuredFieldSearchValues(parsedNotes.meta?.fieldValues),
           ]),
           normalizedQuery
         );
