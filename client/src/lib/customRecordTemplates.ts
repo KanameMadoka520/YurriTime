@@ -1164,6 +1164,17 @@ const STARTER_TEMPLATES: CustomRecordTemplates =
           options: [],
         },
         {
+          id: "ai_plan_refinement_context",
+          key: "refinement_context",
+          label: "修正上下文",
+          type: "textarea",
+          slot: "meta",
+          required: false,
+          placeholder: "保存生成修正计划时使用的计划、复查和证据上下文",
+          defaultValue: "",
+          options: [],
+        },
+        {
           id: "ai_plan_refinement_source",
           key: "source_run_id",
           label: "来源 Run",

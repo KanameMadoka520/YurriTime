@@ -128,6 +128,15 @@ function parseSourcePlan(value: string) {
   );
 }
 
+function extractFirstMeaningfulLine(value: string) {
+  return (
+    value
+      .split(/\r?\n/)
+      .map(line => line.trim())
+      .find(Boolean) ?? ""
+  );
+}
+
 function getPlanFollowThroughQuestionMode(inputText: string) {
   if (inputText.includes(PLAN_FOLLOW_THROUGH_QUESTION_MARKER)) {
     return "standard";
@@ -254,10 +263,12 @@ function getRunDescriptor(
       buttonLabel: "保存为修正计划记录",
       buildValues: sourceRun => {
         const parsedInput = splitTaggedInput(sourceRun.inputText);
+        const goal = extractFirstMeaningfulLine(parsedInput.body);
         return {
-          goal: parsedInput.body,
+          goal,
           horizon: parsedInput.tag === "day" ? "day" : "week",
           refinement_reason: "AI 计划复查",
+          refinement_context: parsedInput.body,
           source_run_id: sourceRun.id,
         };
       },

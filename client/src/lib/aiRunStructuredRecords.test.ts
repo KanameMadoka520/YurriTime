@@ -204,11 +204,47 @@ describe("aiRunStructuredRecords", () => {
         goal: "根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。",
         horizon: "week",
         refinement_reason: "AI 计划复查",
+        refinement_context:
+          "根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。",
         source_run_id: "run_plan_refinement",
       },
     });
     expect(parsedNotes.plainNotes).toContain("草稿操作");
     expect(parsedNotes.plainNotes).toContain("补齐执行证据");
+  });
+
+  it("keeps multiline AI plan refinement context out of tags", () => {
+    const run = createRun({
+      id: "run_plan_refinement_context",
+      feature: "planning",
+      status: "preview_ready",
+      inputText: [
+        "week:根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。",
+        "最新计划：AI 周计划（2026-05-01）",
+        "最新执行证据：AI 执行证据：完成后端整理（2026-05-02）",
+        "执行状态：active；证据质量：partial；评分：70；对齐率：67%。",
+      ].join("\n"),
+      responseText: "生成修正计划。",
+    });
+
+    const payload = createCustomRecordPayloadFromAiRun(run);
+    const parsedNotes = parseStructuredCustomRecordNotes(payload?.notes);
+
+    expect(payload?.tags).toEqual(
+      expect.arrayContaining([
+        "ai",
+        "plan",
+        "refinement",
+        "week",
+        "根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。",
+      ])
+    );
+    expect(payload?.tags.every(tag => !tag.includes("\n"))).toBe(true);
+    expect(parsedNotes.meta?.fieldValues).toMatchObject({
+      goal: "根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。",
+      refinement_context: expect.stringContaining("最新执行证据"),
+      source_run_id: "run_plan_refinement_context",
+    });
   });
 
   it("creates a structured AI plan follow-up review from a memory query run", () => {
