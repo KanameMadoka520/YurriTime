@@ -465,6 +465,16 @@ describe("aiRecommendationGenerator", () => {
     expect(evidenceHref.searchParams.get("field.evidence_title")).toContain(
       "AI 周计划"
     );
+    expect(evidenceHref.searchParams.get("field.evidence_status")).toBe(
+      "blocked"
+    );
+    expect(evidenceHref.searchParams.get("field.evidence_score")).toBe("10");
+    expect(evidenceHref.searchParams.get("field.evidence_result")).toContain(
+      "还没有可确认的后续记录"
+    );
+    expect(evidenceHref.searchParams.get("field.next_gap")).toContain(
+      "优先补齐"
+    );
     expect(evidenceHref.searchParams.get("notes")).toContain("来源计划");
   });
 

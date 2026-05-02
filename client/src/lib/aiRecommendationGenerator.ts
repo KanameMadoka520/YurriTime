@@ -15,13 +15,13 @@ import {
   type AiPlaybookRecommendationSignalType,
 } from "./aiRecommendationSignals";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
-import { buildCustomRecordsHref } from "./recordsRoute";
 import {
   isAiPlanFollowUpReviewRecordType,
   isAiPlanEvidenceRecordType,
   isAiPlanRecordType,
   isAiReviewRecordType,
 } from "./aiInsightReview";
+import { buildAiPlanEvidenceTemplateHref as buildAiPlanEvidenceRecordHref } from "./aiPlanEvidenceHref";
 import type {
   AiActionCustomRecord,
   AiActionFile,
@@ -219,28 +219,6 @@ function buildAiPlanEvidenceQualityReviewQuestion(input: {
       : "最新跟进：暂无",
     "请输出：1）哪些证据支持计划确实推进；2）哪些记录可能只是旁路活动；3）今天最小可执行修正动作；4）接下来应该补充哪些记录来提高证据质量。",
   ].join("\n");
-}
-
-function buildAiPlanEvidenceTemplateHref(plan: AiActionCustomRecord) {
-  const planDate = formatRecommendationRecordDate(plan);
-  const planTitle = formatRecommendationRecordTitle(plan);
-  const planSignals = extractRecommendationPlanSignals(plan);
-
-  return buildCustomRecordsHref({
-    templateId: "starter_ai_plan_evidence",
-    templateValues: {
-      evidence_title: `执行证据：${planTitle}`,
-      source_plan: `${planTitle}${planDate ? `（${planDate}）` : ""}`,
-      plan_signals: planSignals,
-    },
-    notes: [
-      `来源计划：${formatRecommendationRecordDetail(plan)}`,
-      planSignals.length > 0 ? `计划信号：${planSignals.join("、")}` : null,
-      "请补充：实际完成了什么、对应哪个计划信号、下一步还缺什么证据。",
-    ]
-      .filter((line): line is string => Boolean(line))
-      .join("\n"),
-  });
 }
 
 function formatRecommendationRecordExamples(
@@ -779,9 +757,18 @@ function collectAiInsightLoopRecommendationCandidates({
         )}`,
         "该推荐只打开预填好的执行证据模板，不会自动写入记录。",
       ],
-      href: buildAiPlanEvidenceTemplateHref(
-        customRecordSummary.latestAiPlanRecord
-      ),
+      href: buildAiPlanEvidenceRecordHref({
+        plan: customRecordSummary.latestAiPlanRecord,
+        planSignals: customRecordSummary.aiPlanSignals,
+        evidenceStatus: "blocked",
+        evidenceScore: 10,
+        evidenceResult:
+          "当前还没有可确认的后续记录；请补充实际完成、阻塞原因或跳过原因。",
+        nextGap: "优先补齐一个能对应计划信号的结果、验证记录或下一步修正动作。",
+        noteLines: [
+          "请补充：实际完成了什么、为什么还没有形成后续记录、下一步还缺什么证据。",
+        ],
+      }),
     });
   }
 

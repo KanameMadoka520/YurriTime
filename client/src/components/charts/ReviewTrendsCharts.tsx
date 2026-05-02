@@ -36,6 +36,10 @@ import { formatDelta, formatHours } from "@/lib/review";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { buildCustomRecordsHref } from "@/lib/recordsRoute";
 import {
+  buildAiPlanEvidenceTemplateHref,
+  getAiPlanEvidencePrefillFromFollowThrough,
+} from "@/lib/aiPlanEvidenceHref";
+import {
   buildAiPlanFollowThroughQuestion,
   buildAiPlanFollowThroughReviewFocus,
   buildAiPlanRefinementGoal,
@@ -476,25 +480,27 @@ export default function ReviewTrendsCharts({
     planGoal: aiPlanRefinementGoal,
   });
   const aiPlanEvidenceHref = aiInsightLoopInsights.latestPlan
-    ? buildCustomRecordsHref({
-        templateId: "starter_ai_plan_evidence",
-        templateValues: {
-          evidence_title: `执行证据：${aiInsightLoopInsights.latestPlan.title}`,
-          source_plan: `${aiInsightLoopInsights.latestPlan.title}（${aiInsightLoopInsights.latestPlan.date}）`,
-          plan_signals: aiInsightLoopInsights.planFollowThrough.planSignals,
-        },
-        notes: [
-          `来源计划：${aiInsightLoopInsights.latestPlan.title}（${aiInsightLoopInsights.latestPlan.date}）`,
-          aiInsightLoopInsights.latestPlan.summary
-            ? `计划摘要：${aiInsightLoopInsights.latestPlan.summary}`
-            : null,
-          aiInsightLoopInsights.planFollowThrough.planSignals.length > 0
-            ? `计划信号：${aiInsightLoopInsights.planFollowThrough.planSignals.join("、")}`
-            : null,
+    ? buildAiPlanEvidenceTemplateHref({
+        plan: aiInsightLoopInsights.latestPlan,
+        planSignals: aiInsightLoopInsights.planFollowThrough.planSignals,
+        ...getAiPlanEvidencePrefillFromFollowThrough(
+          aiInsightLoopInsights.planFollowThrough
+        ),
+        evidenceResult:
+          "请写下实际完成内容、可验证结果，以及它对应的计划信号。",
+        noteLines: [
+          `当前执行状态：${formatPlanFollowThroughStatusLabel(
+            aiInsightLoopInsights.planFollowThrough.status
+          )}`,
+          `当前证据质量：${formatEvidenceQualityLabel(
+            aiInsightLoopInsights.planFollowThrough.evidenceQuality
+          )}，评分 ${
+            aiInsightLoopInsights.planFollowThrough.evidenceScore
+          }，对齐率 ${aiInsightLoopInsights.planFollowThrough.alignmentRate.toFixed(
+            0
+          )}%。`,
           "请补充：实际完成了什么、对应哪个计划信号、下一步还缺什么证据。",
-        ]
-          .filter((line): line is string => Boolean(line))
-          .join("\n"),
+        ],
       })
     : null;
 

@@ -312,7 +312,7 @@ describe("CustomRecords", () => {
     window.history.replaceState(
       {},
       "",
-      "/records?templateId=starter_ai_plan_evidence&field.evidence_title=%E6%89%A7%E8%A1%8C%E8%AF%81%E6%8D%AE%EF%BC%9AAI+%E6%97%A5%E8%AE%A1%E5%88%92&field.source_plan=AI+%E6%97%A5%E8%AE%A1%E5%88%92%EF%BC%882026-04-27%EF%BC%89&field.evidence_score=80&field.plan_signals=%E7%AE%97%E6%B3%95%2Cproject&notes=%E8%AF%B7%E8%A1%A5%E5%85%85%E5%AE%9E%E9%99%85%E5%AE%8C%E6%88%90%E3%80%82"
+      "/records?templateId=starter_ai_plan_evidence&field.evidence_title=%E6%89%A7%E8%A1%8C%E8%AF%81%E6%8D%AE%EF%BC%9AAI+%E6%97%A5%E8%AE%A1%E5%88%92&field.source_plan=AI+%E6%97%A5%E8%AE%A1%E5%88%92%EF%BC%882026-04-27%EF%BC%89&field.evidence_status=partial&field.evidence_score=80&field.plan_signals=%E7%AE%97%E6%B3%95%2Cproject&field.evidence_result=%E5%AE%8C%E6%88%90%E4%B8%A4%E9%A1%B9%E8%AE%A1%E5%88%92%E4%BB%BB%E5%8A%A1&field.next_gap=%E8%BF%98%E7%BC%BA%E9%AA%8C%E6%94%B6%E8%AE%B0%E5%BD%95&notes=%E8%AF%B7%E5%A4%8D%E6%A0%B8%E9%A2%84%E5%A1%AB%E8%AF%81%E6%8D%AE%E3%80%82"
     );
 
     render(<CustomRecords />);
@@ -325,6 +325,7 @@ describe("CustomRecords", () => {
     expect((screen.getByLabelText("来源计划") as HTMLInputElement).value).toBe(
       "AI 日计划（2026-04-27）"
     );
+    expect(screen.getByText("partial")).toBeTruthy();
     expect((screen.getByLabelText("证据强度") as HTMLInputElement).value).toBe(
       "80"
     );
@@ -332,8 +333,14 @@ describe("CustomRecords", () => {
       (screen.getByLabelText("匹配计划信号") as HTMLInputElement).value
     ).toBe("算法, project");
     expect(
+      (screen.getByLabelText("实际完成") as HTMLTextAreaElement).value
+    ).toBe("完成两项计划任务");
+    expect(
+      (screen.getByLabelText("剩余缺口") as HTMLTextAreaElement).value
+    ).toBe("还缺验收记录");
+    expect(
       (screen.getByLabelText("额外备注（可选）") as HTMLTextAreaElement).value
-    ).toBe("请补充实际完成。");
+    ).toBe("请复核预填证据。");
 
     fireEvent.click(screen.getByRole("button", { name: "保存模板记录" }));
 
@@ -348,7 +355,7 @@ describe("CustomRecords", () => {
             "ai",
             "plan-evidence",
             "evidence",
-            "done",
+            "partial",
             "算法",
             "project",
           ]),
