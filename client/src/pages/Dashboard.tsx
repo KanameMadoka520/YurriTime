@@ -70,6 +70,7 @@ import {
 } from "@/lib/aiWorkspace";
 import { buildFileManagerHref } from "@/lib/filesRoute";
 import { buildCustomRecordsHref } from "@/lib/recordsRoute";
+import { buildSearchCenterHref } from "@/lib/searchRoute";
 import {
   ArrowRight,
   Brain,
@@ -106,6 +107,9 @@ const DashboardCharts = lazy(
 
 const HERO_IMG =
   "https://d2xsxph8kpxj0f.cloudfront.net/310519663471996312/JCBf89xh76HxXgHG5NFhiz/hero-banner-fFrkTnUZN7TJUCUpamxDn2.webp";
+const AI_PLAN_EVIDENCE_GAP_SEARCH_HREF = buildSearchCenterHref({
+  query: "证据缺口",
+});
 
 type RecentActivityItem = {
   id: string;
@@ -1489,15 +1493,23 @@ export default function Dashboard() {
                             </div>
                           </div>
 
-                          <Button asChild size="sm" variant="secondary">
-                            <Link
-                              href={
-                                aiPlanEvidenceSupportRecommendation.action.href
-                              }
-                            >
-                              补齐证据
-                            </Link>
-                          </Button>
+                          <div className="flex flex-wrap gap-2">
+                            <Button asChild size="sm" variant="outline">
+                              <Link href={AI_PLAN_EVIDENCE_GAP_SEARCH_HREF}>
+                                查看缺口
+                              </Link>
+                            </Button>
+                            <Button asChild size="sm" variant="secondary">
+                              <Link
+                                href={
+                                  aiPlanEvidenceSupportRecommendation.action
+                                    .href
+                                }
+                              >
+                                补齐证据
+                              </Link>
+                            </Button>
+                          </div>
                         </div>
 
                         <div className="mt-3 space-y-1 text-xs text-muted-foreground">

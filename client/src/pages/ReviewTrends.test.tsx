@@ -247,6 +247,18 @@ vi.mock("framer-motion", () => ({
   ),
 }));
 
+vi.mock("wouter", () => ({
+  Link: ({
+    href,
+    children,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
 vi.mock("@/components/DeferredSection", () => ({
   __esModule: true,
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -782,6 +794,54 @@ describe("ReviewTrends", () => {
     expect(props.aiInsightLoopInsights.suggestedFollowUps.join("\n")).toContain(
       "AI 计划执行证据"
     );
+  });
+
+  it("surfaces a current-cycle AI evidence support gap search shortcut", async () => {
+    mocks.customRecords = [
+      ...mocks.customRecords,
+      {
+        id: 8,
+        date: "2026-04-27",
+        createdAt: "2026-04-27T12:00:00.000Z",
+        title: "AI 执行证据：缺少产物",
+        recordType: "ai-plan-evidence",
+        value: 70,
+        unit: "%",
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence", "evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "复盘页已检查",
+            artifact_ref: "",
+          },
+          "已有验证方式，但还没有可回溯产物。"
+        ),
+      },
+    ];
+
+    render(<ReviewTrends />);
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    const card = screen.getByTestId("review-ai-plan-evidence-gap-card");
+    expect(card.textContent).toContain("AI 证据缺口待补齐");
+    expect(card.textContent).toContain("1/1 条 AI");
+    expect(card.textContent).toContain("缺验证 0 条，缺产物 1 条");
+
+    const href = new URL(
+      card.querySelector("a")?.getAttribute("href") ?? "/search",
+      "https://example.test"
+    );
+    expect(href.pathname).toBe("/search");
+    expect(href.searchParams.get("q")).toBe("证据缺口");
   });
 
   it("updates chart props when a custom record type is selected", async () => {

@@ -567,6 +567,15 @@ describe("Dashboard", () => {
     expect(screen.getAllByText("缺验证").length).toBeGreaterThan(0);
     expect(screen.getAllByText("缺产物").length).toBeGreaterThan(0);
 
+    const gapSearchHref = new URL(
+      within(alert)
+        .getByRole("link", { name: "查看缺口" })
+        .getAttribute("href") ?? "/search",
+      "https://example.test"
+    );
+    expect(gapSearchHref.pathname).toBe("/search");
+    expect(gapSearchHref.searchParams.get("q")).toBe("证据缺口");
+
     const supportHref = new URL(
       within(alert)
         .getByRole("link", { name: "补齐证据" })

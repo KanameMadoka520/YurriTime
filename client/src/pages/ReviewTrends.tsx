@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import DeferredSection from "@/components/DeferredSection";
 import { trpc } from "@/lib/trpc";
+import { buildSearchCenterHref } from "@/lib/searchRoute";
 import {
   buildAiInsightLoopInsights,
   buildAiInsightSeries,
@@ -25,6 +26,7 @@ import {
   buildCustomRecordReviewInsights,
   buildCustomRecordReviewSeries,
 } from "@/lib/customRecordReview";
+import { Link } from "wouter";
 
 const ReviewTrendsCharts = lazy(
   () => import("@/components/charts/ReviewTrendsCharts")
@@ -41,6 +43,9 @@ const SCHEDULE_CATEGORY_LABELS: Record<string, string> = {
   break: "休息",
   other: "其他",
 };
+const AI_PLAN_EVIDENCE_GAP_SEARCH_HREF = buildSearchCenterHref({
+  query: "证据缺口",
+});
 
 function formatBlockHours(block: {
   startHour: number;
@@ -347,6 +352,8 @@ export default function ReviewTrends() {
   );
 
   const customNumericActive = customSeries.some(row => row.numericCount > 0);
+  const aiPlanEvidenceSupportGap =
+    customReviewInsights.aiPlanEvidenceSupportGap;
 
   return (
     <div className="pb-24 lg:pb-8">
@@ -387,6 +394,33 @@ export default function ReviewTrends() {
           </motion.div>
         </div>
       </div>
+
+      {aiPlanEvidenceSupportGap.incompleteRecords > 0 ? (
+        <div className="px-4 lg:px-8">
+          <Card
+            className="glass-card border-0 border-l-4 border-l-amber-500"
+            data-testid="review-ai-plan-evidence-gap-card"
+          >
+            <CardContent className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="space-y-1">
+                <p className="text-sm font-semibold">AI 证据缺口待补齐</p>
+                <p className="text-xs text-muted-foreground">
+                  当前
+                  {period === "week" ? "周" : "月"}有{" "}
+                  {aiPlanEvidenceSupportGap.incompleteRecords}/
+                  {aiPlanEvidenceSupportGap.currentRecords} 条 AI
+                  计划执行证据缺少验证方式或证据产物；其中缺验证{" "}
+                  {aiPlanEvidenceSupportGap.missingVerification} 条，缺产物{" "}
+                  {aiPlanEvidenceSupportGap.missingArtifact} 条。
+                </p>
+              </div>
+              <Button asChild size="sm" variant="secondary">
+                <Link href={AI_PLAN_EVIDENCE_GAP_SEARCH_HREF}>查看缺口</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
 
       <DeferredSection
         fallback={
