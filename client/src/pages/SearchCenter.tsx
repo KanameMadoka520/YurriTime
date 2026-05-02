@@ -181,24 +181,39 @@ export default function SearchCenter() {
               </CardHeader>
               <CardContent className="space-y-2 pb-5">
                 {section.items.map(item => (
-                  <button
+                  <div
                     key={item.id}
-                    type="button"
-                    onClick={() => setLocation(item.href)}
-                    className="w-full rounded-xl border border-border/60 bg-background/40 p-4 text-left transition-colors hover:bg-accent/40"
+                    className="rounded-xl border border-border/60 bg-background/40 p-4 transition-colors hover:bg-accent/40"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="space-y-1">
+                      <button
+                        type="button"
+                        onClick={() => setLocation(item.href)}
+                        className="min-w-0 flex-1 space-y-1 text-left"
+                      >
                         <p className="text-sm font-medium">{item.title}</p>
                         <p className="text-xs text-muted-foreground">
                           {item.subtitle}
                         </p>
+                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {item.actions?.map(action => (
+                          <Button
+                            key={`${item.id}:${action.label}`}
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => setLocation(action.href)}
+                          >
+                            {action.label}
+                          </Button>
+                        ))}
+                        <span className="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">
+                          {item.badge}
+                        </span>
                       </div>
-                      <span className="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">
-                        {item.badge}
-                      </span>
                     </div>
-                  </button>
+                  </div>
                 ))}
               </CardContent>
             </Card>

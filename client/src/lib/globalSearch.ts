@@ -8,8 +8,11 @@ import {
 } from "./aiActionRegistry";
 import {
   extractAiPlanEvidenceSupportFromNotes,
+  formatAiPlanEvidenceSupportGaps,
   getAiPlanEvidenceSupportBadges,
+  getAiPlanEvidenceSupportGaps,
 } from "./aiPlanEvidenceSupport";
+import { buildAiPlanEvidenceTemplateHref } from "./aiPlanEvidenceHref";
 import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
 import { buildFileManagerHref } from "./filesRoute";
 import { buildNotificationsHref } from "./notificationsRoute";
@@ -146,6 +149,10 @@ export type GlobalSearchItem = {
   subtitle: string;
   href: string;
   badge: string;
+  actions?: Array<{
+    label: string;
+    href: string;
+  }>;
 };
 
 export type GlobalSearchSection = {
@@ -295,6 +302,41 @@ function listAiPlanEvidenceSupportSearchValues(record: SearchCustomRecord) {
   return getAiPlanEvidenceSupportBadges(support);
 }
 
+function buildAiPlanEvidenceSupportAction(record: SearchCustomRecord) {
+  if (record.recordType !== "ai-plan-evidence") return null;
+
+  const support = extractAiPlanEvidenceSupportFromNotes(record.notes);
+  const supportGaps = getAiPlanEvidenceSupportGaps(support);
+  if (supportGaps.length === 0) return null;
+
+  return {
+    label: "补齐证据",
+    href: buildAiPlanEvidenceTemplateHref({
+      plan: {
+        title: record.title,
+        date: record.date,
+        createdAt: record.createdAt,
+        recordType: record.recordType,
+        tags: record.tags,
+      },
+      evidenceStatus: "partial",
+      evidenceScore: record.value,
+      evidenceResult: `补齐已有证据「${record.title}」的验证支撑，避免只留下描述性执行记录。`,
+      verificationMethod:
+        support.verificationMethod ||
+        "请补充这条证据如何验证，例如测试通过、运行日志、复盘截图、人工验收或对照记录。",
+      artifactRef:
+        support.artifactRef ||
+        "请填写能回溯的产物引用，例如文件名、附件、commit、记录 ID、链接或截图说明。",
+      nextGap: `当前执行证据缺少${formatAiPlanEvidenceSupportGaps(supportGaps)}；请优先补齐可回溯支撑。`,
+      noteLines: [
+        `搜索命中：${record.title}（${record.date}）`,
+        `缺少字段：${supportGaps.join("、")}`,
+      ],
+    }),
+  };
+}
+
 function formatCustomRecordSearchSubtitle(record: SearchCustomRecord) {
   const supportBadges = listAiPlanEvidenceSupportSearchValues(record);
   return [
@@ -417,6 +459,9 @@ export function buildGlobalSearchSections(input: {
           recordId: record.id,
         }),
         badge: "记录",
+        actions: [buildAiPlanEvidenceSupportAction(record)].filter(
+          (action): action is { label: string; href: string } => Boolean(action)
+        ),
       }))
   );
 

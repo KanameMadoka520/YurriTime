@@ -2,6 +2,7 @@ import * as React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AI_PLAYBOOK_ROUTINES_KEY } from "@/lib/aiPlaybookRoutines";
+import { buildStructuredCustomRecordNotes } from "@/lib/customRecordTemplates";
 import SearchCenter from "./SearchCenter";
 
 const mocks = vi.hoisted(() => ({
@@ -179,5 +180,72 @@ describe("SearchCenter primary page entries", () => {
     expect(href.searchParams.get("field.evidence_status")).toBe("partial");
     expect(screen.getByText("记录模板")).toBeTruthy();
     expect(screen.getByText(/不会自动调用 AI/)).toBeTruthy();
+  });
+
+  it("keeps AI evidence search primary navigation separate from the fill-gap action", async () => {
+    mocks.customRecords = [
+      {
+        id: 42,
+        date: "2026-04-12",
+        createdAt: "2026-04-12T08:00:00.000Z",
+        title: "AI 执行证据：产品复盘",
+        recordType: "ai-plan-evidence",
+        value: 60,
+        unit: "%",
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "复盘页趋势已检查",
+            artifact_ref: "",
+          },
+          "普通备注不写缺口关键词。"
+        ),
+      },
+    ];
+    render(<SearchCenter />);
+
+    const input = screen.getByPlaceholderText(/搜索页面、记录标题/);
+    fireEvent.change(input, {
+      target: { value: "缺产物" },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("AI 执行证据：产品复盘")).toBeTruthy();
+    });
+
+    const titleTrigger = screen
+      .getByText("AI 执行证据：产品复盘")
+      .closest("button");
+    expect(titleTrigger).toBeTruthy();
+    fireEvent.click(titleTrigger!);
+    expect(mocks.setLocation).toHaveBeenLastCalledWith("/records?recordId=42");
+
+    fireEvent.click(screen.getByRole("button", { name: "补齐证据" }));
+    const href = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+
+    expect(href.pathname).toBe("/records");
+    expect(href.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(href.searchParams.get("field.next_gap")).toContain("缺少证据产物");
+    expect(href.searchParams.get("field.verification_method")).toBe(
+      "复盘页趋势已检查"
+    );
+    expect(href.searchParams.get("field.artifact_ref")).toContain(
+      "请填写能回溯的产物引用"
+    );
   });
 });

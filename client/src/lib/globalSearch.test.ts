@@ -191,7 +191,10 @@ describe("buildGlobalSearchSections", () => {
       contests: [],
     });
 
-    expect(sections.find(section => section.key === "records")?.items).toEqual([
+    const recordItems = sections.find(
+      section => section.key === "records"
+    )?.items;
+    expect(recordItems).toEqual([
       expect.objectContaining({
         id: "record:10",
         title: "AI 执行证据：算法训练",
@@ -199,6 +202,35 @@ describe("buildGlobalSearchSections", () => {
         href: "/records?recordId=10",
       }),
     ]);
+
+    const action = recordItems?.[0]?.actions?.[0];
+    expect(action).toEqual(
+      expect.objectContaining({
+        label: "补齐证据",
+      })
+    );
+
+    const actionHref = new URL(action?.href ?? "", "https://example.test");
+    expect(actionHref.pathname).toBe("/records");
+    expect(actionHref.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(actionHref.searchParams.get("field.evidence_status")).toBe(
+      "partial"
+    );
+    expect(actionHref.searchParams.get("field.evidence_score")).toBe("70");
+    expect(actionHref.searchParams.get("field.verification_method")).toBe(
+      "Vitest 通过"
+    );
+    expect(actionHref.searchParams.get("field.artifact_ref")).toContain(
+      "请填写能回溯的产物引用"
+    );
+    expect(actionHref.searchParams.get("field.next_gap")).toContain(
+      "缺少证据产物"
+    );
+    expect(actionHref.searchParams.get("notes")).toContain(
+      "缺少字段：证据产物"
+    );
   });
 
   it("matches pomodoro, sleep, schedule, and notifications", () => {
