@@ -1,0 +1,226 @@
+import * as React from "react";
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import ReviewTrendsCharts from "./ReviewTrendsCharts";
+
+vi.mock("wouter", () => ({
+  Link: ({
+    href,
+    children,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
+    <a href={href} {...props}>
+      {children}
+    </a>
+  ),
+}));
+
+vi.mock("recharts", async () => {
+  const ReactModule = await import("react");
+  const Passthrough = ({ children }: { children?: React.ReactNode }) =>
+    ReactModule.createElement("div", null, children);
+  const Empty = () => null;
+
+  return {
+    Bar: Empty,
+    BarChart: Passthrough,
+    CartesianGrid: Empty,
+    ComposedChart: Passthrough,
+    Legend: Empty,
+    Line: Empty,
+    LineChart: Passthrough,
+    ResponsiveContainer: Passthrough,
+    Tooltip: Empty,
+    XAxis: Empty,
+    YAxis: Empty,
+  };
+});
+
+const baseProps: React.ComponentProps<typeof ReviewTrendsCharts> = {
+  period: "week",
+  currentAlgorithm: {
+    problems: 0,
+    acRate: 0,
+    contests: 0,
+    ratingChange: 0,
+  },
+  previousAlgorithm: {
+    problems: 0,
+    acRate: 0,
+    contests: 0,
+    ratingChange: 0,
+  },
+  currentFocus: { sessions: 0, minutes: 0 },
+  previousFocus: { sessions: 0, minutes: 0 },
+  currentSleep: { avgHours: 0, avgQuality: 0, days: 0 },
+  previousSleep: { avgHours: 0, avgQuality: 0, days: 0 },
+  currentCustom: {
+    entries: 0,
+    avgValue: 0,
+    numericTotal: 0,
+    numericCount: 0,
+    activeDays: 0,
+    templateEntries: 0,
+  },
+  previousCustom: {
+    entries: 0,
+    avgValue: 0,
+    numericTotal: 0,
+    numericCount: 0,
+    activeDays: 0,
+    templateEntries: 0,
+  },
+  currentAiInsight: {
+    reviewEntries: 0,
+    planEntries: 1,
+    evidenceEntries: 1,
+    totalEntries: 2,
+    activeDays: 2,
+  },
+  previousAiInsight: {
+    reviewEntries: 0,
+    planEntries: 0,
+    evidenceEntries: 0,
+    totalEntries: 0,
+    activeDays: 0,
+  },
+  overviewSeries: [],
+  consistencySeries: [],
+  algorithmSeries: [],
+  focusSeries: [],
+  sleepSeries: [],
+  customSeries: [],
+  aiInsightSeries: [],
+  customNumericActive: false,
+  recordTypes: ["all"],
+  selectedRecordType: "all",
+  onSelectRecordType: vi.fn(),
+  currentCustomTypeDistribution: [],
+  currentCustomTagDistribution: [],
+  currentCustomTemplateDistribution: [],
+  customReviewInsights: {
+    currentTemplateCoverage: 0,
+    previousTemplateCoverage: 0,
+    templateCoverageDelta: 0,
+    freeformEntries: 0,
+    templateEntries: 0,
+    topRecordType: null,
+    topTag: null,
+    topTemplate: null,
+    suggestedFocuses: [],
+  },
+  currentAiFocusDistribution: [],
+  recentAiInsightRecords: [],
+  aiInsightLoopInsights: {
+    status: "balanced",
+    reviewEntries: 0,
+    planFollowUpReviewEntries: 0,
+    planEntries: 1,
+    evidenceEntries: 1,
+    totalEntries: 2,
+    structuredEntries: 2,
+    freeformEntries: 0,
+    structuredCoverage: 100,
+    topFocus: null,
+    latestReview: null,
+    latestPlanFollowUpReview: null,
+    latestPlanEvidence: {
+      id: 2,
+      date: "2026-04-21",
+      title: "AI 执行证据：完成算法训练",
+      recordType: "ai-plan-evidence",
+      summary: "完成算法训练。",
+    },
+    latestPlan: {
+      id: 1,
+      date: "2026-04-20",
+      title: "AI 周计划",
+      recordType: "ai-weekly-plan",
+      summary: "推进算法训练。",
+    },
+    planFollowThrough: {
+      status: "active",
+      planAgeDays: 1,
+      followUpRecords: 1,
+      followUpActiveDays: 1,
+      alignedFollowUpRecords: 1,
+      unmatchedFollowUpRecords: 0,
+      explicitEvidenceRecords: 1,
+      verifiedEvidenceRecords: 0,
+      artifactEvidenceRecords: 0,
+      evidenceSupportLevel: "described",
+      alignmentRate: 100,
+      evidenceScore: 70,
+      evidenceQuality: "partial",
+      planSignals: ["algorithm"],
+      matchingTags: ["algorithm"],
+      latestFollowUp: null,
+    },
+    suggestedFollowUps: [],
+  },
+  scheduleOverview: {
+    dayRows: [],
+    categoryRows: [],
+    totalHours: 0,
+    categoryCount: 0,
+    longestBlockHours: 0,
+    todayBlocks: 0,
+  },
+};
+
+describe("ReviewTrendsCharts", () => {
+  it("links latest AI plan evidence support gaps to a prefilled evidence template", () => {
+    render(<ReviewTrendsCharts {...baseProps} />);
+
+    const gap = screen.getByTestId("latest-plan-evidence-support-gap");
+    expect(gap.textContent).toContain("缺少验证方式和证据产物");
+
+    const href = new URL(
+      within(gap)
+        .getByRole("link", { name: "补齐证据支撑" })
+        .getAttribute("href") ?? "/records",
+      "https://example.test"
+    );
+
+    expect(href.pathname).toBe("/records");
+    expect(href.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(href.searchParams.get("field.evidence_result")).toContain(
+      "补齐已有证据"
+    );
+    expect(href.searchParams.get("field.verification_method")).toContain(
+      "请补充这条证据如何验证"
+    );
+    expect(href.searchParams.get("field.artifact_ref")).toContain(
+      "请填写能回溯的产物引用"
+    );
+    expect(href.searchParams.get("field.next_gap")).toContain(
+      "缺少验证方式和证据产物"
+    );
+  });
+
+  it("hides the support gap prompt when latest AI plan evidence is backed", () => {
+    render(
+      <ReviewTrendsCharts
+        {...baseProps}
+        aiInsightLoopInsights={{
+          ...baseProps.aiInsightLoopInsights,
+          latestPlanEvidence: {
+            ...baseProps.aiInsightLoopInsights.latestPlanEvidence!,
+            verificationMethod: "Vitest 通过，人工复盘完成。",
+            artifactRef: "commit abc123 / algorithm-notes.md",
+          },
+          planFollowThrough: {
+            ...baseProps.aiInsightLoopInsights.planFollowThrough,
+            verifiedEvidenceRecords: 1,
+            artifactEvidenceRecords: 1,
+            evidenceSupportLevel: "artifact-backed",
+          },
+        }}
+      />
+    );
+
+    expect(screen.queryByTestId("latest-plan-evidence-support-gap")).toBeNull();
+  });
+});

@@ -217,6 +217,8 @@ type ReviewTrendsChartsProps = {
     title: string;
     recordType: string;
     summary: string;
+    verificationMethod?: string;
+    artifactRef?: string;
   }>;
   aiInsightLoopInsights: {
     status: "empty" | "needs-plan" | "needs-review" | "balanced";
@@ -516,6 +518,39 @@ export default function ReviewTrendsCharts({
         ],
       })
     : null;
+  const latestPlanEvidenceSupportGaps = aiInsightLoopInsights.latestPlanEvidence
+    ? [
+        aiInsightLoopInsights.latestPlanEvidence.verificationMethod?.trim()
+          ? null
+          : "验证方式",
+        aiInsightLoopInsights.latestPlanEvidence.artifactRef?.trim()
+          ? null
+          : "证据产物",
+      ].filter((item): item is string => Boolean(item))
+    : [];
+  const latestPlanEvidenceSupportHref =
+    aiInsightLoopInsights.latestPlan &&
+    aiInsightLoopInsights.latestPlanEvidence &&
+    latestPlanEvidenceSupportGaps.length > 0
+      ? buildAiPlanEvidenceTemplateHref({
+          plan: aiInsightLoopInsights.latestPlan,
+          planSignals: aiInsightLoopInsights.planFollowThrough.planSignals,
+          evidenceStatus: "partial",
+          evidenceScore: aiInsightLoopInsights.planFollowThrough.evidenceScore,
+          evidenceResult: `补齐已有证据「${aiInsightLoopInsights.latestPlanEvidence.title}」的验证支撑，避免只留下描述性执行记录。`,
+          verificationMethod:
+            aiInsightLoopInsights.latestPlanEvidence.verificationMethod ||
+            "请补充这条证据如何验证，例如测试通过、运行日志、复盘截图、人工验收或对照记录。",
+          artifactRef:
+            aiInsightLoopInsights.latestPlanEvidence.artifactRef ||
+            "请填写能回溯的产物引用，例如文件名、附件、commit、记录 ID、链接或截图说明。",
+          nextGap: `当前最新执行证据缺少${latestPlanEvidenceSupportGaps.join("和")}；请优先补齐可回溯支撑。`,
+          noteLines: [
+            `待补证据：${aiInsightLoopInsights.latestPlanEvidence.title}（${aiInsightLoopInsights.latestPlanEvidence.date}）`,
+            `缺少字段：${latestPlanEvidenceSupportGaps.join("、")}`,
+          ],
+        })
+      : null;
 
   return (
     <div className="px-4 lg:px-8 space-y-6">
@@ -1227,6 +1262,26 @@ export default function ReviewTrendsCharts({
                     证据产物：
                     {aiInsightLoopInsights.latestPlanEvidence.artifactRef}
                   </p>
+                ) : null}
+                {latestPlanEvidenceSupportHref ? (
+                  <div
+                    className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 p-2"
+                    data-testid="latest-plan-evidence-support-gap"
+                  >
+                    <p className="text-xs text-muted-foreground">
+                      {`缺少${latestPlanEvidenceSupportGaps.join("和")}，建议补齐测试、日志、附件、commit 或记录 ID。`}
+                    </p>
+                    <Button
+                      asChild
+                      size="sm"
+                      variant="secondary"
+                      className="mt-2 h-7 px-2 text-xs"
+                    >
+                      <Link href={latestPlanEvidenceSupportHref}>
+                        补齐证据支撑
+                      </Link>
+                    </Button>
+                  </div>
                 ) : null}
               </div>
             </div>
