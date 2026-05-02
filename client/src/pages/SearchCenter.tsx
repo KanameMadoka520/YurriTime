@@ -133,8 +133,9 @@ export default function SearchCenter() {
             搜索中心
           </h1>
           <p className="text-muted-foreground mt-1 text-sm lg:text-base max-w-2xl">
-            统一搜索页面、自定义记录、文件、AI runs 和算法记录。支持 `Ctrl/Cmd +
-            K` 快速打开。
+            统一搜索页面、自定义记录、文件、AI runs 和算法记录。也可以搜索
+            “缺验证”“缺产物”快速找到需要补强的 AI 计划证据。支持 `Ctrl/Cmd + K`
+            快速打开。
           </p>
         </div>
       </div>
@@ -150,7 +151,7 @@ export default function SearchCenter() {
               <Input
                 value={query}
                 onChange={event => setQuery(event.target.value)}
-                placeholder="搜索页面、记录标题、文件名、AI 总结、题目标签..."
+                placeholder="搜索页面、记录标题、文件名、AI 总结、题目标签、缺验证、缺产物..."
                 className="pl-10"
                 autoFocus
               />

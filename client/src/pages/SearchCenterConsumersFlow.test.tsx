@@ -1,5 +1,11 @@
 import * as React from "react";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SearchCenter from "./SearchCenter";
 import Notifications from "./Notifications";
@@ -90,13 +96,9 @@ vi.mock("@/hooks/useNotificationCenter", () => ({
 }));
 
 vi.mock("wouter", () => ({
-  Link: ({
-    href,
-    children,
-  }: {
-    href: string;
-    children: React.ReactNode;
-  }) => <a href={href}>{children}</a>,
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
   useLocation: () => [window.location.pathname, mocks.setLocation] as const,
   useSearch: () => window.location.search,
 }));
@@ -105,7 +107,8 @@ vi.mock("framer-motion", () => ({
   motion: new Proxy(
     {},
     {
-      get: () =>
+      get:
+        () =>
         ({
           children,
           initial: _initial,
@@ -285,9 +288,7 @@ vi.mock("@/lib/trpc", () => ({
 function navigateFromSearch(resultTitle: string, searchTerm = resultTitle) {
   render(<SearchCenter />);
 
-  const searchInput = screen.getByPlaceholderText(
-    "搜索页面、记录标题、文件名、AI 总结、题目标签..."
-  );
+  const searchInput = screen.getByPlaceholderText(/搜索页面、记录标题/);
 
   fireEvent.change(searchInput, {
     target: { value: searchTerm },

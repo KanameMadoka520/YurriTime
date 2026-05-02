@@ -1,5 +1,12 @@
 import * as React from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AI_ASSISTANT_ASSETS_KEY,
@@ -105,13 +112,9 @@ vi.mock("@/hooks/useNotificationCenter", () => ({
 }));
 
 vi.mock("wouter", () => ({
-  Link: ({
-    href,
-    children,
-  }: {
-    href: string;
-    children: React.ReactNode;
-  }) => <a href={href}>{children}</a>,
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
   useLocation: () => [window.location.pathname, mocks.setLocation] as const,
   useSearch: () => window.location.search,
 }));
@@ -120,16 +123,13 @@ vi.mock("framer-motion", () => ({
   motion: new Proxy(
     {},
     {
-      get: (_target, tag) =>
+      get:
+        (_target, tag) =>
         ({
           children,
           ...props
         }: React.HTMLAttributes<HTMLElement> & Record<string, unknown>) =>
-          React.createElement(
-            tag as string,
-            omitMotionProps(props),
-            children
-          ),
+          React.createElement(tag as string, omitMotionProps(props), children),
     }
   ),
 }));
@@ -236,16 +236,13 @@ vi.mock("@/lib/trpc", () => ({
         useQuery: () => mocks.createQuery(mocks.contests),
       },
       add: {
-        useMutation: () =>
-          mocks.createMutation(mocks.addContestMutateAsync),
+        useMutation: () => mocks.createMutation(mocks.addContestMutateAsync),
       },
       update: {
-        useMutation: () =>
-          mocks.createMutation(mocks.updateContestMutateAsync),
+        useMutation: () => mocks.createMutation(mocks.updateContestMutateAsync),
       },
       delete: {
-        useMutation: () =>
-          mocks.createMutation(mocks.deleteContestMutateAsync),
+        useMutation: () => mocks.createMutation(mocks.deleteContestMutateAsync),
       },
     },
     problem: {
@@ -253,16 +250,13 @@ vi.mock("@/lib/trpc", () => ({
         useQuery: () => mocks.createQuery(mocks.problems),
       },
       add: {
-        useMutation: () =>
-          mocks.createMutation(mocks.addProblemMutateAsync),
+        useMutation: () => mocks.createMutation(mocks.addProblemMutateAsync),
       },
       update: {
-        useMutation: () =>
-          mocks.createMutation(mocks.updateProblemMutateAsync),
+        useMutation: () => mocks.createMutation(mocks.updateProblemMutateAsync),
       },
       delete: {
-        useMutation: () =>
-          mocks.createMutation(mocks.deleteProblemMutateAsync),
+        useMutation: () => mocks.createMutation(mocks.deleteProblemMutateAsync),
       },
     },
     customRecord: {
@@ -372,7 +366,9 @@ vi.mock("@/lib/trpc", () => ({
         useQuery: ({ key }: { key?: string }) => ({
           ...mocks.createQuery(
             key === CUSTOM_RECORD_TEMPLATES_KEY
-              ? serializeCustomRecordTemplates(getStarterCustomRecordTemplates())
+              ? serializeCustomRecordTemplates(
+                  getStarterCustomRecordTemplates()
+                )
               : key === AI_ASSISTANT_ASSETS_KEY
                 ? serializeAiWorkspaceAssets(getDefaultAiWorkspaceAssets())
                 : null
@@ -381,8 +377,7 @@ vi.mock("@/lib/trpc", () => ({
         }),
       },
       set: {
-        useMutation: () =>
-          mocks.createMutation(mocks.settingsSetMutateAsync),
+        useMutation: () => mocks.createMutation(mocks.settingsSetMutateAsync),
       },
     },
   },
@@ -392,12 +387,9 @@ function navigateFromSearch(resultTitle: string, searchTerm = resultTitle) {
   render(<SearchCenter />);
 
   if (searchTerm.trim()) {
-    fireEvent.change(
-      screen.getByPlaceholderText("搜索页面、记录标题、文件名、AI 总结、题目标签..."),
-      {
-        target: { value: searchTerm },
-      }
-    );
+    fireEvent.change(screen.getByPlaceholderText(/搜索页面、记录标题/), {
+      target: { value: searchTerm },
+    });
   }
 
   const trigger = screen.getByText(resultTitle).closest("button");
@@ -548,11 +540,14 @@ describe("SearchCenterKnowledgeFlows", () => {
 
     render(<AIAssistant />);
 
-    await waitFor(() => {
-      expect(screen.getByText("run-log").getAttribute("data-active-run-id")).toBe(
-        "run_1"
-      );
-    }, { timeout: 15000 });
+    await waitFor(
+      () => {
+        expect(
+          screen.getByText("run-log").getAttribute("data-active-run-id")
+        ).toBe("run_1");
+      },
+      { timeout: 15000 }
+    );
 
     expect(mocks.setLocation).toHaveBeenCalledWith("/ai", { replace: true });
   });

@@ -93,9 +93,7 @@ vi.mock("@/lib/trpc", () => ({
 }));
 
 async function searchAndClickPage(query: string, title: string) {
-  const input = screen.getByPlaceholderText(
-    "搜索页面、记录标题、文件名、AI 总结、题目标签..."
-  );
+  const input = screen.getByPlaceholderText(/搜索页面、记录标题/);
 
   fireEvent.change(input, {
     target: { value: query },
