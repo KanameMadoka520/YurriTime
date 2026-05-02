@@ -92,6 +92,8 @@ describe("customRecordTemplates", () => {
         evidence_score: 85,
         plan_signals: ["algorithm", "project"],
         evidence_result: "完成两道计划内算法题，并补齐项目测试。",
+        verification_method: "Vitest 通过，项目页面验收完成。",
+        artifact_ref: "commit abc123 / project-report.md",
         next_gap: "还需要补一条复盘记录。",
       },
       userNotes: "来自趋势页补记入口。",
@@ -117,6 +119,12 @@ describe("customRecordTemplates", () => {
 
     const parsed = parseStructuredCustomRecordNotes(payload.notes);
     expect(parsed.meta?.templateId).toBe("starter_ai_plan_evidence");
+    expect(parsed.meta?.fieldValues.verification_method).toBe(
+      "Vitest 通过，项目页面验收完成。"
+    );
+    expect(parsed.meta?.fieldValues.artifact_ref).toBe(
+      "commit abc123 / project-report.md"
+    );
     expect(parsed.plainNotes).toContain("来自趋势页补记入口");
   });
 

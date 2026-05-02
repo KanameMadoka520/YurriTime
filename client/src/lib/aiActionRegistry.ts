@@ -358,6 +358,10 @@ export function buildAiPlaybookActions(
         evidenceScore: 50,
         evidenceResult:
           "请写下实际完成内容、可验证结果，以及它对应的计划信号。",
+        verificationMethod:
+          "请写下如何验证这条证据，例如测试通过、复盘截图、文件产物、运行日志或人工验收。",
+        artifactRef:
+          "请填写文件名、链接、commit、记录 ID 或截图说明；没有产物时说明原因。",
         nextGap: "请补充还缺什么证据、阻塞原因或下一步修正动作。",
         noteLines: [
           "这是通用补记入口；如果从推荐或趋势页进入，会自动带入具体计划上下文。",

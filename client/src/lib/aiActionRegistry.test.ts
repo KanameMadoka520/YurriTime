@@ -148,6 +148,8 @@ describe("aiActionRegistry", () => {
         "field.evidence_status",
         "field.evidence_score",
         "field.evidence_result",
+        "field.verification_method",
+        "field.artifact_ref",
         "field.next_gap",
         "notes",
       ]
@@ -160,6 +162,12 @@ describe("aiActionRegistry", () => {
     );
     expect(evidenceHref.searchParams.get("field.evidence_result")).toContain(
       "实际完成"
+    );
+    expect(
+      evidenceHref.searchParams.get("field.verification_method")
+    ).toContain("如何验证");
+    expect(evidenceHref.searchParams.get("field.artifact_ref")).toContain(
+      "文件名"
     );
     expect(evidenceHref.searchParams.get("field.next_gap")).toContain(
       "还缺什么证据"

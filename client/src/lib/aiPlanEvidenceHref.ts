@@ -155,6 +155,8 @@ export function buildAiPlanEvidenceTemplateHref(input: {
   evidenceStatus?: AiPlanEvidenceTemplateStatus | null;
   evidenceScore?: number | null;
   evidenceResult?: string | null;
+  verificationMethod?: string | null;
+  artifactRef?: string | null;
   nextGap?: string | null;
   noteLines?: readonly (string | null | undefined)[] | null;
 }) {
@@ -171,6 +173,8 @@ export function buildAiPlanEvidenceTemplateHref(input: {
       evidence_score: evidenceScore,
       plan_signals: planSignals,
       evidence_result: input.evidenceResult,
+      verification_method: input.verificationMethod,
+      artifact_ref: input.artifactRef,
       next_gap: input.nextGap,
     },
     notes: [
