@@ -87,7 +87,7 @@ export type AiInsightLoopInsight = {
 
 type AiPlanFollowThroughPromptInput = Pick<
   AiInsightLoopInsight,
-  "latestPlan" | "topFocus" | "planFollowThrough"
+  "latestPlan" | "latestPlanEvidence" | "topFocus" | "planFollowThrough"
 >;
 
 const AI_PLAN_FOLLOWUP_REVIEW_TYPE = "ai-plan-followup-review";
@@ -671,6 +671,9 @@ export function buildAiPlanFollowThroughQuestion(
     `证据质量：${followThrough.evidenceQuality}，评分 ${followThrough.evidenceScore}，对齐率 ${followThrough.alignmentRate.toFixed(0)}%。`,
     `后续记录：${followThrough.followUpRecords} 条，其中对齐 ${followThrough.alignedFollowUpRecords} 条，未匹配 ${followThrough.unmatchedFollowUpRecords} 条。`,
     `显式执行证据：${followThrough.explicitEvidenceRecords} 条。`,
+    insight.latestPlanEvidence
+      ? `最新显式证据：${insight.latestPlanEvidence.title}（${insight.latestPlanEvidence.date}）${insight.latestPlanEvidence.summary ? `；摘要：${insight.latestPlanEvidence.summary}` : ""}`
+      : null,
     followThrough.planSignals.length > 0
       ? `计划信号：${followThrough.planSignals.join("、")}`
       : "计划信号：暂无明确标签",
@@ -705,6 +708,9 @@ export function buildAiPlanFollowThroughReviewFocus(
     `后续记录 ${followThrough.followUpRecords} 条`,
     followThrough.explicitEvidenceRecords > 0
       ? `显式执行证据 ${followThrough.explicitEvidenceRecords} 条`
+      : null,
+    insight.latestPlanEvidence
+      ? `最新证据：${insight.latestPlanEvidence.title}`
       : null,
     `对齐率 ${followThrough.alignmentRate.toFixed(0)}%`,
     followThrough.planSignals.length > 0

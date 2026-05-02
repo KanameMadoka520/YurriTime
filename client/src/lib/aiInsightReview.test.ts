@@ -437,8 +437,14 @@ describe("aiInsightReview", () => {
     expect(buildAiPlanFollowThroughQuestion(insights)).toContain(
       "显式执行证据：1 条"
     );
+    expect(buildAiPlanFollowThroughQuestion(insights)).toContain(
+      "最新显式证据：AI 执行证据：完成算法训练"
+    );
     expect(buildAiPlanFollowThroughReviewFocus(insights)).toContain(
       "显式执行证据 1 条"
+    );
+    expect(buildAiPlanFollowThroughReviewFocus(insights)).toContain(
+      "最新证据：AI 执行证据：完成算法训练"
     );
   });
 
