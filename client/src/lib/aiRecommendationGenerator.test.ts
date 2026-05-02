@@ -624,6 +624,78 @@ describe("aiRecommendationGenerator", () => {
     expect(partialEvidenceQuestionText).toContain("匹配信号：project");
   });
 
+  it("recommends filling support fields when AI plan evidence lacks verification artifacts", () => {
+    const recommendations = listRecommendedAiPlaybookActions(
+      buildAiPlaybookActions(),
+      {
+        now: "2026-04-22T09:00:00.000Z",
+        customRecords: [
+          {
+            id: 136,
+            date: "2026-04-20",
+            createdAt: "2026-04-20T08:00:00.000Z",
+            recordType: "ai-weekly-plan",
+            title: "AI 周计划",
+            tags: ["ai", "plan", "week", "algorithm"],
+          },
+          {
+            id: 137,
+            date: "2026-04-21",
+            createdAt: "2026-04-21T09:00:00.000Z",
+            recordType: "ai-plan-evidence",
+            title: "AI 执行证据：完成算法训练",
+            tags: ["ai", "plan-evidence"],
+            notes: buildAiPlanEvidenceNotes(
+              {
+                evidence_title: "AI 执行证据：完成算法训练",
+                evidence_status: "partial",
+                evidence_score: 70,
+                evidence_result: "完成算法训练，但还没有补齐验收信息。",
+                verification_method: "",
+                artifact_ref: "",
+              },
+              "完成算法训练，待补验证方式和产物。"
+            ),
+          },
+        ],
+      }
+    );
+
+    const supportRepair = recommendations.find(
+      item => item.action.id === "quick-ai-plan-evidence"
+    );
+    const supportRepairHref = new URL(
+      supportRepair?.action.href ?? "",
+      "http://localhost"
+    );
+
+    expect(supportRepair?.scoreBreakdown[0]).toMatchObject({
+      label: "AI 计划证据缺支撑",
+      sourceId: "ai-insight-loop",
+    });
+    expect(supportRepair?.reason).toContain("缺少验证方式或证据产物");
+    expect(supportRepair?.details.join(" ")).toContain(
+      "支撑缺口：缺验证 1 条，缺产物 1 条"
+    );
+    expect(supportRepairHref.pathname).toBe("/records");
+    expect(supportRepairHref.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(
+      supportRepairHref.searchParams.get("field.evidence_result")
+    ).toContain("补齐已有证据");
+    expect(
+      supportRepairHref.searchParams.get("field.verification_method")
+    ).toContain("请补充这条证据如何验证");
+    expect(supportRepairHref.searchParams.get("field.artifact_ref")).toContain(
+      "请填写能回溯的产物引用"
+    );
+    expect(supportRepairHref.searchParams.get("field.next_gap")).toContain(
+      "优先补齐缺失的验证方式和证据产物"
+    );
+    expect(supportRepairHref.searchParams.get("notes")).toContain("支撑缺口");
+  });
+
   it("recommends reviewing explicit AI plan execution evidence", () => {
     const recommendations = listRecommendedAiPlaybookActions(
       buildAiPlaybookActions(),

@@ -158,6 +158,13 @@ function extractRecommendationPlanEvidenceSupport(
   };
 }
 
+function hasCompleteRecommendationPlanEvidenceSupport(input: {
+  verificationMethod: string;
+  artifactRef: string;
+}) {
+  return Boolean(input.verificationMethod && input.artifactRef);
+}
+
 function buildAiPlanEvidenceReviewQuestion(input: {
   plan: AiActionCustomRecord;
   evidence: AiActionCustomRecord | null;
@@ -455,19 +462,47 @@ function summarizeRecentCustomRecords(
   const aiPlanAlignedFollowUpCount = aiPlanFollowUpRecords.filter(record =>
     recommendationRecordAlignsWithPlan(record, aiPlanSignals)
   ).length;
-  const aiPlanExplicitEvidenceRecords = aiPlanFollowUpRecords.filter(record =>
-    isAiPlanEvidenceRecordType(record.recordType?.trim() ?? "")
-  );
+  const aiPlanExplicitEvidenceRecords = aiPlanFollowUpRecords
+    .filter(record =>
+      isAiPlanEvidenceRecordType(record.recordType?.trim() ?? "")
+    )
+    .sort(
+      (left, right) =>
+        toRecommendationRecordTime(right) - toRecommendationRecordTime(left)
+    );
   const aiPlanExplicitEvidenceCount = aiPlanExplicitEvidenceRecords.length;
   const aiPlanExplicitEvidenceSupport = aiPlanExplicitEvidenceRecords.map(
-    extractRecommendationPlanEvidenceSupport
+    record => ({
+      record,
+      support: extractRecommendationPlanEvidenceSupport(record),
+    })
   );
   const aiPlanVerifiedEvidenceCount = aiPlanExplicitEvidenceSupport.filter(
-    support => support.verificationMethod
+    item => item.support.verificationMethod
   ).length;
   const aiPlanArtifactEvidenceCount = aiPlanExplicitEvidenceSupport.filter(
-    support => support.artifactRef
+    item => item.support.artifactRef
   ).length;
+  const aiPlanIncompleteEvidenceSupport = aiPlanExplicitEvidenceSupport.filter(
+    item => !hasCompleteRecommendationPlanEvidenceSupport(item.support)
+  );
+  const aiPlanMissingEvidenceVerificationCount =
+    aiPlanExplicitEvidenceSupport.filter(
+      item => !item.support.verificationMethod
+    ).length;
+  const aiPlanMissingEvidenceArtifactCount =
+    aiPlanExplicitEvidenceSupport.filter(
+      item => !item.support.artifactRef
+    ).length;
+  const latestAiPlanIncompleteEvidenceSupport =
+    aiPlanIncompleteEvidenceSupport[0] ?? null;
+  const latestAiPlanIncompleteEvidenceRecord =
+    latestAiPlanIncompleteEvidenceSupport?.record ?? null;
+  const latestAiPlanIncompleteEvidenceFields =
+    latestAiPlanIncompleteEvidenceSupport?.support ?? {
+      verificationMethod: "",
+      artifactRef: "",
+    };
   const aiPlanFollowUpAlignmentRate =
     aiPlanFollowUpRecords.length === 0
       ? 0
@@ -514,10 +549,17 @@ function summarizeRecentCustomRecords(
     latestAiPlanFollowUpReviewRecord,
     aiPlanHasFollowUpReview,
     aiPlanFollowUpRecords,
+    aiPlanExplicitEvidenceRecords,
     aiPlanFollowUpCount: aiPlanFollowUpRecords.length,
     aiPlanExplicitEvidenceCount,
     aiPlanVerifiedEvidenceCount,
     aiPlanArtifactEvidenceCount,
+    aiPlanIncompleteEvidenceSupportCount:
+      aiPlanIncompleteEvidenceSupport.length,
+    aiPlanMissingEvidenceVerificationCount,
+    aiPlanMissingEvidenceArtifactCount,
+    latestAiPlanIncompleteEvidenceRecord,
+    latestAiPlanIncompleteEvidenceFields,
     aiPlanSignals,
     aiPlanAlignedFollowUpCount,
     aiPlanFollowUpAlignmentRate,
@@ -677,7 +719,70 @@ function collectAiInsightLoopRecommendationCandidates({
   const latestPlanFollowUpReview =
     customRecordSummary.latestAiPlanFollowUpReviewRecord;
   const latestPlanEvidence =
-    customRecordSummary.aiPlanEvidenceRecords[0] ?? null;
+    customRecordSummary.aiPlanExplicitEvidenceRecords[0] ?? null;
+
+  if (
+    customRecordSummary.latestAiPlanRecord &&
+    customRecordSummary.aiPlanExplicitEvidenceCount > 0 &&
+    customRecordSummary.aiPlanIncompleteEvidenceSupportCount > 0 &&
+    !customRecordSummary.aiPlanHasFollowUpReview
+  ) {
+    const latestIncompleteEvidence =
+      customRecordSummary.latestAiPlanIncompleteEvidenceRecord;
+    const latestIncompleteFields =
+      customRecordSummary.latestAiPlanIncompleteEvidenceFields;
+    const missingParts = [
+      latestIncompleteFields.verificationMethod ? null : "验证方式",
+      latestIncompleteFields.artifactRef ? null : "证据产物",
+    ].filter((part): part is string => Boolean(part));
+
+    candidates.push({
+      id: "quick-ai-plan-evidence",
+      score: 91,
+      scoreBreakdown: buildScoreBreakdown("AI 计划证据缺支撑", 91, "context"),
+      reason: `最近 AI 计划后已有 ${customRecordSummary.aiPlanExplicitEvidenceCount} 条执行证据，但 ${customRecordSummary.aiPlanIncompleteEvidenceSupportCount} 条缺少验证方式或证据产物，适合先补齐可回溯支撑。`,
+      details: [
+        `最近计划：${formatRecommendationRecordDetail(
+          customRecordSummary.latestAiPlanRecord
+        )}`,
+        latestIncompleteEvidence
+          ? `待补证据：${formatRecommendationRecordDetail(
+              latestIncompleteEvidence
+            )}`
+          : "已有执行证据需要补齐验证支撑。",
+        `支撑缺口：缺验证 ${customRecordSummary.aiPlanMissingEvidenceVerificationCount} 条，缺产物 ${customRecordSummary.aiPlanMissingEvidenceArtifactCount} 条。`,
+        missingParts.length > 0
+          ? `最新待补字段：${missingParts.join("、")}`
+          : "最新待补字段：验证方式、证据产物。",
+        "该推荐会打开预填好的执行证据模板，用于补充测试、日志、附件、commit、记录 ID 或截图说明。",
+      ],
+      href: buildAiPlanEvidenceRecordHref({
+        plan: customRecordSummary.latestAiPlanRecord,
+        planSignals: customRecordSummary.aiPlanSignals,
+        evidenceStatus: "partial",
+        evidenceScore: 70,
+        evidenceResult: latestIncompleteEvidence
+          ? `补齐已有证据「${formatRecommendationRecordTitle(latestIncompleteEvidence)}」的验证支撑，避免只留下描述性执行记录。`
+          : "补齐已有 AI 计划执行证据的验证方式和证据产物。",
+        verificationMethod:
+          latestIncompleteFields.verificationMethod ||
+          "请补充这条证据如何验证，例如测试通过、运行日志、复盘截图、人工验收或对照记录。",
+        artifactRef:
+          latestIncompleteFields.artifactRef ||
+          "请填写能回溯的产物引用，例如文件名、附件、commit、记录 ID、链接或截图说明。",
+        nextGap:
+          "优先补齐缺失的验证方式和证据产物；如果确实没有产物，请写明原因和下一步补证据动作。",
+        noteLines: [
+          latestIncompleteEvidence
+            ? `待补证据：${formatRecommendationRecordDetail(
+                latestIncompleteEvidence
+              )}`
+            : null,
+          `支撑缺口：缺验证 ${customRecordSummary.aiPlanMissingEvidenceVerificationCount} 条，缺产物 ${customRecordSummary.aiPlanMissingEvidenceArtifactCount} 条。`,
+        ],
+      }),
+    });
+  }
 
   if (
     customRecordSummary.latestAiPlanRecord &&
