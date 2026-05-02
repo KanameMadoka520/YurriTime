@@ -30,6 +30,26 @@ const buckets = [
   },
 ];
 
+function buildAiPlanEvidenceNotes(
+  values: Record<string, string | number | boolean | string[] | null>,
+  userNotes = "完成计划内动作。"
+) {
+  return buildStructuredCustomRecordNotes(
+    {
+      id: "starter_ai_plan_evidence",
+      name: "AI 计划执行证据",
+      description: "",
+      recordType: "ai-plan-evidence",
+      defaultTitle: "AI 执行证据",
+      defaultUnit: "%",
+      defaultTags: ["ai", "plan-evidence", "evidence"],
+      fields: [],
+    },
+    values,
+    userNotes
+  );
+}
+
 describe("aiInsightReview", () => {
   it("identifies ai insight record types", () => {
     expect(isAiInsightRecordType("ai-weekly-review")).toBe(true);
@@ -453,6 +473,65 @@ describe("aiInsightReview", () => {
     expect(refinementGoal).toContain("最新计划：AI 周计划");
     expect(refinementGoal).toContain("最新执行证据：AI 执行证据：完成算法训练");
     expect(refinementGoal).toContain("显式执行证据：1 条");
+  });
+
+  it("uses verification and artifact metadata to strengthen AI plan evidence", () => {
+    const insights = buildAiInsightLoopInsights(
+      [
+        {
+          id: 1,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T08:00:00.000Z",
+          title: "AI 周计划",
+          recordType: "ai-weekly-plan",
+          tags: ["ai", "plan", "week", "algorithm"],
+          notes: "围绕算法训练生成计划",
+        },
+        {
+          id: 2,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T10:00:00.000Z",
+          title: "AI 执行证据：完成算法训练",
+          recordType: "ai-plan-evidence",
+          tags: ["ai", "plan-evidence"],
+          notes: buildAiPlanEvidenceNotes(
+            {
+              evidence_title: "AI 执行证据：完成算法训练",
+              verification_method: "Vitest 通过，题解复盘已完成。",
+              artifact_ref: "commit abc123 / algorithm-notes.md",
+            },
+            "完成计划内算法训练并提交产物。"
+          ),
+        },
+      ],
+      buckets,
+      { now: "2026-04-10T12:00:00.000Z" }
+    );
+
+    expect(insights.latestPlanEvidence).toMatchObject({
+      title: "AI 执行证据：完成算法训练",
+      verificationMethod: "Vitest 通过，题解复盘已完成。",
+      artifactRef: "commit abc123 / algorithm-notes.md",
+    });
+    expect(insights.planFollowThrough).toMatchObject({
+      explicitEvidenceRecords: 1,
+      verifiedEvidenceRecords: 1,
+      artifactEvidenceRecords: 1,
+      evidenceSupportLevel: "artifact-backed",
+      evidenceScore: 95,
+    });
+    expect(buildAiPlanFollowThroughQuestion(insights)).toContain(
+      "最新证据验证方式：Vitest 通过，题解复盘已完成。"
+    );
+    expect(buildAiPlanFollowThroughQuestion(insights)).toContain(
+      "最新证据产物：commit abc123 / algorithm-notes.md"
+    );
+    expect(buildAiPlanFollowThroughReviewFocus(insights)).toContain(
+      "带证据产物 1 条"
+    );
+    expect(buildAiPlanRefinementGoal(insights)).toContain(
+      "证据产物：commit abc123 / algorithm-notes.md"
+    );
   });
 
   it("marks plan follow-up evidence as weak or partial when records diverge", () => {

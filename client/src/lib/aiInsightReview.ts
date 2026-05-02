@@ -28,6 +28,8 @@ export type AiInsightRecentItem = {
   title: string;
   recordType: string;
   summary: string;
+  verificationMethod?: string;
+  artifactRef?: string;
 };
 
 export type AiPlanFollowThroughStatus =
@@ -37,6 +39,11 @@ export type AiPlanFollowThroughStatus =
   | "stale";
 
 export type AiPlanEvidenceQuality = "none" | "weak" | "partial" | "strong";
+export type AiPlanEvidenceSupportLevel =
+  | "none"
+  | "described"
+  | "verified"
+  | "artifact-backed";
 
 export type AiPlanFollowUpItem = {
   id: number;
@@ -75,6 +82,9 @@ export type AiInsightLoopInsight = {
     alignedFollowUpRecords: number;
     unmatchedFollowUpRecords: number;
     explicitEvidenceRecords: number;
+    verifiedEvidenceRecords: number;
+    artifactEvidenceRecords: number;
+    evidenceSupportLevel: AiPlanEvidenceSupportLevel;
     alignmentRate: number;
     evidenceScore: number;
     evidenceQuality: AiPlanEvidenceQuality;
@@ -243,13 +253,70 @@ function toUtcDayStartTime(value: Date | string | null | undefined) {
 
 function toRecentAiInsightItem(record: AiInsightRecord): AiInsightRecentItem {
   const parsed = parseStructuredCustomRecordNotes(record.notes);
+  const evidenceSupport = extractPlanEvidenceSupport(record);
   return {
     id: record.id,
     date: record.date,
     title: record.title,
     recordType: record.recordType,
     summary: parsed.plainNotes.split("\n").slice(0, 2).join(" ").trim(),
+    verificationMethod: evidenceSupport.verificationMethod || undefined,
+    artifactRef: evidenceSupport.artifactRef || undefined,
   };
+}
+
+function formatStructuredFieldValue(value: unknown) {
+  if (Array.isArray(value)) {
+    return value
+      .map(item => String(item ?? "").trim())
+      .filter(Boolean)
+      .join("、");
+  }
+  if (value == null) return "";
+  return String(value).trim();
+}
+
+function extractPlanEvidenceSupport(record: AiInsightRecord) {
+  if (!isAiPlanEvidenceRecordType(record.recordType)) {
+    return {
+      verificationMethod: "",
+      artifactRef: "",
+    };
+  }
+
+  const parsed = parseStructuredCustomRecordNotes(record.notes);
+  return {
+    verificationMethod: formatStructuredFieldValue(
+      parsed.meta?.fieldValues.verification_method
+    ),
+    artifactRef: formatStructuredFieldValue(
+      parsed.meta?.fieldValues.artifact_ref
+    ),
+  };
+}
+
+function getEvidenceSupportLevel(input: {
+  explicitEvidenceRecords: number;
+  verifiedEvidenceRecords: number;
+  artifactEvidenceRecords: number;
+}): AiPlanEvidenceSupportLevel {
+  if (input.artifactEvidenceRecords > 0) return "artifact-backed";
+  if (input.verifiedEvidenceRecords > 0) return "verified";
+  if (input.explicitEvidenceRecords > 0) return "described";
+  return "none";
+}
+
+function getEvidenceSupportLevelLabel(level: AiPlanEvidenceSupportLevel) {
+  switch (level) {
+    case "artifact-backed":
+      return "已有可追溯产物";
+    case "verified":
+      return "已有验证方式";
+    case "described":
+      return "已有文字证据";
+    default:
+      return "暂无显式证据";
+  }
 }
 
 function sortAiInsightRecordsByRecentTime<T extends AiInsightRecord>(
@@ -309,22 +376,35 @@ function calculateEvidenceQuality(input: {
 function calculateEvidenceScore(input: {
   status: AiPlanFollowThroughStatus;
   evidenceQuality: AiPlanEvidenceQuality;
+  evidenceSupportLevel: AiPlanEvidenceSupportLevel;
   alignmentRate: number;
 }) {
   if (input.status === "no-plan") return 0;
   if (input.status === "waiting") return 20;
   if (input.status === "stale") return 10;
 
+  let baseScore = 0;
   switch (input.evidenceQuality) {
     case "strong":
-      return 90;
+      baseScore = 90;
+      break;
     case "partial":
-      return Math.round(60 + input.alignmentRate * 0.2);
+      baseScore = Math.round(60 + input.alignmentRate * 0.2);
+      break;
     case "weak":
-      return 45;
+      baseScore = 45;
+      break;
     default:
-      return 0;
+      baseScore = 0;
   }
+
+  const supportBonus =
+    input.evidenceSupportLevel === "artifact-backed"
+      ? 5
+      : input.evidenceSupportLevel === "verified"
+        ? 3
+        : 0;
+  return Math.min(100, baseScore + supportBonus);
 }
 
 function toPlanFollowUpItem(record: AiInsightRecord): AiPlanFollowUpItem {
@@ -367,6 +447,9 @@ function buildPlanFollowThrough(input: {
       alignedFollowUpRecords: 0,
       unmatchedFollowUpRecords: 0,
       explicitEvidenceRecords: 0,
+      verifiedEvidenceRecords: 0,
+      artifactEvidenceRecords: 0,
+      evidenceSupportLevel: "none",
       alignmentRate: 0,
       evidenceScore: 0,
       evidenceQuality: "none",
@@ -387,7 +470,22 @@ function buildPlanFollowThrough(input: {
   ).length;
   const explicitEvidenceRecords = followUpRecords.filter(record =>
     isAiPlanEvidenceRecordType(record.recordType)
+  );
+  const explicitEvidenceCount = explicitEvidenceRecords.length;
+  const explicitEvidenceSupport = explicitEvidenceRecords.map(
+    extractPlanEvidenceSupport
+  );
+  const verifiedEvidenceRecords = explicitEvidenceSupport.filter(
+    support => support.verificationMethod
   ).length;
+  const artifactEvidenceRecords = explicitEvidenceSupport.filter(
+    support => support.artifactRef
+  ).length;
+  const evidenceSupportLevel = getEvidenceSupportLevel({
+    explicitEvidenceRecords: explicitEvidenceCount,
+    verifiedEvidenceRecords,
+    artifactEvidenceRecords,
+  });
   const alignmentRate =
     followUpRecords.length === 0
       ? 0
@@ -432,11 +530,15 @@ function buildPlanFollowThrough(input: {
       .size,
     alignedFollowUpRecords,
     unmatchedFollowUpRecords: followUpRecords.length - alignedFollowUpRecords,
-    explicitEvidenceRecords,
+    explicitEvidenceRecords: explicitEvidenceCount,
+    verifiedEvidenceRecords,
+    artifactEvidenceRecords,
+    evidenceSupportLevel,
     alignmentRate,
     evidenceScore: calculateEvidenceScore({
       status,
       evidenceQuality,
+      evidenceSupportLevel,
       alignmentRate,
     }),
     evidenceQuality,
@@ -489,6 +591,9 @@ export function buildAiInsightLoopInsights(
         alignedFollowUpRecords: 0,
         unmatchedFollowUpRecords: 0,
         explicitEvidenceRecords: 0,
+        verifiedEvidenceRecords: 0,
+        artifactEvidenceRecords: 0,
+        evidenceSupportLevel: "none",
         alignmentRate: 0,
         evidenceScore: 0,
         evidenceQuality: "none",
@@ -678,9 +783,15 @@ export function buildAiPlanFollowThroughQuestion(
     `执行状态：${followThrough.status}`,
     `证据质量：${followThrough.evidenceQuality}，评分 ${followThrough.evidenceScore}，对齐率 ${followThrough.alignmentRate.toFixed(0)}%。`,
     `后续记录：${followThrough.followUpRecords} 条，其中对齐 ${followThrough.alignedFollowUpRecords} 条，未匹配 ${followThrough.unmatchedFollowUpRecords} 条。`,
-    `显式执行证据：${followThrough.explicitEvidenceRecords} 条。`,
+    `显式执行证据：${followThrough.explicitEvidenceRecords} 条；带验证方式 ${followThrough.verifiedEvidenceRecords} 条；带证据产物 ${followThrough.artifactEvidenceRecords} 条；支撑等级：${getEvidenceSupportLevelLabel(followThrough.evidenceSupportLevel)}。`,
     insight.latestPlanEvidence
       ? `最新显式证据：${insight.latestPlanEvidence.title}（${insight.latestPlanEvidence.date}）${insight.latestPlanEvidence.summary ? `；摘要：${insight.latestPlanEvidence.summary}` : ""}`
+      : null,
+    insight.latestPlanEvidence?.verificationMethod
+      ? `最新证据验证方式：${insight.latestPlanEvidence.verificationMethod}`
+      : null,
+    insight.latestPlanEvidence?.artifactRef
+      ? `最新证据产物：${insight.latestPlanEvidence.artifactRef}`
       : null,
     followThrough.planSignals.length > 0
       ? `计划信号：${followThrough.planSignals.join("、")}`
@@ -717,8 +828,17 @@ export function buildAiPlanFollowThroughReviewFocus(
     followThrough.explicitEvidenceRecords > 0
       ? `显式执行证据 ${followThrough.explicitEvidenceRecords} 条`
       : null,
+    followThrough.verifiedEvidenceRecords > 0
+      ? `带验证方式 ${followThrough.verifiedEvidenceRecords} 条`
+      : null,
+    followThrough.artifactEvidenceRecords > 0
+      ? `带证据产物 ${followThrough.artifactEvidenceRecords} 条`
+      : null,
     insight.latestPlanEvidence
       ? `最新证据：${insight.latestPlanEvidence.title}`
+      : null,
+    insight.latestPlanEvidence?.artifactRef
+      ? `证据产物：${insight.latestPlanEvidence.artifactRef}`
       : null,
     `对齐率 ${followThrough.alignmentRate.toFixed(0)}%`,
     followThrough.planSignals.length > 0
@@ -751,8 +871,14 @@ export function buildAiPlanRefinementGoal(insight: AiPlanRefinementGoalInput) {
     insight.latestPlanEvidence?.summary
       ? `证据摘要：${insight.latestPlanEvidence.summary}`
       : null,
+    insight.latestPlanEvidence?.verificationMethod
+      ? `证据验证方式：${insight.latestPlanEvidence.verificationMethod}`
+      : null,
+    insight.latestPlanEvidence?.artifactRef
+      ? `证据产物：${insight.latestPlanEvidence.artifactRef}`
+      : null,
     `执行状态：${followThrough.status}；证据质量：${followThrough.evidenceQuality}；评分：${followThrough.evidenceScore}；对齐率：${followThrough.alignmentRate.toFixed(0)}%。`,
-    `后续记录：${followThrough.followUpRecords} 条；显式执行证据：${followThrough.explicitEvidenceRecords} 条；未匹配：${followThrough.unmatchedFollowUpRecords} 条。`,
+    `后续记录：${followThrough.followUpRecords} 条；显式执行证据：${followThrough.explicitEvidenceRecords} 条；带验证方式：${followThrough.verifiedEvidenceRecords} 条；带证据产物：${followThrough.artifactEvidenceRecords} 条；未匹配：${followThrough.unmatchedFollowUpRecords} 条。`,
     followThrough.planSignals.length > 0
       ? `计划信号：${followThrough.planSignals.join("、")}`
       : "计划信号：暂无明确标签",

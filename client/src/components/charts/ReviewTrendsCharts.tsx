@@ -249,6 +249,8 @@ type ReviewTrendsChartsProps = {
       title: string;
       recordType: string;
       summary: string;
+      verificationMethod?: string;
+      artifactRef?: string;
     } | null;
     latestPlan: {
       id: number;
@@ -265,6 +267,13 @@ type ReviewTrendsChartsProps = {
       alignedFollowUpRecords: number;
       unmatchedFollowUpRecords: number;
       explicitEvidenceRecords: number;
+      verifiedEvidenceRecords: number;
+      artifactEvidenceRecords: number;
+      evidenceSupportLevel:
+        | "none"
+        | "described"
+        | "verified"
+        | "artifact-backed";
       alignmentRate: number;
       evidenceScore: number;
       evidenceQuality: "none" | "weak" | "partial" | "strong";
@@ -1234,6 +1243,16 @@ export default function ReviewTrendsCharts({
                 {
                   aiInsightLoopInsights.planFollowThrough
                     .explicitEvidenceRecords
+                }{" "}
+                条 · 带验证{" "}
+                {
+                  aiInsightLoopInsights.planFollowThrough
+                    .verifiedEvidenceRecords
+                }{" "}
+                条 · 带产物{" "}
+                {
+                  aiInsightLoopInsights.planFollowThrough
+                    .artifactEvidenceRecords
                 }{" "}
                 条 · 评分{" "}
                 {aiInsightLoopInsights.planFollowThrough.evidenceScore}
