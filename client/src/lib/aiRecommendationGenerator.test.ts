@@ -508,6 +508,23 @@ describe("aiRecommendationGenerator", () => {
     expect(weakEvidenceQuestion?.details.join(" ")).toContain(
       "不代表计划一定没有执行"
     );
+
+    const weakEvidenceHref = new URL(
+      weakEvidenceQuestion?.action.href ?? "",
+      "http://localhost"
+    );
+    const weakEvidenceQuestionText =
+      weakEvidenceHref.searchParams.get("memoryQuestion") ?? "";
+    expect(weakEvidenceHref.searchParams.get("action")).toBe("memory-query");
+    expect(weakEvidenceHref.searchParams.get("autoRun")).toBe("1");
+    expect(weakEvidenceQuestionText).toContain(
+      "请复查我最近 AI 计划的执行证据"
+    );
+    expect(weakEvidenceQuestionText).toContain("证据质量：weak");
+    expect(weakEvidenceQuestionText).toContain(
+      "后续记录：1 条，其中对齐 0 条，未匹配 1 条。"
+    );
+    expect(weakEvidenceQuestionText).toContain("计划信号：algorithm");
   });
 
   it("recommends reviewing explicit AI plan execution evidence", () => {

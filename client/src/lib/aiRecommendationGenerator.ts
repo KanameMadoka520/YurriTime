@@ -147,6 +147,40 @@ function buildAiPlanEvidenceReviewQuestion(input: {
   ].join("\n");
 }
 
+function buildAiPlanWeakEvidenceReviewQuestion(input: {
+  plan: AiActionCustomRecord;
+  followUpRecords: readonly AiActionCustomRecord[];
+  alignedFollowUpCount: number;
+  alignmentRate: number;
+  planSignals: readonly string[];
+}) {
+  const planDate = formatRecommendationRecordDate(input.plan);
+  const sourcePlan = `${formatRecommendationRecordTitle(input.plan)}${
+    planDate ? `（${planDate}）` : ""
+  }`;
+  const latestFollowUp = input.followUpRecords[0] ?? null;
+  const unmatchedFollowUpCount = Math.max(
+    0,
+    input.followUpRecords.length - input.alignedFollowUpCount
+  );
+
+  return [
+    "请复查我最近 AI 计划的执行证据，判断计划是否真的被推进，并给出下一步修正建议。",
+    `计划：${sourcePlan}`,
+    "执行状态：active",
+    `证据质量：weak，评分 45，对齐率 ${input.alignmentRate.toFixed(0)}%。`,
+    `后续记录：${input.followUpRecords.length} 条，其中对齐 ${input.alignedFollowUpCount} 条，未匹配 ${unmatchedFollowUpCount} 条。`,
+    input.planSignals.length > 0
+      ? `计划信号：${input.planSignals.join("、")}`
+      : "计划信号：暂无明确标签",
+    "匹配信号：暂无",
+    latestFollowUp
+      ? `最新跟进：${formatRecommendationRecordDetail(latestFollowUp)}`
+      : "最新跟进：暂无",
+    "请输出：1）哪些证据支持计划确实推进；2）哪些记录可能只是旁路活动；3）今天最小可执行修正动作；4）接下来应该补充哪些记录来提高证据质量。",
+  ].join("\n");
+}
+
 function buildAiPlanEvidenceTemplateHref(plan: AiActionCustomRecord) {
   const planDate = formatRecommendationRecordDate(plan);
   const planTitle = formatRecommendationRecordTitle(plan);
@@ -733,6 +767,17 @@ function collectAiInsightLoopRecommendationCandidates({
           : "计划缺少可用于匹配的明确标签。",
         "这只是证据质量提醒，不代表计划一定没有执行。",
       ],
+      href: buildAiAssistantHref({
+        action: "memory-query",
+        autoRun: true,
+        memoryQuestion: buildAiPlanWeakEvidenceReviewQuestion({
+          plan: customRecordSummary.latestAiPlanRecord,
+          followUpRecords: customRecordSummary.aiPlanFollowUpRecords,
+          alignedFollowUpCount: customRecordSummary.aiPlanAlignedFollowUpCount,
+          alignmentRate: customRecordSummary.aiPlanFollowUpAlignmentRate,
+          planSignals: customRecordSummary.aiPlanSignals,
+        }),
+      }),
     });
   }
 
