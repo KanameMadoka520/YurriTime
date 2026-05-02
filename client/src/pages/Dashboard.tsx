@@ -572,6 +572,17 @@ export default function Dashboard() {
       ),
     [aiRecommendationDismissals, rawRecommendedAiActions]
   );
+  const aiPlanEvidenceSupportRecommendation = useMemo(
+    () =>
+      recommendedAiActions.find(
+        recommendation =>
+          recommendation.action.id === "quick-ai-plan-evidence" &&
+          recommendation.scoreBreakdown.some(
+            item => item.label === "AI 计划证据缺支撑"
+          )
+      ) ?? null,
+    [recommendedAiActions]
+  );
   const hiddenAiRecommendationCount =
     rawRecommendedAiActions.length - recommendedAiActions.length;
   const aiRecommendationDiagnostics = useMemo(
@@ -1412,6 +1423,48 @@ export default function Dashboard() {
                       isLoading={systemHealthQuery.isPending}
                       href="/operations"
                     />
+
+                    {aiPlanEvidenceSupportRecommendation ? (
+                      <div
+                        className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3"
+                        data-testid="dashboard-ai-plan-evidence-support-alert"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="flex min-w-0 gap-3">
+                            <ShieldCheck
+                              size={18}
+                              className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-300"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium">
+                                计划证据需要补强
+                              </p>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                {aiPlanEvidenceSupportRecommendation.reason}
+                              </p>
+                            </div>
+                          </div>
+
+                          <Button asChild size="sm" variant="secondary">
+                            <Link
+                              href={
+                                aiPlanEvidenceSupportRecommendation.action.href
+                              }
+                            >
+                              补齐证据
+                            </Link>
+                          </Button>
+                        </div>
+
+                        <div className="mt-3 space-y-1 text-xs text-muted-foreground">
+                          {aiPlanEvidenceSupportRecommendation.details
+                            .slice(1, 3)
+                            .map(detail => (
+                              <p key={detail}>{detail}</p>
+                            ))}
+                        </div>
+                      </div>
+                    ) : null}
 
                     <div className="grid grid-cols-2 gap-3">
                       <div className="rounded-lg border border-border/60 bg-background/40 p-3">

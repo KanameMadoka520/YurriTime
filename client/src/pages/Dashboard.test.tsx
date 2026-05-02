@@ -9,6 +9,7 @@ import {
 import { AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_KEY } from "@/lib/aiRecommendationFeedbacks";
 import { AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY } from "@/lib/aiRecommendationDismissals";
 import { AI_PLAYBOOK_CUSTOM_RECOMMENDATION_RULES_KEY } from "@/lib/aiRecommendationCustomRules";
+import { buildStructuredCustomRecordNotes } from "@/lib/customRecordTemplates";
 import Dashboard from "./Dashboard";
 
 const mocks = vi.hoisted(() => ({
@@ -210,6 +211,26 @@ function seedAiRecommendationRecords() {
       unit: "",
     },
   ];
+}
+
+function buildAiPlanEvidenceNotes(
+  values: Record<string, string | number | boolean | string[] | null>,
+  userNotes = "完成计划内动作。"
+) {
+  return buildStructuredCustomRecordNotes(
+    {
+      id: "starter_ai_plan_evidence",
+      name: "AI 计划执行证据",
+      description: "",
+      recordType: "ai-plan-evidence",
+      defaultTitle: "AI 执行证据",
+      defaultUnit: "%",
+      defaultTags: ["ai", "plan-evidence", "evidence"],
+      fields: [],
+    },
+    values,
+    userNotes
+  );
 }
 
 describe("Dashboard", () => {
@@ -497,6 +518,66 @@ describe("Dashboard", () => {
     expect(planHref.pathname).toBe("/ai");
     expect(planHref.searchParams.get("action")).toBe("planning");
     expect(planHref.searchParams.get("autoRun")).toBe("1");
+  });
+
+  it("surfaces an AI plan evidence support alert on the dashboard", () => {
+    mocks.authUser = { id: 1, username: "local" };
+    mocks.customRecords = [
+      {
+        id: 31,
+        date: "2026-04-18",
+        createdAt: "2026-04-18T08:00:00.000Z",
+        title: "AI 周计划",
+        recordType: "ai-weekly-plan",
+        tags: ["ai", "plan", "week", "algorithm"],
+        value: null,
+        unit: "",
+      },
+      {
+        id: 32,
+        date: "2026-04-19",
+        createdAt: "2026-04-19T09:00:00.000Z",
+        title: "AI 执行证据：完成算法训练",
+        recordType: "ai-plan-evidence",
+        tags: ["ai", "plan-evidence"],
+        notes: buildAiPlanEvidenceNotes(
+          {
+            evidence_title: "AI 执行证据：完成算法训练",
+            evidence_status: "partial",
+            evidence_score: 70,
+            evidence_result: "完成算法训练，但还没有补齐验收信息。",
+            verification_method: "",
+            artifact_ref: "",
+          },
+          "完成算法训练，待补验证方式和产物。"
+        ),
+        value: null,
+        unit: "",
+      },
+    ];
+
+    render(<Dashboard />);
+
+    const alert = screen.getByTestId(
+      "dashboard-ai-plan-evidence-support-alert"
+    );
+    expect(alert.textContent).toContain("计划证据需要补强");
+    expect(alert.textContent).toContain("缺少验证方式或证据产物");
+    expect(alert.textContent).toContain("支撑缺口：缺验证 1 条，缺产物 1 条");
+
+    const supportHref = new URL(
+      within(alert)
+        .getByRole("link", { name: "补齐证据" })
+        .getAttribute("href") ?? "/records",
+      "https://example.test"
+    );
+    expect(supportHref.pathname).toBe("/records");
+    expect(supportHref.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(supportHref.searchParams.get("field.next_gap")).toContain(
+      "优先补齐缺失的验证方式和证据产物"
+    );
   });
 
   it("honors and updates dashboard AI recommendation snoozes", () => {
