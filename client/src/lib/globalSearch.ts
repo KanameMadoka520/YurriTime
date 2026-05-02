@@ -1,6 +1,11 @@
 import type { AiRunRecord } from "@shared/ai";
 import { buildAlgorithmTrainingHref } from "./algorithmRoute";
 import { formatFeatureLabel, formatRunStatus } from "./aiDisplay";
+import {
+  getAiPlaybookActionLaunchHint,
+  getAiPlaybookActionModeBadgeLabel,
+  type AiPlaybookActionLaunchDisplayInput,
+} from "./aiActionRegistry";
 import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
 import { buildFileManagerHref } from "./filesRoute";
 import { buildNotificationsHref } from "./notificationsRoute";
@@ -104,7 +109,18 @@ type SearchAiRoutine = {
     description: string;
     href: string;
     keywords?: readonly string[];
+    autoRun?: boolean;
+    fallback?: boolean;
+    launchKind?: AiPlaybookActionLaunchDisplayInput["launchKind"];
   }>;
+};
+
+type SearchAiAction = AiPlaybookActionLaunchDisplayInput & {
+  id: string;
+  label: string;
+  description: string;
+  href: string;
+  keywords?: readonly string[];
 };
 
 export type GlobalSearchItem = {
@@ -113,6 +129,7 @@ export type GlobalSearchItem = {
     | "page"
     | "record"
     | "file"
+    | "ai-action"
     | "ai-run"
     | "ai-routine"
     | "problem"
@@ -243,7 +260,8 @@ function sortByDateDesc<
 
 function matchesQuery(searchText: string, query: string) {
   if (!query) return true;
-  return searchText.includes(query);
+  const tokens = query.split(/\s+/).filter(Boolean);
+  return tokens.every(token => searchText.includes(token));
 }
 
 function limitSectionItems(items: GlobalSearchItem[], limit = 8) {
@@ -276,6 +294,7 @@ export function buildGlobalSearchSections(input: {
   sleepRecords?: SearchSleepRecord[];
   scheduleBlocks?: SearchScheduleBlock[];
   notifications?: SearchNotificationItem[];
+  aiActions?: SearchAiAction[];
   aiRoutines?: SearchAiRoutine[];
 }) {
   const normalizedQuery = input.query.trim().toLocaleLowerCase();
@@ -558,6 +577,40 @@ export function buildGlobalSearchSections(input: {
       }))
   );
 
+  const aiActionItems = limitSectionItems(
+    (input.aiActions ?? [])
+      .filter(action =>
+        matchesQuery(
+          normalizeSearchText([
+            "AI 动作",
+            "AI Playbook",
+            "智能行动",
+            action.label,
+            action.description,
+            getAiPlaybookActionModeBadgeLabel(action),
+            getAiPlaybookActionLaunchHint(action),
+            ...(action.keywords ?? []),
+          ]),
+          normalizedQuery
+        )
+      )
+      .map(action => {
+        const modeLabel = getAiPlaybookActionModeBadgeLabel(action);
+        const launchHint = getAiPlaybookActionLaunchHint(action);
+
+        return {
+          id: `ai-action:${action.id}`,
+          kind: "ai-action" as const,
+          title: action.label,
+          subtitle: [action.description, modeLabel, launchHint]
+            .filter(Boolean)
+            .join(" · "),
+          href: action.href,
+          badge: modeLabel,
+        };
+      })
+  );
+
   const aiRoutineItems = limitSectionItems(
     (input.aiRoutines ?? [])
       .flatMap(routine =>
@@ -577,6 +630,8 @@ export function buildGlobalSearchSections(input: {
             routine.description,
             action.label,
             action.description,
+            getAiPlaybookActionModeBadgeLabel(action),
+            getAiPlaybookActionLaunchHint(action),
             ...(action.keywords ?? []),
           ]),
           normalizedQuery
@@ -586,9 +641,15 @@ export function buildGlobalSearchSections(input: {
         id: `ai-routine:${routine.id}:${action.id}`,
         kind: "ai-routine" as const,
         title: `${routine.label} · ${action.label}`,
-        subtitle: `第 ${index + 1} 步 · ${
-          action.description
-        }。点击只打开这一项，不会批量执行。`,
+        subtitle: [
+          `第 ${index + 1} 步`,
+          action.description,
+          getAiPlaybookActionModeBadgeLabel(action),
+          getAiPlaybookActionLaunchHint(action),
+          "点击只打开这一项，不会批量执行。",
+        ]
+          .filter(Boolean)
+          .join(" · "),
         href: action.href,
         badge: "AI例程",
       }))
@@ -654,6 +715,11 @@ export function buildGlobalSearchSections(input: {
       key: "ai-routines",
       title: "AI 例程",
       items: aiRoutineItems,
+    },
+    {
+      key: "ai-actions",
+      title: "AI 动作",
+      items: aiActionItems,
     },
     {
       key: "algorithm",

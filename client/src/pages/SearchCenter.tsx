@@ -50,10 +50,8 @@ export default function SearchCenter() {
   const scheduleBlocks =
     trpc.schedule.list.useQuery(undefined, queryOptions).data ?? [];
   const aiPlaybookRoutinesRaw =
-    trpc.settings.get.useQuery(
-      { key: AI_PLAYBOOK_ROUTINES_KEY },
-      queryOptions
-    ).data ?? null;
+    trpc.settings.get.useQuery({ key: AI_PLAYBOOK_ROUTINES_KEY }, queryOptions)
+      .data ?? null;
   const latestAiActionFile = useMemo(
     () => pickLatestAiActionFile(files),
     [files]
@@ -92,9 +90,13 @@ export default function SearchCenter() {
         sleepRecords,
         scheduleBlocks,
         notifications: notificationItems,
+        aiActions: aiPlaybookActions.filter(
+          action => action.showInCommandPalette
+        ),
         aiRoutines,
       }),
     [
+      aiPlaybookActions,
       aiRoutines,
       contests,
       customRecords,

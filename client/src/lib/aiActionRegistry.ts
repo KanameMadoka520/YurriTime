@@ -74,6 +74,12 @@ export type AiPlaybookAction = {
   launchKind?: AiPlaybookActionLaunchKind;
 };
 
+export type AiPlaybookActionLaunchDisplayInput = {
+  autoRun?: boolean;
+  fallback?: boolean;
+  launchKind?: AiPlaybookActionLaunchKind;
+};
+
 export type AiPlaybookContext = {
   latestFile?: AiActionFile | null;
   firstPendingRun?: AiActionPendingRun | null;
@@ -224,20 +230,24 @@ export function filterAiPlaybookActions(
   });
 }
 
-export function getAiPlaybookActionButtonLabel(action: AiPlaybookAction) {
+export function getAiPlaybookActionButtonLabel(
+  action: AiPlaybookActionLaunchDisplayInput
+) {
   if (action.fallback) return "去上传";
   return action.autoRun ? "运行" : "打开";
 }
 
 export function getAiPlaybookActionModeBadgeLabel(
-  action: AiPlaybookAction,
+  action: AiPlaybookActionLaunchDisplayInput,
   options: { manualLabel?: string } = {}
 ) {
   if (action.launchKind === "record-template") return "记录模板";
   return action.autoRun ? "自动运行" : (options.manualLabel ?? "手动确认");
 }
 
-export function getAiPlaybookActionLaunchHint(action: AiPlaybookAction) {
+export function getAiPlaybookActionLaunchHint(
+  action: AiPlaybookActionLaunchDisplayInput
+) {
   if (action.launchKind === "record-template") {
     return "打开预填记录模板，不会自动调用 AI。";
   }

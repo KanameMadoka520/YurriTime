@@ -164,4 +164,22 @@ describe("SearchCenter primary page entries", () => {
     );
     expect(mocks.setLocation).toHaveBeenCalledTimes(1);
   });
+
+  it("routes AI playbook record-template search results to the prefilled record form", async () => {
+    render(<SearchCenter />);
+
+    await searchAndClickPage("补记 证据", "补记计划证据");
+
+    const href = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(href.pathname).toBe("/records");
+    expect(href.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(href.searchParams.get("field.evidence_status")).toBe("partial");
+    expect(screen.getByText("记录模板")).toBeTruthy();
+    expect(screen.getByText(/不会自动调用 AI/)).toBeTruthy();
+  });
 });

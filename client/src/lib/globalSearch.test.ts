@@ -222,7 +222,9 @@ describe("buildGlobalSearchSections", () => {
       ],
     });
 
-    const algorithmSection = sections.find(section => section.key === "algorithm");
+    const algorithmSection = sections.find(
+      section => section.key === "algorithm"
+    );
     expect(algorithmSection?.items).toContainEqual(
       expect.objectContaining({
         id: "problem:8",
@@ -270,8 +272,16 @@ describe("buildGlobalSearchSections", () => {
       { queries: ["记录", "records"], title: "自定义记录", href: "/records" },
       { queries: ["项目", "project"], title: "项目目标", href: "/projects" },
       { queries: ["AI", "agent"], title: "AI Agent", href: "/ai" },
-      { queries: ["运行", "operations"], title: "运行健康", href: "/operations" },
-      { queries: ["通知", "notifications"], title: "通知中心", href: "/notifications" },
+      {
+        queries: ["运行", "operations"],
+        title: "运行健康",
+        href: "/operations",
+      },
+      {
+        queries: ["通知", "notifications"],
+        title: "通知中心",
+        href: "/notifications",
+      },
       { queries: ["复盘", "review"], title: "统计复盘", href: "/review" },
       { queries: ["数据", "backup"], title: "数据安全", href: "/data" },
       { queries: ["文件", "files"], title: "文件管理", href: "/files" },
@@ -336,5 +346,41 @@ describe("buildGlobalSearchSections", () => {
         badge: "AI例程",
       }),
     ]);
+  });
+
+  it("matches AI playbook actions with launch mode labels", () => {
+    const sections = buildGlobalSearchSections({
+      query: "补记 证据",
+      runs: [],
+      customRecords: [],
+      files: [],
+      problems: [],
+      contests: [],
+      aiActions: [
+        {
+          id: "quick-ai-plan-evidence",
+          label: "补记计划证据",
+          description: "打开 AI 计划执行证据模板",
+          href: "/records?templateId=starter_ai_plan_evidence",
+          autoRun: false,
+          launchKind: "record-template",
+          keywords: ["计划", "证据", "补记"],
+        },
+      ],
+    });
+
+    expect(
+      sections.find(section => section.key === "ai-actions")?.items
+    ).toEqual([
+      expect.objectContaining({
+        kind: "ai-action",
+        title: "补记计划证据",
+        href: "/records?templateId=starter_ai_plan_evidence",
+        badge: "记录模板",
+      }),
+    ]);
+    expect(
+      sections.find(section => section.key === "ai-actions")?.items[0]?.subtitle
+    ).toContain("不会自动调用 AI");
   });
 });
