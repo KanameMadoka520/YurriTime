@@ -497,6 +497,10 @@ export default function ReviewTrendsCharts({
         ),
         evidenceResult:
           "请写下实际完成内容、可验证结果，以及它对应的计划信号。",
+        verificationMethod:
+          "请写清验证方式，例如测试结果、运行日志、复盘截图、人工验收或对照记录。",
+        artifactRef:
+          "请填写证据产物，例如文件名、附件、commit、记录 ID、链接或截图说明。",
         noteLines: [
           `当前执行状态：${formatPlanFollowThroughStatusLabel(
             aiInsightLoopInsights.planFollowThrough.status

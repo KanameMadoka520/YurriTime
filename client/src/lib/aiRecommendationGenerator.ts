@@ -836,6 +836,10 @@ function collectAiInsightLoopRecommendationCandidates({
         evidenceScore: 10,
         evidenceResult:
           "当前还没有可确认的后续记录；请补充实际完成、阻塞原因或跳过原因。",
+        verificationMethod:
+          "请写清这条证据如何验证，例如测试结果、运行日志、复盘截图、人工验收或对照记录。",
+        artifactRef:
+          "请填写能回溯的产物引用，例如文件名、附件、commit、记录 ID、链接或截图说明。",
         nextGap: "优先补齐一个能对应计划信号的结果、验证记录或下一步修正动作。",
         noteLines: [
           "请补充：实际完成了什么、为什么还没有形成后续记录、下一步还缺什么证据。",

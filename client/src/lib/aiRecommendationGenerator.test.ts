@@ -493,6 +493,12 @@ describe("aiRecommendationGenerator", () => {
     expect(evidenceHref.searchParams.get("field.evidence_result")).toContain(
       "还没有可确认的后续记录"
     );
+    expect(
+      evidenceHref.searchParams.get("field.verification_method")
+    ).toContain("如何验证");
+    expect(evidenceHref.searchParams.get("field.artifact_ref")).toContain(
+      "产物引用"
+    );
     expect(evidenceHref.searchParams.get("field.next_gap")).toContain(
       "优先补齐"
     );
