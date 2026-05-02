@@ -33,6 +33,7 @@ describe("aiInsightReview", () => {
     expect(isAiInsightRecordType("ai-weekly-review")).toBe(true);
     expect(isAiInsightRecordType("ai-plan-followup-review")).toBe(true);
     expect(isAiInsightRecordType("ai-weekly-plan")).toBe(true);
+    expect(isAiInsightRecordType("ai-plan-refinement")).toBe(true);
     expect(isAiPlanFollowUpReviewRecordType("ai-plan-followup-review")).toBe(
       true
     );
@@ -251,6 +252,48 @@ describe("aiInsightReview", () => {
       },
     });
     expect(insights.suggestedFollowUps.join("\n")).toContain("最新计划复查");
+  });
+
+  it("treats AI plan refinement records as plan entries and new tracking starts", () => {
+    const insights = buildAiInsightLoopInsights(
+      [
+        {
+          id: 1,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T08:00:00.000Z",
+          title: "AI 计划复查",
+          recordType: "ai-plan-followup-review",
+          tags: ["ai", "review", "plan-followup", "weak"],
+          notes: "复查后需要修正计划。",
+        },
+        {
+          id: 2,
+          date: "2026-04-10",
+          createdAt: "2026-04-10T08:00:00.000Z",
+          title: "AI 修正计划",
+          recordType: "ai-plan-refinement",
+          tags: ["ai", "plan", "refinement", "project"],
+          notes: "把复查结论转成下一轮计划。",
+        },
+      ],
+      buckets,
+      { now: "2026-04-10T12:00:00.000Z" }
+    );
+
+    expect(insights).toMatchObject({
+      status: "balanced",
+      reviewEntries: 1,
+      planFollowUpReviewEntries: 1,
+      planEntries: 1,
+      latestPlan: {
+        title: "AI 修正计划",
+        recordType: "ai-plan-refinement",
+      },
+      planFollowThrough: {
+        status: "waiting",
+        followUpRecords: 0,
+      },
+    });
   });
 
   it("recognizes review-only and plan-only AI loop states", () => {

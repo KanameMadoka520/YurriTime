@@ -151,6 +151,66 @@ describe("aiRunStructuredRecords", () => {
     expect(parsedNotes.plainNotes).not.toContain('"operations"');
   });
 
+  it("creates a structured AI plan refinement record from follow-up planning runs", () => {
+    const run = createRun({
+      id: "run_plan_refinement",
+      feature: "planning",
+      status: "preview_ready",
+      inputText:
+        "week:根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。",
+      summary: "生成 1 个修正计划草稿。",
+      operations: [
+        {
+          kind: "addCustomRecord",
+          data: {
+            date: "2026-05-01",
+            recordType: "project",
+            title: "补齐执行证据",
+            value: null,
+            unit: "",
+            tags: ["project", "evidence"],
+            notes: "把复查后的修正动作落实到项目记录。",
+          },
+        },
+      ],
+      responseText: JSON.stringify({
+        summary: "生成 1 个修正计划草稿。",
+        operations: [],
+      }),
+    });
+
+    const payload = createCustomRecordPayloadFromAiRun(run);
+    const parsedNotes = parseStructuredCustomRecordNotes(payload?.notes);
+
+    expect(getAiRunStructuredRecordLabel(run)).toBe("保存为修正计划记录");
+    expect(payload).toMatchObject({
+      date: "2026-05-01",
+      recordType: "ai-plan-refinement",
+      title: "AI 修正计划 2026-05-01",
+      value: null,
+    });
+    expect(payload?.tags).toEqual(
+      expect.arrayContaining([
+        "ai",
+        "plan",
+        "refinement",
+        "week",
+        "根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。",
+      ])
+    );
+    expect(parsedNotes.meta).toMatchObject({
+      templateId: "starter_ai_plan_refinement",
+      fieldValues: {
+        goal: "根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。",
+        horizon: "week",
+        refinement_reason: "AI 计划复查",
+        source_run_id: "run_plan_refinement",
+      },
+    });
+    expect(parsedNotes.plainNotes).toContain("草稿操作");
+    expect(parsedNotes.plainNotes).toContain("补齐执行证据");
+  });
+
   it("creates a structured AI plan follow-up review from a memory query run", () => {
     const run = createRun({
       id: "run_plan_followup_review",

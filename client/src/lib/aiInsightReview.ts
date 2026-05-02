@@ -92,12 +92,17 @@ const AI_REVIEW_TYPES = new Set([
   "ai-monthly-review",
   AI_PLAN_FOLLOWUP_REVIEW_TYPE,
 ]);
-const AI_PLAN_TYPES = new Set(["ai-daily-plan", "ai-weekly-plan"]);
+const AI_PLAN_TYPES = new Set([
+  "ai-daily-plan",
+  "ai-weekly-plan",
+  "ai-plan-refinement",
+]);
 const AI_TAG_BLACKLIST = new Set([
   "ai",
   "review",
   "plan",
   "plan-followup",
+  "refinement",
   "week",
   "month",
   "day",

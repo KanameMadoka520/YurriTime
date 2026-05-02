@@ -549,6 +549,50 @@ describe("aiRecommendationGenerator", () => {
     ).toBe(false);
   });
 
+  it("treats saved AI plan refinements as the newest plan tracking target", () => {
+    const recommendations = listRecommendedAiPlaybookActions(
+      buildAiPlaybookActions(),
+      {
+        now: "2026-04-22T09:00:00.000Z",
+        customRecords: [
+          {
+            id: 51,
+            date: "2026-04-20",
+            createdAt: "2026-04-20T08:00:00.000Z",
+            recordType: "ai-weekly-plan",
+            title: "AI 周计划",
+            tags: ["ai", "plan", "week", "algorithm"],
+          },
+          {
+            id: 52,
+            date: "2026-04-21",
+            createdAt: "2026-04-21T08:00:00.000Z",
+            recordType: "ai-plan-followup-review",
+            title: "AI 计划复查",
+            tags: ["ai", "review", "plan-followup", "weak"],
+          },
+          {
+            id: 53,
+            date: "2026-04-22",
+            createdAt: "2026-04-22T08:00:00.000Z",
+            recordType: "ai-plan-refinement",
+            title: "AI 修正计划",
+            tags: ["ai", "plan", "refinement", "algorithm"],
+          },
+        ],
+      }
+    );
+
+    expect(
+      recommendations.some(item => item.action.id === "quick-ai-plan-refine")
+    ).toBe(false);
+    expect(
+      recommendations.some(item =>
+        item.details.join(" ").includes("最近计划：AI 修正计划")
+      )
+    ).toBe(true);
+  });
+
   it("keeps recommendations as launcher metadata and excludes fallback file actions", () => {
     const recommendations = listRecommendedAiPlaybookActions(
       buildAiPlaybookActions(),

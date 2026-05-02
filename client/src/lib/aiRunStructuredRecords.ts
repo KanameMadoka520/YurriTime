@@ -40,10 +40,12 @@ const AI_RUN_TEMPLATE_IDS = new Set([
   "starter_ai_monthly_review",
   "starter_ai_daily_plan",
   "starter_ai_weekly_plan",
+  "starter_ai_plan_refinement",
   "starter_ai_plan_followup_review",
 ]);
 
 const PLAN_FOLLOW_THROUGH_QUESTION_MARKER = "请复查我最近 AI 计划的执行证据";
+const PLAN_REFINEMENT_GOAL_MARKER = "根据最近 AI 计划复查结果";
 
 type ParsedAiPlanFollowThroughQuestion = {
   sourcePlan: string;
@@ -204,6 +206,26 @@ function getRunDescriptor(
         focus: splitTaggedInput(sourceRun.inputText).body,
         source_run_id: sourceRun.id,
       }),
+    };
+  }
+
+  if (
+    run.feature === "planning" &&
+    input.body.includes(PLAN_REFINEMENT_GOAL_MARKER)
+  ) {
+    return {
+      templateId: "starter_ai_plan_refinement",
+      titlePrefix: "AI 修正计划",
+      buttonLabel: "保存为修正计划记录",
+      buildValues: sourceRun => {
+        const parsedInput = splitTaggedInput(sourceRun.inputText);
+        return {
+          goal: parsedInput.body,
+          horizon: parsedInput.tag === "day" ? "day" : "week",
+          refinement_reason: "AI 计划复查",
+          source_run_id: sourceRun.id,
+        };
+      },
     };
   }
 

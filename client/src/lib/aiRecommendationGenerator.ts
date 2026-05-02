@@ -143,6 +143,7 @@ const AI_RECOMMENDATION_SIGNAL_BLACKLIST = new Set([
   "review",
   "plan",
   "plan-followup",
+  "refinement",
   "week",
   "month",
   "day",

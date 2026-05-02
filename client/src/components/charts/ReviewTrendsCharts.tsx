@@ -287,6 +287,8 @@ function formatAiInsightRecordTypeLabel(recordType: string) {
       return "AI 日计划";
     case "ai-weekly-plan":
       return "AI 周计划";
+    case "ai-plan-refinement":
+      return "AI 修正计划";
     default:
       return recordType;
   }

@@ -39,6 +39,7 @@ describe("customRecordTemplates", () => {
         "starter_health_check",
         "starter_medication",
         "starter_recovery_log",
+        "starter_ai_plan_refinement",
         "starter_ai_plan_followup_review",
         "starter_travel_log",
         "starter_idea_capture",
