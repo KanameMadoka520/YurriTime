@@ -17,6 +17,7 @@ export type AiInsightSeriesRow = {
   rangeLabel: string;
   reviewEntries: number;
   planEntries: number;
+  evidenceEntries: number;
   totalEntries: number;
   activeDays: number;
 };
@@ -56,6 +57,7 @@ export type AiInsightLoopInsight = {
   reviewEntries: number;
   planFollowUpReviewEntries: number;
   planEntries: number;
+  evidenceEntries: number;
   totalEntries: number;
   structuredEntries: number;
   freeformEntries: number;
@@ -63,6 +65,7 @@ export type AiInsightLoopInsight = {
   topFocus: { tag: string; count: number } | null;
   latestReview: AiInsightRecentItem | null;
   latestPlanFollowUpReview: AiInsightRecentItem | null;
+  latestPlanEvidence: AiInsightRecentItem | null;
   latestPlan: AiInsightRecentItem | null;
   planFollowThrough: {
     status: AiPlanFollowThroughStatus;
@@ -71,6 +74,7 @@ export type AiInsightLoopInsight = {
     followUpActiveDays: number;
     alignedFollowUpRecords: number;
     unmatchedFollowUpRecords: number;
+    explicitEvidenceRecords: number;
     alignmentRate: number;
     evidenceScore: number;
     evidenceQuality: AiPlanEvidenceQuality;
@@ -97,11 +101,16 @@ const AI_PLAN_TYPES = new Set([
   "ai-weekly-plan",
   "ai-plan-refinement",
 ]);
+const AI_PLAN_EVIDENCE_TYPE = "ai-plan-evidence";
 const AI_TAG_BLACKLIST = new Set([
   "ai",
   "review",
   "plan",
   "plan-followup",
+  "plan-evidence",
+  "ai-plan-evidence",
+  "evidence",
+  "execution",
   "refinement",
   "week",
   "month",
@@ -128,8 +137,16 @@ export function isAiPlanRecordType(recordType: string) {
   return AI_PLAN_TYPES.has(recordType);
 }
 
+export function isAiPlanEvidenceRecordType(recordType: string) {
+  return recordType === AI_PLAN_EVIDENCE_TYPE;
+}
+
 export function isAiInsightRecordType(recordType: string) {
-  return isAiReviewRecordType(recordType) || isAiPlanRecordType(recordType);
+  return (
+    isAiReviewRecordType(recordType) ||
+    isAiPlanRecordType(recordType) ||
+    isAiPlanEvidenceRecordType(recordType)
+  );
 }
 
 export function buildAiInsightSeries(
@@ -141,6 +158,7 @@ export function buildAiInsightSeries(
     rangeLabel: bucket.rangeLabel,
     reviewEntries: 0,
     planEntries: 0,
+    evidenceEntries: 0,
     totalEntries: 0,
     activeDays: 0,
     dayKeys: new Set<string>(),
@@ -160,6 +178,8 @@ export function buildAiInsightSeries(
       row.reviewEntries += 1;
     } else if (isAiPlanRecordType(record.recordType)) {
       row.planEntries += 1;
+    } else if (isAiPlanEvidenceRecordType(record.recordType)) {
+      row.evidenceEntries += 1;
     }
   }
 
@@ -258,6 +278,7 @@ function extractFollowUpSignals(record: AiInsightRecord) {
 }
 
 function recordAlignsWithPlan(record: AiInsightRecord, planSignals: string[]) {
+  if (isAiPlanEvidenceRecordType(record.recordType)) return true;
   if (planSignals.length === 0) return false;
 
   const signalSet = new Set(extractFollowUpSignals(record));
@@ -310,7 +331,12 @@ function toPlanFollowUpItem(record: AiInsightRecord): AiPlanFollowUpItem {
 
 function isFollowUpAfterPlan(record: AiInsightRecord, plan: AiInsightRecord) {
   if (record.id === plan.id) return false;
-  if (isAiInsightRecordType(record.recordType)) return false;
+  if (
+    isAiReviewRecordType(record.recordType) ||
+    isAiPlanRecordType(record.recordType)
+  ) {
+    return false;
+  }
 
   if (record.createdAt && plan.createdAt) {
     return toTime(record.createdAt) >= toTime(plan.createdAt);
@@ -332,6 +358,7 @@ function buildPlanFollowThrough(input: {
       followUpActiveDays: 0,
       alignedFollowUpRecords: 0,
       unmatchedFollowUpRecords: 0,
+      explicitEvidenceRecords: 0,
       alignmentRate: 0,
       evidenceScore: 0,
       evidenceQuality: "none",
@@ -349,6 +376,9 @@ function buildPlanFollowThrough(input: {
   const planTagSet = new Set(planSignals);
   const alignedFollowUpRecords = followUpRecords.filter(record =>
     recordAlignsWithPlan(record, planSignals)
+  ).length;
+  const explicitEvidenceRecords = followUpRecords.filter(record =>
+    isAiPlanEvidenceRecordType(record.recordType)
   ).length;
   const alignmentRate =
     followUpRecords.length === 0
@@ -394,6 +424,7 @@ function buildPlanFollowThrough(input: {
       .size,
     alignedFollowUpRecords,
     unmatchedFollowUpRecords: followUpRecords.length - alignedFollowUpRecords,
+    explicitEvidenceRecords,
     alignmentRate,
     evidenceScore: calculateEvidenceScore({
       status,
@@ -432,6 +463,7 @@ export function buildAiInsightLoopInsights(
       reviewEntries: 0,
       planFollowUpReviewEntries: 0,
       planEntries: 0,
+      evidenceEntries: 0,
       totalEntries: 0,
       structuredEntries: 0,
       freeformEntries: 0,
@@ -439,6 +471,7 @@ export function buildAiInsightLoopInsights(
       topFocus: null,
       latestReview: null,
       latestPlanFollowUpReview: null,
+      latestPlanEvidence: null,
       latestPlan: null,
       planFollowThrough: {
         status: "no-plan",
@@ -447,6 +480,7 @@ export function buildAiInsightLoopInsights(
         followUpActiveDays: 0,
         alignedFollowUpRecords: 0,
         unmatchedFollowUpRecords: 0,
+        explicitEvidenceRecords: 0,
         alignmentRate: 0,
         evidenceScore: 0,
         evidenceQuality: "none",
@@ -478,6 +512,9 @@ export function buildAiInsightLoopInsights(
   const planRecords = currentRecords.filter(record =>
     isAiPlanRecordType(record.recordType)
   );
+  const evidenceRecords = currentRecords.filter(record =>
+    isAiPlanEvidenceRecordType(record.recordType)
+  );
   const structuredEntries = currentRecords.filter(
     record => parseStructuredCustomRecordNotes(record.notes).meta
   ).length;
@@ -496,6 +533,10 @@ export function buildAiInsightLoopInsights(
     )[0] ?? null;
   const latestPlanFollowUpReview =
     sortAiInsightRecordsByRecentTime(planFollowUpReviewRecords).map(
+      toRecentAiInsightItem
+    )[0] ?? null;
+  const latestPlanEvidence =
+    sortAiInsightRecordsByRecentTime(evidenceRecords).map(
       toRecentAiInsightItem
     )[0] ?? null;
   const latestPlan =
@@ -552,6 +593,12 @@ export function buildAiInsightLoopInsights(
     );
   }
 
+  if (evidenceRecords.length > 0) {
+    suggestedFollowUps.push(
+      `当前周期已保存 ${evidenceRecords.length} 条 AI 计划执行证据；下一轮复查应优先核对这些证据是否覆盖最新计划信号。`
+    );
+  }
+
   switch (planFollowThrough.status) {
     case "no-plan":
       suggestedFollowUps.push(
@@ -593,6 +640,7 @@ export function buildAiInsightLoopInsights(
     reviewEntries: reviewRecords.length,
     planFollowUpReviewEntries: planFollowUpReviewRecords.length,
     planEntries: planRecords.length,
+    evidenceEntries: evidenceRecords.length,
     totalEntries,
     structuredEntries,
     freeformEntries: totalEntries - structuredEntries,
@@ -600,6 +648,7 @@ export function buildAiInsightLoopInsights(
     topFocus,
     latestReview,
     latestPlanFollowUpReview,
+    latestPlanEvidence,
     latestPlan,
     planFollowThrough,
     suggestedFollowUps,
@@ -621,6 +670,7 @@ export function buildAiPlanFollowThroughQuestion(
     `执行状态：${followThrough.status}`,
     `证据质量：${followThrough.evidenceQuality}，评分 ${followThrough.evidenceScore}，对齐率 ${followThrough.alignmentRate.toFixed(0)}%。`,
     `后续记录：${followThrough.followUpRecords} 条，其中对齐 ${followThrough.alignedFollowUpRecords} 条，未匹配 ${followThrough.unmatchedFollowUpRecords} 条。`,
+    `显式执行证据：${followThrough.explicitEvidenceRecords} 条。`,
     followThrough.planSignals.length > 0
       ? `计划信号：${followThrough.planSignals.join("、")}`
       : "计划信号：暂无明确标签",
@@ -653,6 +703,9 @@ export function buildAiPlanFollowThroughReviewFocus(
     `${planTitle}的执行复查`,
     qualityMap[followThrough.evidenceQuality],
     `后续记录 ${followThrough.followUpRecords} 条`,
+    followThrough.explicitEvidenceRecords > 0
+      ? `显式执行证据 ${followThrough.explicitEvidenceRecords} 条`
+      : null,
     `对齐率 ${followThrough.alignmentRate.toFixed(0)}%`,
     followThrough.planSignals.length > 0
       ? `计划信号：${followThrough.planSignals.join("、")}`

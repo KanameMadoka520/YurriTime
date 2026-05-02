@@ -60,6 +60,7 @@ type NumberSummary = {
   freeformEntries?: number;
   reviewEntries?: number;
   planEntries?: number;
+  evidenceEntries?: number;
   totalEntries?: number;
 };
 
@@ -104,13 +105,21 @@ type ReviewTrendsChartsProps = {
   currentAiInsight: Required<
     Pick<
       NumberSummary,
-      "reviewEntries" | "planEntries" | "totalEntries" | "activeDays"
+      | "reviewEntries"
+      | "planEntries"
+      | "evidenceEntries"
+      | "totalEntries"
+      | "activeDays"
     >
   >;
   previousAiInsight: Required<
     Pick<
       NumberSummary,
-      "reviewEntries" | "planEntries" | "totalEntries" | "activeDays"
+      | "reviewEntries"
+      | "planEntries"
+      | "evidenceEntries"
+      | "totalEntries"
+      | "activeDays"
     >
   >;
   overviewSeries: Array<{
@@ -171,6 +180,7 @@ type ReviewTrendsChartsProps = {
     rangeLabel: string;
     reviewEntries: number;
     planEntries: number;
+    evidenceEntries: number;
     totalEntries: number;
     activeDays: number;
   }>;
@@ -208,6 +218,7 @@ type ReviewTrendsChartsProps = {
     reviewEntries: number;
     planFollowUpReviewEntries: number;
     planEntries: number;
+    evidenceEntries: number;
     totalEntries: number;
     structuredEntries: number;
     freeformEntries: number;
@@ -221,6 +232,13 @@ type ReviewTrendsChartsProps = {
       summary: string;
     } | null;
     latestPlanFollowUpReview: {
+      id: number;
+      date: string;
+      title: string;
+      recordType: string;
+      summary: string;
+    } | null;
+    latestPlanEvidence: {
       id: number;
       date: string;
       title: string;
@@ -241,6 +259,7 @@ type ReviewTrendsChartsProps = {
       followUpActiveDays: number;
       alignedFollowUpRecords: number;
       unmatchedFollowUpRecords: number;
+      explicitEvidenceRecords: number;
       alignmentRate: number;
       evidenceScore: number;
       evidenceQuality: "none" | "weak" | "partial" | "strong";
@@ -290,6 +309,8 @@ function formatAiInsightRecordTypeLabel(recordType: string) {
       return "AI 周计划";
     case "ai-plan-refinement":
       return "AI 修正计划";
+    case "ai-plan-evidence":
+      return "AI 执行证据";
     default:
       return recordType;
   }
@@ -894,7 +915,7 @@ export default function ReviewTrendsCharts({
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             <SummaryCard
               title="AI 复盘数"
               value={`${currentAiInsight.reviewEntries}`}
@@ -920,6 +941,19 @@ export default function ReviewTrendsCharts({
               icon={<Calendar size={16} />}
               accentClassName="text-indigo-500"
               bgClassName="bg-indigo-50 dark:bg-indigo-950/30"
+            />
+            <SummaryCard
+              title="AI 证据数"
+              value={`${currentAiInsight.evidenceEntries}`}
+              detail={getDeltaText(
+                currentAiInsight.evidenceEntries,
+                previousAiInsight.evidenceEntries,
+                " 条",
+                0
+              )}
+              icon={<FileText size={16} />}
+              accentClassName="text-emerald-500"
+              bgClassName="bg-emerald-50 dark:bg-emerald-950/30"
             />
             <SummaryCard
               title="沉淀天数"
@@ -993,6 +1027,12 @@ export default function ReviewTrendsCharts({
                     fill="#818cf8"
                     radius={[4, 4, 0, 0]}
                   />
+                  <Bar
+                    dataKey="evidenceEntries"
+                    name="AI 执行证据"
+                    fill="#34d399"
+                    radius={[4, 4, 0, 0]}
+                  />
                   <Line
                     type="monotone"
                     dataKey="activeDays"
@@ -1026,7 +1066,7 @@ export default function ReviewTrendsCharts({
                   ))
                 ) : (
                   <p className="text-sm text-muted-foreground">
-                    还没有保存过 AI 周报/月报或计划模板记录。
+                    还没有保存过 AI 周报/月报、计划或执行证据记录。
                   </p>
                 )}
               </div>
@@ -1047,7 +1087,8 @@ export default function ReviewTrendsCharts({
                   {formatAiLoopStatusLabel(aiInsightLoopInsights.status)} · 复盘{" "}
                   {aiInsightLoopInsights.reviewEntries} 条 / 计划{" "}
                   {aiInsightLoopInsights.planEntries} 条 / 复查{" "}
-                  {aiInsightLoopInsights.planFollowUpReviewEntries} 条
+                  {aiInsightLoopInsights.planFollowUpReviewEntries} 条 / 证据{" "}
+                  {aiInsightLoopInsights.evidenceEntries} 条
                 </p>
               </div>
               <span className="rounded-full bg-background/70 px-2 py-1 text-[11px] text-muted-foreground">
@@ -1056,7 +1097,7 @@ export default function ReviewTrendsCharts({
               </span>
             </div>
 
-            <div className="mt-4 grid gap-3 md:grid-cols-3">
+            <div className="mt-4 grid gap-3 md:grid-cols-4">
               <div className="rounded-lg border border-border/60 bg-background/50 p-3">
                 <p className="text-xs font-medium text-muted-foreground">
                   最新复盘
@@ -1108,6 +1149,30 @@ export default function ReviewTrendsCharts({
                   </p>
                 )}
               </div>
+              <div className="rounded-lg border border-border/60 bg-background/50 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    最新执行证据
+                  </p>
+                  {aiInsightLoopInsights.latestPlanEvidence ? (
+                    <span className="rounded-full bg-background/70 px-2 py-1 text-[11px] text-muted-foreground">
+                      已补记
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-1 text-sm font-medium">
+                  {aiInsightLoopInsights.latestPlanEvidence?.title ?? "暂无"}
+                </p>
+                {aiInsightLoopInsights.latestPlanEvidence?.summary ? (
+                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                    {aiInsightLoopInsights.latestPlanEvidence.summary}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    显式证据会优先用于判断 AI 计划是否真的被执行。
+                  </p>
+                )}
+              </div>
             </div>
 
             <div className="mt-4 rounded-lg border border-border/60 bg-background/45 p-3">
@@ -1138,7 +1203,13 @@ export default function ReviewTrendsCharts({
                 {aiInsightLoopInsights.planFollowThrough.alignmentRate.toFixed(
                   0
                 )}
-                % · 评分 {aiInsightLoopInsights.planFollowThrough.evidenceScore}
+                % · 显式证据{" "}
+                {
+                  aiInsightLoopInsights.planFollowThrough
+                    .explicitEvidenceRecords
+                }{" "}
+                条 · 评分{" "}
+                {aiInsightLoopInsights.planFollowThrough.evidenceScore}
               </p>
               {aiInsightLoopInsights.planFollowThrough.latestFollowUp ? (
                 <p className="mt-1 text-xs text-muted-foreground">

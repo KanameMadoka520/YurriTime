@@ -7,6 +7,7 @@ import {
   buildAiInsightSeries,
   buildCurrentAiFocusDistribution,
   isAiPlanFollowUpReviewRecordType,
+  isAiPlanEvidenceRecordType,
   isAiInsightRecordType,
   listRecentAiInsightRecords,
 } from "./aiInsightReview";
@@ -34,6 +35,8 @@ describe("aiInsightReview", () => {
     expect(isAiInsightRecordType("ai-plan-followup-review")).toBe(true);
     expect(isAiInsightRecordType("ai-weekly-plan")).toBe(true);
     expect(isAiInsightRecordType("ai-plan-refinement")).toBe(true);
+    expect(isAiInsightRecordType("ai-plan-evidence")).toBe(true);
+    expect(isAiPlanEvidenceRecordType("ai-plan-evidence")).toBe(true);
     expect(isAiPlanFollowUpReviewRecordType("ai-plan-followup-review")).toBe(
       true
     );
@@ -386,6 +389,57 @@ describe("aiInsightReview", () => {
       "最新 AI 计划后已有 1 条后续记录"
     );
     expect(insights.suggestedFollowUps.join("\n")).toContain("对齐率 100%");
+  });
+
+  it("tracks explicit AI plan evidence as aligned follow-up records", () => {
+    const insights = buildAiInsightLoopInsights(
+      [
+        {
+          id: 1,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T08:00:00.000Z",
+          title: "AI 周计划",
+          recordType: "ai-weekly-plan",
+          tags: ["ai", "plan", "week", "algorithm"],
+          notes: "围绕算法训练生成计划",
+        },
+        {
+          id: 2,
+          date: "2026-04-09",
+          createdAt: "2026-04-09T10:00:00.000Z",
+          title: "AI 执行证据：完成算法训练",
+          recordType: "ai-plan-evidence",
+          tags: ["ai", "plan-evidence"],
+          notes: "完成计划内算法训练。",
+        },
+      ],
+      buckets,
+      { now: "2026-04-10T12:00:00.000Z" }
+    );
+
+    expect(insights).toMatchObject({
+      evidenceEntries: 1,
+      totalEntries: 2,
+      latestPlanEvidence: {
+        title: "AI 执行证据：完成算法训练",
+      },
+      planFollowThrough: {
+        status: "active",
+        followUpRecords: 1,
+        alignedFollowUpRecords: 1,
+        unmatchedFollowUpRecords: 0,
+        explicitEvidenceRecords: 1,
+        evidenceQuality: "strong",
+        evidenceScore: 90,
+      },
+    });
+    expect(insights.suggestedFollowUps.join("\n")).toContain("AI 计划执行证据");
+    expect(buildAiPlanFollowThroughQuestion(insights)).toContain(
+      "显式执行证据：1 条"
+    );
+    expect(buildAiPlanFollowThroughReviewFocus(insights)).toContain(
+      "显式执行证据 1 条"
+    );
   });
 
   it("marks plan follow-up evidence as weak or partial when records diverge", () => {

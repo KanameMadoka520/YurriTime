@@ -26,6 +26,7 @@ type NumericSummary = {
   freeformEntries?: number;
   reviewEntries?: number;
   planEntries?: number;
+  evidenceEntries?: number;
   totalEntries?: number;
 };
 
@@ -72,7 +73,11 @@ type ReviewTrendsChartProps = {
   currentAiInsight: Required<
     Pick<
       NumericSummary,
-      "reviewEntries" | "planEntries" | "totalEntries" | "activeDays"
+      | "reviewEntries"
+      | "planEntries"
+      | "evidenceEntries"
+      | "totalEntries"
+      | "activeDays"
     >
   >;
   overviewSeries: Array<{
@@ -87,7 +92,11 @@ type ReviewTrendsChartProps = {
   focusSeries: Array<{ label: string; minutes: number }>;
   sleepSeries: Array<{ label: string; avgHours: number }>;
   customSeries: Array<{ label: string; entries: number }>;
-  aiInsightSeries: Array<{ label: string; totalEntries: number }>;
+  aiInsightSeries: Array<{
+    label: string;
+    totalEntries: number;
+    evidenceEntries: number;
+  }>;
   customNumericActive: boolean;
   recordTypes: string[];
   selectedRecordType: string;
@@ -121,6 +130,7 @@ type ReviewTrendsChartProps = {
     reviewEntries: number;
     planFollowUpReviewEntries: number;
     planEntries: number;
+    evidenceEntries: number;
     totalEntries: number;
     structuredEntries: number;
     freeformEntries: number;
@@ -134,6 +144,13 @@ type ReviewTrendsChartProps = {
       summary: string;
     } | null;
     latestPlanFollowUpReview: {
+      id: number;
+      date: string;
+      title: string;
+      recordType: string;
+      summary: string;
+    } | null;
+    latestPlanEvidence: {
       id: number;
       date: string;
       title: string;
@@ -154,6 +171,7 @@ type ReviewTrendsChartProps = {
       followUpActiveDays: number;
       alignedFollowUpRecords: number;
       unmatchedFollowUpRecords: number;
+      explicitEvidenceRecords: number;
       alignmentRate: number;
       evidenceScore: number;
       evidenceQuality: "none" | "weak" | "partial" | "strong";
@@ -595,6 +613,7 @@ describe("ReviewTrends", () => {
     expect(props.currentAiInsight).toMatchObject({
       reviewEntries: 1,
       planEntries: 1,
+      evidenceEntries: 0,
       totalEntries: 2,
       activeDays: 2,
     });
@@ -610,12 +629,14 @@ describe("ReviewTrends", () => {
       reviewEntries: 1,
       planFollowUpReviewEntries: 0,
       planEntries: 1,
+      evidenceEntries: 0,
       totalEntries: 2,
       structuredEntries: 1,
       freeformEntries: 1,
       topFocus: { tag: "睡眠", count: 1 },
       latestReview: { title: "AI 周复盘" },
       latestPlanFollowUpReview: null,
+      latestPlanEvidence: null,
       latestPlan: { title: "AI 日计划" },
       planFollowThrough: {
         status: "active",
@@ -623,6 +644,7 @@ describe("ReviewTrends", () => {
         followUpActiveDays: 1,
         alignedFollowUpRecords: 1,
         unmatchedFollowUpRecords: 1,
+        explicitEvidenceRecords: 0,
         alignmentRate: 50,
         evidenceQuality: "partial",
         evidenceScore: 70,
@@ -676,6 +698,56 @@ describe("ReviewTrends", () => {
     });
     expect(props.aiInsightLoopInsights.suggestedFollowUps.join("\n")).toContain(
       "最新计划复查"
+    );
+  });
+
+  it("surfaces saved AI plan execution evidence in the chart boundary", async () => {
+    mocks.customRecords = [
+      ...mocks.customRecords,
+      {
+        id: 7,
+        date: "2026-04-27",
+        createdAt: "2026-04-27T11:00:00.000Z",
+        title: "AI 执行证据：算法计划",
+        recordType: "ai-plan-evidence",
+        value: 85,
+        unit: "%",
+        tags: ["ai", "plan-evidence", "算法"],
+        notes: "完成计划内算法训练。",
+      },
+    ];
+
+    render(<ReviewTrends />);
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    const props = latestChartProps();
+    expect(props.currentAiInsight).toMatchObject({
+      evidenceEntries: 1,
+      totalEntries: 3,
+    });
+    expect(props.aiInsightSeries.at(-1)).toMatchObject({
+      evidenceEntries: 1,
+      totalEntries: 3,
+    });
+    expect(props.recentAiInsightRecords[0]).toMatchObject({
+      title: "AI 执行证据：算法计划",
+      recordType: "ai-plan-evidence",
+    });
+    expect(props.aiInsightLoopInsights).toMatchObject({
+      evidenceEntries: 1,
+      latestPlanEvidence: {
+        title: "AI 执行证据：算法计划",
+      },
+      planFollowThrough: {
+        followUpRecords: 3,
+        alignedFollowUpRecords: 2,
+        unmatchedFollowUpRecords: 1,
+        explicitEvidenceRecords: 1,
+        evidenceQuality: "partial",
+      },
+    });
+    expect(props.aiInsightLoopInsights.suggestedFollowUps.join("\n")).toContain(
+      "AI 计划执行证据"
     );
   });
 

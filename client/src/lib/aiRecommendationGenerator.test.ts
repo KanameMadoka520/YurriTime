@@ -498,6 +498,49 @@ describe("aiRecommendationGenerator", () => {
     );
   });
 
+  it("recommends reviewing explicit AI plan execution evidence", () => {
+    const recommendations = listRecommendedAiPlaybookActions(
+      buildAiPlaybookActions(),
+      {
+        now: "2026-04-22T09:00:00.000Z",
+        customRecords: [
+          {
+            id: 36,
+            date: "2026-04-20",
+            createdAt: "2026-04-20T08:00:00.000Z",
+            recordType: "ai-weekly-plan",
+            title: "AI 周计划",
+            tags: ["ai", "plan", "week", "algorithm"],
+          },
+          {
+            id: 37,
+            date: "2026-04-21",
+            createdAt: "2026-04-21T09:00:00.000Z",
+            recordType: "ai-plan-evidence",
+            title: "AI 执行证据：完成算法训练",
+            tags: ["ai", "plan-evidence"],
+          },
+        ],
+      }
+    );
+
+    const evidenceReview = recommendations.find(
+      item => item.action.id === "quick-ai-memory"
+    );
+
+    expect(evidenceReview?.scoreBreakdown[0]).toMatchObject({
+      label: "AI 计划执行证据已补记",
+      sourceId: "ai-insight-loop",
+    });
+    expect(evidenceReview?.reason).toContain("显式执行证据");
+    expect(evidenceReview?.details.join(" ")).toContain("最新证据");
+    expect(
+      recommendations.some(item =>
+        item.scoreBreakdown.some(score => score.label === "AI 计划跟进证据弱")
+      )
+    ).toBe(false);
+  });
+
   it("recommends refinement planning after an AI plan follow-up review is saved", () => {
     const recommendations = listRecommendedAiPlaybookActions(
       buildAiPlaybookActions(),

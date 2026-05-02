@@ -40,6 +40,7 @@ describe("customRecordTemplates", () => {
         "starter_medication",
         "starter_recovery_log",
         "starter_ai_plan_refinement",
+        "starter_ai_plan_evidence",
         "starter_ai_plan_followup_review",
         "starter_travel_log",
         "starter_idea_capture",
@@ -73,6 +74,50 @@ describe("customRecordTemplates", () => {
       unit: "yuan",
     });
     expect(payload.tags).toContain("meal");
+  });
+
+  it("builds AI plan evidence records with status and signal tags", () => {
+    const template = getStarterCustomRecordTemplates().find(
+      item => item.id === "starter_ai_plan_evidence"
+    );
+    expect(template).toBeTruthy();
+
+    const payload = buildCustomRecordPayloadFromTemplate({
+      template: template!,
+      date: "2026-04-27",
+      values: {
+        evidence_title: "完成算法计划证据",
+        source_plan: "AI 日计划",
+        evidence_status: "done",
+        evidence_score: 85,
+        plan_signals: ["algorithm", "project"],
+        evidence_result: "完成两道计划内算法题，并补齐项目测试。",
+        next_gap: "还需要补一条复盘记录。",
+      },
+      userNotes: "来自趋势页补记入口。",
+    });
+
+    expect(payload).toMatchObject({
+      date: "2026-04-27",
+      recordType: "ai-plan-evidence",
+      title: "完成算法计划证据",
+      value: 85,
+      unit: "%",
+    });
+    expect(payload.tags).toEqual(
+      expect.arrayContaining([
+        "ai",
+        "plan-evidence",
+        "evidence",
+        "done",
+        "algorithm",
+        "project",
+      ])
+    );
+
+    const parsed = parseStructuredCustomRecordNotes(payload.notes);
+    expect(parsed.meta?.templateId).toBe("starter_ai_plan_evidence");
+    expect(parsed.plainNotes).toContain("来自趋势页补记入口");
   });
 
   it("stores and reads structured notes metadata", () => {

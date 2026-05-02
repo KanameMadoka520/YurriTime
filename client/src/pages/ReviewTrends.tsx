@@ -314,6 +314,7 @@ export default function ReviewTrends() {
   const currentAiInsight = aiInsightSeries[aiInsightSeries.length - 1] ?? {
     reviewEntries: 0,
     planEntries: 0,
+    evidenceEntries: 0,
     totalEntries: 0,
     activeDays: 0,
   };

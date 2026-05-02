@@ -16,6 +16,7 @@ import {
 } from "./aiRecommendationSignals";
 import {
   isAiPlanFollowUpReviewRecordType,
+  isAiPlanEvidenceRecordType,
   isAiPlanRecordType,
   isAiReviewRecordType,
 } from "./aiInsightReview";
@@ -143,6 +144,10 @@ const AI_RECOMMENDATION_SIGNAL_BLACKLIST = new Set([
   "review",
   "plan",
   "plan-followup",
+  "plan-evidence",
+  "ai-plan-evidence",
+  "evidence",
+  "execution",
   "refinement",
   "week",
   "month",
@@ -189,6 +194,7 @@ function recommendationRecordAlignsWithPlan(
   record: AiActionCustomRecord,
   planSignals: readonly string[]
 ) {
+  if (isAiPlanEvidenceRecordType(record.recordType?.trim() ?? "")) return true;
   if (planSignals.length === 0) return false;
   const signalSet = new Set(extractRecommendationRecordSignals(record));
   const title = formatRecommendationRecordTitle(record).toLocaleLowerCase();
@@ -257,6 +263,9 @@ function summarizeRecentCustomRecords(
   const aiPlanFollowUpReviewRecords = recentRecords.filter(record =>
     isAiPlanFollowUpReviewRecordType(record.recordType?.trim() ?? "")
   );
+  const aiPlanEvidenceRecords = recentRecords.filter(record =>
+    isAiPlanEvidenceRecordType(record.recordType?.trim() ?? "")
+  );
   const aiPlanRecords = recentRecords.filter(record =>
     isAiPlanRecordType(record.recordType?.trim() ?? "")
   );
@@ -281,6 +290,10 @@ function summarizeRecentCustomRecords(
     (left, right) =>
       toRecommendationRecordTime(right) - toRecommendationRecordTime(left)
   );
+  const sortedAiPlanEvidenceRecords = [...aiPlanEvidenceRecords].sort(
+    (left, right) =>
+      toRecommendationRecordTime(right) - toRecommendationRecordTime(left)
+  );
   const sortedAiPlanRecords = [...aiPlanRecords].sort(
     (left, right) =>
       toUtcDayStartTime(right.date ?? right.createdAt) -
@@ -295,6 +308,9 @@ function summarizeRecentCustomRecords(
   const aiPlanSignals = extractRecommendationPlanSignals(latestAiPlanRecord);
   const aiPlanAlignedFollowUpCount = aiPlanFollowUpRecords.filter(record =>
     recommendationRecordAlignsWithPlan(record, aiPlanSignals)
+  ).length;
+  const aiPlanExplicitEvidenceCount = aiPlanFollowUpRecords.filter(record =>
+    isAiPlanEvidenceRecordType(record.recordType?.trim() ?? "")
   ).length;
   const aiPlanFollowUpAlignmentRate =
     aiPlanFollowUpRecords.length === 0
@@ -329,18 +345,21 @@ function summarizeRecentCustomRecords(
     projectCount: projectRecords.length,
     aiReviewCount: aiReviewRecords.length,
     aiPlanFollowUpReviewCount: aiPlanFollowUpReviewRecords.length,
+    aiPlanEvidenceCount: aiPlanEvidenceRecords.length,
     aiPlanCount: aiPlanRecords.length,
     recordTypes: Array.from(recordTypes).sort(),
     recentRecords: sortedRecentRecords,
     projectRecords: sortedProjectRecords,
     aiReviewRecords: sortedAiReviewRecords,
     aiPlanFollowUpReviewRecords: sortedAiPlanFollowUpReviewRecords,
+    aiPlanEvidenceRecords: sortedAiPlanEvidenceRecords,
     aiPlanRecords: sortedAiPlanRecords,
     latestAiPlanRecord,
     latestAiPlanFollowUpReviewRecord,
     aiPlanHasFollowUpReview,
     aiPlanFollowUpRecords,
     aiPlanFollowUpCount: aiPlanFollowUpRecords.length,
+    aiPlanExplicitEvidenceCount,
     aiPlanSignals,
     aiPlanAlignedFollowUpCount,
     aiPlanFollowUpAlignmentRate,
@@ -499,6 +518,35 @@ function collectAiInsightLoopRecommendationCandidates({
   const latestPlan = customRecordSummary.aiPlanRecords[0] ?? null;
   const latestPlanFollowUpReview =
     customRecordSummary.latestAiPlanFollowUpReviewRecord;
+  const latestPlanEvidence =
+    customRecordSummary.aiPlanEvidenceRecords[0] ?? null;
+
+  if (
+    customRecordSummary.latestAiPlanRecord &&
+    customRecordSummary.aiPlanExplicitEvidenceCount > 0 &&
+    !customRecordSummary.aiPlanHasFollowUpReview
+  ) {
+    candidates.push({
+      id: "quick-ai-memory",
+      score: 83,
+      scoreBreakdown: buildScoreBreakdown(
+        "AI 计划执行证据已补记",
+        83,
+        "context"
+      ),
+      reason:
+        "最近 AI 计划后已有显式执行证据，适合优先复查这些证据是否真的覆盖计划信号。",
+      details: [
+        `最近计划：${formatRecommendationRecordDetail(
+          customRecordSummary.latestAiPlanRecord
+        )}`,
+        latestPlanEvidence
+          ? `最新证据：${formatRecommendationRecordDetail(latestPlanEvidence)}`
+          : `显式执行证据 ${customRecordSummary.aiPlanExplicitEvidenceCount} 条。`,
+        `后续记录 ${customRecordSummary.aiPlanFollowUpCount} 条，对齐率 ${customRecordSummary.aiPlanFollowUpAlignmentRate.toFixed(0)}%。`,
+      ],
+    });
+  }
 
   if (customRecordSummary.aiPlanHasFollowUpReview) {
     candidates.push({
