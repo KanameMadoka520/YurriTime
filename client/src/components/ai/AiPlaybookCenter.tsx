@@ -14,6 +14,9 @@ import {
 import {
   AI_PLAYBOOK_GROUPS,
   filterAiPlaybookActions,
+  getAiPlaybookActionButtonLabel,
+  getAiPlaybookActionLaunchHint,
+  getAiPlaybookActionModeBadgeLabel,
   type AiPlaybookAction,
   type AiPlaybookGroupId,
   type AiPlaybookIconKey,
@@ -107,11 +110,6 @@ const ICONS = {
   workflow: GitBranchPlus,
 } satisfies Record<AiPlaybookIconKey, LucideIcon>;
 
-function getActionButtonLabel(action: AiPlaybookAction) {
-  if (action.fallback) return "去上传";
-  return action.autoRun ? "运行" : "打开";
-}
-
 export function AiPlaybookCenter({
   actions,
   favoriteActionIds = [],
@@ -198,7 +196,8 @@ export function AiPlaybookCenter({
     options: { testIdPrefix?: string } = {}
   ) => {
     const Icon = ICONS[action.iconKey];
-    const buttonLabel = getActionButtonLabel(action);
+    const buttonLabel = getAiPlaybookActionButtonLabel(action);
+    const launchHint = getAiPlaybookActionLaunchHint(action);
     const isFavorite = favoriteIdSet.has(action.id);
     const testIdPrefix = options.testIdPrefix ?? "ai-playbook-action";
 
@@ -218,6 +217,11 @@ export function AiPlaybookCenter({
               <p className="text-xs leading-5 text-muted-foreground">
                 {action.description}
               </p>
+              {launchHint ? (
+                <p className="text-xs leading-5 text-muted-foreground">
+                  {launchHint}
+                </p>
+              ) : null}
             </div>
             {onToggleFavorite ? (
               <Button
@@ -242,11 +246,9 @@ export function AiPlaybookCenter({
           </div>
 
           <div className="mt-auto flex flex-wrap items-center gap-2">
-            {action.autoRun ? (
-              <Badge variant="secondary">自动运行</Badge>
-            ) : (
-              <Badge variant="outline">手动确认</Badge>
-            )}
+            <Badge variant={action.autoRun ? "secondary" : "outline"}>
+              {getAiPlaybookActionModeBadgeLabel(action)}
+            </Badge>
             {action.producesDraft ? (
               <Badge variant="outline">生成草稿</Badge>
             ) : null}

@@ -12,6 +12,11 @@ import type {
   AiPlaybookAction,
   AiPlaybookIconKey,
 } from "@/lib/aiActionRegistry";
+import {
+  getAiPlaybookActionButtonLabel,
+  getAiPlaybookActionLaunchHint,
+  getAiPlaybookActionModeBadgeLabel,
+} from "@/lib/aiActionRegistry";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,11 +36,6 @@ const ICONS = {
   alerts: BellRing,
   workflow: GitBranchPlus,
 } satisfies Record<AiPlaybookIconKey, LucideIcon>;
-
-function getActionButtonLabel(action: AiPlaybookAction) {
-  if (action.fallback) return "去上传";
-  return action.autoRun ? "运行" : "打开";
-}
 
 export function DashboardAiFavoritesCard({
   actions,
@@ -63,7 +63,8 @@ export function DashboardAiFavoritesCard({
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
             {actions.map(action => {
               const Icon = ICONS[action.iconKey];
-              const buttonLabel = getActionButtonLabel(action);
+              const buttonLabel = getAiPlaybookActionButtonLabel(action);
+              const launchHint = getAiPlaybookActionLaunchHint(action);
 
               return (
                 <article
@@ -83,15 +84,20 @@ export function DashboardAiFavoritesCard({
                         <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
                           {action.description}
                         </p>
+                        {launchHint ? (
+                          <p className="text-xs leading-5 text-muted-foreground">
+                            {launchHint}
+                          </p>
+                        ) : null}
                       </div>
                     </div>
 
                     <div className="flex flex-wrap gap-2">
-                      {action.autoRun ? (
-                        <Badge variant="secondary">自动运行</Badge>
-                      ) : (
-                        <Badge variant="outline">手动打开</Badge>
-                      )}
+                      <Badge variant={action.autoRun ? "secondary" : "outline"}>
+                        {getAiPlaybookActionModeBadgeLabel(action, {
+                          manualLabel: "手动打开",
+                        })}
+                      </Badge>
                       {action.producesDraft ? (
                         <Badge variant="outline">生成草稿</Badge>
                       ) : null}

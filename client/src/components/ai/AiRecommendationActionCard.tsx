@@ -15,6 +15,11 @@ import type {
   AiPlaybookRecommendation,
 } from "@/lib/aiActionRegistry";
 import {
+  getAiPlaybookActionButtonLabel,
+  getAiPlaybookActionLaunchHint,
+  getAiPlaybookActionModeBadgeLabel,
+} from "@/lib/aiActionRegistry";
+import {
   AI_PLAYBOOK_RECOMMENDATION_SNOOZE_PRESETS,
   type AiPlaybookRecommendationSnoozePreset,
 } from "@/lib/aiRecommendationDismissals";
@@ -87,12 +92,6 @@ const ICONS = {
   workflow: GitBranchPlus,
 } satisfies Record<AiPlaybookIconKey, LucideIcon>;
 
-function getActionButtonLabel(recommendation: AiPlaybookRecommendation) {
-  const { action } = recommendation;
-  if (action.fallback) return "去上传";
-  return action.autoRun ? "运行" : "打开";
-}
-
 export function AiRecommendationActionCard({
   recommendation,
   testIdPrefix,
@@ -108,7 +107,8 @@ export function AiRecommendationActionCard({
 }: AiRecommendationActionCardProps) {
   const { action } = recommendation;
   const Icon = ICONS[action.iconKey];
-  const buttonLabel = getActionButtonLabel(recommendation);
+  const buttonLabel = getAiPlaybookActionButtonLabel(action);
+  const launchHint = getAiPlaybookActionLaunchHint(action);
   const buttonText =
     buttonLabelMode === "verb-action"
       ? `${buttonLabel} ${action.label}`
@@ -130,6 +130,11 @@ export function AiRecommendationActionCard({
             <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
               {action.description}
             </p>
+            {launchHint ? (
+              <p className="text-xs leading-5 text-muted-foreground">
+                {launchHint}
+              </p>
+            ) : null}
             <p className="text-xs leading-5 text-amber-600 dark:text-amber-300">
               推荐理由：{recommendation.reason}
             </p>
@@ -176,7 +181,8 @@ export function AiRecommendationActionCard({
           ) : null}
           {snoozeControl?.onSnooze ? (
             <div className="flex flex-wrap justify-end gap-1">
-              {(snoozeControl.presets ??
+              {(
+                snoozeControl.presets ??
                 AI_PLAYBOOK_RECOMMENDATION_SNOOZE_PRESETS
               ).map(preset => (
                 <Button
@@ -198,7 +204,8 @@ export function AiRecommendationActionCard({
         {feedbackControl?.onFeedback ? (
           <div className="flex flex-wrap items-center gap-1">
             <span className="mr-1 text-xs text-muted-foreground">反馈</span>
-            {(feedbackControl.reasons ??
+            {(
+              feedbackControl.reasons ??
               AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_REASONS
             ).map(reason => (
               <Button
@@ -219,11 +226,11 @@ export function AiRecommendationActionCard({
         ) : null}
 
         <div className="mt-auto flex flex-wrap items-center gap-2">
-          {action.autoRun ? (
-            <Badge variant="secondary">自动运行</Badge>
-          ) : (
-            <Badge variant="outline">{manualBadgeLabel}</Badge>
-          )}
+          <Badge variant={action.autoRun ? "secondary" : "outline"}>
+            {getAiPlaybookActionModeBadgeLabel(action, {
+              manualLabel: manualBadgeLabel,
+            })}
+          </Badge>
           {action.producesDraft ? (
             <Badge variant="outline">生成草稿</Badge>
           ) : null}

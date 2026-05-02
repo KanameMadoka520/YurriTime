@@ -57,6 +57,24 @@ function getFallbackFileRecommendation(): AiPlaybookRecommendation {
   };
 }
 
+function getPlanEvidenceRecommendation(): AiPlaybookRecommendation {
+  const action = buildAiPlaybookActions().find(
+    item => item.id === "quick-ai-plan-evidence"
+  );
+
+  if (!action) {
+    throw new Error("Missing plan evidence action");
+  }
+
+  return {
+    action,
+    reason: "最近计划缺少执行证据，需要先补记。",
+    details: ["打开预填记录模板，补齐实际完成、剩余缺口和计划信号。"],
+    score: 88,
+    scoreBreakdown: [{ label: "计划执行证据", score: 88 }],
+  };
+}
+
 describe("AiRecommendationActionCard", () => {
   it("keeps AIAssistant button-mode launch, details, and favorite semantics", () => {
     const recommendation = getRecommendation("quick-ai-approvals");
@@ -185,5 +203,37 @@ describe("AiRecommendationActionCard", () => {
       within(card).getByRole("button", { name: /去上传 打开文件智能/ })
     );
     expect(onOpenAction).toHaveBeenCalledWith("/files?upload=1");
+  });
+
+  it("labels plan evidence recommendations as record templates without autorun", () => {
+    const recommendation = getPlanEvidenceRecommendation();
+    const onOpenAction = vi.fn();
+
+    render(
+      <AiRecommendationActionCard
+        recommendation={recommendation}
+        testIdPrefix="unit-ai-recommendation"
+        launchMode={{ type: "button", onOpenAction }}
+      />
+    );
+
+    const card = screen.getByTestId(
+      "unit-ai-recommendation-quick-ai-plan-evidence"
+    );
+    expect(card.textContent).toContain("记录模板");
+    expect(card.textContent).toContain("不会自动调用 AI");
+    expect(card.textContent).not.toContain("自动运行");
+    expect(card.textContent).not.toContain("手动确认");
+
+    fireEvent.click(
+      within(card).getByRole("button", { name: /打开 补记计划证据/ })
+    );
+    expect(onOpenAction).toHaveBeenCalledWith(recommendation.action.href);
+
+    const href = new URL(recommendation.action.href, "https://example.test");
+    expect(href.pathname).toBe("/records");
+    expect(href.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
   });
 });

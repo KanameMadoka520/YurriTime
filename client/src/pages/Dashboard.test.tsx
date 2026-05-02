@@ -28,7 +28,10 @@ const mocks = vi.hoisted(() => ({
   settingsSetMutate: vi.fn(),
   settingsSetOptions: null as null | {
     onError?: (error: Error, variables: { key: string; value: string }) => void;
-    onSuccess?: (result: unknown, variables: { key: string; value: string }) => void;
+    onSuccess?: (
+      result: unknown,
+      variables: { key: string; value: string }
+    ) => void;
   },
 }));
 
@@ -339,19 +342,25 @@ describe("Dashboard", () => {
       "quick-ai-memory",
       "missing",
       "quick-ai-review",
+      "quick-ai-plan-evidence",
     ]);
 
     render(<Dashboard />);
 
     const card = screen.getByTestId("dashboard-ai-favorites");
     expect(within(card).getByText("AI 常用动作")).toBeTruthy();
-    expect(within(card).getByText("2 个收藏")).toBeTruthy();
+    expect(within(card).getByText("3 个收藏")).toBeTruthy();
     expect(
       within(card).getByTestId("dashboard-ai-favorite-quick-ai-memory")
     ).toBeTruthy();
     expect(
       within(card).getByTestId("dashboard-ai-favorite-quick-ai-review")
     ).toBeTruthy();
+    const evidenceCard = within(card).getByTestId(
+      "dashboard-ai-favorite-quick-ai-plan-evidence"
+    );
+    expect(evidenceCard.textContent).toContain("记录模板");
+    expect(evidenceCard.textContent).toContain("不会自动调用 AI");
 
     const memoryHref = new URL(
       within(card)
@@ -362,6 +371,17 @@ describe("Dashboard", () => {
     expect(memoryHref.pathname).toBe("/ai");
     expect(memoryHref.searchParams.get("action")).toBe("memory-query");
     expect(memoryHref.searchParams.get("autoRun")).toBe("1");
+
+    const evidenceHref = new URL(
+      within(evidenceCard)
+        .getByRole("link", { name: /打开 补记计划证据/ })
+        .getAttribute("href") ?? "/records",
+      "https://example.test"
+    );
+    expect(evidenceHref.pathname).toBe("/records");
+    expect(evidenceHref.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
   });
 
   it("renders context-aware AI recommendations on the dashboard", () => {
@@ -481,7 +501,9 @@ describe("Dashboard", () => {
     const card = screen.getByTestId("dashboard-ai-recommendations");
     expect(card.textContent).toContain("已隐藏 1 个");
     expect(
-      within(card).queryByTestId("dashboard-ai-recommendation-quick-project-plan")
+      within(card).queryByTestId(
+        "dashboard-ai-recommendation-quick-project-plan"
+      )
     ).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "恢复推荐" }));
@@ -536,7 +558,9 @@ describe("Dashboard", () => {
     render(<Dashboard />);
 
     const card = screen.getByTestId("dashboard-ai-recommendations");
-    expect(card.textContent).toContain("已读取 2 条自定义推荐规则，其中 1 条当前生效");
+    expect(card.textContent).toContain(
+      "已读取 2 条自定义推荐规则，其中 1 条当前生效"
+    );
     expect(card.textContent).toContain("规则 1/2 生效");
     expect(card.textContent).toContain("自定义规则：项目条件");
     expect(card.textContent).toContain("自定义规则：周五复盘");
@@ -649,9 +673,7 @@ describe("Dashboard", () => {
       { key: AI_PLAYBOOK_ROUTINE_PROGRESS_KEY },
       expect.stringContaining("quick-project-plan")
     );
-    fireEvent.click(
-      within(card).getByRole("button", { name: "重置今日进度" })
-    );
+    fireEvent.click(within(card).getByRole("button", { name: "重置今日进度" }));
     expect(mocks.settingsSetData).toHaveBeenCalledWith(
       { key: AI_PLAYBOOK_ROUTINE_PROGRESS_KEY },
       "[]"
@@ -701,7 +723,7 @@ describe("Dashboard", () => {
     );
     expect(mocks.settingsSetMutate).toHaveBeenCalledWith({
       key: AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_KEY,
-      value: expect.stringContaining("\"not_relevant\""),
+      value: expect.stringContaining('"not_relevant"'),
     });
 
     fireEvent.click(screen.getByRole("button", { name: "重置反馈" }));

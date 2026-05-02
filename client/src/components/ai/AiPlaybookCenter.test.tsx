@@ -216,6 +216,35 @@ describe("AiPlaybookCenter", () => {
     expect(href.searchParams.get("autoRun")).toBe("1");
   });
 
+  it("labels plan evidence as a prefilled record template instead of an AI autorun", () => {
+    const onOpenAction = vi.fn();
+    renderCenter({ onOpenAction });
+
+    const card = screen.getByTestId(
+      "ai-playbook-action-quick-ai-plan-evidence"
+    );
+
+    expect(card.textContent).toContain("记录模板");
+    expect(card.textContent).toContain("不会自动调用 AI");
+    expect(card.textContent).not.toContain("自动运行");
+
+    fireEvent.click(
+      within(card).getByRole("button", {
+        name: /打开 补记计划证据/,
+      })
+    );
+
+    const href = new URL(
+      String(onOpenAction.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(href.pathname).toBe("/records");
+    expect(href.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(href.searchParams.get("field.evidence_status")).toBe("partial");
+  });
+
   it("renders context-aware recommendations with deterministic reasons", () => {
     renderCenterWithRecommendations();
 

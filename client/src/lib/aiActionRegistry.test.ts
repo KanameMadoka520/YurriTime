@@ -7,6 +7,9 @@ import {
   buildAiPlaybookActions,
   filterAiPlaybookActions,
   getAiPlaybookActionSearchText,
+  getAiPlaybookActionButtonLabel,
+  getAiPlaybookActionLaunchHint,
+  getAiPlaybookActionModeBadgeLabel,
   getAiPlaybookRecommendationSignalType,
   getAiPlaybookSecondaryRecommendationSignalScore,
   listRecommendedAiPlaybookActions,
@@ -130,6 +133,7 @@ describe("aiActionRegistry", () => {
     );
 
     const evidenceHref = getHref("quick-ai-plan-evidence");
+    const evidenceAction = getAction("quick-ai-plan-evidence");
     expectHrefParams(
       evidenceHref,
       {
@@ -161,6 +165,12 @@ describe("aiActionRegistry", () => {
       "还缺什么证据"
     );
     expect(evidenceHref.searchParams.get("notes")).toContain("通用补记入口");
+    expect(evidenceAction.launchKind).toBe("record-template");
+    expect(getAiPlaybookActionButtonLabel(evidenceAction)).toBe("打开");
+    expect(getAiPlaybookActionModeBadgeLabel(evidenceAction)).toBe("记录模板");
+    expect(getAiPlaybookActionLaunchHint(evidenceAction)).toContain(
+      "不会自动调用 AI"
+    );
 
     expect(getHref("quick-ai-memory").searchParams.get("action")).toBe(
       "memory-query"

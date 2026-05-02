@@ -1,5 +1,8 @@
 import * as React from "react";
-import type { AiPlaybookAction } from "@/lib/aiActionRegistry";
+import {
+  getAiPlaybookActionButtonLabel,
+  type AiPlaybookAction,
+} from "@/lib/aiActionRegistry";
 import {
   AI_PLAYBOOK_ROUTINE_CADENCES,
   AI_PLAYBOOK_ROUTINE_CATEGORIES,
@@ -46,11 +49,6 @@ type AiPlaybookRoutinesPanelProps = {
 };
 
 const MAX_ROUTINE_ACTION_SLOTS = 6;
-
-function getActionButtonLabel(action: AiPlaybookAction) {
-  if (action.fallback) return "去上传";
-  return action.autoRun ? "运行" : "打开";
-}
 
 function getValidRoutineActionIds(actionIds: readonly string[]) {
   const seen = new Set<string>();
@@ -102,7 +100,8 @@ export function AiPlaybookRoutinesPanel({
     [routines, validActionIds]
   );
   const importPreview = React.useMemo(
-    () => previewAiPlaybookRoutinesImport(importJson, { validIds: validActionIds }),
+    () =>
+      previewAiPlaybookRoutinesImport(importJson, { validIds: validActionIds }),
     [importJson, validActionIds]
   );
   const availableTemplates = AI_PLAYBOOK_ROUTINE_TEMPLATES.filter(template =>
@@ -119,18 +118,13 @@ export function AiPlaybookRoutinesPanel({
   );
   const routineMomentumById = React.useMemo(
     () =>
-      new Map(
-        routineMomentum.map(momentum => [momentum.routine.id, momentum])
-      ),
+      new Map(routineMomentum.map(momentum => [momentum.routine.id, momentum])),
     [routineMomentum]
   );
   const routineDiagnosticsById = React.useMemo(
     () =>
       new Map(
-        routineDiagnostics.map(diagnostic => [
-          diagnostic.routineId,
-          diagnostic,
-        ])
+        routineDiagnostics.map(diagnostic => [diagnostic.routineId, diagnostic])
       ),
     [routineDiagnostics]
   );
@@ -203,7 +197,9 @@ export function AiPlaybookRoutinesPanel({
         routine.category
           ? getAiPlaybookRoutineCategoryLabel(routine.category)
           : "",
-        routine.cadence ? getAiPlaybookRoutineCadenceLabel(routine.cadence) : "",
+        routine.cadence
+          ? getAiPlaybookRoutineCadenceLabel(routine.cadence)
+          : "",
         routine.priority
           ? getAiPlaybookRoutinePriorityLabel(routine.priority)
           : "",
@@ -260,7 +256,13 @@ export function AiPlaybookRoutinesPanel({
         "",
         "",
         "",
-      ].slice(0, Math.max(3, Math.min(MAX_ROUTINE_ACTION_SLOTS, routine.actionIds.length + 1)))
+      ].slice(
+        0,
+        Math.max(
+          3,
+          Math.min(MAX_ROUTINE_ACTION_SLOTS, routine.actionIds.length + 1)
+        )
+      )
     );
   };
 
@@ -304,7 +306,8 @@ export function AiPlaybookRoutinesPanel({
         <div>
           <h2 className="text-sm font-semibold">AI 例程</h2>
           <p className="text-xs text-muted-foreground">
-            把多个已有 AI 动作组织成日常检查清单；这里只保存入口顺序，不会批量自动执行。
+            把多个已有 AI
+            动作组织成日常检查清单；这里只保存入口顺序，不会批量自动执行。
           </p>
         </div>
         <Badge variant="outline">{routines.length} 个例程</Badge>
@@ -397,7 +400,9 @@ export function AiPlaybookRoutinesPanel({
           ) : null}
           <div className="grid gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
             <label className="grid gap-1 text-xs">
-              <span className="font-medium text-muted-foreground">例程名称</span>
+              <span className="font-medium text-muted-foreground">
+                例程名称
+              </span>
               <Input
                 aria-label="AI 例程名称"
                 value={routineLabel}
@@ -424,7 +429,9 @@ export function AiPlaybookRoutinesPanel({
                 aria-label="AI 例程分类"
                 className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 value={routineCategory}
-                onChange={event => setRoutineCategory(event.currentTarget.value)}
+                onChange={event =>
+                  setRoutineCategory(event.currentTarget.value)
+                }
               >
                 <option value="">未分类</option>
                 {AI_PLAYBOOK_ROUTINE_CATEGORIES.map(category => (
@@ -456,7 +463,9 @@ export function AiPlaybookRoutinesPanel({
                 aria-label="AI 例程优先级"
                 className="h-9 rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 value={routinePriority}
-                onChange={event => setRoutinePriority(event.currentTarget.value)}
+                onChange={event =>
+                  setRoutinePriority(event.currentTarget.value)
+                }
               >
                 {AI_PLAYBOOK_ROUTINE_PRIORITIES.map(priority => (
                   <option key={priority.id} value={priority.id}>
@@ -621,7 +630,9 @@ export function AiPlaybookRoutinesPanel({
                     <p className="text-muted-foreground">
                       动作顺序：
                       {routineActions.length > 0
-                        ? routineActions.map(action => action.label).join(" -> ")
+                        ? routineActions
+                            .map(action => action.label)
+                            .join(" -> ")
                         : "当前没有可用动作"}
                     </p>
                     {progressSummary ? (
@@ -673,9 +684,7 @@ export function AiPlaybookRoutinesPanel({
                     ) : null}
                     {healthItem ? (
                       <div className="space-y-1 rounded-md border border-border/50 bg-background/35 p-2 text-muted-foreground">
-                        <p>
-                          健康判断：{healthItem.reasons.join(" · ")}
-                        </p>
+                        <p>健康判断：{healthItem.reasons.join(" · ")}</p>
                         <p>建议：{healthItem.suggestions[0]}</p>
                       </div>
                     ) : null}
@@ -700,11 +709,11 @@ export function AiPlaybookRoutinesPanel({
                           onCompleteRoutineStep?.(routine.id, action.id);
                           onOpenAction(action.href);
                         }}
-                        aria-label={`${getActionButtonLabel(action)} ${
+                        aria-label={`${getAiPlaybookActionButtonLabel(action)} ${
                           routine.label
                         }：${action.label}`}
                       >
-                        {getActionButtonLabel(action)} {action.label}
+                        {getAiPlaybookActionButtonLabel(action)} {action.label}
                         {completedActionIds.has(action.id) ? " · 已点击" : ""}
                       </Button>
                     ))}

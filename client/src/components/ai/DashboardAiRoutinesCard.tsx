@@ -1,4 +1,5 @@
 import { Bot, ListChecks } from "lucide-react";
+import { getAiPlaybookActionButtonLabel } from "@/lib/aiActionRegistry";
 import type {
   AiPlaybookRoutineMomentum,
   AiPlaybookRoutineProgressSummary,
@@ -25,13 +26,6 @@ type DashboardAiRoutinesCardProps = {
   onCompleteRoutineStep?: (routineId: string, actionId: string) => void;
   onResetRoutineProgress?: (routineId: string) => void;
 };
-
-function getActionButtonLabel(
-  action: AiPlaybookRoutineWithActions["actions"][number]
-) {
-  if (action.fallback) return "去上传";
-  return action.autoRun ? "运行" : "打开";
-}
 
 export function DashboardAiRoutinesCard({
   routines,
@@ -102,7 +96,8 @@ export function DashboardAiRoutinesCard({
               AI 例程
             </CardTitle>
             <p className="text-sm text-muted-foreground">
-              把常用 AI 动作按顺序放到首页。这里不会批量自动执行，仍需逐个点击入口。
+              把常用 AI
+              动作按顺序放到首页。这里不会批量自动执行，仍需逐个点击入口。
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -111,7 +106,9 @@ export function DashboardAiRoutinesCard({
               今日应处理 {dueRoutineCount} 个
             </Badge>
             <Badge
-              variant={routineHealthAttentionCount > 0 ? "secondary" : "outline"}
+              variant={
+                routineHealthAttentionCount > 0 ? "secondary" : "outline"
+              }
             >
               需关注 {routineHealthAttentionCount} 个
             </Badge>
@@ -137,7 +134,7 @@ export function DashboardAiRoutinesCard({
                   )
                 }
               >
-                {getActionButtonLabel(focusItem.nextAction)}{" "}
+                {getAiPlaybookActionButtonLabel(focusItem.nextAction)}{" "}
                 {focusItem.nextAction.label}
               </Link>
             </Button>
@@ -173,7 +170,8 @@ export function DashboardAiRoutinesCard({
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
-              队列只读，只帮助判断哪些例程要维护；不会修改例程或自动运行 AI 动作。
+              队列只读，只帮助判断哪些例程要维护；不会修改例程或自动运行 AI
+              动作。
             </p>
           </div>
         ) : null}
@@ -195,9 +193,7 @@ export function DashboardAiRoutinesCard({
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-semibold">
-                        {routine.label}
-                      </h3>
+                      <h3 className="text-sm font-semibold">{routine.label}</h3>
                       {routine.description ? (
                         <p className="mt-1 text-xs leading-5 text-muted-foreground">
                           {routine.description}
@@ -288,7 +284,8 @@ export function DashboardAiRoutinesCard({
                             onCompleteRoutineStep?.(routine.id, action.id)
                           }
                         >
-                          {getActionButtonLabel(action)} {action.label}
+                          {getAiPlaybookActionButtonLabel(action)}{" "}
+                          {action.label}
                         </Link>
                       </Button>
                     ))}

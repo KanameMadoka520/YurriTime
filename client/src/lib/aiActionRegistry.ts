@@ -56,6 +56,8 @@ export type AiPlaybookIconKey =
   | "alerts"
   | "workflow";
 
+export type AiPlaybookActionLaunchKind = "record-template";
+
 export type AiPlaybookAction = {
   id: string;
   label: string;
@@ -69,6 +71,7 @@ export type AiPlaybookAction = {
   requiresFile?: boolean;
   fallback?: boolean;
   showInCommandPalette?: boolean;
+  launchKind?: AiPlaybookActionLaunchKind;
 };
 
 export type AiPlaybookContext = {
@@ -221,6 +224,26 @@ export function filterAiPlaybookActions(
   });
 }
 
+export function getAiPlaybookActionButtonLabel(action: AiPlaybookAction) {
+  if (action.fallback) return "去上传";
+  return action.autoRun ? "运行" : "打开";
+}
+
+export function getAiPlaybookActionModeBadgeLabel(
+  action: AiPlaybookAction,
+  options: { manualLabel?: string } = {}
+) {
+  if (action.launchKind === "record-template") return "记录模板";
+  return action.autoRun ? "自动运行" : (options.manualLabel ?? "手动确认");
+}
+
+export function getAiPlaybookActionLaunchHint(action: AiPlaybookAction) {
+  if (action.launchKind === "record-template") {
+    return "打开预填记录模板，不会自动调用 AI。";
+  }
+  return "";
+}
+
 function formatLatestFileLabel(prefix: string, file: AiActionFile) {
   const timestamp = formatAiActionFileTimestamp(file.createdAt);
   return `${prefix} ${file.filename}${timestamp ? ` · ${timestamp}` : ""}`;
@@ -333,6 +356,7 @@ export function buildAiPlaybookActions(
       groupId: "review-planning",
       iconKey: "project",
       autoRun: false,
+      launchKind: "record-template",
       keywords: [
         "plan",
         "evidence",
