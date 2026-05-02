@@ -59,7 +59,9 @@ describe("aiRecommendationDiagnostics", () => {
       now: NOW,
     });
 
-    expect(rows.find(row => row.actionId === "quick-ai-approvals")).toMatchObject({
+    expect(
+      rows.find(row => row.actionId === "quick-ai-approvals")
+    ).toMatchObject({
       label: "打开待审批",
       status: "hidden",
       statusLabel: "已隐藏",
@@ -77,7 +79,9 @@ describe("aiRecommendationDiagnostics", () => {
     expect(fileRow?.baseScore).toBe(90);
     expect(fileRow?.finalScore).toBe(42);
     expect(fileRow?.href).toContain("action=file-analysis");
-    expect(rows.find(row => row.actionId === "quick-ai-workflow")).toMatchObject({
+    expect(
+      rows.find(row => row.actionId === "quick-ai-workflow")
+    ).toMatchObject({
       label: "恢复型工作流",
       status: "not_selected",
       statusLabel: "未入选",
@@ -106,10 +110,20 @@ describe("aiRecommendationDiagnostics", () => {
       statusLabel: "未入选",
       reason: "未入选：当前缺少可用最新文件，该动作先作为上传入口保留。",
     });
-    expect(rows.find(row => row.actionId === "quick-ai-approvals")).toMatchObject({
+    expect(
+      rows.find(row => row.actionId === "quick-ai-approvals")
+    ).toMatchObject({
       label: "打开待审批",
       status: "not_selected",
       reason: "未入选：当前没有待审批 AI 草稿。",
+    });
+    expect(
+      rows.find(row => row.actionId === "quick-ai-plan-evidence")
+    ).toMatchObject({
+      label: "补记计划证据",
+      status: "not_selected",
+      reason:
+        "未入选：当前没有已过观察期且缺少后续记录的 AI 计划，或已有更高优先级的执行复查建议。",
     });
   });
 
@@ -155,7 +169,9 @@ describe("aiRecommendationDiagnostics", () => {
       now: NOW,
     });
 
-    expect(rows.find(row => row.actionId === "custom-rule:rule-friday")).toMatchObject({
+    expect(
+      rows.find(row => row.actionId === "custom-rule:rule-friday")
+    ).toMatchObject({
       label: "自定义规则：周五复盘",
       status: "not_selected",
       statusLabel: "未生效",

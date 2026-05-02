@@ -66,6 +66,10 @@ function getNotSelectedReason(action: AiPlaybookAction) {
     return "未入选：当前没有待审批 AI 草稿。";
   }
 
+  if (action.id === "quick-ai-plan-evidence") {
+    return "未入选：当前没有已过观察期且缺少后续记录的 AI 计划，或已有更高优先级的执行复查建议。";
+  }
+
   if (action.requiresFile) {
     return "未入选：当前推荐名额有限，其他文件或上下文动作优先级更高。";
   }
@@ -94,7 +98,9 @@ export function buildAiPlaybookRecommendationDiagnostics(input: {
   customRuleEvaluations?: readonly AiPlaybookCustomRecommendationRuleEvaluation[];
   now?: Date | string | null;
 }): AiPlaybookRecommendationDiagnosticRow[] {
-  const actionById = new Map((input.actions ?? []).map(action => [action.id, action]));
+  const actionById = new Map(
+    (input.actions ?? []).map(action => [action.id, action])
+  );
   const visibleIds = new Set(
     input.visibleRecommendations.map(recommendation => recommendation.action.id)
   );
@@ -109,7 +115,8 @@ export function buildAiPlaybookRecommendationDiagnostics(input: {
   const recommendationRows = input.recommendations.map(recommendation => {
     const actionId = recommendation.action.id;
     const feedback = feedbackByActionId.get(actionId);
-    const feedbackPenalty = getAiPlaybookRecommendationFeedbackPenalty(feedback);
+    const feedbackPenalty =
+      getAiPlaybookRecommendationFeedbackPenalty(feedback);
     const scoreBreakdown =
       recommendation.scoreBreakdown.length > 0
         ? recommendation.scoreBreakdown
@@ -123,7 +130,11 @@ export function buildAiPlaybookRecommendationDiagnostics(input: {
       (total, item) => total + item.score,
       0
     );
-    const dismissal = findActiveDismissal(actionId, input.dismissals ?? [], now);
+    const dismissal = findActiveDismissal(
+      actionId,
+      input.dismissals ?? [],
+      now
+    );
     const status: AiPlaybookRecommendationDiagnosticStatus = visibleIds.has(
       actionId
     )
