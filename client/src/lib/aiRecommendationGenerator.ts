@@ -15,7 +15,12 @@ import {
   type AiPlaybookRecommendationSignalType,
 } from "./aiRecommendationSignals";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
-import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
+import {
+  extractAiPlanEvidenceSupportFromNotes,
+  formatAiPlanEvidenceSupportGaps,
+  getAiPlanEvidenceSupportGaps,
+  hasCompleteAiPlanEvidenceSupport,
+} from "./aiPlanEvidenceSupport";
 import {
   isAiPlanFollowUpReviewRecordType,
   isAiPlanEvidenceRecordType,
@@ -126,17 +131,6 @@ function formatRecommendationRecordDetail(record: AiActionCustomRecord) {
   return `${title} · ${type}${date ? ` · ${date}` : ""}`;
 }
 
-function formatRecommendationStructuredFieldValue(value: unknown) {
-  if (Array.isArray(value)) {
-    return value
-      .map(item => String(item ?? "").trim())
-      .filter(Boolean)
-      .join("、");
-  }
-  if (value == null) return "";
-  return String(value).trim();
-}
-
 function extractRecommendationPlanEvidenceSupport(
   record: AiActionCustomRecord | null
 ) {
@@ -147,22 +141,7 @@ function extractRecommendationPlanEvidenceSupport(
     };
   }
 
-  const parsed = parseStructuredCustomRecordNotes(record.notes);
-  return {
-    verificationMethod: formatRecommendationStructuredFieldValue(
-      parsed.meta?.fieldValues.verification_method
-    ),
-    artifactRef: formatRecommendationStructuredFieldValue(
-      parsed.meta?.fieldValues.artifact_ref
-    ),
-  };
-}
-
-function hasCompleteRecommendationPlanEvidenceSupport(input: {
-  verificationMethod: string;
-  artifactRef: string;
-}) {
-  return Boolean(input.verificationMethod && input.artifactRef);
+  return extractAiPlanEvidenceSupportFromNotes(record.notes);
 }
 
 function buildAiPlanEvidenceReviewQuestion(input: {
@@ -484,7 +463,7 @@ function summarizeRecentCustomRecords(
     item => item.support.artifactRef
   ).length;
   const aiPlanIncompleteEvidenceSupport = aiPlanExplicitEvidenceSupport.filter(
-    item => !hasCompleteRecommendationPlanEvidenceSupport(item.support)
+    item => !hasCompleteAiPlanEvidenceSupport(item.support)
   );
   const aiPlanMissingEvidenceVerificationCount =
     aiPlanExplicitEvidenceSupport.filter(
@@ -731,10 +710,7 @@ function collectAiInsightLoopRecommendationCandidates({
       customRecordSummary.latestAiPlanIncompleteEvidenceRecord;
     const latestIncompleteFields =
       customRecordSummary.latestAiPlanIncompleteEvidenceFields;
-    const missingParts = [
-      latestIncompleteFields.verificationMethod ? null : "验证方式",
-      latestIncompleteFields.artifactRef ? null : "证据产物",
-    ].filter((part): part is string => Boolean(part));
+    const missingParts = getAiPlanEvidenceSupportGaps(latestIncompleteFields);
 
     candidates.push({
       id: "quick-ai-plan-evidence",
@@ -770,8 +746,7 @@ function collectAiInsightLoopRecommendationCandidates({
         artifactRef:
           latestIncompleteFields.artifactRef ||
           "请填写能回溯的产物引用，例如文件名、附件、commit、记录 ID、链接或截图说明。",
-        nextGap:
-          "优先补齐缺失的验证方式和证据产物；如果确实没有产物，请写明原因和下一步补证据动作。",
+        nextGap: `优先补齐缺失的${formatAiPlanEvidenceSupportGaps(missingParts.length > 0 ? missingParts : ["验证方式", "证据产物"])}；如果确实没有产物，请写明原因和下一步补证据动作。`,
         noteLines: [
           latestIncompleteEvidence
             ? `待补证据：${formatRecommendationRecordDetail(

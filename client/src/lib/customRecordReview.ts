@@ -1,6 +1,10 @@
 import type { TimeBucket } from "./review";
 import { getBucketIndexForDateKey } from "./review";
 import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
+import {
+  extractAiPlanEvidenceSupportFromNotes,
+  hasCompleteAiPlanEvidenceSupport,
+} from "./aiPlanEvidenceSupport";
 
 type CustomReviewRecord = {
   date: string;
@@ -208,19 +212,6 @@ function calculateTemplateCoverage(
   return row.entries === 0 ? 0 : (row.templateEntries / row.entries) * 100;
 }
 
-function hasStructuredSupportValue(value: unknown) {
-  if (value == null) return false;
-  if (Array.isArray(value)) {
-    return value.some(
-      item => typeof item === "string" && item.trim().length > 0
-    );
-  }
-  if (typeof value === "string") return value.trim().length > 0;
-  if (typeof value === "number") return Number.isFinite(value);
-  if (typeof value === "boolean") return true;
-  return false;
-}
-
 export function buildCurrentAiPlanEvidenceSupportGap(
   records: CustomReviewRecord[],
   buckets: TimeBucket[],
@@ -255,17 +246,15 @@ export function buildCurrentAiPlanEvidenceSupportGap(
 
     if (!isAiPlanEvidence) return gap;
 
-    const hasVerification = hasStructuredSupportValue(
-      parsedNotes.meta?.fieldValues.verification_method
-    );
-    const hasArtifact = hasStructuredSupportValue(
-      parsedNotes.meta?.fieldValues.artifact_ref
-    );
+    const support = extractAiPlanEvidenceSupportFromNotes(record.notes);
+    const hasVerification = Boolean(support.verificationMethod);
+    const hasArtifact = Boolean(support.artifactRef);
 
     const nextGap = {
       currentRecords: gap.currentRecords + 1,
       incompleteRecords:
-        gap.incompleteRecords + (hasVerification && hasArtifact ? 0 : 1),
+        gap.incompleteRecords +
+        (hasCompleteAiPlanEvidenceSupport(support) ? 0 : 1),
       missingVerification: gap.missingVerification + (hasVerification ? 0 : 1),
       missingArtifact: gap.missingArtifact + (hasArtifact ? 0 : 1),
     };

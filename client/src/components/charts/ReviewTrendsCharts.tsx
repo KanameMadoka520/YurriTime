@@ -40,6 +40,11 @@ import {
   getAiPlanEvidencePrefillFromFollowThrough,
 } from "@/lib/aiPlanEvidenceHref";
 import {
+  formatAiPlanEvidenceSupportGaps,
+  getAiPlanEvidenceSupportBadges as getAiPlanEvidenceSupportLabels,
+  getAiPlanEvidenceSupportGaps,
+} from "@/lib/aiPlanEvidenceSupport";
+import {
   buildAiPlanFollowThroughQuestion,
   buildAiPlanFollowThroughReviewFocus,
   buildAiPlanRefinementGoal,
@@ -339,10 +344,10 @@ function getAiPlanEvidenceSupportBadges(item: {
 }) {
   if (item.recordType !== "ai-plan-evidence") return [];
 
-  return [
-    item.verificationMethod?.trim() ? "带验证" : "缺验证",
-    item.artifactRef?.trim() ? "带产物" : "缺产物",
-  ];
+  return getAiPlanEvidenceSupportLabels({
+    verificationMethod: item.verificationMethod ?? "",
+    artifactRef: item.artifactRef ?? "",
+  });
 }
 
 function getAiPlanEvidenceSupportBadgeClassName(label: string) {
@@ -538,14 +543,11 @@ export default function ReviewTrendsCharts({
       })
     : null;
   const latestPlanEvidenceSupportGaps = aiInsightLoopInsights.latestPlanEvidence
-    ? [
-        aiInsightLoopInsights.latestPlanEvidence.verificationMethod?.trim()
-          ? null
-          : "验证方式",
-        aiInsightLoopInsights.latestPlanEvidence.artifactRef?.trim()
-          ? null
-          : "证据产物",
-      ].filter((item): item is string => Boolean(item))
+    ? getAiPlanEvidenceSupportGaps({
+        verificationMethod:
+          aiInsightLoopInsights.latestPlanEvidence.verificationMethod ?? "",
+        artifactRef: aiInsightLoopInsights.latestPlanEvidence.artifactRef ?? "",
+      })
     : [];
   const latestPlanEvidenceSupportHref =
     aiInsightLoopInsights.latestPlan &&
@@ -563,7 +565,7 @@ export default function ReviewTrendsCharts({
           artifactRef:
             aiInsightLoopInsights.latestPlanEvidence.artifactRef ||
             "请填写能回溯的产物引用，例如文件名、附件、commit、记录 ID、链接或截图说明。",
-          nextGap: `当前最新执行证据缺少${latestPlanEvidenceSupportGaps.join("和")}；请优先补齐可回溯支撑。`,
+          nextGap: `当前最新执行证据缺少${formatAiPlanEvidenceSupportGaps(latestPlanEvidenceSupportGaps)}；请优先补齐可回溯支撑。`,
           noteLines: [
             `待补证据：${aiInsightLoopInsights.latestPlanEvidence.title}（${aiInsightLoopInsights.latestPlanEvidence.date}）`,
             `缺少字段：${latestPlanEvidenceSupportGaps.join("、")}`,
@@ -1304,7 +1306,7 @@ export default function ReviewTrendsCharts({
                     data-testid="latest-plan-evidence-support-gap"
                   >
                     <p className="text-xs text-muted-foreground">
-                      {`缺少${latestPlanEvidenceSupportGaps.join("和")}，建议补齐测试、日志、附件、commit 或记录 ID。`}
+                      {`缺少${formatAiPlanEvidenceSupportGaps(latestPlanEvidenceSupportGaps)}，建议补齐测试、日志、附件、commit 或记录 ID。`}
                     </p>
                     <Button
                       asChild

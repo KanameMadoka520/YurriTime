@@ -1,4 +1,9 @@
 import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
+import {
+  extractAiPlanEvidenceSupportFromNotes,
+  formatAiPlanEvidenceSupportGaps,
+  getAiPlanEvidenceSupportGaps,
+} from "./aiPlanEvidenceSupport";
 import type { TimeBucket } from "./review";
 import { getBucketIndexForDateKey } from "./review";
 
@@ -265,17 +270,6 @@ function toRecentAiInsightItem(record: AiInsightRecord): AiInsightRecentItem {
   };
 }
 
-function formatStructuredFieldValue(value: unknown) {
-  if (Array.isArray(value)) {
-    return value
-      .map(item => String(item ?? "").trim())
-      .filter(Boolean)
-      .join("、");
-  }
-  if (value == null) return "";
-  return String(value).trim();
-}
-
 function extractPlanEvidenceSupport(record: AiInsightRecord) {
   if (!isAiPlanEvidenceRecordType(record.recordType)) {
     return {
@@ -284,15 +278,7 @@ function extractPlanEvidenceSupport(record: AiInsightRecord) {
     };
   }
 
-  const parsed = parseStructuredCustomRecordNotes(record.notes);
-  return {
-    verificationMethod: formatStructuredFieldValue(
-      parsed.meta?.fieldValues.verification_method
-    ),
-    artifactRef: formatStructuredFieldValue(
-      parsed.meta?.fieldValues.artifact_ref
-    ),
-  };
+  return extractAiPlanEvidenceSupportFromNotes(record.notes);
 }
 
 function getEvidenceSupportLevel(input: {
@@ -317,24 +303,6 @@ function getEvidenceSupportLevelLabel(level: AiPlanEvidenceSupportLevel) {
     default:
       return "暂无显式证据";
   }
-}
-
-function getPlanEvidenceSupportGaps(
-  evidence: Pick<
-    AiInsightRecentItem,
-    "verificationMethod" | "artifactRef"
-  > | null
-) {
-  if (!evidence) return [];
-
-  return [
-    evidence.verificationMethod?.trim() ? null : "验证方式",
-    evidence.artifactRef?.trim() ? null : "证据产物",
-  ].filter((item): item is string => Boolean(item));
-}
-
-function formatPlanEvidenceSupportGaps(gaps: readonly string[]) {
-  return gaps.join("和");
 }
 
 function sortAiInsightRecordsByRecentTime<T extends AiInsightRecord>(
@@ -682,7 +650,7 @@ export function buildAiInsightLoopInsights(
     now: options?.now ?? new Date(),
   });
   const latestPlanEvidenceSupportGaps =
-    getPlanEvidenceSupportGaps(latestPlanEvidence);
+    getAiPlanEvidenceSupportGaps(latestPlanEvidence);
   const suggestedFollowUps: string[] = [];
 
   switch (status) {
@@ -734,7 +702,7 @@ export function buildAiInsightLoopInsights(
 
   if (latestPlanEvidenceSupportGaps.length > 0) {
     suggestedFollowUps.push(
-      `最新执行证据「${latestPlanEvidence?.title ?? "未命名证据"}」缺少${formatPlanEvidenceSupportGaps(latestPlanEvidenceSupportGaps)}；建议补齐测试、日志、附件、commit 或记录 ID，让证据可回溯。`
+      `最新执行证据「${latestPlanEvidence?.title ?? "未命名证据"}」缺少${formatAiPlanEvidenceSupportGaps(latestPlanEvidenceSupportGaps)}；建议补齐测试、日志、附件、commit 或记录 ID，让证据可回溯。`
     );
   }
 
@@ -798,7 +766,7 @@ export function buildAiPlanFollowThroughQuestion(
   insight: AiPlanFollowThroughPromptInput
 ) {
   const followThrough = insight.planFollowThrough;
-  const latestPlanEvidenceSupportGaps = getPlanEvidenceSupportGaps(
+  const latestPlanEvidenceSupportGaps = getAiPlanEvidenceSupportGaps(
     insight.latestPlanEvidence
   );
   const lines = [
@@ -823,7 +791,7 @@ export function buildAiPlanFollowThroughQuestion(
       ? `最新证据产物：${insight.latestPlanEvidence.artifactRef}`
       : null,
     latestPlanEvidenceSupportGaps.length > 0
-      ? `最新证据缺口：缺少${formatPlanEvidenceSupportGaps(latestPlanEvidenceSupportGaps)}，需要补齐测试、日志、附件、commit 或记录 ID。`
+      ? `最新证据缺口：缺少${formatAiPlanEvidenceSupportGaps(latestPlanEvidenceSupportGaps)}，需要补齐测试、日志、附件、commit 或记录 ID。`
       : null,
     followThrough.planSignals.length > 0
       ? `计划信号：${followThrough.planSignals.join("、")}`
@@ -846,7 +814,7 @@ export function buildAiPlanFollowThroughReviewFocus(
 ) {
   const followThrough = insight.planFollowThrough;
   const planTitle = insight.latestPlan?.title ?? "最近 AI 计划";
-  const latestPlanEvidenceSupportGaps = getPlanEvidenceSupportGaps(
+  const latestPlanEvidenceSupportGaps = getAiPlanEvidenceSupportGaps(
     insight.latestPlanEvidence
   );
   const qualityMap: Record<AiPlanEvidenceQuality, string> = {
@@ -876,7 +844,7 @@ export function buildAiPlanFollowThroughReviewFocus(
       ? `证据产物：${insight.latestPlanEvidence.artifactRef}`
       : null,
     latestPlanEvidenceSupportGaps.length > 0
-      ? `最新证据缺少${formatPlanEvidenceSupportGaps(latestPlanEvidenceSupportGaps)}`
+      ? `最新证据缺少${formatAiPlanEvidenceSupportGaps(latestPlanEvidenceSupportGaps)}`
       : null,
     `对齐率 ${followThrough.alignmentRate.toFixed(0)}%`,
     followThrough.planSignals.length > 0
@@ -889,7 +857,7 @@ export function buildAiPlanFollowThroughReviewFocus(
 
 export function buildAiPlanRefinementGoal(insight: AiPlanRefinementGoalInput) {
   const followThrough = insight.planFollowThrough;
-  const latestPlanEvidenceSupportGaps = getPlanEvidenceSupportGaps(
+  const latestPlanEvidenceSupportGaps = getAiPlanEvidenceSupportGaps(
     insight.latestPlanEvidence
   );
   const lines = [
@@ -919,7 +887,7 @@ export function buildAiPlanRefinementGoal(insight: AiPlanRefinementGoalInput) {
       ? `证据产物：${insight.latestPlanEvidence.artifactRef}`
       : null,
     latestPlanEvidenceSupportGaps.length > 0
-      ? `证据缺口：最新执行证据缺少${formatPlanEvidenceSupportGaps(latestPlanEvidenceSupportGaps)}，修正计划需要安排补证据动作。`
+      ? `证据缺口：最新执行证据缺少${formatAiPlanEvidenceSupportGaps(latestPlanEvidenceSupportGaps)}，修正计划需要安排补证据动作。`
       : null,
     `执行状态：${followThrough.status}；证据质量：${followThrough.evidenceQuality}；评分：${followThrough.evidenceScore}；对齐率：${followThrough.alignmentRate.toFixed(0)}%。`,
     `后续记录：${followThrough.followUpRecords} 条；显式执行证据：${followThrough.explicitEvidenceRecords} 条；带验证方式：${followThrough.verifiedEvidenceRecords} 条；带证据产物：${followThrough.artifactEvidenceRecords} 条；未匹配：${followThrough.unmatchedFollowUpRecords} 条。`,
