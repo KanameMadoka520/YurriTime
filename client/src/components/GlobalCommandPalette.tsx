@@ -23,8 +23,11 @@ import { trpc } from "@/lib/trpc";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import {
   buildAiPlaybookActions,
+  getAiPlaybookActionLaunchHint,
+  getAiPlaybookActionModeBadgeLabel,
   pickLatestAiActionFile,
   pickNextPendingAiActionRun,
+  type AiPlaybookAction,
   type AiPlaybookIconKey,
 } from "@/lib/aiActionRegistry";
 import {
@@ -63,11 +66,17 @@ type QuickAction = {
   href: string;
   icon: typeof Search;
   shortcut?: string;
+  modeLabel?: string;
   keywords?: readonly string[];
 };
 
 function buildQuickActionValue(action: QuickAction) {
-  return [action.label, action.description, ...(action.keywords ?? [])]
+  return [
+    action.label,
+    action.description,
+    action.modeLabel,
+    ...(action.keywords ?? []),
+  ]
     .filter(Boolean)
     .join(" ");
 }
@@ -82,6 +91,35 @@ const AI_PLAYBOOK_ICON_MAP = {
   alerts: BellRing,
   workflow: GitBranchPlus,
 } satisfies Record<AiPlaybookIconKey, typeof Search>;
+
+function buildAiPlaybookQuickActionDescription(
+  action: AiPlaybookAction,
+  options: { prefix?: string } = {}
+) {
+  const primaryDescription = options.prefix
+    ? `${options.prefix}：${action.description}`
+    : action.description;
+
+  return [
+    primaryDescription,
+    getAiPlaybookActionModeBadgeLabel(action),
+    getAiPlaybookActionLaunchHint(action),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function buildAiPlaybookQuickActionKeywords(
+  action: AiPlaybookAction,
+  extraKeywords: readonly string[] = []
+) {
+  return [
+    ...extraKeywords,
+    getAiPlaybookActionModeBadgeLabel(action),
+    getAiPlaybookActionLaunchHint(action),
+    ...(action.keywords ?? []),
+  ].filter(Boolean);
+}
 
 export default function GlobalCommandPalette({
   open,
@@ -189,10 +227,11 @@ export default function GlobalCommandPalette({
         .map(action => ({
           id: `favorite-${action.id}`,
           label: action.label,
-          description: action.description,
+          description: buildAiPlaybookQuickActionDescription(action),
           href: action.href,
           icon: AI_PLAYBOOK_ICON_MAP[action.iconKey],
-          keywords: action.keywords,
+          modeLabel: getAiPlaybookActionModeBadgeLabel(action),
+          keywords: buildAiPlaybookQuickActionKeywords(action),
         })),
     [aiPlaybookActions, favoriteAiActionIds]
   );
@@ -205,18 +244,20 @@ export default function GlobalCommandPalette({
         routine.actions.map((action, index) => ({
           id: `routine-${routine.id}-${action.id}`,
           label: `${routine.label} · ${action.label}`,
-          description: `AI 例程第 ${index + 1} 步：${action.description}`,
+          description: buildAiPlaybookQuickActionDescription(action, {
+            prefix: `AI 例程第 ${index + 1} 步`,
+          }),
           href: action.href,
           icon: ListChecks,
-          keywords: [
+          modeLabel: getAiPlaybookActionModeBadgeLabel(action),
+          keywords: buildAiPlaybookQuickActionKeywords(action, [
             "ai routine",
             "routine",
             "例程",
             "清单",
             routine.label,
             routine.description,
-            ...(action.keywords ?? []),
-          ],
+          ]),
         }))
       ),
     [aiPlaybookActions, aiPlaybookRoutinesRaw]
@@ -229,10 +270,11 @@ export default function GlobalCommandPalette({
         .map(action => ({
           id: action.id,
           label: action.label,
-          description: action.description,
+          description: buildAiPlaybookQuickActionDescription(action),
           href: action.href,
           icon: AI_PLAYBOOK_ICON_MAP[action.iconKey],
-          keywords: action.keywords,
+          modeLabel: getAiPlaybookActionModeBadgeLabel(action),
+          keywords: buildAiPlaybookQuickActionKeywords(action),
         })),
     [aiPlaybookActions, favoriteAiActionIdSet]
   );
@@ -465,6 +507,8 @@ export default function GlobalCommandPalette({
               </div>
               {action.shortcut ? (
                 <CommandShortcut>{action.shortcut}</CommandShortcut>
+              ) : action.modeLabel ? (
+                <CommandShortcut>{action.modeLabel}</CommandShortcut>
               ) : null}
             </CommandItem>
           ))}

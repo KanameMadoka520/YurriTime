@@ -527,6 +527,29 @@ describe("GlobalCommandPalette AI route flows", () => {
     expectClosedBeforeNavigation();
   });
 
+  it("labels the plan evidence shortcut as a record template and routes to records", () => {
+    renderPalette();
+
+    const quickGroup = screen.getByLabelText("快速动作");
+    const evidenceAction = within(quickGroup).getByRole("button", {
+      name: /补记计划证据/,
+    });
+
+    expect(evidenceAction.textContent).toContain("记录模板");
+    expect(evidenceAction.textContent).toContain("不会自动调用 AI");
+    expect(evidenceAction.getAttribute("data-value")).toContain("记录模板");
+
+    fireEvent.click(evidenceAction);
+
+    const href = getLastNavigatedUrl();
+    expect(href.pathname).toBe("/records");
+    expect(href.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(href.searchParams.get("field.evidence_status")).toBe("partial");
+    expectClosedBeforeNavigation();
+  });
+
   it("routes the memory shortcut to the expected memory-query auto-run", () => {
     const href = clickQuickAction(/AI 趋势问答/);
 
