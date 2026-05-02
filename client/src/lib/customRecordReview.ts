@@ -10,6 +10,13 @@ type CustomReviewRecord = {
   notes: string;
 };
 
+export type AiPlanEvidenceSupportGap = {
+  currentRecords: number;
+  incompleteRecords: number;
+  missingVerification: number;
+  missingArtifact: number;
+};
+
 export type CustomRecordReviewRow = {
   label: string;
   rangeLabel: string;
@@ -31,8 +38,12 @@ export type CustomRecordReviewInsight = {
   topRecordType: { recordType: string; count: number } | null;
   topTag: { tag: string; count: number } | null;
   topTemplate: { templateName: string; count: number } | null;
+  aiPlanEvidenceSupportGap: AiPlanEvidenceSupportGap;
   suggestedFocuses: string[];
 };
+
+const AI_PLAN_EVIDENCE_TEMPLATE_ID = "starter_ai_plan_evidence";
+const AI_PLAN_EVIDENCE_RECORD_TYPE = "ai-plan-evidence";
 
 export function buildCustomRecordReviewSeries(
   records: CustomReviewRecord[],
@@ -197,6 +208,72 @@ function calculateTemplateCoverage(
   return row.entries === 0 ? 0 : (row.templateEntries / row.entries) * 100;
 }
 
+function hasStructuredSupportValue(value: unknown) {
+  if (value == null) return false;
+  if (Array.isArray(value)) {
+    return value.some(
+      item => typeof item === "string" && item.trim().length > 0
+    );
+  }
+  if (typeof value === "string") return value.trim().length > 0;
+  if (typeof value === "number") return Number.isFinite(value);
+  if (typeof value === "boolean") return true;
+  return false;
+}
+
+export function buildCurrentAiPlanEvidenceSupportGap(
+  records: CustomReviewRecord[],
+  buckets: TimeBucket[],
+  selectedRecordType: string
+): AiPlanEvidenceSupportGap {
+  const emptyGap = {
+    currentRecords: 0,
+    incompleteRecords: 0,
+    missingVerification: 0,
+    missingArtifact: 0,
+  };
+
+  if (buckets.length === 0) return emptyGap;
+
+  const currentBucketIndex = buckets.length - 1;
+
+  return records.reduce<AiPlanEvidenceSupportGap>((gap, record) => {
+    if (
+      selectedRecordType !== "all" &&
+      record.recordType !== selectedRecordType
+    ) {
+      return gap;
+    }
+
+    const idx = getBucketIndexForDateKey(record.date, buckets);
+    if (idx !== currentBucketIndex) return gap;
+
+    const parsedNotes = parseStructuredCustomRecordNotes(record.notes);
+    const isAiPlanEvidence =
+      record.recordType === AI_PLAN_EVIDENCE_RECORD_TYPE ||
+      parsedNotes.meta?.templateId === AI_PLAN_EVIDENCE_TEMPLATE_ID;
+
+    if (!isAiPlanEvidence) return gap;
+
+    const hasVerification = hasStructuredSupportValue(
+      parsedNotes.meta?.fieldValues.verification_method
+    );
+    const hasArtifact = hasStructuredSupportValue(
+      parsedNotes.meta?.fieldValues.artifact_ref
+    );
+
+    const nextGap = {
+      currentRecords: gap.currentRecords + 1,
+      incompleteRecords:
+        gap.incompleteRecords + (hasVerification && hasArtifact ? 0 : 1),
+      missingVerification: gap.missingVerification + (hasVerification ? 0 : 1),
+      missingArtifact: gap.missingArtifact + (hasArtifact ? 0 : 1),
+    };
+
+    return nextGap;
+  }, emptyGap);
+}
+
 export function buildCustomRecordReviewInsights(
   records: CustomReviewRecord[],
   buckets: TimeBucket[],
@@ -232,6 +309,11 @@ export function buildCustomRecordReviewInsights(
       selectedRecordType,
       1
     )[0] ?? null;
+  const aiPlanEvidenceSupportGap = buildCurrentAiPlanEvidenceSupportGap(
+    records,
+    buckets,
+    selectedRecordType
+  );
   const suggestedFocuses: string[] = [];
 
   if (current.entries === 0) {
@@ -253,6 +335,12 @@ export function buildCustomRecordReviewInsights(
   if (currentTemplateCoverage < 50 && current.entries > 0) {
     suggestedFocuses.push(
       `模板覆盖率 ${currentTemplateCoverage.toFixed(0)}%，AI 复盘应优先识别哪些记录类型需要结构化。`
+    );
+  }
+
+  if (aiPlanEvidenceSupportGap.incompleteRecords > 0) {
+    suggestedFocuses.push(
+      `当前周期有 ${aiPlanEvidenceSupportGap.incompleteRecords}/${aiPlanEvidenceSupportGap.currentRecords} 条 AI 计划执行证据缺少验证方式或证据产物（缺验证 ${aiPlanEvidenceSupportGap.missingVerification} 条，缺产物 ${aiPlanEvidenceSupportGap.missingArtifact} 条），建议补齐测试、日志、附件、commit 或记录 ID。`
     );
   }
 
@@ -281,6 +369,7 @@ export function buildCustomRecordReviewInsights(
     topRecordType,
     topTag,
     topTemplate,
+    aiPlanEvidenceSupportGap,
     suggestedFocuses: suggestedFocuses.slice(0, 5),
   };
 }

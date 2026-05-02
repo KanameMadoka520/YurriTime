@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { CustomRecordTemplate } from "./customRecordTemplates";
-import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
 import {
+  buildStructuredCustomRecordNotes,
+  getStarterCustomRecordTemplates,
+} from "./customRecordTemplates";
+import {
+  buildCurrentAiPlanEvidenceSupportGap,
   buildCurrentCustomTagDistribution,
   buildCurrentCustomTemplateDistribution,
   buildCurrentCustomTypeDistribution,
@@ -36,6 +40,10 @@ const moodTemplate: CustomRecordTemplate = {
   defaultTags: [],
   fields: [],
 };
+
+const aiPlanEvidenceTemplate = getStarterCustomRecordTemplates().find(
+  template => template.id === "starter_ai_plan_evidence"
+) as CustomRecordTemplate;
 
 describe("custom record review analytics", () => {
   it("builds per-bucket series with active days and template coverage", () => {
@@ -176,5 +184,101 @@ describe("custom record review analytics", () => {
     });
     expect(insights.suggestedFocuses.join("\n")).toContain("模板覆盖率");
     expect(insights.suggestedFocuses.join("\n")).toContain("热门标签");
+  });
+
+  it("flags current AI plan evidence records without verification support", () => {
+    const records = [
+      {
+        date: "2026-04-09",
+        recordType: "ai-plan-evidence",
+        value: 60,
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          aiPlanEvidenceTemplate,
+          {
+            evidence_title: "完成项目复盘",
+            evidence_status: "partial",
+            evidence_score: 60,
+            plan_signals: ["project"],
+            evidence_result: "补记了计划执行结果，但还没有写明如何验证。",
+            verification_method: "",
+            artifact_ref: "",
+          },
+          ""
+        ),
+      },
+      {
+        date: "2026-04-03",
+        recordType: "ai-plan-evidence",
+        value: 80,
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          aiPlanEvidenceTemplate,
+          {
+            evidence_title: "上一周期证据",
+            evidence_status: "done",
+            evidence_score: 80,
+            verification_method: "",
+            artifact_ref: "",
+          },
+          ""
+        ),
+      },
+    ];
+
+    const supportGap = buildCurrentAiPlanEvidenceSupportGap(
+      records,
+      buckets,
+      "all"
+    );
+    const insights = buildCustomRecordReviewInsights(records, buckets, "all");
+
+    expect(supportGap).toEqual({
+      currentRecords: 1,
+      incompleteRecords: 1,
+      missingVerification: 1,
+      missingArtifact: 1,
+    });
+    expect(insights.aiPlanEvidenceSupportGap).toEqual(supportGap);
+    expect(insights.suggestedFocuses.join("\n")).toContain(
+      "缺少验证方式或证据产物"
+    );
+    expect(insights.suggestedFocuses.join("\n")).toContain("commit 或记录 ID");
+  });
+
+  it("does not flag supported AI plan evidence records", () => {
+    const records = [
+      {
+        date: "2026-04-10",
+        recordType: "ai-plan-evidence",
+        value: 90,
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          aiPlanEvidenceTemplate,
+          {
+            evidence_title: "完成算法复盘",
+            evidence_status: "done",
+            evidence_score: 90,
+            plan_signals: ["algorithm"],
+            evidence_result: "完成题解复盘和测试补充。",
+            verification_method: "Vitest 通过，人工复盘完成。",
+            artifact_ref: "commit abc123 / algorithm-notes.md",
+          },
+          ""
+        ),
+      },
+    ];
+
+    const insights = buildCustomRecordReviewInsights(records, buckets, "all");
+
+    expect(insights.aiPlanEvidenceSupportGap).toEqual({
+      currentRecords: 1,
+      incompleteRecords: 0,
+      missingVerification: 0,
+      missingArtifact: 0,
+    });
+    expect(insights.suggestedFocuses.join("\n")).not.toContain(
+      "缺少验证方式或证据产物"
+    );
   });
 });
