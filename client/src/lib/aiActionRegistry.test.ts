@@ -130,9 +130,37 @@ describe("aiActionRegistry", () => {
     );
 
     const evidenceHref = getHref("quick-ai-plan-evidence");
-    expectHrefParams(evidenceHref, {
-      templateId: "starter_ai_plan_evidence",
-    });
+    expectHrefParams(
+      evidenceHref,
+      {
+        templateId: "starter_ai_plan_evidence",
+        "field.evidence_status": "partial",
+        "field.evidence_score": "50",
+      },
+      [
+        "templateId",
+        "field.evidence_title",
+        "field.source_plan",
+        "field.evidence_status",
+        "field.evidence_score",
+        "field.evidence_result",
+        "field.next_gap",
+        "notes",
+      ]
+    );
+    expect(evidenceHref.searchParams.get("field.evidence_title")).toContain(
+      "最近 AI 计划"
+    );
+    expect(evidenceHref.searchParams.get("field.source_plan")).toBe(
+      "最近 AI 计划"
+    );
+    expect(evidenceHref.searchParams.get("field.evidence_result")).toContain(
+      "实际完成"
+    );
+    expect(evidenceHref.searchParams.get("field.next_gap")).toContain(
+      "还缺什么证据"
+    );
+    expect(evidenceHref.searchParams.get("notes")).toContain("通用补记入口");
 
     expect(getHref("quick-ai-memory").searchParams.get("action")).toBe(
       "memory-query"

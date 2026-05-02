@@ -1,6 +1,6 @@
 import { buildAiAssistantHref } from "./aiAssistantRoute";
+import { buildAiPlanEvidenceTemplateHref } from "./aiPlanEvidenceHref";
 import { buildFileManagerHref } from "./filesRoute";
-import { buildCustomRecordsHref } from "./recordsRoute";
 import type { AiPlaybookRecommendationFeedback } from "./aiRecommendationFeedbacks";
 import type { AiPlaybookCustomRecommendationRule } from "./aiRecommendationCustomRules";
 import type { AiPlaybookRecommendationScoreBreakdownItem } from "./aiRecommendationSignals";
@@ -123,6 +123,11 @@ const PROJECT_PLAN_GOAL =
   "梳理当前项目优先级，并给出接下来一周最值得推进的动作。";
 const AI_PLAN_REFINEMENT_GOAL =
   "根据最近 AI 计划复查结果，修正下一步计划并补齐执行证据。";
+const AI_PLAN_EVIDENCE_PLACEHOLDER_PLAN = {
+  title: "最近 AI 计划",
+  tags: ["ai", "plan"],
+  summary: "从这里补记最近 AI 计划后的真实执行证据。",
+} as const;
 const MEMORY_QUESTION = "我最近两周最值得复盘的变化是什么？";
 const FILE_ANALYSIS_PROMPT =
   "总结这份文件，并提炼出值得进入 YurriTime 的记录、行动项和后续追问。";
@@ -314,8 +319,16 @@ export function buildAiPlaybookActions(
       id: "quick-ai-plan-evidence",
       label: "补记计划证据",
       description: "打开 AI 计划执行证据模板，补齐计划后的实际推进记录",
-      href: buildCustomRecordsHref({
-        templateId: "starter_ai_plan_evidence",
+      href: buildAiPlanEvidenceTemplateHref({
+        plan: AI_PLAN_EVIDENCE_PLACEHOLDER_PLAN,
+        evidenceStatus: "partial",
+        evidenceScore: 50,
+        evidenceResult:
+          "请写下实际完成内容、可验证结果，以及它对应的计划信号。",
+        nextGap: "请补充还缺什么证据、阻塞原因或下一步修正动作。",
+        noteLines: [
+          "这是通用补记入口；如果从推荐或趋势页进入，会自动带入具体计划上下文。",
+        ],
       }),
       groupId: "review-planning",
       iconKey: "project",
