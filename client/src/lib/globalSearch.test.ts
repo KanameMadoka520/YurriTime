@@ -153,6 +153,54 @@ describe("buildGlobalSearchSections", () => {
     ]);
   });
 
+  it("matches AI plan evidence records by derived support status", () => {
+    const sections = buildGlobalSearchSections({
+      query: "缺产物",
+      runs: [],
+      customRecords: [
+        {
+          id: 10,
+          date: "2026-04-12",
+          createdAt: "2026-04-12T08:00:00.000Z",
+          title: "AI 执行证据：算法训练",
+          recordType: "ai-plan-evidence",
+          value: 70,
+          unit: "%",
+          tags: ["ai", "plan-evidence"],
+          notes: buildStructuredCustomRecordNotes(
+            {
+              id: "starter_ai_plan_evidence",
+              name: "AI 计划执行证据",
+              description: "",
+              recordType: "ai-plan-evidence",
+              defaultTitle: "AI 执行证据",
+              defaultUnit: "%",
+              defaultTags: ["ai", "plan-evidence"],
+              fields: [],
+            },
+            {
+              verification_method: "Vitest 通过",
+              artifact_ref: "",
+            },
+            "普通备注里不写缺口关键词。"
+          ),
+        },
+      ],
+      files: [],
+      problems: [],
+      contests: [],
+    });
+
+    expect(sections.find(section => section.key === "records")?.items).toEqual([
+      expect.objectContaining({
+        id: "record:10",
+        title: "AI 执行证据：算法训练",
+        subtitle: expect.stringContaining("带验证 / 缺产物"),
+        href: "/records?recordId=10",
+      }),
+    ]);
+  });
+
   it("matches pomodoro, sleep, schedule, and notifications", () => {
     const sections = buildGlobalSearchSections({
       query: "睡眠",

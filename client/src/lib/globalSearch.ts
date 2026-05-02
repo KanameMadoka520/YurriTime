@@ -6,6 +6,10 @@ import {
   getAiPlaybookActionModeBadgeLabel,
   type AiPlaybookActionLaunchDisplayInput,
 } from "./aiActionRegistry";
+import {
+  extractAiPlanEvidenceSupportFromNotes,
+  getAiPlanEvidenceSupportBadges,
+} from "./aiPlanEvidenceSupport";
 import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
 import { buildFileManagerHref } from "./filesRoute";
 import { buildNotificationsHref } from "./notificationsRoute";
@@ -284,6 +288,27 @@ function listStructuredFieldSearchValues(
   });
 }
 
+function listAiPlanEvidenceSupportSearchValues(record: SearchCustomRecord) {
+  if (record.recordType !== "ai-plan-evidence") return [];
+
+  const support = extractAiPlanEvidenceSupportFromNotes(record.notes);
+  return getAiPlanEvidenceSupportBadges(support);
+}
+
+function formatCustomRecordSearchSubtitle(record: SearchCustomRecord) {
+  const supportBadges = listAiPlanEvidenceSupportSearchValues(record);
+  return [
+    record.date,
+    record.recordType,
+    record.value != null
+      ? `${record.value}${record.unit ? ` ${record.unit}` : ""}`
+      : null,
+    supportBadges.length > 0 ? supportBadges.join(" / ") : null,
+  ]
+    .filter((item): item is string => Boolean(item))
+    .join(" · ");
+}
+
 function getNotificationSearchScope(kind: string) {
   switch (kind) {
     case "approval":
@@ -378,6 +403,7 @@ export function buildGlobalSearchSections(input: {
             parsedNotes.plainNotes,
             parsedNotes.meta?.templateName,
             ...listStructuredFieldSearchValues(parsedNotes.meta?.fieldValues),
+            ...listAiPlanEvidenceSupportSearchValues(record),
           ]),
           normalizedQuery
         );
@@ -386,11 +412,7 @@ export function buildGlobalSearchSections(input: {
         id: `record:${record.id}`,
         kind: "record" as const,
         title: record.title,
-        subtitle: `${record.date} · ${record.recordType}${
-          record.value != null
-            ? ` · ${record.value}${record.unit ? ` ${record.unit}` : ""}`
-            : ""
-        }`,
+        subtitle: formatCustomRecordSearchSubtitle(record),
         href: buildCustomRecordsHref({
           recordId: record.id,
         }),
