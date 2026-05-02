@@ -527,6 +527,66 @@ describe("aiRecommendationGenerator", () => {
     expect(weakEvidenceQuestionText).toContain("计划信号：algorithm");
   });
 
+  it("recommends reviewing partially aligned AI plan evidence", () => {
+    const recommendations = listRecommendedAiPlaybookActions(
+      buildAiPlaybookActions(),
+      {
+        now: "2026-04-22T09:00:00.000Z",
+        customRecords: [
+          {
+            id: 33,
+            date: "2026-04-20",
+            createdAt: "2026-04-20T08:00:00.000Z",
+            recordType: "ai-weekly-plan",
+            title: "AI 周计划",
+            tags: ["ai", "plan", "week", "project"],
+          },
+          {
+            id: 34,
+            date: "2026-04-21",
+            createdAt: "2026-04-21T09:00:00.000Z",
+            recordType: "project",
+            title: "项目后端推进",
+            tags: ["backend"],
+          },
+          {
+            id: 35,
+            date: "2026-04-21",
+            createdAt: "2026-04-21T10:00:00.000Z",
+            recordType: "health",
+            title: "晚间散步",
+            tags: ["walk"],
+          },
+        ],
+      }
+    );
+
+    const partialEvidenceReview = recommendations.find(
+      item =>
+        item.action.id === "quick-ai-memory" &&
+        item.scoreBreakdown.some(score => score.label === "AI 计划证据部分对齐")
+    );
+    const partialEvidenceHref = new URL(
+      partialEvidenceReview?.action.href ?? "",
+      "http://localhost"
+    );
+    const partialEvidenceQuestionText =
+      partialEvidenceHref.searchParams.get("memoryQuestion") ?? "";
+
+    expect(partialEvidenceReview?.reason).toContain("只有部分匹配计划信号");
+    expect(partialEvidenceReview?.details.join(" ")).toContain("对齐 1 条");
+    expect(partialEvidenceReview?.details.join(" ")).toContain("未匹配 1 条");
+    expect(partialEvidenceHref.searchParams.get("action")).toBe("memory-query");
+    expect(partialEvidenceHref.searchParams.get("autoRun")).toBe("1");
+    expect(partialEvidenceQuestionText).toContain(
+      "请复查我最近 AI 计划的执行证据"
+    );
+    expect(partialEvidenceQuestionText).toContain(
+      "证据质量：partial，评分 70，对齐率 50%。"
+    );
+    expect(partialEvidenceQuestionText).toContain("匹配信号：project");
+  });
+
   it("recommends reviewing explicit AI plan execution evidence", () => {
     const recommendations = listRecommendedAiPlaybookActions(
       buildAiPlaybookActions(),

@@ -147,10 +147,40 @@ function buildAiPlanEvidenceReviewQuestion(input: {
   ].join("\n");
 }
 
-function buildAiPlanWeakEvidenceReviewQuestion(input: {
+function calculateAiPlanRecommendationEvidenceScore(input: {
+  evidenceQuality: "weak" | "partial";
+  alignmentRate: number;
+}) {
+  if (input.evidenceQuality === "weak") return 45;
+  return Math.round(60 + input.alignmentRate * 0.2);
+}
+
+function extractRecommendationMatchingPlanSignals(
+  records: readonly AiActionCustomRecord[],
+  planSignals: readonly string[]
+) {
+  const signalSet = new Set(planSignals);
+  return Array.from(
+    new Set(
+      records.flatMap(record => {
+        const recordSignals = extractRecommendationRecordSignals(record);
+        const title =
+          formatRecommendationRecordTitle(record).toLocaleLowerCase();
+        return planSignals.filter(
+          signal => recordSignals.includes(signal) || title.includes(signal)
+        );
+      })
+    )
+  )
+    .filter(signal => signalSet.has(signal))
+    .sort((left, right) => left.localeCompare(right));
+}
+
+function buildAiPlanEvidenceQualityReviewQuestion(input: {
   plan: AiActionCustomRecord;
   followUpRecords: readonly AiActionCustomRecord[];
   alignedFollowUpCount: number;
+  evidenceQuality: "weak" | "partial";
   alignmentRate: number;
   planSignals: readonly string[];
 }) {
@@ -163,17 +193,27 @@ function buildAiPlanWeakEvidenceReviewQuestion(input: {
     0,
     input.followUpRecords.length - input.alignedFollowUpCount
   );
+  const matchingSignals = extractRecommendationMatchingPlanSignals(
+    input.followUpRecords,
+    input.planSignals
+  );
+  const evidenceScore = calculateAiPlanRecommendationEvidenceScore({
+    evidenceQuality: input.evidenceQuality,
+    alignmentRate: input.alignmentRate,
+  });
 
   return [
     "请复查我最近 AI 计划的执行证据，判断计划是否真的被推进，并给出下一步修正建议。",
     `计划：${sourcePlan}`,
     "执行状态：active",
-    `证据质量：weak，评分 45，对齐率 ${input.alignmentRate.toFixed(0)}%。`,
+    `证据质量：${input.evidenceQuality}，评分 ${evidenceScore}，对齐率 ${input.alignmentRate.toFixed(0)}%。`,
     `后续记录：${input.followUpRecords.length} 条，其中对齐 ${input.alignedFollowUpCount} 条，未匹配 ${unmatchedFollowUpCount} 条。`,
     input.planSignals.length > 0
       ? `计划信号：${input.planSignals.join("、")}`
       : "计划信号：暂无明确标签",
-    "匹配信号：暂无",
+    matchingSignals.length > 0
+      ? `匹配信号：${matchingSignals.join("、")}`
+      : "匹配信号：暂无",
     latestFollowUp
       ? `最新跟进：${formatRecommendationRecordDetail(latestFollowUp)}`
       : "最新跟进：暂无",
@@ -770,10 +810,47 @@ function collectAiInsightLoopRecommendationCandidates({
       href: buildAiAssistantHref({
         action: "memory-query",
         autoRun: true,
-        memoryQuestion: buildAiPlanWeakEvidenceReviewQuestion({
+        memoryQuestion: buildAiPlanEvidenceQualityReviewQuestion({
           plan: customRecordSummary.latestAiPlanRecord,
           followUpRecords: customRecordSummary.aiPlanFollowUpRecords,
           alignedFollowUpCount: customRecordSummary.aiPlanAlignedFollowUpCount,
+          evidenceQuality: "weak",
+          alignmentRate: customRecordSummary.aiPlanFollowUpAlignmentRate,
+          planSignals: customRecordSummary.aiPlanSignals,
+        }),
+      }),
+    });
+  }
+
+  if (
+    customRecordSummary.latestAiPlanRecord &&
+    customRecordSummary.aiPlanFollowUpCount > 0 &&
+    customRecordSummary.aiPlanAlignedFollowUpCount > 0 &&
+    customRecordSummary.aiPlanAlignedFollowUpCount <
+      customRecordSummary.aiPlanFollowUpCount &&
+    !customRecordSummary.aiPlanHasFollowUpReview
+  ) {
+    candidates.push({
+      id: "quick-ai-memory",
+      score: 81,
+      scoreBreakdown: buildScoreBreakdown("AI 计划证据部分对齐", 81, "context"),
+      reason:
+        "最近 AI 计划后续记录只有部分匹配计划信号，适合复查哪些是真推进、哪些只是旁路活动。",
+      details: [
+        `最近计划：${formatRecommendationRecordDetail(
+          customRecordSummary.latestAiPlanRecord
+        )}`,
+        `后续记录 ${customRecordSummary.aiPlanFollowUpCount} 条，对齐 ${customRecordSummary.aiPlanAlignedFollowUpCount} 条，未匹配 ${customRecordSummary.aiPlanFollowUpCount - customRecordSummary.aiPlanAlignedFollowUpCount} 条。`,
+        `对齐率 ${customRecordSummary.aiPlanFollowUpAlignmentRate.toFixed(0)}%，需要区分真实执行证据和普通记录。`,
+      ],
+      href: buildAiAssistantHref({
+        action: "memory-query",
+        autoRun: true,
+        memoryQuestion: buildAiPlanEvidenceQualityReviewQuestion({
+          plan: customRecordSummary.latestAiPlanRecord,
+          followUpRecords: customRecordSummary.aiPlanFollowUpRecords,
+          alignedFollowUpCount: customRecordSummary.aiPlanAlignedFollowUpCount,
+          evidenceQuality: "partial",
           alignmentRate: customRecordSummary.aiPlanFollowUpAlignmentRate,
           planSignals: customRecordSummary.aiPlanSignals,
         }),
