@@ -362,6 +362,24 @@ function formatEvidenceQualityLabel(
   }
 }
 
+function AiInsightRecordTitleLink(props: {
+  item: { id: number; title: string } | null;
+  fallback: string;
+}) {
+  if (!props.item) {
+    return <p className="mt-1 text-sm font-medium">{props.fallback}</p>;
+  }
+
+  return (
+    <Link
+      href={buildCustomRecordsHref({ recordId: props.item.id })}
+      className="mt-1 block text-sm font-medium text-foreground underline-offset-4 hover:underline"
+    >
+      {props.item.title}
+    </Link>
+  );
+}
+
 function SummaryCard(props: {
   title: string;
   value: string;
@@ -1102,9 +1120,10 @@ export default function ReviewTrendsCharts({
                 <p className="text-xs font-medium text-muted-foreground">
                   最新复盘
                 </p>
-                <p className="mt-1 text-sm font-medium">
-                  {aiInsightLoopInsights.latestReview?.title ?? "暂无"}
-                </p>
+                <AiInsightRecordTitleLink
+                  item={aiInsightLoopInsights.latestReview}
+                  fallback="暂无"
+                />
                 {aiInsightLoopInsights.latestReview?.summary ? (
                   <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                     {aiInsightLoopInsights.latestReview.summary}
@@ -1115,9 +1134,10 @@ export default function ReviewTrendsCharts({
                 <p className="text-xs font-medium text-muted-foreground">
                   最新计划
                 </p>
-                <p className="mt-1 text-sm font-medium">
-                  {aiInsightLoopInsights.latestPlan?.title ?? "暂无"}
-                </p>
+                <AiInsightRecordTitleLink
+                  item={aiInsightLoopInsights.latestPlan}
+                  fallback="暂无"
+                />
                 {aiInsightLoopInsights.latestPlan?.summary ? (
                   <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                     {aiInsightLoopInsights.latestPlan.summary}
@@ -1135,10 +1155,10 @@ export default function ReviewTrendsCharts({
                     </span>
                   ) : null}
                 </div>
-                <p className="mt-1 text-sm font-medium">
-                  {aiInsightLoopInsights.latestPlanFollowUpReview?.title ??
-                    "暂无"}
-                </p>
+                <AiInsightRecordTitleLink
+                  item={aiInsightLoopInsights.latestPlanFollowUpReview}
+                  fallback="暂无"
+                />
                 {aiInsightLoopInsights.latestPlanFollowUpReview?.summary ? (
                   <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                     {aiInsightLoopInsights.latestPlanFollowUpReview.summary}
@@ -1160,9 +1180,10 @@ export default function ReviewTrendsCharts({
                     </span>
                   ) : null}
                 </div>
-                <p className="mt-1 text-sm font-medium">
-                  {aiInsightLoopInsights.latestPlanEvidence?.title ?? "暂无"}
-                </p>
+                <AiInsightRecordTitleLink
+                  item={aiInsightLoopInsights.latestPlanEvidence}
+                  fallback="暂无"
+                />
                 {aiInsightLoopInsights.latestPlanEvidence?.summary ? (
                   <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                     {aiInsightLoopInsights.latestPlanEvidence.summary}
