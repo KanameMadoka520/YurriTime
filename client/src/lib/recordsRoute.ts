@@ -1,3 +1,5 @@
+export type CustomRecordsTemplateValues = Record<string, string>;
+
 export type CustomRecordsRouteIntent = {
   templateId: string | null;
   createNew: boolean;
@@ -7,6 +9,7 @@ export type CustomRecordsRouteIntent = {
   unit: string;
   tags: string;
   notes: string;
+  templateValues: CustomRecordsTemplateValues;
   recordId: number | null;
 };
 
@@ -32,8 +35,23 @@ export function parseCustomRecordsRoute(
     unit: params.get("unit")?.trim() ?? "",
     tags: params.get("tags")?.trim() ?? "",
     notes: params.get("notes")?.trim() ?? "",
+    templateValues: parseCustomRecordsTemplateValues(params),
     recordId: parseCustomRecordRouteId(params.get("recordId")),
   };
+}
+
+function parseCustomRecordsTemplateValues(params: URLSearchParams) {
+  const values: Record<string, string> = {};
+
+  params.forEach((value, key) => {
+    if (!key.startsWith("field.")) return;
+    const fieldKey = key.slice("field.".length).trim();
+    const fieldValue = value.trim();
+    if (!fieldKey || !fieldValue) return;
+    values[fieldKey] = fieldValue;
+  });
+
+  return values;
 }
 
 export function buildCustomRecordsHref(input?: {
@@ -45,6 +63,10 @@ export function buildCustomRecordsHref(input?: {
   unit?: string | null;
   tags?: string | readonly string[] | null;
   notes?: string | null;
+  templateValues?: Record<
+    string,
+    string | number | boolean | readonly string[] | null | undefined
+  > | null;
   recordId?: number | null;
 }) {
   const params = new URLSearchParams();
@@ -80,6 +102,18 @@ export function buildCustomRecordsHref(input?: {
   }
   if (input?.notes?.trim()) {
     params.set("notes", input.notes.trim());
+  }
+  for (const [key, value] of Object.entries(input?.templateValues ?? {})) {
+    const fieldKey = key.trim();
+    if (!fieldKey || value == null) continue;
+    const normalizedValue = Array.isArray(value)
+      ? value
+          .map(item => item.trim())
+          .filter(Boolean)
+          .join(",")
+      : String(value).trim();
+    if (!normalizedValue) continue;
+    params.set(`field.${fieldKey}`, normalizedValue);
   }
   if (Number.isInteger(input?.recordId) && (input?.recordId ?? 0) > 0) {
     params.set("recordId", String(input!.recordId));

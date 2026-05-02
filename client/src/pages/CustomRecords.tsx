@@ -69,6 +69,7 @@ import {
 import {
   buildCustomRecordsHref,
   parseCustomRecordsRoute,
+  type CustomRecordsTemplateValues,
 } from "@/lib/recordsRoute";
 import {
   buildCustomRecordTemplateRecommendations,
@@ -211,6 +212,46 @@ function createTemplateEntryFormState(
     date: record.date,
     userNotes: restored.plainNotes,
     values: restored.values,
+  };
+}
+
+function coerceRouteTemplateValue(
+  field: CustomRecordTemplateField,
+  value: string
+): TemplateRecordValue {
+  switch (field.type) {
+    case "number": {
+      const parsed = Number(value);
+      return Number.isNaN(parsed) ? null : parsed;
+    }
+    case "boolean":
+      return ["1", "true", "yes", "on"].includes(value.trim().toLowerCase());
+    case "tags":
+      return parseTags(value);
+    default:
+      return value;
+  }
+}
+
+function createTemplateEntryFormStateFromRoute(
+  template: CustomRecordTemplate,
+  input: {
+    values: CustomRecordsTemplateValues;
+    notes: string;
+  }
+): TemplateEntryFormState {
+  const values = createTemplateInitialValues(template);
+
+  for (const field of template.fields) {
+    const routeValue = input.values[field.key];
+    if (routeValue === undefined) continue;
+    values[field.key] = coerceRouteTemplateValue(field, routeValue);
+  }
+
+  return {
+    date: new Date().toISOString().split("T")[0],
+    userNotes: input.notes,
+    values,
   };
 }
 
@@ -939,7 +980,22 @@ export default function CustomRecords() {
           item => item.id === routeIntent.templateId
         );
         if (template) {
-          beginTemplateCreate(template);
+          const hasTemplateValues =
+            Object.keys(routeIntent.templateValues).length > 0 ||
+            routeIntent.notes.trim().length > 0;
+          if (hasTemplateValues) {
+            setActiveTemplateId(template.id);
+            setTemplateEntryEditingId(null);
+            setTemplateEntryForm(
+              createTemplateEntryFormStateFromRoute(template, {
+                values: routeIntent.templateValues,
+                notes: routeIntent.notes,
+              })
+            );
+            setTemplateEntryOpen(true);
+          } else {
+            beginTemplateCreate(template);
+          }
           consumed = true;
         } else if (hasHydratedTemplates) {
           toast.error("未找到对应的记录模板");

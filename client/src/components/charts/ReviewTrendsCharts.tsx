@@ -457,14 +457,12 @@ export default function ReviewTrendsCharts({
   });
   const aiPlanEvidenceHref = aiInsightLoopInsights.latestPlan
     ? buildCustomRecordsHref({
-        createNew: true,
-        type: "ai-plan-evidence",
-        title: `执行证据：${aiInsightLoopInsights.latestPlan.title}`,
-        tags: [
-          "ai",
-          "plan-evidence",
-          ...aiInsightLoopInsights.planFollowThrough.planSignals,
-        ],
+        templateId: "starter_ai_plan_evidence",
+        templateValues: {
+          evidence_title: `执行证据：${aiInsightLoopInsights.latestPlan.title}`,
+          source_plan: `${aiInsightLoopInsights.latestPlan.title}（${aiInsightLoopInsights.latestPlan.date}）`,
+          plan_signals: aiInsightLoopInsights.planFollowThrough.planSignals,
+        },
         notes: [
           `来源计划：${aiInsightLoopInsights.latestPlan.title}（${aiInsightLoopInsights.latestPlan.date}）`,
           aiInsightLoopInsights.latestPlan.summary

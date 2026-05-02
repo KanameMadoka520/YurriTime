@@ -308,6 +308,57 @@ describe("CustomRecords", () => {
     expect(mocks.toast.success).toHaveBeenCalledWith("模板记录已添加");
   });
 
+  it("hydrates template route field params into a template-backed record", async () => {
+    window.history.replaceState(
+      {},
+      "",
+      "/records?templateId=starter_ai_plan_evidence&field.evidence_title=%E6%89%A7%E8%A1%8C%E8%AF%81%E6%8D%AE%EF%BC%9AAI+%E6%97%A5%E8%AE%A1%E5%88%92&field.source_plan=AI+%E6%97%A5%E8%AE%A1%E5%88%92%EF%BC%882026-04-27%EF%BC%89&field.evidence_score=80&field.plan_signals=%E7%AE%97%E6%B3%95%2Cproject&notes=%E8%AF%B7%E8%A1%A5%E5%85%85%E5%AE%9E%E9%99%85%E5%AE%8C%E6%88%90%E3%80%82"
+    );
+
+    render(<CustomRecords />);
+
+    expect(window.location.search).toBe("");
+    expect(screen.getByText("模板快速录入")).toBeTruthy();
+    expect((screen.getByLabelText("证据标题") as HTMLInputElement).value).toBe(
+      "执行证据：AI 日计划"
+    );
+    expect((screen.getByLabelText("来源计划") as HTMLInputElement).value).toBe(
+      "AI 日计划（2026-04-27）"
+    );
+    expect((screen.getByLabelText("证据强度") as HTMLInputElement).value).toBe(
+      "80"
+    );
+    expect(
+      (screen.getByLabelText("匹配计划信号") as HTMLInputElement).value
+    ).toBe("算法, project");
+    expect(
+      (screen.getByLabelText("额外备注（可选）") as HTMLTextAreaElement).value
+    ).toBe("请补充实际完成。");
+
+    fireEvent.click(screen.getByRole("button", { name: "保存模板记录" }));
+
+    await waitFor(() => {
+      expect(mocks.customRecordAddMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recordType: "ai-plan-evidence",
+          title: "执行证据：AI 日计划",
+          value: 80,
+          unit: "%",
+          tags: expect.arrayContaining([
+            "ai",
+            "plan-evidence",
+            "evidence",
+            "done",
+            "算法",
+            "project",
+          ]),
+          notes: expect.stringContaining("starter_ai_plan_evidence"),
+        })
+      );
+    });
+    expect(mocks.toast.success).toHaveBeenCalledWith("模板记录已添加");
+  });
+
   it("exports the current template package with a downloadable json file", async () => {
     const originalCreateObjectURL = URL.createObjectURL;
     const originalRevokeObjectURL = URL.revokeObjectURL;
