@@ -198,9 +198,24 @@ export default function SearchCenter() {
                     待补 {aiPlanEvidenceGapQueue.total} 条，缺验证{" "}
                     {aiPlanEvidenceGapQueue.missingVerification} 条，缺产物{" "}
                     {aiPlanEvidenceGapQueue.missingArtifact} 条。
+                    {aiPlanEvidenceGapQueue.nextItem
+                      ? ` 下一条：${aiPlanEvidenceGapQueue.nextItem.title}。`
+                      : ""}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {aiPlanEvidenceGapQueue.nextItem ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() =>
+                        setLocation(aiPlanEvidenceGapQueue.nextItem!.fillHref)
+                      }
+                    >
+                      处理下一条
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     size="sm"
@@ -262,6 +277,9 @@ export default function SearchCenter() {
                           : ""}
                       </p>
                       <div className="flex flex-wrap gap-1">
+                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">
+                          {item.priorityLabel}
+                        </span>
                         {item.supportBadges.map(label => (
                           <span
                             key={label}

@@ -26,6 +26,9 @@ export type AiPlanEvidenceGapItem = {
   date: string;
   value: number | null;
   unit: string;
+  priority: "critical" | "artifact" | "verification";
+  priorityLabel: string;
+  priorityScore: number;
   supportGaps: AiPlanEvidenceSupportGap[];
   supportGapText: string;
   supportBadges: string[];
@@ -37,6 +40,7 @@ export type AiPlanEvidenceGapQueue = {
   total: number;
   missingVerification: number;
   missingArtifact: number;
+  nextItem: AiPlanEvidenceGapItem | null;
   items: AiPlanEvidenceGapItem[];
 };
 
@@ -47,6 +51,35 @@ function isAiPlanEvidenceRecord(record: AiPlanEvidenceGapRecord) {
 function toTime(record: AiPlanEvidenceGapRecord) {
   const time = new Date(record.createdAt ?? record.date).getTime();
   return Number.isNaN(time) ? 0 : time;
+}
+
+function getAiPlanEvidenceGapPriority(
+  gaps: readonly AiPlanEvidenceSupportGap[]
+) {
+  const missingVerification = gaps.includes("验证方式");
+  const missingArtifact = gaps.includes("证据产物");
+
+  if (missingVerification && missingArtifact) {
+    return {
+      priority: "critical" as const,
+      priorityLabel: "最高优先级",
+      priorityScore: 30,
+    };
+  }
+
+  if (missingArtifact) {
+    return {
+      priority: "artifact" as const,
+      priorityLabel: "优先补产物",
+      priorityScore: 20,
+    };
+  }
+
+  return {
+    priority: "verification" as const,
+    priorityLabel: "补验证方式",
+    priorityScore: 10,
+  };
 }
 
 export function buildAiPlanEvidenceGapFillHref(
@@ -94,6 +127,7 @@ export function buildAiPlanEvidenceGapQueue(
       const fillHref = buildAiPlanEvidenceGapFillHref(record);
 
       if (supportGaps.length === 0 || !fillHref) return [];
+      const priority = getAiPlanEvidenceGapPriority(supportGaps);
 
       return [
         {
@@ -102,6 +136,7 @@ export function buildAiPlanEvidenceGapQueue(
           date: record.date,
           value: record.value,
           unit: record.unit?.trim() ?? "",
+          ...priority,
           supportGaps,
           supportGapText: formatAiPlanEvidenceSupportGaps(supportGaps),
           supportBadges: getAiPlanEvidenceSupportBadges(support),
@@ -113,7 +148,12 @@ export function buildAiPlanEvidenceGapQueue(
         },
       ];
     })
-    .sort((left, right) => right.time - left.time)
+    .sort((left, right) => {
+      if (right.priorityScore !== left.priorityScore) {
+        return right.priorityScore - left.priorityScore;
+      }
+      return left.time - right.time;
+    })
     .map(({ time: _time, ...item }) => item);
 
   return {
@@ -123,6 +163,7 @@ export function buildAiPlanEvidenceGapQueue(
     ).length,
     missingArtifact: items.filter(item => item.supportGaps.includes("证据产物"))
       .length,
+    nextItem: items[0] ?? null,
     items,
   };
 }

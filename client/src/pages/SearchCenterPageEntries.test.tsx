@@ -338,8 +338,24 @@ describe("SearchCenter primary page entries", () => {
     expect(queue.textContent).toContain("待补 2 条");
     expect(queue.textContent).toContain("缺验证 1 条");
     expect(queue.textContent).toContain("缺产物 2 条");
+    expect(queue.textContent).toContain("下一条：AI 执行证据：双缺口");
+    expect(queue.textContent).toContain("最高优先级");
+    expect(queue.textContent).toContain("优先补产物");
     expect(queue.textContent).toContain("AI 执行证据：双缺口");
     expect(queue.textContent).toContain("AI 执行证据：缺产物");
+
+    fireEvent.click(within(queue).getByRole("button", { name: "处理下一条" }));
+    const nextHref = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(nextHref.pathname).toBe("/records");
+    expect(nextHref.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(nextHref.searchParams.get("field.next_gap")).toContain(
+      "缺少验证方式和证据产物"
+    );
 
     fireEvent.click(within(queue).getByRole("button", { name: "只看缺验证" }));
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
