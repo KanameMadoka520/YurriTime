@@ -4,6 +4,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AI_PLAYBOOK_FAVORITES_KEY } from "@/lib/aiPlaybookFavorites";
 import { AI_PLAYBOOK_ROUTINES_KEY } from "@/lib/aiPlaybookRoutines";
+import { buildStructuredCustomRecordNotes } from "@/lib/customRecordTemplates";
 import GlobalCommandPalette from "./GlobalCommandPalette";
 
 const mocks = vi.hoisted(() => ({
@@ -566,6 +567,91 @@ describe("GlobalCommandPalette AI route flows", () => {
     const href = getLastNavigatedUrl();
     expect(href.pathname).toBe("/search");
     expect(href.searchParams.get("q")).toBe("证据缺口");
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes the next evidence gap shortcut to the highest-priority fill template", () => {
+    mocks.customRecords = [
+      {
+        id: 71,
+        date: "2026-04-20",
+        createdAt: "2026-04-20T08:00:00.000Z",
+        title: "AI 执行证据：只缺产物",
+        recordType: "ai-plan-evidence",
+        value: 70,
+        unit: "%",
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "人工验收",
+            artifact_ref: "",
+          },
+          ""
+        ),
+      },
+      {
+        id: 72,
+        date: "2026-04-21",
+        createdAt: "2026-04-21T08:00:00.000Z",
+        title: "AI 执行证据：双缺口",
+        recordType: "ai-plan-evidence",
+        value: null,
+        unit: "%",
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "",
+            artifact_ref: "",
+          },
+          ""
+        ),
+      },
+    ];
+    renderPalette();
+
+    const quickGroup = screen.getByLabelText("快速动作");
+    const nextGapAction = within(quickGroup).getByRole("button", {
+      name: /处理证据缺口/,
+    });
+
+    expect(nextGapAction.textContent).toContain("AI 执行证据：双缺口");
+    expect(nextGapAction.textContent).toContain("最高优先级");
+    expect(nextGapAction.textContent).toContain("缺少验证方式和证据产物");
+    expect(nextGapAction.getAttribute("data-value")).toContain("缺产物");
+
+    fireEvent.click(nextGapAction);
+
+    const href = getLastNavigatedUrl();
+    expect(href.pathname).toBe("/records");
+    expect(href.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(href.searchParams.get("field.next_gap")).toContain(
+      "缺少验证方式和证据产物"
+    );
+    expect(href.searchParams.get("field.evidence_result")).toContain(
+      "AI 执行证据：双缺口"
+    );
     expectClosedBeforeNavigation();
   });
 

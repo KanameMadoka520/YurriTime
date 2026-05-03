@@ -30,6 +30,7 @@ import {
   type AiPlaybookAction,
   type AiPlaybookIconKey,
 } from "@/lib/aiActionRegistry";
+import { buildAiPlanEvidenceGapQueue } from "@/lib/aiPlanEvidenceGaps";
 import {
   AI_PLAYBOOK_FAVORITES_KEY,
   listFavoriteAiPlaybookActions,
@@ -279,8 +280,37 @@ export default function GlobalCommandPalette({
         })),
     [aiPlaybookActions, favoriteAiActionIdSet]
   );
+  const aiPlanEvidenceGapQueue = useMemo(
+    () => buildAiPlanEvidenceGapQueue(customRecords),
+    [customRecords]
+  );
   const quickActions = useMemo<QuickAction[]>(
     () => [
+      ...(aiPlanEvidenceGapQueue.nextItem
+        ? [
+            {
+              id: "quick-ai-plan-evidence-next-gap",
+              label: "处理证据缺口",
+              description: `下一条：${aiPlanEvidenceGapQueue.nextItem.title} · ${aiPlanEvidenceGapQueue.nextItem.priorityLabel} · 缺少${aiPlanEvidenceGapQueue.nextItem.supportGapText}`,
+              href: aiPlanEvidenceGapQueue.nextItem.fillHref,
+              icon: ShieldCheck,
+              modeLabel: "证据缺口",
+              keywords: [
+                "ai",
+                "evidence",
+                "gap",
+                "plan evidence",
+                "处理",
+                "证据",
+                "缺口",
+                "缺验证",
+                "缺产物",
+                aiPlanEvidenceGapQueue.nextItem.title,
+                ...aiPlanEvidenceGapQueue.nextItem.supportBadges,
+              ],
+            },
+          ]
+        : []),
       {
         id: "quick-start-pomodoro",
         label: "开始番茄钟",
@@ -391,7 +421,7 @@ export default function GlobalCommandPalette({
         shortcut: "Enter",
       },
     ],
-    [aiPlaybookQuickActions, query]
+    [aiPlanEvidenceGapQueue.nextItem, aiPlaybookQuickActions, query]
   );
 
   const sections = useMemo(
