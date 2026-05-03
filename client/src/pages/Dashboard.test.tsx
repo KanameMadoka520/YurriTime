@@ -554,6 +554,27 @@ describe("Dashboard", () => {
         value: null,
         unit: "",
       },
+      {
+        id: 33,
+        date: "2026-04-20",
+        createdAt: "2026-04-20T09:00:00.000Z",
+        title: "AI 执行证据：补齐产物",
+        recordType: "ai-plan-evidence",
+        tags: ["ai", "plan-evidence"],
+        notes: buildAiPlanEvidenceNotes(
+          {
+            evidence_title: "AI 执行证据：补齐产物",
+            evidence_status: "partial",
+            evidence_score: 80,
+            evidence_result: "已经人工验收，但还没有补齐产物引用。",
+            verification_method: "人工验收完成",
+            artifact_ref: "",
+          },
+          "只缺产物。"
+        ),
+        value: null,
+        unit: "",
+      },
     ];
 
     render(<Dashboard />);
@@ -563,7 +584,10 @@ describe("Dashboard", () => {
     );
     expect(alert.textContent).toContain("计划证据需要补强");
     expect(alert.textContent).toContain("缺少验证方式或证据产物");
-    expect(alert.textContent).toContain("支撑缺口：缺验证 1 条，缺产物 1 条");
+    expect(alert.textContent).toContain("支撑缺口：缺验证 1 条，缺产物 2 条");
+    expect(alert.textContent).toContain("下一条：AI 执行证据：完成算法训练");
+    expect(alert.textContent).toContain("最高优先级");
+    expect(alert.textContent).toContain("缺少验证方式和证据产物");
     expect(screen.getAllByText("缺验证").length).toBeGreaterThan(0);
     expect(screen.getAllByText("缺产物").length).toBeGreaterThan(0);
 
@@ -578,7 +602,7 @@ describe("Dashboard", () => {
 
     const supportHref = new URL(
       within(alert)
-        .getByRole("link", { name: "补齐证据" })
+        .getByRole("link", { name: "处理下一条" })
         .getAttribute("href") ?? "/records",
       "https://example.test"
     );
@@ -587,7 +611,10 @@ describe("Dashboard", () => {
       "starter_ai_plan_evidence"
     );
     expect(supportHref.searchParams.get("field.next_gap")).toContain(
-      "优先补齐缺失的验证方式和证据产物"
+      "缺少验证方式和证据产物"
+    );
+    expect(supportHref.searchParams.get("field.evidence_result")).toContain(
+      "AI 执行证据：完成算法训练"
     );
   });
 

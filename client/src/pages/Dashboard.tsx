@@ -64,6 +64,7 @@ import {
   parseAiPlaybookCustomRecommendationRules,
 } from "@/lib/aiRecommendationCustomRules";
 import { buildAiPlaybookRecommendationDiagnostics } from "@/lib/aiRecommendationDiagnostics";
+import { buildAiPlanEvidenceGapQueue } from "@/lib/aiPlanEvidenceGaps";
 import {
   AI_ASSISTANT_ASSETS_KEY,
   parseAiWorkspaceAssets,
@@ -630,6 +631,10 @@ export default function Dashboard() {
           )
       ) ?? null,
     [recommendedAiActions]
+  );
+  const aiPlanEvidenceGapQueue = useMemo(
+    () => buildAiPlanEvidenceGapQueue(customRecords),
+    [customRecords]
   );
   const hiddenAiRecommendationCount =
     rawRecommendedAiActions.length - recommendedAiActions.length;
@@ -1472,7 +1477,8 @@ export default function Dashboard() {
                       href="/operations"
                     />
 
-                    {aiPlanEvidenceSupportRecommendation ? (
+                    {aiPlanEvidenceSupportRecommendation &&
+                    aiPlanEvidenceGapQueue.nextItem ? (
                       <div
                         className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3"
                         data-testid="dashboard-ai-plan-evidence-support-alert"
@@ -1490,6 +1496,13 @@ export default function Dashboard() {
                               <p className="mt-1 text-xs text-muted-foreground">
                                 {aiPlanEvidenceSupportRecommendation.reason}
                               </p>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                下一条：
+                                {aiPlanEvidenceGapQueue.nextItem.title} ·{" "}
+                                {aiPlanEvidenceGapQueue.nextItem.priorityLabel}{" "}
+                                · 缺少
+                                {aiPlanEvidenceGapQueue.nextItem.supportGapText}
+                              </p>
                             </div>
                           </div>
 
@@ -1501,12 +1514,9 @@ export default function Dashboard() {
                             </Button>
                             <Button asChild size="sm" variant="secondary">
                               <Link
-                                href={
-                                  aiPlanEvidenceSupportRecommendation.action
-                                    .href
-                                }
+                                href={aiPlanEvidenceGapQueue.nextItem.fillHref}
                               >
-                                补齐证据
+                                处理下一条
                               </Link>
                             </Button>
                           </div>
