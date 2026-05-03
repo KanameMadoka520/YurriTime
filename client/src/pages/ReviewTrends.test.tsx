@@ -1,5 +1,11 @@
 import * as React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildStructuredCustomRecordNotes,
@@ -826,6 +832,33 @@ describe("ReviewTrends", () => {
           "已有验证方式，但还没有可回溯产物。"
         ),
       },
+      {
+        id: 9,
+        date: "2026-04-27",
+        createdAt: "2026-04-27T09:00:00.000Z",
+        title: "AI 执行证据：双缺口",
+        recordType: "ai-plan-evidence",
+        value: 35,
+        unit: "%",
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence", "evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "",
+            artifact_ref: "",
+          },
+          "缺少验证方式，也缺少可回溯产物。"
+        ),
+      },
     ];
 
     render(<ReviewTrends />);
@@ -833,15 +866,32 @@ describe("ReviewTrends", () => {
 
     const card = screen.getByTestId("review-ai-plan-evidence-gap-card");
     expect(card.textContent).toContain("AI 证据缺口待补齐");
-    expect(card.textContent).toContain("1/1 条 AI");
-    expect(card.textContent).toContain("缺验证 0 条，缺产物 1 条");
+    expect(card.textContent).toContain("2/2 条 AI");
+    expect(card.textContent).toContain("缺验证 1 条，缺产物 2 条");
+    expect(card.textContent).toContain("下一条：AI 执行证据：双缺口");
+    expect(card.textContent).toContain("最高优先级");
+    expect(card.textContent).toContain("缺少验证方式和证据产物");
 
-    const href = new URL(
-      card.querySelector("a")?.getAttribute("href") ?? "/search",
+    const gapHref = new URL(
+      within(card)
+        .getByRole("link", { name: "查看缺口" })
+        .getAttribute("href") ?? "/search",
       "https://example.test"
     );
-    expect(href.pathname).toBe("/search");
-    expect(href.searchParams.get("q")).toBe("证据缺口");
+    expect(gapHref.pathname).toBe("/search");
+    expect(gapHref.searchParams.get("q")).toBe("证据缺口");
+
+    const fillHref = new URL(
+      within(card)
+        .getByRole("link", { name: "处理下一条" })
+        .getAttribute("href") ?? "/records",
+      "https://example.test"
+    );
+    expect(fillHref.pathname).toBe("/records");
+    expect(fillHref.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(fillHref.searchParams.get("notes")).toContain("AI 执行证据：双缺口");
   });
 
   it("updates chart props when a custom record type is selected", async () => {

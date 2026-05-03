@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import DeferredSection from "@/components/DeferredSection";
 import { trpc } from "@/lib/trpc";
+import { buildAiPlanEvidenceGapQueue } from "@/lib/aiPlanEvidenceGaps";
 import { buildSearchCenterHref } from "@/lib/searchRoute";
 import {
   buildAiInsightLoopInsights,
@@ -354,6 +355,26 @@ export default function ReviewTrends() {
   const customNumericActive = customSeries.some(row => row.numericCount > 0);
   const aiPlanEvidenceSupportGap =
     customReviewInsights.aiPlanEvidenceSupportGap;
+  const currentAiPlanEvidenceGapQueue = useMemo(() => {
+    const currentBucketIndex = buckets.length - 1;
+    if (currentBucketIndex < 0) return buildAiPlanEvidenceGapQueue([]);
+
+    return buildAiPlanEvidenceGapQueue(
+      customRecords.filter(record => {
+        if (
+          selectedRecordType !== "all" &&
+          record.recordType !== selectedRecordType
+        ) {
+          return false;
+        }
+
+        return (
+          getBucketIndexForDateKey(record.date, buckets) === currentBucketIndex
+        );
+      })
+    );
+  }, [buckets, customRecords, selectedRecordType]);
+  const nextAiPlanEvidenceGap = currentAiPlanEvidenceGapQueue.nextItem;
 
   return (
     <div className="pb-24 lg:pb-8">
@@ -395,7 +416,8 @@ export default function ReviewTrends() {
         </div>
       </div>
 
-      {aiPlanEvidenceSupportGap.incompleteRecords > 0 ? (
+      {aiPlanEvidenceSupportGap.incompleteRecords > 0 &&
+      nextAiPlanEvidenceGap ? (
         <div className="px-4 lg:px-8">
           <Card
             className="glass-card border-0 border-l-4 border-l-amber-500"
@@ -413,10 +435,20 @@ export default function ReviewTrends() {
                   {aiPlanEvidenceSupportGap.missingVerification} 条，缺产物{" "}
                   {aiPlanEvidenceSupportGap.missingArtifact} 条。
                 </p>
+                <p className="text-xs text-muted-foreground">
+                  下一条：{nextAiPlanEvidenceGap.title} ·{" "}
+                  {nextAiPlanEvidenceGap.priorityLabel} · 缺少
+                  {nextAiPlanEvidenceGap.supportGapText}
+                </p>
               </div>
-              <Button asChild size="sm" variant="secondary">
-                <Link href={AI_PLAN_EVIDENCE_GAP_SEARCH_HREF}>查看缺口</Link>
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild size="sm" variant="outline">
+                  <Link href={AI_PLAN_EVIDENCE_GAP_SEARCH_HREF}>查看缺口</Link>
+                </Button>
+                <Button asChild size="sm" variant="secondary">
+                  <Link href={nextAiPlanEvidenceGap.fillHref}>处理下一条</Link>
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </div>
