@@ -289,6 +289,34 @@ export default function SearchCenter() {
                   <Button
                     type="button"
                     size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setLocation(
+                        buildSearchCenterHref({
+                          query: "高风险",
+                        })
+                      )
+                    }
+                  >
+                    只看高风险
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setLocation(
+                        buildSearchCenterHref({
+                          query: "长期积压",
+                        })
+                      )
+                    }
+                  >
+                    只看长期积压
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
                     variant="secondary"
                     onClick={() =>
                       setLocation(

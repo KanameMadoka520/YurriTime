@@ -420,6 +420,18 @@ describe("SearchCenter primary page entries", () => {
       "/search?q=%E7%BC%BA%E4%BA%A7%E7%89%A9"
     );
 
+    fireEvent.click(within(queue).getByRole("button", { name: "只看高风险" }));
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      "/search?q=%E9%AB%98%E9%A3%8E%E9%99%A9"
+    );
+
+    fireEvent.click(
+      within(queue).getByRole("button", { name: "只看长期积压" })
+    );
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      "/search?q=%E9%95%BF%E6%9C%9F%E7%A7%AF%E5%8E%8B"
+    );
+
     fireEvent.click(
       within(queue).getByRole("button", { name: "查看全部缺口" })
     );
@@ -538,5 +550,85 @@ describe("SearchCenter primary page entries", () => {
     );
     expect(href.pathname).toBe("/records");
     expect(href.searchParams.get("field.next_gap")).toContain("缺少证据产物");
+  });
+
+  it("filters the evidence gap queue by risk and stale quick queries", async () => {
+    mocks.customRecords = [
+      {
+        id: 71,
+        date: "2026-04-13",
+        createdAt: "2026-04-13T08:00:00.000Z",
+        title: "AI 执行证据：长期高风险",
+        recordType: "ai-plan-evidence",
+        value: 50,
+        unit: "%",
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "",
+            artifact_ref: "",
+          },
+          ""
+        ),
+      },
+      {
+        id: 72,
+        date: "2026-04-30",
+        createdAt: "2026-04-30T08:00:00.000Z",
+        title: "AI 执行证据：当天中风险",
+        recordType: "ai-plan-evidence",
+        value: 90,
+        unit: "%",
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "当天人工检查",
+            artifact_ref: "",
+          },
+          ""
+        ),
+      },
+    ];
+
+    window.history.replaceState({}, "", "/search?q=高风险");
+    render(<SearchCenter />);
+
+    const queue = screen.getByTestId("search-ai-plan-evidence-gap-queue");
+    expect(queue.textContent).toContain("当前筛选 1/2 条");
+    expect(queue.textContent).toContain("AI 执行证据：长期高风险");
+    expect(queue.textContent).toContain("极高风险");
+    expect(queue.textContent).not.toContain("AI 执行证据：当天中风险");
+
+    window.history.replaceState({}, "", "/search?q=长期积压");
+    render(<SearchCenter />);
+
+    const staleQueues = screen.getAllByTestId(
+      "search-ai-plan-evidence-gap-queue"
+    );
+    const staleQueue = staleQueues[staleQueues.length - 1];
+    expect(staleQueue.textContent).toContain("当前筛选 1/2 条");
+    expect(staleQueue.textContent).toContain("AI 执行证据：长期高风险");
+    expect(staleQueue.textContent).toContain("长期积压");
+    expect(staleQueue.textContent).not.toContain("AI 执行证据：当天中风险");
   });
 });
