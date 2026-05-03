@@ -1537,6 +1537,15 @@ export default function Dashboard() {
                                 AI 帮补下一条
                               </Link>
                             </Button>
+                            {aiPlanEvidenceGapQueue.aiTriageHref ? (
+                              <Button asChild size="sm" variant="outline">
+                                <Link
+                                  href={aiPlanEvidenceGapQueue.aiTriageHref}
+                                >
+                                  AI 生成补齐计划
+                                </Link>
+                              </Button>
+                            ) : null}
                           </div>
                         </div>
 

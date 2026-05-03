@@ -311,6 +311,30 @@ export default function GlobalCommandPalette({
             },
           ]
         : []),
+      ...(aiPlanEvidenceGapQueue.aiTriageHref
+        ? [
+            {
+              id: "quick-ai-plan-evidence-triage",
+              label: "生成证据缺口补齐计划",
+              description: `汇总 ${aiPlanEvidenceGapQueue.total} 条证据缺口，生成批量处理顺序和最小补齐动作`,
+              href: aiPlanEvidenceGapQueue.aiTriageHref,
+              icon: ShieldCheck,
+              modeLabel: "AI 补证据",
+              keywords: [
+                "ai",
+                "evidence",
+                "gap",
+                "triage",
+                "batch",
+                "plan",
+                "批量",
+                "补齐",
+                "计划",
+                "证据缺口",
+              ],
+            },
+          ]
+        : []),
       {
         id: "quick-start-pomodoro",
         label: "开始番茄钟",

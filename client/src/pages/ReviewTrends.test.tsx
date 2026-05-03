@@ -909,6 +909,25 @@ describe("ReviewTrends", () => {
     expect(aiHelpHref.searchParams.get("draftText")).toContain(
       "缺少字段：验证方式和证据产物"
     );
+
+    const triageHref = new URL(
+      within(card)
+        .getByRole("link", { name: "AI 生成补齐计划" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(triageHref.pathname).toBe("/ai");
+    expect(triageHref.searchParams.get("action")).toBe("inbox-preview");
+    expect(triageHref.searchParams.get("autoRun")).toBe("1");
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "队列范围：全部 2 条"
+    );
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：双缺口"
+    );
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：缺少产物"
+    );
   });
 
   it("updates chart props when a custom record type is selected", async () => {

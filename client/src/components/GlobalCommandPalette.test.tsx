@@ -639,6 +639,29 @@ describe("GlobalCommandPalette AI route flows", () => {
     expect(nextGapAction.textContent).toContain("缺少验证方式和证据产物");
     expect(nextGapAction.getAttribute("data-value")).toContain("缺产物");
 
+    const triageAction = within(quickGroup).getByRole("button", {
+      name: /生成证据缺口补齐计划/,
+    });
+    expect(triageAction.textContent).toContain("汇总 2 条证据缺口");
+    expect(triageAction.textContent).toContain("AI 补证据");
+
+    fireEvent.click(triageAction);
+
+    const triageHref = getLastNavigatedUrl();
+    expect(triageHref.pathname).toBe("/ai");
+    expect(triageHref.searchParams.get("action")).toBe("inbox-preview");
+    expect(triageHref.searchParams.get("autoRun")).toBe("1");
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "队列范围：全部 2 条"
+    );
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：双缺口"
+    );
+    expectClosedBeforeNavigation();
+
+    mocks.setLocation.mockClear();
+    mocks.onOpenChange.mockClear();
+
     fireEvent.click(nextGapAction);
 
     const href = getLastNavigatedUrl();

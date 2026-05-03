@@ -460,6 +460,13 @@ export default function ReviewTrends() {
                     AI 帮补下一条
                   </Link>
                 </Button>
+                {currentAiPlanEvidenceGapQueue.aiTriageHref ? (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={currentAiPlanEvidenceGapQueue.aiTriageHref}>
+                      AI 生成补齐计划
+                    </Link>
+                  </Button>
+                ) : null}
               </div>
             </CardContent>
           </Card>
