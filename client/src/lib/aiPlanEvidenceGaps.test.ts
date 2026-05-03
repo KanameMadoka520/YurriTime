@@ -143,6 +143,85 @@ describe("aiPlanEvidenceGaps", () => {
     });
   });
 
+  it("filters queue items by gap-related queries while preserving all totals", () => {
+    const records = [
+      {
+        id: 20,
+        date: "2026-04-20",
+        createdAt: "2026-04-20T08:00:00.000Z",
+        title: "只缺验证方式",
+        recordType: "ai-plan-evidence",
+        value: 70,
+        unit: "%",
+        tags: ["ai"],
+        notes: buildStructuredCustomRecordNotes(
+          template,
+          {
+            verification_method: "",
+            artifact_ref: "commit abc123",
+          },
+          ""
+        ),
+      },
+      {
+        id: 21,
+        date: "2026-04-21",
+        createdAt: "2026-04-21T08:00:00.000Z",
+        title: "只缺证据产物",
+        recordType: "ai-plan-evidence",
+        value: 70,
+        unit: "%",
+        tags: ["ai"],
+        notes: buildStructuredCustomRecordNotes(
+          template,
+          {
+            verification_method: "人工验收",
+            artifact_ref: "",
+          },
+          ""
+        ),
+      },
+    ];
+
+    expect(buildAiPlanEvidenceGapQueue(records, { query: "证据缺口" })).toEqual(
+      expect.objectContaining({
+        total: 2,
+        allTotal: 2,
+        isFiltered: false,
+      })
+    );
+
+    const missingVerificationQueue = buildAiPlanEvidenceGapQueue(records, {
+      query: "缺验证",
+    });
+    expect(missingVerificationQueue).toEqual(
+      expect.objectContaining({
+        total: 1,
+        allTotal: 2,
+        missingVerification: 1,
+        missingArtifact: 0,
+        isFiltered: true,
+      })
+    );
+    expect(missingVerificationQueue.items.map(item => item.id)).toEqual([20]);
+    expect(missingVerificationQueue.nextItem?.id).toBe(20);
+
+    const missingArtifactQueue = buildAiPlanEvidenceGapQueue(records, {
+      query: "缺产物",
+    });
+    expect(missingArtifactQueue).toEqual(
+      expect.objectContaining({
+        total: 1,
+        allTotal: 2,
+        missingVerification: 0,
+        missingArtifact: 1,
+        isFiltered: true,
+      })
+    );
+    expect(missingArtifactQueue.items.map(item => item.id)).toEqual([21]);
+    expect(missingArtifactQueue.nextItem?.id).toBe(21);
+  });
+
   it("returns null fill hrefs for complete or non-evidence records", () => {
     expect(
       buildAiPlanEvidenceGapFillHref({

@@ -394,4 +394,81 @@ describe("SearchCenter primary page entries", () => {
       "缺少验证方式和证据产物"
     );
   });
+
+  it("filters the evidence gap queue by the current search query", async () => {
+    mocks.customRecords = [
+      {
+        id: 61,
+        date: "2026-04-13",
+        createdAt: "2026-04-13T08:00:00.000Z",
+        title: "AI 执行证据：只缺产物",
+        recordType: "ai-plan-evidence",
+        value: 70,
+        unit: "%",
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "人工复盘完成",
+            artifact_ref: "",
+          },
+          ""
+        ),
+      },
+      {
+        id: 62,
+        date: "2026-04-14",
+        createdAt: "2026-04-14T08:00:00.000Z",
+        title: "AI 执行证据：只缺验证",
+        recordType: "ai-plan-evidence",
+        value: null,
+        unit: "%",
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "",
+            artifact_ref: "commit abc123",
+          },
+          ""
+        ),
+      },
+    ];
+    window.history.replaceState({}, "", "/search?q=缺产物");
+    render(<SearchCenter />);
+
+    const queue = screen.getByTestId("search-ai-plan-evidence-gap-queue");
+    expect(queue.textContent).toContain("当前筛选 1/2 条");
+    expect(queue.textContent).toContain("缺验证 0 条");
+    expect(queue.textContent).toContain("缺产物 1 条");
+    expect(queue.textContent).toContain("下一条：AI 执行证据：只缺产物");
+    expect(queue.textContent).toContain("AI 执行证据：只缺产物");
+    expect(queue.textContent).not.toContain("AI 执行证据：只缺验证");
+
+    fireEvent.click(within(queue).getByRole("button", { name: "处理下一条" }));
+    const href = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(href.pathname).toBe("/records");
+    expect(href.searchParams.get("field.next_gap")).toContain("缺少证据产物");
+  });
 });

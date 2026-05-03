@@ -38,8 +38,11 @@ export type AiPlanEvidenceGapItem = {
 
 export type AiPlanEvidenceGapQueue = {
   total: number;
+  allTotal: number;
   missingVerification: number;
   missingArtifact: number;
+  query: string;
+  isFiltered: boolean;
   nextItem: AiPlanEvidenceGapItem | null;
   items: AiPlanEvidenceGapItem[];
 };
@@ -82,6 +85,29 @@ function getAiPlanEvidenceGapPriority(
   };
 }
 
+function normalizeGapQuery(query: string | null | undefined) {
+  return (query ?? "").trim().toLocaleLowerCase();
+}
+
+function isGenericGapQuery(query: string) {
+  return ["证据缺口", "支撑缺口", "缺口"].includes(query);
+}
+
+function gapItemMatchesQuery(item: AiPlanEvidenceGapItem, query: string) {
+  if (!query || isGenericGapQuery(query)) return true;
+
+  return [
+    item.title,
+    item.date,
+    item.supportGapText,
+    ...item.supportBadges,
+    item.priorityLabel,
+  ]
+    .join(" ")
+    .toLocaleLowerCase()
+    .includes(query);
+}
+
 export function buildAiPlanEvidenceGapFillHref(
   record: AiPlanEvidenceGapRecord
 ) {
@@ -117,9 +143,11 @@ export function buildAiPlanEvidenceGapFillHref(
 }
 
 export function buildAiPlanEvidenceGapQueue(
-  records: readonly AiPlanEvidenceGapRecord[]
+  records: readonly AiPlanEvidenceGapRecord[],
+  options: { query?: string | null | undefined } = {}
 ): AiPlanEvidenceGapQueue {
-  const items = records
+  const normalizedQuery = normalizeGapQuery(options.query);
+  const allItems = records
     .filter(isAiPlanEvidenceRecord)
     .flatMap(record => {
       const support = extractAiPlanEvidenceSupportFromNotes(record.notes);
@@ -155,14 +183,20 @@ export function buildAiPlanEvidenceGapQueue(
       return left.time - right.time;
     })
     .map(({ time: _time, ...item }) => item);
+  const items = allItems.filter(item =>
+    gapItemMatchesQuery(item, normalizedQuery)
+  );
 
   return {
     total: items.length,
+    allTotal: allItems.length,
     missingVerification: items.filter(item =>
       item.supportGaps.includes("验证方式")
     ).length,
     missingArtifact: items.filter(item => item.supportGaps.includes("证据产物"))
       .length,
+    query: normalizedQuery,
+    isFiltered: Boolean(normalizedQuery && !isGenericGapQuery(normalizedQuery)),
     nextItem: items[0] ?? null,
     items,
   };

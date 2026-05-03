@@ -87,8 +87,11 @@ export default function SearchCenter() {
     [aiPlaybookActions, aiPlaybookRoutinesRaw]
   );
   const aiPlanEvidenceGapQueue = useMemo(
-    () => buildAiPlanEvidenceGapQueue(customRecords),
-    [customRecords]
+    () =>
+      buildAiPlanEvidenceGapQueue(customRecords, {
+        query: deferredQuery,
+      }),
+    [customRecords, deferredQuery]
   );
 
   useEffect(() => {
@@ -183,7 +186,7 @@ export default function SearchCenter() {
           </CardContent>
         </Card>
 
-        {aiPlanEvidenceGapQueue.total > 0 ? (
+        {aiPlanEvidenceGapQueue.allTotal > 0 ? (
           <Card
             className="glass-card border-0 border-l-4 border-l-amber-500"
             data-testid="search-ai-plan-evidence-gap-queue"
@@ -195,9 +198,11 @@ export default function SearchCenter() {
                     AI 证据缺口队列
                   </CardTitle>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    待补 {aiPlanEvidenceGapQueue.total} 条，缺验证{" "}
-                    {aiPlanEvidenceGapQueue.missingVerification} 条，缺产物{" "}
-                    {aiPlanEvidenceGapQueue.missingArtifact} 条。
+                    {aiPlanEvidenceGapQueue.isFiltered
+                      ? `当前筛选 ${aiPlanEvidenceGapQueue.total}/${aiPlanEvidenceGapQueue.allTotal} 条，`
+                      : `待补 ${aiPlanEvidenceGapQueue.total} 条，`}
+                    缺验证 {aiPlanEvidenceGapQueue.missingVerification}{" "}
+                    条，缺产物 {aiPlanEvidenceGapQueue.missingArtifact} 条。
                     {aiPlanEvidenceGapQueue.nextItem
                       ? ` 下一条：${aiPlanEvidenceGapQueue.nextItem.title}。`
                       : ""}
@@ -262,55 +267,61 @@ export default function SearchCenter() {
               </div>
             </CardHeader>
             <CardContent className="space-y-2 pb-5">
-              {aiPlanEvidenceGapQueue.items.slice(0, 4).map(item => (
-                <div
-                  key={item.id}
-                  className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3"
-                >
-                  <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="min-w-0 space-y-1">
-                      <p className="text-sm font-medium">{item.title}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.date} · 缺少{item.supportGapText}
-                        {item.value != null
-                          ? ` · ${item.value}${item.unit ? ` ${item.unit}` : ""}`
-                          : ""}
-                      </p>
-                      <div className="flex flex-wrap gap-1">
-                        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">
-                          {item.priorityLabel}
-                        </span>
-                        {item.supportBadges.map(label => (
-                          <span
-                            key={label}
-                            className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground"
-                          >
-                            {label}
+              {aiPlanEvidenceGapQueue.items.length > 0 ? (
+                aiPlanEvidenceGapQueue.items.slice(0, 4).map(item => (
+                  <div
+                    key={item.id}
+                    className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3"
+                  >
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-sm font-medium">{item.title}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.date} · 缺少{item.supportGapText}
+                          {item.value != null
+                            ? ` · ${item.value}${item.unit ? ` ${item.unit}` : ""}`
+                            : ""}
+                        </p>
+                        <div className="flex flex-wrap gap-1">
+                          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">
+                            {item.priorityLabel}
                           </span>
-                        ))}
+                          {item.supportBadges.map(label => (
+                            <span
+                              key={label}
+                              className="rounded-full bg-background/70 px-2 py-0.5 text-[11px] text-muted-foreground"
+                            >
+                              {label}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setLocation(item.recordHref)}
+                        >
+                          打开记录
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setLocation(item.fillHref)}
+                        >
+                          补齐证据
+                        </Button>
                       </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setLocation(item.recordHref)}
-                      >
-                        打开记录
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setLocation(item.fillHref)}
-                      >
-                        补齐证据
-                      </Button>
-                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              ) : (
+                <p className="rounded-xl border border-border/60 bg-background/40 p-3 text-xs text-muted-foreground">
+                  当前关键词没有匹配到证据缺口，可点击“查看全部缺口”恢复完整队列。
+                </p>
+              )}
 
               {aiPlanEvidenceGapQueue.total > 4 ? (
                 <p className="text-xs text-muted-foreground">
