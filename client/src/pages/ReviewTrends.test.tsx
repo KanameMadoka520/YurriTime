@@ -892,6 +892,22 @@ describe("ReviewTrends", () => {
       "starter_ai_plan_evidence"
     );
     expect(fillHref.searchParams.get("notes")).toContain("AI 执行证据：双缺口");
+
+    const aiHelpHref = new URL(
+      within(card)
+        .getByRole("link", { name: "AI 帮补下一条" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(aiHelpHref.pathname).toBe("/ai");
+    expect(aiHelpHref.searchParams.get("action")).toBe("inbox-preview");
+    expect(aiHelpHref.searchParams.get("autoRun")).toBe("1");
+    expect(aiHelpHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：双缺口"
+    );
+    expect(aiHelpHref.searchParams.get("draftText")).toContain(
+      "缺少字段：验证方式和证据产物"
+    );
   });
 
   it("updates chart props when a custom record type is selected", async () => {

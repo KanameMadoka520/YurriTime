@@ -5,6 +5,7 @@ import {
   getAiPlanEvidenceSupportGaps,
   type AiPlanEvidenceSupportGap,
 } from "./aiPlanEvidenceSupport";
+import { buildAiAssistantHref } from "./aiAssistantRoute";
 import { buildAiPlanEvidenceTemplateHref } from "./aiPlanEvidenceHref";
 import { buildCustomRecordsHref } from "./recordsRoute";
 
@@ -34,6 +35,7 @@ export type AiPlanEvidenceGapItem = {
   supportBadges: string[];
   recordHref: string;
   fillHref: string;
+  aiHelpHref: string;
 };
 
 export type AiPlanEvidenceGapQueue = {
@@ -142,6 +144,43 @@ export function buildAiPlanEvidenceGapFillHref(
   });
 }
 
+export function buildAiPlanEvidenceGapAiHelpHref(
+  record: AiPlanEvidenceGapRecord
+) {
+  if (!isAiPlanEvidenceRecord(record)) return null;
+
+  const support = extractAiPlanEvidenceSupportFromNotes(record.notes);
+  const supportGaps = getAiPlanEvidenceSupportGaps(support);
+  if (supportGaps.length === 0) return null;
+
+  const supportGapText = formatAiPlanEvidenceSupportGaps(supportGaps);
+  const evidenceScore =
+    record.value == null ? "未填写" : `${record.value}${record.unit ?? ""}`;
+  const existingVerification = support.verificationMethod || "缺失";
+  const existingArtifact = support.artifactRef || "缺失";
+
+  return buildAiAssistantHref({
+    action: "inbox-preview",
+    autoRun: true,
+    draftText: [
+      "请帮我补齐一条 YurriTime AI 计划执行证据的支撑信息，并生成可写入自定义记录的草稿。",
+      "",
+      `记录标题：${record.title}`,
+      `记录日期：${record.date}`,
+      `当前完成度：${evidenceScore}`,
+      `缺少字段：${supportGapText}`,
+      `已有验证方式：${existingVerification}`,
+      `已有证据产物：${existingArtifact}`,
+      "",
+      "请输出：",
+      "1. 建议补充的验证方式，例如测试、运行日志、人工验收、截图复盘或对照记录。",
+      "2. 建议补充的证据产物，例如附件、commit、文件路径、记录 ID、截图说明或外部链接。",
+      "3. 如果现在无法补齐，请给出最小下一步动作，并标明需要用户确认的信息。",
+      "4. 保留原记录标题和日期，不要凭空编造不存在的产物。",
+    ].join("\n"),
+  });
+}
+
 export function buildAiPlanEvidenceGapQueue(
   records: readonly AiPlanEvidenceGapRecord[],
   options: { query?: string | null | undefined } = {}
@@ -153,8 +192,9 @@ export function buildAiPlanEvidenceGapQueue(
       const support = extractAiPlanEvidenceSupportFromNotes(record.notes);
       const supportGaps = getAiPlanEvidenceSupportGaps(support);
       const fillHref = buildAiPlanEvidenceGapFillHref(record);
+      const aiHelpHref = buildAiPlanEvidenceGapAiHelpHref(record);
 
-      if (supportGaps.length === 0 || !fillHref) return [];
+      if (supportGaps.length === 0 || !fillHref || !aiHelpHref) return [];
       const priority = getAiPlanEvidenceGapPriority(supportGaps);
 
       return [
@@ -172,6 +212,7 @@ export function buildAiPlanEvidenceGapQueue(
             recordId: record.id,
           }),
           fillHref,
+          aiHelpHref,
           time: toTime(record),
         },
       ];

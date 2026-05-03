@@ -616,6 +616,22 @@ describe("Dashboard", () => {
     expect(supportHref.searchParams.get("field.evidence_result")).toContain(
       "AI 执行证据：完成算法训练"
     );
+
+    const aiHelpHref = new URL(
+      within(alert)
+        .getByRole("link", { name: "AI 帮补下一条" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(aiHelpHref.pathname).toBe("/ai");
+    expect(aiHelpHref.searchParams.get("action")).toBe("inbox-preview");
+    expect(aiHelpHref.searchParams.get("autoRun")).toBe("1");
+    expect(aiHelpHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：完成算法训练"
+    );
+    expect(aiHelpHref.searchParams.get("draftText")).toContain(
+      "缺少字段：验证方式和证据产物"
+    );
   });
 
   it("honors and updates dashboard AI recommendation snoozes", () => {

@@ -357,6 +357,23 @@ describe("SearchCenter primary page entries", () => {
       "缺少验证方式和证据产物"
     );
 
+    fireEvent.click(
+      within(queue).getByRole("button", { name: "AI 帮补下一条" })
+    );
+    const nextAiHelpHref = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(nextAiHelpHref.pathname).toBe("/ai");
+    expect(nextAiHelpHref.searchParams.get("action")).toBe("inbox-preview");
+    expect(nextAiHelpHref.searchParams.get("autoRun")).toBe("1");
+    expect(nextAiHelpHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：双缺口"
+    );
+    expect(nextAiHelpHref.searchParams.get("draftText")).toContain(
+      "缺少字段：验证方式和证据产物"
+    );
+
     fireEvent.click(within(queue).getByRole("button", { name: "只看缺验证" }));
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
       "/search?q=%E7%BC%BA%E9%AA%8C%E8%AF%81"
@@ -392,6 +409,21 @@ describe("SearchCenter primary page entries", () => {
     );
     expect(href.searchParams.get("field.next_gap")).toContain(
       "缺少验证方式和证据产物"
+    );
+
+    fireEvent.click(
+      within(queue).getAllByRole("button", { name: "AI 帮我补" })[0]
+    );
+    const itemAiHelpHref = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(itemAiHelpHref.pathname).toBe("/ai");
+    expect(itemAiHelpHref.searchParams.get("section")).toBe(
+      "ai-natural-language-draft"
+    );
+    expect(itemAiHelpHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：双缺口"
     );
   });
 

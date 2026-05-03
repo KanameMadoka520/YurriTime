@@ -1519,6 +1519,15 @@ export default function Dashboard() {
                                 处理下一条
                               </Link>
                             </Button>
+                            <Button asChild size="sm" variant="outline">
+                              <Link
+                                href={
+                                  aiPlanEvidenceGapQueue.nextItem.aiHelpHref
+                                }
+                              >
+                                AI 帮补下一条
+                              </Link>
+                            </Button>
                           </div>
                         </div>
 

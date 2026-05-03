@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
 import {
+  buildAiPlanEvidenceGapAiHelpHref,
   buildAiPlanEvidenceGapFillHref,
   buildAiPlanEvidenceGapQueue,
 } from "./aiPlanEvidenceGaps";
@@ -93,6 +94,9 @@ describe("aiPlanEvidenceGaps", () => {
       "templateId=starter_ai_plan_evidence"
     );
     expect(queue.items[0].fillHref).toContain("field.next_gap=");
+    expect(queue.items[0].aiHelpHref).toContain("/ai?");
+    expect(queue.items[0].aiHelpHref).toContain("action=inbox-preview");
+    expect(queue.items[0].aiHelpHref).toContain("autoRun=1");
   });
 
   it("orders equal-priority gaps by oldest first", () => {
@@ -245,6 +249,59 @@ describe("aiPlanEvidenceGaps", () => {
         value: null,
         unit: "%",
         tags: [],
+        notes: buildStructuredCustomRecordNotes(
+          template,
+          {
+            verification_method: "人工验收",
+            artifact_ref: "commit abc123",
+          },
+          ""
+        ),
+      })
+    ).toBeNull();
+  });
+
+  it("builds an AI assistant help href with the missing evidence context", () => {
+    const href = new URL(
+      buildAiPlanEvidenceGapAiHelpHref({
+        id: 3,
+        date: "2026-04-22",
+        title: "双缺口证据",
+        recordType: "ai-plan-evidence",
+        value: 35,
+        unit: "%",
+        tags: ["ai"],
+        notes: buildStructuredCustomRecordNotes(
+          template,
+          {
+            verification_method: "",
+            artifact_ref: "",
+          },
+          ""
+        ),
+      }) ?? "/",
+      "https://example.test"
+    );
+
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("autoRun")).toBe("1");
+    expect(href.searchParams.get("section")).toBe("ai-natural-language-draft");
+    expect(href.searchParams.get("draftText")).toContain("双缺口证据");
+    expect(href.searchParams.get("draftText")).toContain(
+      "缺少字段：验证方式和证据产物"
+    );
+    expect(href.searchParams.get("draftText")).toContain("不要凭空编造");
+
+    expect(
+      buildAiPlanEvidenceGapAiHelpHref({
+        id: 4,
+        date: "2026-04-22",
+        title: "完整证据",
+        recordType: "ai-plan-evidence",
+        value: 100,
+        unit: "%",
+        tags: ["ai"],
         notes: buildStructuredCustomRecordNotes(
           template,
           {

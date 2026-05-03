@@ -210,16 +210,30 @@ export default function SearchCenter() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {aiPlanEvidenceGapQueue.nextItem ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() =>
-                        setLocation(aiPlanEvidenceGapQueue.nextItem!.fillHref)
-                      }
-                    >
-                      处理下一条
-                    </Button>
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          setLocation(aiPlanEvidenceGapQueue.nextItem!.fillHref)
+                        }
+                      >
+                        处理下一条
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setLocation(
+                            aiPlanEvidenceGapQueue.nextItem!.aiHelpHref
+                          )
+                        }
+                      >
+                        AI 帮补下一条
+                      </Button>
+                    </>
                   ) : null}
                   <Button
                     type="button"
@@ -312,6 +326,14 @@ export default function SearchCenter() {
                           onClick={() => setLocation(item.fillHref)}
                         >
                           补齐证据
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setLocation(item.aiHelpHref)}
+                        >
+                          AI 帮我补
                         </Button>
                       </div>
                     </div>

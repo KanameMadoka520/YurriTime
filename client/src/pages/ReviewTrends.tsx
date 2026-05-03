@@ -448,6 +448,11 @@ export default function ReviewTrends() {
                 <Button asChild size="sm" variant="secondary">
                   <Link href={nextAiPlanEvidenceGap.fillHref}>处理下一条</Link>
                 </Button>
+                <Button asChild size="sm" variant="outline">
+                  <Link href={nextAiPlanEvidenceGap.aiHelpHref}>
+                    AI 帮补下一条
+                  </Link>
+                </Button>
               </div>
             </CardContent>
           </Card>
