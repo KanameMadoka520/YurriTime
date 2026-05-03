@@ -291,7 +291,7 @@ export default function GlobalCommandPalette({
             {
               id: "quick-ai-plan-evidence-next-gap",
               label: "处理证据缺口",
-              description: `下一条：${aiPlanEvidenceGapQueue.nextItem.title} · ${aiPlanEvidenceGapQueue.nextItem.priorityLabel} · ${aiPlanEvidenceGapQueue.nextItem.ageLabel} · 缺少${aiPlanEvidenceGapQueue.nextItem.supportGapText}`,
+              description: `下一条：${aiPlanEvidenceGapQueue.nextItem.title} · ${aiPlanEvidenceGapQueue.nextItem.priorityLabel} · ${aiPlanEvidenceGapQueue.nextItem.ageLabel} · ${aiPlanEvidenceGapQueue.nextItem.riskLabel} · 缺少${aiPlanEvidenceGapQueue.nextItem.supportGapText}`,
               href: aiPlanEvidenceGapQueue.nextItem.fillHref,
               icon: ShieldCheck,
               modeLabel: "证据缺口",
@@ -316,7 +316,7 @@ export default function GlobalCommandPalette({
             {
               id: "quick-ai-plan-evidence-triage",
               label: "生成证据缺口补齐计划",
-              description: `汇总 ${aiPlanEvidenceGapQueue.total} 条证据缺口，生成批量处理顺序和最小补齐动作`,
+              description: `${aiPlanEvidenceGapQueue.debtLabel} ${aiPlanEvidenceGapQueue.debtScore}/100，汇总 ${aiPlanEvidenceGapQueue.total} 条证据缺口生成批量处理顺序`,
               href: aiPlanEvidenceGapQueue.aiTriageHref,
               icon: ShieldCheck,
               modeLabel: "AI 补证据",

@@ -436,9 +436,13 @@ export default function ReviewTrends() {
                   {aiPlanEvidenceSupportGap.missingArtifact} 条。
                 </p>
                 <p className="text-xs text-muted-foreground">
+                  {currentAiPlanEvidenceGapQueue.debtSummary}
+                </p>
+                <p className="text-xs text-muted-foreground">
                   下一条：{nextAiPlanEvidenceGap.title} ·{" "}
                   {nextAiPlanEvidenceGap.priorityLabel} ·{" "}
-                  {nextAiPlanEvidenceGap.ageLabel} · 缺少
+                  {nextAiPlanEvidenceGap.ageLabel} ·{" "}
+                  {nextAiPlanEvidenceGap.riskLabel} · 缺少
                   {nextAiPlanEvidenceGap.supportGapText}
                 </p>
                 {currentAiPlanEvidenceGapQueue.staleTotal > 0 ? (

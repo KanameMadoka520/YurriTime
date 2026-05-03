@@ -342,14 +342,18 @@ describe("SearchCenter primary page entries", () => {
 
     const queue = screen.getByTestId("search-ai-plan-evidence-gap-queue");
     expect(queue.textContent).toContain("待补 2 条");
+    expect(queue.textContent).toContain("严重证据债务 90/100");
     expect(queue.textContent).toContain("缺验证 1 条");
     expect(queue.textContent).toContain("缺产物 2 条");
+    expect(queue.textContent).toContain("高风险 2 条");
     expect(queue.textContent).toContain("长期积压 2 条");
     expect(queue.textContent).toContain("最久：积压 17 天");
     expect(queue.textContent).toContain("下一条：AI 执行证据：双缺口");
     expect(queue.textContent).toContain("最高优先级");
+    expect(queue.textContent).toContain("极高风险 50");
     expect(queue.textContent).toContain("积压 16 天");
     expect(queue.textContent).toContain("优先补产物");
+    expect(queue.textContent).toContain("高风险 40");
     expect(queue.textContent).toContain("AI 执行证据：双缺口");
     expect(queue.textContent).toContain("AI 执行证据：缺产物");
 

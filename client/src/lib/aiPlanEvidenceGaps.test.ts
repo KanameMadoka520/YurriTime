@@ -83,6 +83,11 @@ describe("aiPlanEvidenceGaps", () => {
     expect(queue.missingVerification).toBe(1);
     expect(queue.missingArtifact).toBe(2);
     expect(queue.staleTotal).toBe(2);
+    expect(queue.highRiskTotal).toBe(2);
+    expect(queue.debtScore).toBe(80);
+    expect(queue.debtLevel).toBe("critical");
+    expect(queue.debtLabel).toBe("严重证据债务");
+    expect(queue.debtSummary).toContain("高风险 2 条");
     expect(queue.oldestAgeDays).toBe(9);
     expect(queue.oldestItem?.id).toBe(2);
     expect(queue.items.map(item => item.id)).toEqual([3, 2]);
@@ -95,6 +100,9 @@ describe("aiPlanEvidenceGaps", () => {
       ageDays: 8,
       ageLabel: "积压 8 天",
       isStale: true,
+      riskScore: 45,
+      riskLevel: "critical",
+      riskLabel: "极高风险",
       supportGapText: "验证方式和证据产物",
       supportBadges: ["缺验证", "缺产物"],
       recordHref: "/records?recordId=3",
@@ -120,7 +128,13 @@ describe("aiPlanEvidenceGaps", () => {
     expect(triageHref.searchParams.get("draftText")).toContain(
       "长期积压：2 条"
     );
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "证据债务：严重证据债务（80/100）"
+    );
     expect(triageHref.searchParams.get("draftText")).toContain("1. 双缺口证据");
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "风险：极高风险（45 分）"
+    );
     expect(triageHref.searchParams.get("draftText")).toContain("2. 缺产物证据");
     expect(triageHref.searchParams.get("draftText")).toContain("不要凭空编造");
   });

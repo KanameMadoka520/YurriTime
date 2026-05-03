@@ -30,6 +30,9 @@ export type AiPlanEvidenceGapItem = {
   ageDays: number;
   ageLabel: string;
   isStale: boolean;
+  riskScore: number;
+  riskLevel: "critical" | "high" | "medium" | "low";
+  riskLabel: string;
   priority: "critical" | "artifact" | "verification";
   priorityLabel: string;
   priorityScore: number;
@@ -47,6 +50,11 @@ export type AiPlanEvidenceGapQueue = {
   missingVerification: number;
   missingArtifact: number;
   staleTotal: number;
+  highRiskTotal: number;
+  debtScore: number;
+  debtLevel: "critical" | "high" | "medium" | "low" | "none";
+  debtLabel: string;
+  debtSummary: string;
   oldestAgeDays: number;
   query: string;
   isFiltered: boolean;
@@ -58,6 +66,7 @@ export type AiPlanEvidenceGapQueue = {
 
 const STALE_GAP_DAYS = 7;
 const TRIAGE_ITEM_LIMIT = 6;
+const MAX_DEBT_SCORE = 100;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 function isAiPlanEvidenceRecord(record: AiPlanEvidenceGapRecord) {
@@ -125,6 +134,92 @@ function getAiPlanEvidenceGapPriority(
   };
 }
 
+function getAiPlanEvidenceGapRisk(input: {
+  priorityScore: number;
+  ageDays: number;
+  isStale: boolean;
+}) {
+  const ageBonus = Math.min(15, Math.floor(input.ageDays / 7) * 5);
+  const staleBonus = input.isStale ? 10 : 0;
+  const riskScore = Math.min(
+    MAX_DEBT_SCORE,
+    input.priorityScore + ageBonus + staleBonus
+  );
+
+  if (riskScore >= 45) {
+    return {
+      riskScore,
+      riskLevel: "critical" as const,
+      riskLabel: "极高风险",
+    };
+  }
+
+  if (riskScore >= 30) {
+    return {
+      riskScore,
+      riskLevel: "high" as const,
+      riskLabel: "高风险",
+    };
+  }
+
+  if (riskScore >= 20) {
+    return {
+      riskScore,
+      riskLevel: "medium" as const,
+      riskLabel: "中风险",
+    };
+  }
+
+  return {
+    riskScore,
+    riskLevel: "low" as const,
+    riskLabel: "低风险",
+  };
+}
+
+function getAiPlanEvidenceDebt(input: {
+  total: number;
+  missingVerification: number;
+  missingArtifact: number;
+  staleTotal: number;
+  highRiskTotal: number;
+  riskScoreTotal: number;
+}) {
+  if (input.total === 0) {
+    return {
+      debtScore: 0,
+      debtLevel: "none" as const,
+      debtLabel: "无证据债务",
+      debtSummary: "当前没有待补齐的 AI 计划执行证据缺口。",
+    };
+  }
+
+  const debtScore = Math.min(MAX_DEBT_SCORE, input.riskScoreTotal);
+  const debtLevel =
+    debtScore >= 80
+      ? ("critical" as const)
+      : debtScore >= 55
+        ? ("high" as const)
+        : debtScore >= 25
+          ? ("medium" as const)
+          : ("low" as const);
+  const debtLabel =
+    debtLevel === "critical"
+      ? "严重证据债务"
+      : debtLevel === "high"
+        ? "较高证据债务"
+        : debtLevel === "medium"
+          ? "中等证据债务"
+          : "轻度证据债务";
+
+  return {
+    debtScore,
+    debtLevel,
+    debtLabel,
+    debtSummary: `${debtLabel}：${input.total} 条待补，缺验证 ${input.missingVerification} 条，缺产物 ${input.missingArtifact} 条，高风险 ${input.highRiskTotal} 条，长期积压 ${input.staleTotal} 条。`,
+  };
+}
+
 function normalizeGapQuery(query: string | null | undefined) {
   return (query ?? "").trim().toLocaleLowerCase();
 }
@@ -141,6 +236,8 @@ function gapItemMatchesQuery(item: AiPlanEvidenceGapItem, query: string) {
     item.date,
     item.ageLabel,
     item.isStale ? "长期积压" : "",
+    item.riskLabel,
+    item.riskLevel,
     item.supportGapText,
     ...item.supportBadges,
     item.priorityLabel,
@@ -228,6 +325,9 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
   missingVerification: number;
   missingArtifact: number;
   staleTotal: number;
+  highRiskTotal: number;
+  debtScore: number;
+  debtLabel: string;
   oldestItem: AiPlanEvidenceGapItem | null;
   isFiltered: boolean;
 }) {
@@ -246,6 +346,7 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
       `日期：${item.date}`,
       `积压：${item.ageLabel}`,
       `优先级：${item.priorityLabel}`,
+      `风险：${item.riskLabel}（${item.riskScore} 分）`,
       `缺少：${item.supportGapText}`,
       scoreText,
     ].join("；");
@@ -260,7 +361,9 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
       scopeLine,
       `缺验证：${input.missingVerification} 条`,
       `缺产物：${input.missingArtifact} 条`,
+      `高风险：${input.highRiskTotal} 条`,
       `长期积压：${input.staleTotal} 条`,
+      `证据债务：${input.debtLabel}（${input.debtScore}/100）`,
       `最久缺口：${input.oldestItem?.title ?? "无"}${input.oldestItem ? `（${input.oldestItem.ageLabel}）` : ""}`,
       "",
       `优先处理清单（最多 ${TRIAGE_ITEM_LIMIT} 条）：`,
@@ -296,6 +399,12 @@ export function buildAiPlanEvidenceGapQueue(
       if (supportGaps.length === 0 || !fillHref || !aiHelpHref) return [];
       const priority = getAiPlanEvidenceGapPriority(supportGaps);
       const ageDays = getGapAgeDays(record, now);
+      const isStale = ageDays >= STALE_GAP_DAYS;
+      const risk = getAiPlanEvidenceGapRisk({
+        priorityScore: priority.priorityScore,
+        ageDays,
+        isStale,
+      });
 
       return [
         {
@@ -306,7 +415,8 @@ export function buildAiPlanEvidenceGapQueue(
           unit: record.unit?.trim() ?? "",
           ageDays,
           ageLabel: formatGapAgeLabel(ageDays),
-          isStale: ageDays >= STALE_GAP_DAYS,
+          isStale,
+          ...risk,
           ...priority,
           supportGaps,
           supportGapText: formatAiPlanEvidenceSupportGaps(supportGaps),
@@ -342,6 +452,17 @@ export function buildAiPlanEvidenceGapQueue(
     item.supportGaps.includes("证据产物")
   ).length;
   const staleTotal = items.filter(item => item.isStale).length;
+  const highRiskTotal = items.filter(
+    item => item.riskLevel === "critical" || item.riskLevel === "high"
+  ).length;
+  const debt = getAiPlanEvidenceDebt({
+    total: items.length,
+    missingVerification,
+    missingArtifact,
+    staleTotal,
+    highRiskTotal,
+    riskScoreTotal: items.reduce((sum, item) => sum + item.riskScore, 0),
+  });
   const isFiltered = Boolean(
     normalizedQuery && !isGenericGapQuery(normalizedQuery)
   );
@@ -352,6 +473,9 @@ export function buildAiPlanEvidenceGapQueue(
     missingVerification,
     missingArtifact,
     staleTotal,
+    highRiskTotal,
+    debtScore: debt.debtScore,
+    debtLabel: debt.debtLabel,
     oldestItem,
     isFiltered,
   });
@@ -362,6 +486,8 @@ export function buildAiPlanEvidenceGapQueue(
     missingVerification,
     missingArtifact,
     staleTotal,
+    highRiskTotal,
+    ...debt,
     oldestAgeDays: oldestItem?.ageDays ?? 0,
     query: normalizedQuery,
     isFiltered,

@@ -1497,10 +1497,14 @@ export default function Dashboard() {
                                 {aiPlanEvidenceSupportRecommendation.reason}
                               </p>
                               <p className="mt-1 text-xs text-muted-foreground">
+                                {aiPlanEvidenceGapQueue.debtSummary}
+                              </p>
+                              <p className="mt-1 text-xs text-muted-foreground">
                                 下一条：
                                 {aiPlanEvidenceGapQueue.nextItem.title} ·{" "}
                                 {aiPlanEvidenceGapQueue.nextItem.priorityLabel}{" "}
                                 · {aiPlanEvidenceGapQueue.nextItem.ageLabel} ·
+                                {aiPlanEvidenceGapQueue.nextItem.riskLabel} ·
                                 缺少
                                 {aiPlanEvidenceGapQueue.nextItem.supportGapText}
                               </p>

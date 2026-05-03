@@ -201,8 +201,13 @@ export default function SearchCenter() {
                     {aiPlanEvidenceGapQueue.isFiltered
                       ? `当前筛选 ${aiPlanEvidenceGapQueue.total}/${aiPlanEvidenceGapQueue.allTotal} 条，`
                       : `待补 ${aiPlanEvidenceGapQueue.total} 条，`}
-                    缺验证 {aiPlanEvidenceGapQueue.missingVerification}{" "}
-                    条，缺产物 {aiPlanEvidenceGapQueue.missingArtifact} 条。
+                    {aiPlanEvidenceGapQueue.debtLabel}{" "}
+                    {aiPlanEvidenceGapQueue.debtScore}/100，缺验证{" "}
+                    {aiPlanEvidenceGapQueue.missingVerification} 条，缺产物{" "}
+                    {aiPlanEvidenceGapQueue.missingArtifact} 条。
+                    {aiPlanEvidenceGapQueue.highRiskTotal > 0
+                      ? ` 高风险 ${aiPlanEvidenceGapQueue.highRiskTotal} 条。`
+                      : ""}
                     {aiPlanEvidenceGapQueue.staleTotal > 0
                       ? ` 长期积压 ${aiPlanEvidenceGapQueue.staleTotal} 条。`
                       : ""}
@@ -318,6 +323,9 @@ export default function SearchCenter() {
                         <div className="flex flex-wrap gap-1">
                           <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">
                             {item.priorityLabel}
+                          </span>
+                          <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-700 dark:text-rose-300">
+                            {item.riskLabel} {item.riskScore}
                           </span>
                           {item.isStale ? (
                             <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-700 dark:text-rose-300">
