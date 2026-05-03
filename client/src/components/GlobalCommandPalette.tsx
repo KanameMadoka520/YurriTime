@@ -291,7 +291,7 @@ export default function GlobalCommandPalette({
             {
               id: "quick-ai-plan-evidence-next-gap",
               label: "处理证据缺口",
-              description: `下一条：${aiPlanEvidenceGapQueue.nextItem.title} · ${aiPlanEvidenceGapQueue.nextItem.priorityLabel} · 缺少${aiPlanEvidenceGapQueue.nextItem.supportGapText}`,
+              description: `下一条：${aiPlanEvidenceGapQueue.nextItem.title} · ${aiPlanEvidenceGapQueue.nextItem.priorityLabel} · ${aiPlanEvidenceGapQueue.nextItem.ageLabel} · 缺少${aiPlanEvidenceGapQueue.nextItem.supportGapText}`,
               href: aiPlanEvidenceGapQueue.nextItem.fillHref,
               icon: ShieldCheck,
               modeLabel: "证据缺口",

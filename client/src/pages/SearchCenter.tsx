@@ -203,6 +203,12 @@ export default function SearchCenter() {
                       : `待补 ${aiPlanEvidenceGapQueue.total} 条，`}
                     缺验证 {aiPlanEvidenceGapQueue.missingVerification}{" "}
                     条，缺产物 {aiPlanEvidenceGapQueue.missingArtifact} 条。
+                    {aiPlanEvidenceGapQueue.staleTotal > 0
+                      ? ` 长期积压 ${aiPlanEvidenceGapQueue.staleTotal} 条。`
+                      : ""}
+                    {aiPlanEvidenceGapQueue.oldestItem
+                      ? ` 最久：${aiPlanEvidenceGapQueue.oldestItem.ageLabel}。`
+                      : ""}
                     {aiPlanEvidenceGapQueue.nextItem
                       ? ` 下一条：${aiPlanEvidenceGapQueue.nextItem.title}。`
                       : ""}
@@ -291,7 +297,8 @@ export default function SearchCenter() {
                       <div className="min-w-0 space-y-1">
                         <p className="text-sm font-medium">{item.title}</p>
                         <p className="text-xs text-muted-foreground">
-                          {item.date} · 缺少{item.supportGapText}
+                          {item.date} · {item.ageLabel} · 缺少
+                          {item.supportGapText}
                           {item.value != null
                             ? ` · ${item.value}${item.unit ? ` ${item.unit}` : ""}`
                             : ""}
@@ -300,6 +307,11 @@ export default function SearchCenter() {
                           <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">
                             {item.priorityLabel}
                           </span>
+                          {item.isStale ? (
+                            <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-700 dark:text-rose-300">
+                              长期积压
+                            </span>
+                          ) : null}
                           {item.supportBadges.map(label => (
                             <span
                               key={label}

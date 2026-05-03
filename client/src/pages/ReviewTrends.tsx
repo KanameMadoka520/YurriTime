@@ -437,9 +437,16 @@ export default function ReviewTrends() {
                 </p>
                 <p className="text-xs text-muted-foreground">
                   下一条：{nextAiPlanEvidenceGap.title} ·{" "}
-                  {nextAiPlanEvidenceGap.priorityLabel} · 缺少
+                  {nextAiPlanEvidenceGap.priorityLabel} ·{" "}
+                  {nextAiPlanEvidenceGap.ageLabel} · 缺少
                   {nextAiPlanEvidenceGap.supportGapText}
                 </p>
+                {currentAiPlanEvidenceGapQueue.staleTotal > 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    长期积压 {currentAiPlanEvidenceGapQueue.staleTotal} 条，最久
+                    {currentAiPlanEvidenceGapQueue.oldestItem?.ageLabel}。
+                  </p>
+                ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button asChild size="sm" variant="outline">

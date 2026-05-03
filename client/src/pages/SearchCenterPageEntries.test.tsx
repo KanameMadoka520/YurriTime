@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AI_PLAYBOOK_ROUTINES_KEY } from "@/lib/aiPlaybookRoutines";
 import { buildStructuredCustomRecordNotes } from "@/lib/customRecordTemplates";
 import SearchCenter from "./SearchCenter";
@@ -119,6 +119,8 @@ async function searchAndClickPage(query: string, title: string) {
 describe("SearchCenter primary page entries", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-04-30T12:00:00.000Z"));
     window.history.replaceState({}, "", "/search");
     mocks.notificationItems = [];
     mocks.runs = [];
@@ -130,6 +132,10 @@ describe("SearchCenter primary page entries", () => {
     mocks.sleepRecords = [];
     mocks.scheduleBlocks = [];
     mocks.settingsValuesByKey = {};
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it.each([
@@ -338,8 +344,11 @@ describe("SearchCenter primary page entries", () => {
     expect(queue.textContent).toContain("待补 2 条");
     expect(queue.textContent).toContain("缺验证 1 条");
     expect(queue.textContent).toContain("缺产物 2 条");
+    expect(queue.textContent).toContain("长期积压 2 条");
+    expect(queue.textContent).toContain("最久：积压 17 天");
     expect(queue.textContent).toContain("下一条：AI 执行证据：双缺口");
     expect(queue.textContent).toContain("最高优先级");
+    expect(queue.textContent).toContain("积压 16 天");
     expect(queue.textContent).toContain("优先补产物");
     expect(queue.textContent).toContain("AI 执行证据：双缺口");
     expect(queue.textContent).toContain("AI 执行证据：缺产物");

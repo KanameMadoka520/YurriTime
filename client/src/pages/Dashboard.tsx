@@ -1500,9 +1500,18 @@ export default function Dashboard() {
                                 下一条：
                                 {aiPlanEvidenceGapQueue.nextItem.title} ·{" "}
                                 {aiPlanEvidenceGapQueue.nextItem.priorityLabel}{" "}
-                                · 缺少
+                                · {aiPlanEvidenceGapQueue.nextItem.ageLabel} ·
+                                缺少
                                 {aiPlanEvidenceGapQueue.nextItem.supportGapText}
                               </p>
+                              {aiPlanEvidenceGapQueue.staleTotal > 0 ? (
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  长期积压 {aiPlanEvidenceGapQueue.staleTotal}{" "}
+                                  条，最久
+                                  {aiPlanEvidenceGapQueue.oldestItem?.ageLabel}
+                                  。
+                                </p>
+                              ) : null}
                             </div>
                           </div>
 

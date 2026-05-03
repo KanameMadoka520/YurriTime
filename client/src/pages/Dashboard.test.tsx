@@ -587,6 +587,7 @@ describe("Dashboard", () => {
     expect(alert.textContent).toContain("支撑缺口：缺验证 1 条，缺产物 2 条");
     expect(alert.textContent).toContain("下一条：AI 执行证据：完成算法训练");
     expect(alert.textContent).toContain("最高优先级");
+    expect(alert.textContent).toContain("积压 1 天");
     expect(alert.textContent).toContain("缺少验证方式和证据产物");
     expect(screen.getAllByText("缺验证").length).toBeGreaterThan(0);
     expect(screen.getAllByText("缺产物").length).toBeGreaterThan(0);

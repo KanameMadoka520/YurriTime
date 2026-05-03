@@ -27,6 +27,9 @@ export type AiPlanEvidenceGapItem = {
   date: string;
   value: number | null;
   unit: string;
+  ageDays: number;
+  ageLabel: string;
+  isStale: boolean;
   priority: "critical" | "artifact" | "verification";
   priorityLabel: string;
   priorityScore: number;
@@ -43,11 +46,17 @@ export type AiPlanEvidenceGapQueue = {
   allTotal: number;
   missingVerification: number;
   missingArtifact: number;
+  staleTotal: number;
+  oldestAgeDays: number;
   query: string;
   isFiltered: boolean;
   nextItem: AiPlanEvidenceGapItem | null;
+  oldestItem: AiPlanEvidenceGapItem | null;
   items: AiPlanEvidenceGapItem[];
 };
+
+const STALE_GAP_DAYS = 7;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 function isAiPlanEvidenceRecord(record: AiPlanEvidenceGapRecord) {
   return record.recordType === "ai-plan-evidence";
@@ -56,6 +65,33 @@ function isAiPlanEvidenceRecord(record: AiPlanEvidenceGapRecord) {
 function toTime(record: AiPlanEvidenceGapRecord) {
   const time = new Date(record.createdAt ?? record.date).getTime();
   return Number.isNaN(time) ? 0 : time;
+}
+
+function toUtcDayStart(value: string | Date | null | undefined) {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
+function getGapAgeDays(record: AiPlanEvidenceGapRecord, now: Date) {
+  const recordDay =
+    toUtcDayStart(record.date) ?? toUtcDayStart(record.createdAt);
+  const nowDay = toUtcDayStart(now);
+  if (recordDay == null || nowDay == null) return 0;
+  return Math.max(0, Math.floor((nowDay - recordDay) / MS_PER_DAY));
+}
+
+function formatGapAgeLabel(ageDays: number) {
+  if (ageDays <= 0) return "今天记录";
+  if (ageDays === 1) return "积压 1 天";
+  return `积压 ${ageDays} 天`;
+}
+
+function normalizeNow(value: string | Date | null | undefined) {
+  if (!value) return new Date();
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? new Date() : date;
 }
 
 function getAiPlanEvidenceGapPriority(
@@ -101,6 +137,8 @@ function gapItemMatchesQuery(item: AiPlanEvidenceGapItem, query: string) {
   return [
     item.title,
     item.date,
+    item.ageLabel,
+    item.isStale ? "长期积压" : "",
     item.supportGapText,
     ...item.supportBadges,
     item.priorityLabel,
@@ -183,9 +221,13 @@ export function buildAiPlanEvidenceGapAiHelpHref(
 
 export function buildAiPlanEvidenceGapQueue(
   records: readonly AiPlanEvidenceGapRecord[],
-  options: { query?: string | null | undefined } = {}
+  options: {
+    query?: string | null | undefined;
+    now?: string | Date | null | undefined;
+  } = {}
 ): AiPlanEvidenceGapQueue {
   const normalizedQuery = normalizeGapQuery(options.query);
+  const now = normalizeNow(options.now);
   const allItems = records
     .filter(isAiPlanEvidenceRecord)
     .flatMap(record => {
@@ -196,6 +238,7 @@ export function buildAiPlanEvidenceGapQueue(
 
       if (supportGaps.length === 0 || !fillHref || !aiHelpHref) return [];
       const priority = getAiPlanEvidenceGapPriority(supportGaps);
+      const ageDays = getGapAgeDays(record, now);
 
       return [
         {
@@ -204,6 +247,9 @@ export function buildAiPlanEvidenceGapQueue(
           date: record.date,
           value: record.value,
           unit: record.unit?.trim() ?? "",
+          ageDays,
+          ageLabel: formatGapAgeLabel(ageDays),
+          isStale: ageDays >= STALE_GAP_DAYS,
           ...priority,
           supportGaps,
           supportGapText: formatAiPlanEvidenceSupportGaps(supportGaps),
@@ -227,6 +273,11 @@ export function buildAiPlanEvidenceGapQueue(
   const items = allItems.filter(item =>
     gapItemMatchesQuery(item, normalizedQuery)
   );
+  const oldestItem =
+    items.reduce<AiPlanEvidenceGapItem | null>((oldest, item) => {
+      if (!oldest || item.ageDays > oldest.ageDays) return item;
+      return oldest;
+    }, null) ?? null;
 
   return {
     total: items.length,
@@ -236,9 +287,12 @@ export function buildAiPlanEvidenceGapQueue(
     ).length,
     missingArtifact: items.filter(item => item.supportGaps.includes("证据产物"))
       .length,
+    staleTotal: items.filter(item => item.isStale).length,
+    oldestAgeDays: oldestItem?.ageDays ?? 0,
     query: normalizedQuery,
     isFiltered: Boolean(normalizedQuery && !isGenericGapQuery(normalizedQuery)),
     nextItem: items[0] ?? null,
+    oldestItem,
     items,
   };
 }

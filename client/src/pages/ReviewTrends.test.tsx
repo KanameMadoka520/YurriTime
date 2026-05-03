@@ -870,6 +870,7 @@ describe("ReviewTrends", () => {
     expect(card.textContent).toContain("缺验证 1 条，缺产物 2 条");
     expect(card.textContent).toContain("下一条：AI 执行证据：双缺口");
     expect(card.textContent).toContain("最高优先级");
+    expect(card.textContent).toContain("今天记录");
     expect(card.textContent).toContain("缺少验证方式和证据产物");
 
     const gapHref = new URL(

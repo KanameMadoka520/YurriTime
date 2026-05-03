@@ -19,66 +19,72 @@ const template = {
 
 describe("aiPlanEvidenceGaps", () => {
   it("builds a sorted queue with support gap counts and fill links", () => {
-    const queue = buildAiPlanEvidenceGapQueue([
-      {
-        id: 1,
-        date: "2026-04-20",
-        createdAt: "2026-04-20T08:00:00.000Z",
-        title: "完整证据",
-        recordType: "ai-plan-evidence",
-        value: 90,
-        unit: "%",
-        tags: ["ai"],
-        notes: buildStructuredCustomRecordNotes(
-          template,
-          {
-            verification_method: "Vitest 通过",
-            artifact_ref: "commit abc123",
-          },
-          ""
-        ),
-      },
-      {
-        id: 2,
-        date: "2026-04-21",
-        createdAt: "2026-04-21T08:00:00.000Z",
-        title: "缺产物证据",
-        recordType: "ai-plan-evidence",
-        value: 70,
-        unit: "%",
-        tags: ["ai"],
-        notes: buildStructuredCustomRecordNotes(
-          template,
-          {
-            verification_method: "人工验收",
-            artifact_ref: "",
-          },
-          ""
-        ),
-      },
-      {
-        id: 3,
-        date: "2026-04-22",
-        createdAt: "2026-04-22T08:00:00.000Z",
-        title: "双缺口证据",
-        recordType: "ai-plan-evidence",
-        value: null,
-        unit: "%",
-        tags: ["ai"],
-        notes: buildStructuredCustomRecordNotes(
-          template,
-          {
-            verification_method: "",
-            artifact_ref: "",
-          },
-          ""
-        ),
-      },
-    ]);
+    const queue = buildAiPlanEvidenceGapQueue(
+      [
+        {
+          id: 1,
+          date: "2026-04-20",
+          createdAt: "2026-04-20T08:00:00.000Z",
+          title: "完整证据",
+          recordType: "ai-plan-evidence",
+          value: 90,
+          unit: "%",
+          tags: ["ai"],
+          notes: buildStructuredCustomRecordNotes(
+            template,
+            {
+              verification_method: "Vitest 通过",
+              artifact_ref: "commit abc123",
+            },
+            ""
+          ),
+        },
+        {
+          id: 2,
+          date: "2026-04-21",
+          createdAt: "2026-04-21T08:00:00.000Z",
+          title: "缺产物证据",
+          recordType: "ai-plan-evidence",
+          value: 70,
+          unit: "%",
+          tags: ["ai"],
+          notes: buildStructuredCustomRecordNotes(
+            template,
+            {
+              verification_method: "人工验收",
+              artifact_ref: "",
+            },
+            ""
+          ),
+        },
+        {
+          id: 3,
+          date: "2026-04-22",
+          createdAt: "2026-04-22T08:00:00.000Z",
+          title: "双缺口证据",
+          recordType: "ai-plan-evidence",
+          value: null,
+          unit: "%",
+          tags: ["ai"],
+          notes: buildStructuredCustomRecordNotes(
+            template,
+            {
+              verification_method: "",
+              artifact_ref: "",
+            },
+            ""
+          ),
+        },
+      ],
+      { now: "2026-04-30T12:00:00.000Z" }
+    );
 
     expect(queue.total).toBe(2);
     expect(queue.missingVerification).toBe(1);
     expect(queue.missingArtifact).toBe(2);
+    expect(queue.staleTotal).toBe(2);
+    expect(queue.oldestAgeDays).toBe(9);
+    expect(queue.oldestItem?.id).toBe(2);
     expect(queue.items.map(item => item.id)).toEqual([3, 2]);
     expect(queue.nextItem?.id).toBe(3);
     expect(queue.items[0]).toMatchObject({
@@ -86,6 +92,9 @@ describe("aiPlanEvidenceGaps", () => {
       priority: "critical",
       priorityLabel: "最高优先级",
       priorityScore: 30,
+      ageDays: 8,
+      ageLabel: "积压 8 天",
+      isStale: true,
       supportGapText: "验证方式和证据产物",
       supportBadges: ["缺验证", "缺产物"],
       recordHref: "/records?recordId=3",
