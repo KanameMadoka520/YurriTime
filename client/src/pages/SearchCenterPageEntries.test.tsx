@@ -383,6 +383,29 @@ describe("SearchCenter primary page entries", () => {
       "缺少字段：验证方式和证据产物"
     );
 
+    fireEvent.click(
+      within(queue).getByRole("button", { name: "AI 生成补齐计划" })
+    );
+    const triageHref = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(triageHref.pathname).toBe("/ai");
+    expect(triageHref.searchParams.get("action")).toBe("inbox-preview");
+    expect(triageHref.searchParams.get("autoRun")).toBe("1");
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "队列范围：全部 2 条"
+    );
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：双缺口"
+    );
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：缺产物"
+    );
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "长期积压：2 条"
+    );
+
     fireEvent.click(within(queue).getByRole("button", { name: "只看缺验证" }));
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
       "/search?q=%E7%BC%BA%E9%AA%8C%E8%AF%81"

@@ -52,10 +52,12 @@ export type AiPlanEvidenceGapQueue = {
   isFiltered: boolean;
   nextItem: AiPlanEvidenceGapItem | null;
   oldestItem: AiPlanEvidenceGapItem | null;
+  aiTriageHref: string | null;
   items: AiPlanEvidenceGapItem[];
 };
 
 const STALE_GAP_DAYS = 7;
+const TRIAGE_ITEM_LIMIT = 6;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 function isAiPlanEvidenceRecord(record: AiPlanEvidenceGapRecord) {
@@ -219,6 +221,61 @@ export function buildAiPlanEvidenceGapAiHelpHref(
   });
 }
 
+export function buildAiPlanEvidenceGapQueueTriageHref(input: {
+  items: readonly AiPlanEvidenceGapItem[];
+  total: number;
+  allTotal: number;
+  missingVerification: number;
+  missingArtifact: number;
+  staleTotal: number;
+  oldestItem: AiPlanEvidenceGapItem | null;
+  isFiltered: boolean;
+}) {
+  if (input.items.length === 0) return null;
+
+  const scopeLine = input.isFiltered
+    ? `队列范围：当前筛选 ${input.total}/${input.allTotal} 条`
+    : `队列范围：全部 ${input.total} 条`;
+  const topItems = input.items.slice(0, TRIAGE_ITEM_LIMIT);
+  const itemLines = topItems.map((item, index) => {
+    const scoreText =
+      item.value == null ? "完成度未填" : `完成度 ${item.value}${item.unit}`;
+
+    return [
+      `${index + 1}. ${item.title}`,
+      `日期：${item.date}`,
+      `积压：${item.ageLabel}`,
+      `优先级：${item.priorityLabel}`,
+      `缺少：${item.supportGapText}`,
+      scoreText,
+    ].join("；");
+  });
+
+  return buildAiAssistantHref({
+    action: "inbox-preview",
+    autoRun: true,
+    draftText: [
+      "请为 YurriTime 当前 AI 计划执行证据缺口队列生成一份批量补证据计划。",
+      "",
+      scopeLine,
+      `缺验证：${input.missingVerification} 条`,
+      `缺产物：${input.missingArtifact} 条`,
+      `长期积压：${input.staleTotal} 条`,
+      `最久缺口：${input.oldestItem?.title ?? "无"}${input.oldestItem ? `（${input.oldestItem.ageLabel}）` : ""}`,
+      "",
+      `优先处理清单（最多 ${TRIAGE_ITEM_LIMIT} 条）：`,
+      ...itemLines,
+      "",
+      "请输出：",
+      "1. 建议先处理顺序，并说明排序理由。",
+      "2. 每条缺口的最小可执行补齐动作，分别列出验证方式和证据产物。",
+      "3. 哪些可以立刻补齐，哪些必须向用户确认。",
+      "4. 对长期积压项给出更保守的处理建议。",
+      "5. 不要凭空编造不存在的文件、commit、截图、附件或运行结果。",
+    ].join("\n"),
+  });
+}
+
 export function buildAiPlanEvidenceGapQueue(
   records: readonly AiPlanEvidenceGapRecord[],
   options: {
@@ -278,21 +335,39 @@ export function buildAiPlanEvidenceGapQueue(
       if (!oldest || item.ageDays > oldest.ageDays) return item;
       return oldest;
     }, null) ?? null;
+  const missingVerification = items.filter(item =>
+    item.supportGaps.includes("验证方式")
+  ).length;
+  const missingArtifact = items.filter(item =>
+    item.supportGaps.includes("证据产物")
+  ).length;
+  const staleTotal = items.filter(item => item.isStale).length;
+  const isFiltered = Boolean(
+    normalizedQuery && !isGenericGapQuery(normalizedQuery)
+  );
+  const aiTriageHref = buildAiPlanEvidenceGapQueueTriageHref({
+    items,
+    total: items.length,
+    allTotal: allItems.length,
+    missingVerification,
+    missingArtifact,
+    staleTotal,
+    oldestItem,
+    isFiltered,
+  });
 
   return {
     total: items.length,
     allTotal: allItems.length,
-    missingVerification: items.filter(item =>
-      item.supportGaps.includes("验证方式")
-    ).length,
-    missingArtifact: items.filter(item => item.supportGaps.includes("证据产物"))
-      .length,
-    staleTotal: items.filter(item => item.isStale).length,
+    missingVerification,
+    missingArtifact,
+    staleTotal,
     oldestAgeDays: oldestItem?.ageDays ?? 0,
     query: normalizedQuery,
-    isFiltered: Boolean(normalizedQuery && !isGenericGapQuery(normalizedQuery)),
+    isFiltered,
     nextItem: items[0] ?? null,
     oldestItem,
+    aiTriageHref,
     items,
   };
 }

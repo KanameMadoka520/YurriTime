@@ -106,6 +106,23 @@ describe("aiPlanEvidenceGaps", () => {
     expect(queue.items[0].aiHelpHref).toContain("/ai?");
     expect(queue.items[0].aiHelpHref).toContain("action=inbox-preview");
     expect(queue.items[0].aiHelpHref).toContain("autoRun=1");
+
+    const triageHref = new URL(
+      queue.aiTriageHref ?? "/",
+      "https://example.test"
+    );
+    expect(triageHref.pathname).toBe("/ai");
+    expect(triageHref.searchParams.get("action")).toBe("inbox-preview");
+    expect(triageHref.searchParams.get("autoRun")).toBe("1");
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "队列范围：全部 2 条"
+    );
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "长期积压：2 条"
+    );
+    expect(triageHref.searchParams.get("draftText")).toContain("1. 双缺口证据");
+    expect(triageHref.searchParams.get("draftText")).toContain("2. 缺产物证据");
+    expect(triageHref.searchParams.get("draftText")).toContain("不要凭空编造");
   });
 
   it("orders equal-priority gaps by oldest first", () => {
@@ -233,6 +250,13 @@ describe("aiPlanEvidenceGaps", () => {
     );
     expect(missingArtifactQueue.items.map(item => item.id)).toEqual([21]);
     expect(missingArtifactQueue.nextItem?.id).toBe(21);
+    expect(missingArtifactQueue.aiTriageHref).toBeTruthy();
+    expect(
+      new URL(
+        missingArtifactQueue.aiTriageHref ?? "/",
+        "https://example.test"
+      ).searchParams.get("draftText")
+    ).toContain("队列范围：当前筛选 1/2 条");
   });
 
   it("returns null fill hrefs for complete or non-evidence records", () => {

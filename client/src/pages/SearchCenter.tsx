@@ -239,6 +239,18 @@ export default function SearchCenter() {
                       >
                         AI 帮补下一条
                       </Button>
+                      {aiPlanEvidenceGapQueue.aiTriageHref ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setLocation(aiPlanEvidenceGapQueue.aiTriageHref!)
+                          }
+                        >
+                          AI 生成补齐计划
+                        </Button>
+                      ) : null}
                     </>
                   ) : null}
                   <Button
