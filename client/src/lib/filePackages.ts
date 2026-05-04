@@ -78,6 +78,14 @@ export type UserFileImportPlanSummary = {
   } | null;
   advice: string[];
 };
+export type UserFileImportDuplicateNameGroup = {
+  filename: string;
+  count: number;
+  importCount: number;
+  duplicateCount: number;
+  totalBytes: number;
+  selectionKeys: string[];
+};
 
 export const USER_FILE_IMPORT_UNCATEGORIZED_KEY = "__uncategorized__";
 
@@ -416,6 +424,39 @@ export function summarizeUserFileImportPlan(
       : null,
     advice,
   };
+}
+
+export function listUserFileImportDuplicateNameGroups(
+  plan: Pick<UserFileImportPlan, "items">,
+  limit = 6
+): UserFileImportDuplicateNameGroup[] {
+  const groups = new Map<string, UserFileImportPlan["items"]>();
+
+  for (const item of plan.items) {
+    const key = item.filename.trim().toLocaleLowerCase();
+    const current = groups.get(key) ?? [];
+    current.push(item);
+    groups.set(key, current);
+  }
+
+  return Array.from(groups.values())
+    .filter(items => items.length > 1)
+    .map(items => ({
+      filename: items[0]?.filename ?? "未命名附件",
+      count: items.length,
+      importCount: items.filter(item => !item.duplicate).length,
+      duplicateCount: items.filter(item => item.duplicate).length,
+      totalBytes: items.reduce((sum, item) => sum + item.size, 0),
+      selectionKeys: items.map(item => item.selectionKey),
+    }))
+    .sort((left, right) => {
+      if (right.count !== left.count) return right.count - left.count;
+      if (right.totalBytes !== left.totalBytes) {
+        return right.totalBytes - left.totalBytes;
+      }
+      return left.filename.localeCompare(right.filename);
+    })
+    .slice(0, Math.max(0, limit));
 }
 
 export function findUserFileImportSelectionKeysByFilenames(

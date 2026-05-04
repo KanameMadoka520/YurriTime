@@ -24,6 +24,7 @@ import {
 import {
   filterUserFilePackageEntriesByCategories,
   formatUserFileImportCategoryLabel,
+  listUserFileImportDuplicateNameGroups,
   listUserFileImportCategories,
   parseUserFileImportPackage,
   planUserFilePackageImport,
@@ -53,6 +54,7 @@ import {
   buildLocalSetupGuide,
   createEmptyLocalSetupGuideState,
   DATA_SAFETY_LOCAL_SETUP_GUIDE_KEY,
+  getNextLocalSetupGuideStep,
   parseLocalSetupGuideState,
   serializeLocalSetupGuideState,
   setLocalSetupGuideStepCompletion,
@@ -455,6 +457,10 @@ export default function DataSafety() {
     () => buildLocalReadinessActionPlan(localReadinessReport, 3),
     [localReadinessReport]
   );
+  const nextLocalSetupGuideStep = useMemo(
+    () => getNextLocalSetupGuideStep(localSetupGuideReport),
+    [localSetupGuideReport]
+  );
 
   const exportFilename = useMemo(() => {
     const username = user?.openId?.replace(/^local:/, "") || "user";
@@ -498,6 +504,13 @@ export default function DataSafety() {
       attachmentImportPlan
         ? summarizeUserFileImportPlan(attachmentImportPlan)
         : null,
+    [attachmentImportPlan]
+  );
+  const attachmentImportDuplicateNameGroups = useMemo(
+    () =>
+      attachmentImportPlan
+        ? listUserFileImportDuplicateNameGroups(attachmentImportPlan, 3)
+        : [],
     [attachmentImportPlan]
   );
   const selectedAttachmentImportItems = useMemo(
@@ -1233,6 +1246,17 @@ export default function DataSafety() {
                   }}
                 />
               </div>
+              {nextLocalSetupGuideStep ? (
+                <div className="mt-3 rounded-xl border border-cyan-300/60 bg-cyan-50/70 p-3 text-xs leading-relaxed text-cyan-950 dark:border-cyan-900/60 dark:bg-cyan-950/20 dark:text-cyan-100">
+                  <p className="font-medium">
+                    下一步：{nextLocalSetupGuideStep.nextActionLabel} ·{" "}
+                    {nextLocalSetupGuideStep.title}
+                  </p>
+                  <p className="mt-1 text-cyan-900/80 dark:text-cyan-100/80">
+                    {nextLocalSetupGuideStep.description}
+                  </p>
+                </div>
+              ) : null}
             </div>
 
             <div className="grid gap-3 lg:grid-cols-2">
@@ -1580,6 +1604,21 @@ export default function DataSafety() {
                     <div className="mt-2 space-y-1">
                       {attachmentImportPlanSummary.advice.map(item => (
                         <p key={item}>- {item}</p>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+                {attachmentImportDuplicateNameGroups.length > 0 ? (
+                  <div className="mt-3 rounded-lg border border-amber-300/60 bg-amber-50/70 p-3 text-xs text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-100">
+                    <p className="font-medium">重名附件需要复核</p>
+                    <div className="mt-2 space-y-1">
+                      {attachmentImportDuplicateNameGroups.map(group => (
+                        <p key={group.filename}>
+                          {group.filename}：{group.count} 个同名文件，预计恢复{" "}
+                          {group.importCount} 个，重复跳过{" "}
+                          {group.duplicateCount} 个，合计{" "}
+                          {formatBytes(group.totalBytes)}
+                        </p>
                       ))}
                     </div>
                   </div>

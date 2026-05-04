@@ -7,6 +7,7 @@ import { buildLocalReadinessReport } from "./localReadiness";
 import {
   buildLocalSetupGuide,
   createEmptyLocalSetupGuideState,
+  getNextLocalSetupGuideStep,
   parseLocalSetupGuideState,
   serializeLocalSetupGuideState,
   setLocalSetupGuideStepCompletion,
@@ -177,6 +178,11 @@ describe("buildLocalSetupGuide", () => {
     expect(report.summary.completedRequiredCount).toBeLessThan(
       report.summary.requiredCount
     );
+    expect(getNextLocalSetupGuideStep(report)).toMatchObject({
+      id: "export-user-data",
+      order: 3,
+      nextActionLabel: "先处理",
+    });
   });
 
   it("marks guide complete when all required manual steps are persisted", () => {
@@ -202,6 +208,34 @@ describe("buildLocalSetupGuide", () => {
     expect(step(report, "frp-exposure-plan").status).toBe("warning");
     expect(step(report, "frp-exposure-plan").optional).toBe(true);
     expect(step(report, "optional-ai-provider").status).toBe("optional");
+    expect(getNextLocalSetupGuideStep(report)).toMatchObject({
+      id: "frp-exposure-plan",
+      nextActionLabel: "先确认",
+      optional: true,
+    });
+  });
+
+  it("returns no next setup step after required and optional work is done", () => {
+    const state = [
+      "export-user-data",
+      "save-access-method",
+      "restore-path-understood",
+      "app-entrypoint",
+      "frp-exposure-plan",
+      "optional-ai-provider",
+    ].reduce(
+      (current, stepId) =>
+        setLocalSetupGuideStepCompletion(
+          current,
+          stepId as Parameters<typeof setLocalSetupGuideStepCompletion>[1],
+          true,
+          "2026-04-26T00:00:00.000Z"
+        ),
+      createEmptyLocalSetupGuideState()
+    );
+    const report = buildLocalSetupGuide(buildGuideInput({ state }));
+
+    expect(getNextLocalSetupGuideStep(report)).toBeNull();
   });
 
   it("lets non-admin users manually confirm snapshot responsibility", () => {

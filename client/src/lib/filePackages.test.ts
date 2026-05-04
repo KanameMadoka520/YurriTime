@@ -6,6 +6,7 @@ import {
   findUserFileImportSelectionKeysByFilenames,
   filterUserFilePackageEntriesByCategories,
   getUserFilePackageReplayFingerprint,
+  listUserFileImportDuplicateNameGroups,
   listUserFileImportCategories,
   parseUserFileImportPackage,
   parseUserFilePackage,
@@ -371,6 +372,56 @@ describe("filePackages", () => {
     expect(matchedSelectionKeys).toEqual([
       plan.items[0]!.selectionKey,
       plan.items[2]!.selectionKey,
+    ]);
+  });
+
+  it("lists duplicate filename groups before attachment restore", () => {
+    const plan = planUserFilePackageImport({
+      existingFiles: [],
+      importedFiles: [
+        {
+          filename: "report.pdf",
+          mimeType: "application/pdf",
+          size: 10,
+          category: "notes",
+          notes: "first",
+          createdAt: null,
+          contentBase64: "YQ==",
+        },
+        {
+          filename: "REPORT.pdf",
+          mimeType: "application/pdf",
+          size: 20,
+          category: "archive",
+          notes: "second",
+          createdAt: null,
+          contentBase64: "Yg==",
+        },
+        {
+          filename: "single.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: null,
+          notes: null,
+          createdAt: null,
+          contentBase64: "Yw==",
+        },
+      ],
+      deduplicate: false,
+    });
+
+    expect(listUserFileImportDuplicateNameGroups(plan)).toEqual([
+      {
+        filename: "report.pdf",
+        count: 2,
+        importCount: 2,
+        duplicateCount: 0,
+        totalBytes: 30,
+        selectionKeys: [
+          plan.items[0]!.selectionKey,
+          plan.items[1]!.selectionKey,
+        ],
+      },
     ]);
   });
 

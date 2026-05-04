@@ -60,6 +60,11 @@ export type LocalSetupGuideReport = {
   steps: LocalSetupGuideStep[];
 };
 
+export type LocalSetupGuideNextStep = LocalSetupGuideStep & {
+  order: number;
+  nextActionLabel: string;
+};
+
 export type BuildLocalSetupGuideInput = {
   state: LocalSetupGuideState;
   readiness: LocalReadinessReport;
@@ -512,6 +517,48 @@ function buildSummary(steps: LocalSetupGuideStep[]): LocalSetupGuideSummary {
     optionalCount: optionalSteps.length,
     completedOptionalCount,
     progressPercent,
+  };
+}
+
+function getLocalSetupGuideStepPriority(step: LocalSetupGuideStep) {
+  const statusPriority: Record<LocalSetupGuideStepStatus, number> = {
+    action: 0,
+    warning: 1,
+    pending: 2,
+    optional: 3,
+    done: 4,
+  };
+
+  return (step.optional ? 10 : 0) + statusPriority[step.status];
+}
+
+function formatNextActionLabel(step: LocalSetupGuideStep) {
+  if (step.status === "action") return "先处理";
+  if (step.status === "warning") return "先确认";
+  if (step.status === "optional") return "可选增强";
+  return "继续完成";
+}
+
+export function getNextLocalSetupGuideStep(
+  report: LocalSetupGuideReport
+): LocalSetupGuideNextStep | null {
+  const candidates = report.steps
+    .map((step, index) => ({ step, index }))
+    .filter(({ step }) => step.status !== "done")
+    .sort((left, right) => {
+      const priorityDiff =
+        getLocalSetupGuideStepPriority(left.step) -
+        getLocalSetupGuideStepPriority(right.step);
+      if (priorityDiff !== 0) return priorityDiff;
+      return left.index - right.index;
+    });
+  const next = candidates[0];
+  if (!next) return null;
+
+  return {
+    ...next.step,
+    order: next.index + 1,
+    nextActionLabel: formatNextActionLabel(next.step),
   };
 }
 
