@@ -13,6 +13,7 @@ const AI_ASSISTANT_SECTION_IDS = [
   "ai-alerts-workflow",
   "ai-pending-preview",
   "ai-run-log",
+  "ai-workspace-assets",
 ] as const;
 
 const REVIEW_PERIODS = ["week", "month"] as const;

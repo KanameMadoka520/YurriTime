@@ -4099,118 +4099,125 @@ export default function AIAssistant() {
           </CardContent>
         </Card>
 
-        <Suspense
-          fallback={
-            <SectionFallback
-              title="AI 资产"
-              description="正在加载提示词与模板..."
-            />
-          }
+        <div
+          id="ai-workspace-assets"
+          ref={registerScrollTarget("ai-workspace-assets")}
         >
-          <AiWorkspacePanel
-            workspaceAssets={workspaceAssets}
-            runRecipes={workspaceAssets.runRecipes}
-            promptPresets={workspaceAssets.promptPresets}
-            previewTemplates={workspaceAssets.previewTemplates}
-            memoryCards={workspaceAssets.memoryCards}
-            memorySuggestions={memorySuggestions}
-            memoryManagementSuggestions={memoryManagementSuggestions}
-            memoryReviewSuggestions={memoryReviewSuggestions}
-            memoryFollowUpSuggestions={memoryFollowUpSuggestions}
-            memoryTimelineItems={memoryTimelineItems}
-            automationRules={automationRules}
-            runs={runs}
-            isRunningRecipe={
-              previewMutation.isPending ||
-              planningMutation.isPending ||
-              previewFileMutation.isPending ||
-              fileWorkflowMutation.isPending ||
-              workflowMutation.isPending ||
-              streamingReview ||
-              streamingMemory ||
-              streamingFile ||
-              streamingFileQuestion ||
-              streamingAlerts
+          <Suspense
+            fallback={
+              <SectionFallback
+                title="AI 资产"
+                description="正在加载提示词与模板..."
+              />
             }
-            isCreatingAutomationRule={saveAutomationRulesMutation.isPending}
-            isSavingWorkspaceAssets={saveAssetsSettingMutation.isPending}
-            canApplyTemplate={Boolean(activePreview)}
-            isApplyingTemplate={updatePreviewMutation.isPending}
-            onApplyRunRecipe={handleApplyRunRecipe}
-            onRunRecipe={recipe => void handleRunRecipe(recipe)}
-            onCreateAutomationRule={recipe =>
-              void handleCreateAutomationRule(recipe)
-            }
-            onOpenAutomationRuleEditor={handleOpenAutomationRuleEditor}
-            onDeleteRunRecipe={recipeId => void handleDeleteRunRecipe(recipeId)}
-            onApplyPromptPreset={handleApplyPromptPreset}
-            onDeletePromptPreset={presetId =>
-              void handleDeletePromptPreset(presetId)
-            }
-            onApplyPreviewTemplate={template =>
-              void handleApplyPreviewTemplate(template)
-            }
-            onDeletePreviewTemplate={templateId =>
-              void handleDeletePreviewTemplate(templateId)
-            }
-            onApplyMemoryCard={handleApplyMemoryCard}
-            onOpenRun={handleWorkbenchOpenRun}
-            onToggleMemoryCardPinned={cardId =>
-              void handleToggleMemoryCardPinned(cardId)
-            }
-            onToggleMemoryCardArchived={cardId =>
-              void handleToggleMemoryCardArchived(cardId)
-            }
-            onDeleteMemoryCard={cardId => void handleDeleteMemoryCard(cardId)}
-            onUpdateMemoryCardTags={(cardId, tags) =>
-              void handleUpdateMemoryCardTags(cardId, tags)
-            }
-            onApplyMemoryBulkAction={input =>
-              void handleApplyMemoryBulkAction(input)
-            }
-            onReviewMemoryCard={handleReviewMemoryCard}
-            onMarkMemoryCardReviewed={cardId =>
-              void handleMarkMemoryCardReviewed(cardId)
-            }
-            onApplyMemoryToPlanning={handleApplyMemoryToPlanning}
-            onApplyMemoryToWorkflow={handleApplyMemoryToWorkflow}
-            onApplyMemoryToRecordPreview={card =>
-              void handleApplyMemoryToRecordPreview(card)
-            }
-            onCreateMemoryAutomationRule={input =>
-              void handleCreateAutomationRuleSeed(input)
-            }
-            onOpenMemoryAutomationRuleEditor={input =>
-              void handleOpenAutomationRuleEditorSeed(input)
-            }
-            onApplyMemoryManagementSuggestion={suggestion =>
-              void handleApplyMemoryManagementSuggestion(suggestion)
-            }
-            onApplyAllMemoryManagementSuggestions={suggestions =>
-              void handleApplyAllMemoryManagementSuggestions(suggestions)
-            }
-            onSaveMemorySuggestion={suggestion =>
-              void handleSaveMemorySuggestion(suggestion)
-            }
-            workspaceImportProfiles={workspaceImportProfiles}
-            workspaceImportHistory={workspaceImportHistory}
-            onImportWorkspaceAssets={input =>
-              void handleImportWorkspaceAssets(input)
-            }
-            onSaveWorkspaceImportProfile={input =>
-              void handleSaveWorkspaceImportProfile(input)
-            }
-            onDeleteWorkspaceImportProfile={profileId =>
-              void handleDeleteWorkspaceImportProfile(profileId)
-            }
-            onTrimWorkspaceImportHistory={limit =>
-              void handleTrimWorkspaceImportHistory(limit)
-            }
-            onClearWorkspaceImportHistory={() =>
-              void handleClearWorkspaceImportHistory()
-            }
-          />
-        </Suspense>
+          >
+            <AiWorkspacePanel
+              workspaceAssets={workspaceAssets}
+              runRecipes={workspaceAssets.runRecipes}
+              promptPresets={workspaceAssets.promptPresets}
+              previewTemplates={workspaceAssets.previewTemplates}
+              memoryCards={workspaceAssets.memoryCards}
+              memorySuggestions={memorySuggestions}
+              memoryManagementSuggestions={memoryManagementSuggestions}
+              memoryReviewSuggestions={memoryReviewSuggestions}
+              memoryFollowUpSuggestions={memoryFollowUpSuggestions}
+              memoryTimelineItems={memoryTimelineItems}
+              automationRules={automationRules}
+              runs={runs}
+              isRunningRecipe={
+                previewMutation.isPending ||
+                planningMutation.isPending ||
+                previewFileMutation.isPending ||
+                fileWorkflowMutation.isPending ||
+                workflowMutation.isPending ||
+                streamingReview ||
+                streamingMemory ||
+                streamingFile ||
+                streamingFileQuestion ||
+                streamingAlerts
+              }
+              isCreatingAutomationRule={saveAutomationRulesMutation.isPending}
+              isSavingWorkspaceAssets={saveAssetsSettingMutation.isPending}
+              canApplyTemplate={Boolean(activePreview)}
+              isApplyingTemplate={updatePreviewMutation.isPending}
+              onApplyRunRecipe={handleApplyRunRecipe}
+              onRunRecipe={recipe => void handleRunRecipe(recipe)}
+              onCreateAutomationRule={recipe =>
+                void handleCreateAutomationRule(recipe)
+              }
+              onOpenAutomationRuleEditor={handleOpenAutomationRuleEditor}
+              onDeleteRunRecipe={recipeId =>
+                void handleDeleteRunRecipe(recipeId)
+              }
+              onApplyPromptPreset={handleApplyPromptPreset}
+              onDeletePromptPreset={presetId =>
+                void handleDeletePromptPreset(presetId)
+              }
+              onApplyPreviewTemplate={template =>
+                void handleApplyPreviewTemplate(template)
+              }
+              onDeletePreviewTemplate={templateId =>
+                void handleDeletePreviewTemplate(templateId)
+              }
+              onApplyMemoryCard={handleApplyMemoryCard}
+              onOpenRun={handleWorkbenchOpenRun}
+              onToggleMemoryCardPinned={cardId =>
+                void handleToggleMemoryCardPinned(cardId)
+              }
+              onToggleMemoryCardArchived={cardId =>
+                void handleToggleMemoryCardArchived(cardId)
+              }
+              onDeleteMemoryCard={cardId => void handleDeleteMemoryCard(cardId)}
+              onUpdateMemoryCardTags={(cardId, tags) =>
+                void handleUpdateMemoryCardTags(cardId, tags)
+              }
+              onApplyMemoryBulkAction={input =>
+                void handleApplyMemoryBulkAction(input)
+              }
+              onReviewMemoryCard={handleReviewMemoryCard}
+              onMarkMemoryCardReviewed={cardId =>
+                void handleMarkMemoryCardReviewed(cardId)
+              }
+              onApplyMemoryToPlanning={handleApplyMemoryToPlanning}
+              onApplyMemoryToWorkflow={handleApplyMemoryToWorkflow}
+              onApplyMemoryToRecordPreview={card =>
+                void handleApplyMemoryToRecordPreview(card)
+              }
+              onCreateMemoryAutomationRule={input =>
+                void handleCreateAutomationRuleSeed(input)
+              }
+              onOpenMemoryAutomationRuleEditor={input =>
+                void handleOpenAutomationRuleEditorSeed(input)
+              }
+              onApplyMemoryManagementSuggestion={suggestion =>
+                void handleApplyMemoryManagementSuggestion(suggestion)
+              }
+              onApplyAllMemoryManagementSuggestions={suggestions =>
+                void handleApplyAllMemoryManagementSuggestions(suggestions)
+              }
+              onSaveMemorySuggestion={suggestion =>
+                void handleSaveMemorySuggestion(suggestion)
+              }
+              workspaceImportProfiles={workspaceImportProfiles}
+              workspaceImportHistory={workspaceImportHistory}
+              onImportWorkspaceAssets={input =>
+                void handleImportWorkspaceAssets(input)
+              }
+              onSaveWorkspaceImportProfile={input =>
+                void handleSaveWorkspaceImportProfile(input)
+              }
+              onDeleteWorkspaceImportProfile={profileId =>
+                void handleDeleteWorkspaceImportProfile(profileId)
+              }
+              onTrimWorkspaceImportHistory={limit =>
+                void handleTrimWorkspaceImportHistory(limit)
+              }
+              onClearWorkspaceImportHistory={() =>
+                void handleClearWorkspaceImportHistory()
+              }
+            />
+          </Suspense>
+        </div>
 
         <div
           id="ai-automation-panel"

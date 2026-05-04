@@ -511,6 +511,30 @@ describe("GlobalCommandPalette AI route flows", () => {
     expectClosedBeforeNavigation();
   });
 
+  it("routes AI governance shortcut to run insights", () => {
+    const href = clickQuickAction(/打开 AI 运行洞察/);
+    expectAiRouteParams(
+      href,
+      {
+        section: "ai-run-log",
+      },
+      ["section"]
+    );
+    expectClosedBeforeNavigation();
+  });
+
+  it("routes AI governance shortcut to workspace inventory", () => {
+    const href = clickQuickAction(/打开 AI 资产体检/);
+    expectAiRouteParams(
+      href,
+      {
+        section: "ai-workspace-assets",
+      },
+      ["section"]
+    );
+    expectClosedBeforeNavigation();
+  });
+
   it("routes the project planning shortcut to weekly planning auto-run", () => {
     const href = clickQuickAction(/项目 AI 规划/);
 

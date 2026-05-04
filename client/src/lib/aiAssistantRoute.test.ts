@@ -151,6 +151,18 @@ describe("aiAssistantRoute", () => {
     );
   });
 
+  it("supports AI workspace asset section deep links", () => {
+    const href = buildAiAssistantHref({
+      sectionId: "ai-workspace-assets",
+    });
+
+    expect(href).toBe("/ai?section=ai-workspace-assets");
+    expect(parseAiAssistantRoute(getHrefSearch(href))).toMatchObject({
+      sectionId: "ai-workspace-assets",
+      consumed: true,
+    });
+  });
+
   it("builds partial automation provenance deep links without inventing missing fields", () => {
     const href = buildAiAssistantHref({
       automationStarter: "planning",
