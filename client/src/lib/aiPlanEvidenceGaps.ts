@@ -68,6 +68,7 @@ export type AiPlanEvidenceGapSearchAliasKey =
   | "overdue"
   | "dailyWorklist"
   | "sprint"
+  | "quickWin"
   | "needsConfirmation"
   | "directFill"
   | "recipes"
@@ -147,6 +148,8 @@ export type AiPlanEvidenceGapQueue = {
   needsConfirmationTotal: number;
   mustConfirmTotal: number;
   directFillTotal: number;
+  quickWinTotal: number;
+  quickWinMinutes: number;
   debtScore: number;
   debtLevel: "critical" | "high" | "medium" | "low" | "none";
   debtLabel: string;
@@ -160,6 +163,7 @@ export type AiPlanEvidenceGapQueue = {
   aiTriageHref: string | null;
   dailyWorklistHref: string | null;
   sprintHref: string | null;
+  quickWinHref: string | null;
   confirmationQuestionsHref: string | null;
   items: AiPlanEvidenceGapItem[];
 };
@@ -169,6 +173,7 @@ const STALE_GAP_DAYS = 7;
 const CRITICAL_STALE_GAP_DAYS = 14;
 const TRIAGE_ITEM_LIMIT = 6;
 const DAILY_WORKLIST_LIMIT = 5;
+const QUICK_WIN_LIMIT = 5;
 const SPRINT_BUDGET_MINUTES = 15;
 const MAX_DEBT_SCORE = 100;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -254,6 +259,19 @@ const AI_PLAN_EVIDENCE_GAP_SEARCH_ALIASES: readonly AiPlanEvidenceGapSearchAlias
         "快速补证据",
         "短时处理",
         "sprint",
+      ],
+    },
+    {
+      key: "quickWin",
+      canonicalQuery: "快赢补证据",
+      aliases: [
+        "快赢",
+        "快赢补证据",
+        "5分钟快补",
+        "5 分钟快补",
+        "低成本清单",
+        "快速清债",
+        "低风险快补",
       ],
     },
     {
@@ -747,6 +765,14 @@ function getAiPlanEvidenceGapMetrics(items: readonly AiPlanEvidenceGapItem[]) {
   const directFillTotal = items.filter(
     item => item.confirmationLevel === "low"
   ).length;
+  const quickWinItems = items.filter(
+    item => item.confirmationLevel === "low" && item.effortMinutes <= 7
+  );
+  const quickWinTotal = quickWinItems.length;
+  const quickWinMinutes = quickWinItems.reduce(
+    (sum, item) => sum + item.effortMinutes,
+    0
+  );
   const debt = getAiPlanEvidenceDebt({
     total: items.length,
     missingVerification,
@@ -769,6 +795,8 @@ function getAiPlanEvidenceGapMetrics(items: readonly AiPlanEvidenceGapItem[]) {
     needsConfirmationTotal,
     mustConfirmTotal,
     directFillTotal,
+    quickWinTotal,
+    quickWinMinutes,
     ...debt,
     slaSummary: getAiPlanEvidenceGapSlaSummary({
       total: items.length,
@@ -890,6 +918,26 @@ export function getAiPlanEvidenceGapSprintItems(
   return sprintItems;
 }
 
+export function getAiPlanEvidenceGapQuickWinItems(
+  queue: AiPlanEvidenceGapQueue,
+  options: { limit?: number } = {}
+): AiPlanEvidenceGapItem[] {
+  const items = queue.items
+    .filter(item => item.confirmationLevel === "low" && item.effortMinutes <= 7)
+    .sort(
+      (left, right) =>
+        left.effortMinutes - right.effortMinutes ||
+        right.ageDays - left.ageDays ||
+        right.riskScore - left.riskScore ||
+        left.date.localeCompare(right.date) ||
+        left.id - right.id
+    );
+
+  return typeof options.limit === "number"
+    ? items.slice(0, options.limit)
+    : items;
+}
+
 export function getAiPlanEvidenceGapConfirmationQuestionItems(
   queue: AiPlanEvidenceGapQueue,
   options: { limit?: number } = {}
@@ -982,6 +1030,8 @@ function gapItemMatchesAliasKey(
       return true;
     case "sprint":
       return true;
+    case "quickWin":
+      return item.confirmationLevel === "low" && item.effortMinutes <= 7;
     case "needsConfirmation":
       return item.confirmationLevel !== "low";
     case "directFill":
@@ -1161,6 +1211,8 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
   needsConfirmationTotal?: number;
   mustConfirmTotal?: number;
   directFillTotal?: number;
+  quickWinTotal?: number;
+  quickWinMinutes?: number;
   debtScore: number;
   debtLabel: string;
   oldestItem: AiPlanEvidenceGapItem | null;
@@ -1180,6 +1232,13 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
   const directFillTotal =
     input.directFillTotal ??
     input.items.filter(item => item.confirmationLevel === "low").length;
+  const quickWinItems = input.items.filter(
+    item => item.confirmationLevel === "low" && item.effortMinutes <= 7
+  );
+  const quickWinTotal = input.quickWinTotal ?? quickWinItems.length;
+  const quickWinMinutes =
+    input.quickWinMinutes ??
+    quickWinItems.reduce((sum, item) => sum + item.effortMinutes, 0);
   const scopeLine =
     input.scopeLine ??
     (input.isFiltered
@@ -1226,6 +1285,7 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
       `待确认：${needsConfirmationTotal} 条`,
       `必须确认：${mustConfirmTotal} 条`,
       `可直接补：${directFillTotal} 条`,
+      `快赢：${quickWinTotal} 条，预计 ${quickWinMinutes} 分钟`,
       `证据债务：${input.debtLabel}（${input.debtScore}/100）`,
       `最久缺口：${input.oldestItem?.title ?? "无"}${input.oldestItem ? `（${input.oldestItem.ageLabel}）` : ""}`,
       "",
@@ -1320,6 +1380,8 @@ export function buildAiPlanEvidenceGapQueuePlanHref(input: {
     needsConfirmationTotal: metrics.needsConfirmationTotal,
     mustConfirmTotal: metrics.mustConfirmTotal,
     directFillTotal: metrics.directFillTotal,
+    quickWinTotal: metrics.quickWinTotal,
+    quickWinMinutes: metrics.quickWinMinutes,
     debtScore: metrics.debtScore,
     debtLabel: metrics.debtLabel,
     oldestItem: metrics.oldestItem,
@@ -1429,6 +1491,57 @@ export function buildAiPlanEvidenceGapSprintHref(
       "3. 对需要复核或必须确认的条目，先列待确认问题，不要直接生成虚构证据。",
       "4. 如果条目超出预算，说明为什么被排除。",
       "5. 不要凭空编造不存在的文件、commit、截图、附件或运行结果。",
+    ].join("\n"),
+  });
+}
+
+export function buildAiPlanEvidenceGapQuickWinHref(
+  queue: AiPlanEvidenceGapQueue,
+  options: { limit?: number } = {}
+) {
+  const items = getAiPlanEvidenceGapQuickWinItems(queue, {
+    limit: options.limit ?? QUICK_WIN_LIMIT,
+  });
+  if (items.length === 0) return null;
+
+  const usedMinutes = sumAiPlanEvidenceGapEffortMinutes(items);
+  const itemLines = items.map((item, index) => {
+    const scoreText =
+      item.value == null ? "完成度未填" : `完成度 ${item.value}${item.unit}`;
+
+    return [
+      `${index + 1}. ${item.title}`,
+      `日期：${item.date}`,
+      `预计：${item.effortMinutes} 分钟`,
+      `确认：${item.confirmationLabel}`,
+      `风险：${item.riskLabel}（${item.riskScore} 分）`,
+      `缺少：${item.supportGapText}`,
+      `验证配方：${item.verificationRecipe}`,
+      `最小完成：${item.minimumDoneText}`,
+      scoreText,
+      `补齐入口：${item.fillHref}`,
+    ].join("；");
+  });
+
+  return buildAiAssistantHref({
+    action: "inbox-preview",
+    autoRun: true,
+    draftText: [
+      "请把 YurriTime 当前 AI 计划执行证据缺口整理成一份低风险快赢补证据清单。",
+      "",
+      `快赢条目：${items.length}/${queue.total} 条`,
+      `预计总计：${usedMinutes} 分钟`,
+      `筛选规则：只包含可直接补、预计 7 分钟内完成、已有可回溯产物的低确认成本缺口。`,
+      queue.debtSummary,
+      "",
+      "快赢清单：",
+      ...itemLines,
+      "",
+      "请输出：",
+      "1. 直接可执行的处理顺序，优先先清掉最短耗时项。",
+      "2. 每条只生成基于已有产物的验证方式草稿。",
+      "3. 如果某条仍需要确认，移出快赢清单并说明原因。",
+      "4. 不要凭空编造不存在的文件、commit、截图、附件或运行结果。",
     ].join("\n"),
   });
 }
@@ -1544,6 +1657,17 @@ export function getAiPlanEvidenceGapHealthAdvice(
     });
   }
 
+  if (queue.quickWinTotal > 0) {
+    advice.push({
+      id: "quick-win",
+      severity: "success",
+      title: "可先清理快赢缺口",
+      body: `当前有 ${queue.quickWinTotal} 条可直接补的低确认成本缺口，预计合计 ${queue.quickWinMinutes} 分钟；适合先生成快赢清单快速降低证据债务。`,
+      actionLabel: "AI 生成快赢清单",
+      actionHref: buildAiPlanEvidenceGapQuickWinHref(queue) ?? undefined,
+    });
+  }
+
   if (queue.staleTotal > 0) {
     advice.push({
       id: "stale",
@@ -1641,6 +1765,7 @@ export function formatAiPlanEvidenceGapQueueMarkdown(
     `- 待确认：${metrics.needsConfirmationTotal} 条`,
     `- 必须确认：${metrics.mustConfirmTotal} 条`,
     `- 可直接补：${metrics.directFillTotal} 条`,
+    `- 快赢补证据：${metrics.quickWinTotal} 条，预计 ${metrics.quickWinMinutes} 分钟`,
     `- ${getAiPlanEvidenceGapSlaSummary({
       total: items.length,
       todayTotal: metrics.todayTotal,
@@ -1775,6 +1900,44 @@ export function formatAiPlanEvidenceGapSprintMarkdown(
             : []),
         ])
       : ["- 当前没有需要冲刺处理的证据缺口。"]),
+  ].join("\n");
+}
+
+export function formatAiPlanEvidenceGapQuickWinMarkdown(
+  queue: AiPlanEvidenceGapQueue,
+  options: { title?: string; limit?: number; includeLinks?: boolean } = {}
+) {
+  const items = getAiPlanEvidenceGapQuickWinItems(queue, {
+    limit: options.limit ?? QUICK_WIN_LIMIT,
+  });
+  const usedMinutes = sumAiPlanEvidenceGapEffortMinutes(items);
+
+  return [
+    `# ${sanitizeMarkdownText(options.title ?? "YurriTime AI 证据快赢清单")}`,
+    "",
+    "## 快赢目标",
+    `- 快赢条目：${items.length}/${queue.total} 条`,
+    `- 预计用时：${usedMinutes} 分钟`,
+    `- 筛选规则：可直接补、预计 7 分钟内完成、已有可回溯产物。`,
+    "",
+    "## 快赢清单",
+    ...(items.length > 0
+      ? items.flatMap((item, index) => [
+          `${index + 1}. ${sanitizeMarkdownText(item.title)}`,
+          `   - 日期：${item.date}`,
+          `   - 预计：${item.effortMinutes} 分钟，${item.effortLabel}`,
+          `   - 确认等级：${item.confirmationLabel}`,
+          `   - 缺少：${item.supportGapText}`,
+          `   - 验证配方：${sanitizeMarkdownText(item.verificationRecipe)}`,
+          `   - 最小完成标准：${sanitizeMarkdownText(item.minimumDoneText)}`,
+          ...(options.includeLinks
+            ? [
+                `   - 补齐入口：${item.fillHref}`,
+                `   - AI 帮补：${item.aiHelpHref}`,
+              ]
+            : []),
+        ])
+      : ["- 当前没有低确认成本快赢缺口。"]),
   ].join("\n");
 }
 
@@ -1930,6 +2093,8 @@ export function buildAiPlanEvidenceGapQueue(
     needsConfirmationTotal: metrics.needsConfirmationTotal,
     mustConfirmTotal: metrics.mustConfirmTotal,
     directFillTotal: metrics.directFillTotal,
+    quickWinTotal: metrics.quickWinTotal,
+    quickWinMinutes: metrics.quickWinMinutes,
     debtScore: metrics.debtScore,
     debtLabel: metrics.debtLabel,
     oldestItem: metrics.oldestItem,
@@ -1949,6 +2114,8 @@ export function buildAiPlanEvidenceGapQueue(
     needsConfirmationTotal: metrics.needsConfirmationTotal,
     mustConfirmTotal: metrics.mustConfirmTotal,
     directFillTotal: metrics.directFillTotal,
+    quickWinTotal: metrics.quickWinTotal,
+    quickWinMinutes: metrics.quickWinMinutes,
     debtScore: metrics.debtScore,
     debtLevel: metrics.debtLevel,
     debtLabel: metrics.debtLabel,
@@ -1962,11 +2129,13 @@ export function buildAiPlanEvidenceGapQueue(
     aiTriageHref,
     dailyWorklistHref: null,
     sprintHref: null,
+    quickWinHref: null,
     confirmationQuestionsHref: null,
     items,
   };
   const dailyWorklistHref = buildAiPlanEvidenceGapDailyWorklistHref(baseQueue);
   const sprintHref = buildAiPlanEvidenceGapSprintHref(baseQueue);
+  const quickWinHref = buildAiPlanEvidenceGapQuickWinHref(baseQueue);
   const confirmationQuestionsHref =
     buildAiPlanEvidenceGapConfirmationQuestionsHref(baseQueue);
 
@@ -1974,6 +2143,7 @@ export function buildAiPlanEvidenceGapQueue(
     ...baseQueue,
     dailyWorklistHref,
     sprintHref,
+    quickWinHref,
     confirmationQuestionsHref,
   };
 }

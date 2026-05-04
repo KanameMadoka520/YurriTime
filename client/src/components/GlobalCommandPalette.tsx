@@ -418,6 +418,32 @@ export default function GlobalCommandPalette({
             },
           ]
         : []),
+      ...(aiPlanEvidenceGapQueue.quickWinHref
+        ? [
+            {
+              id: "quick-ai-plan-evidence-quick-win",
+              label: "生成快赢补证据清单",
+              description: `快赢 ${aiPlanEvidenceGapQueue.quickWinTotal} 条，预计 ${aiPlanEvidenceGapQueue.quickWinMinutes} 分钟，优先清理可直接补的低确认成本缺口`,
+              href: aiPlanEvidenceGapQueue.quickWinHref,
+              icon: ShieldCheck,
+              modeLabel: "快赢",
+              keywords: [
+                "ai",
+                "evidence",
+                "gap",
+                "quick win",
+                "fast",
+                "快赢",
+                "快赢补证据",
+                "5分钟快补",
+                "低成本清单",
+                "快速清债",
+                "可直接补",
+                "证据缺口",
+              ],
+            },
+          ]
+        : []),
       ...(aiPlanEvidenceHighRiskTriageHref
         ? [
             {

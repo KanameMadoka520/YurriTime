@@ -1553,6 +1553,15 @@ export default function Dashboard() {
                                 条，可直接补{" "}
                                 {aiPlanEvidenceGapQueue.directFillTotal} 条。
                               </p>
+                              {aiPlanEvidenceGapQueue.quickWinTotal > 0 ? (
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  快赢补证据：
+                                  {aiPlanEvidenceGapQueue.quickWinTotal}{" "}
+                                  条，预计{" "}
+                                  {aiPlanEvidenceGapQueue.quickWinMinutes}{" "}
+                                  分钟。
+                                </p>
+                              ) : null}
                               <p className="mt-1 text-xs text-muted-foreground">
                                 15 分钟冲刺：
                                 {aiPlanEvidenceGapQueue.items
@@ -1656,6 +1665,15 @@ export default function Dashboard() {
                               <Button asChild size="sm" variant="outline">
                                 <Link href={aiPlanEvidenceSprintHref}>
                                   AI 生成15分钟冲刺
+                                </Link>
+                              </Button>
+                            ) : null}
+                            {aiPlanEvidenceGapQueue.quickWinHref ? (
+                              <Button asChild size="sm" variant="outline">
+                                <Link
+                                  href={aiPlanEvidenceGapQueue.quickWinHref}
+                                >
+                                  AI 生成快赢清单
                                 </Link>
                               </Button>
                             ) : null}

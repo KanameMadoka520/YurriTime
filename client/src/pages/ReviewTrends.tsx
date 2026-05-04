@@ -493,6 +493,13 @@ export default function ReviewTrends() {
                   条，可直接补 {currentAiPlanEvidenceGapQueue.directFillTotal}{" "}
                   条。
                 </p>
+                {currentAiPlanEvidenceGapQueue.quickWinTotal > 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    快赢补证据：
+                    {currentAiPlanEvidenceGapQueue.quickWinTotal} 条，预计{" "}
+                    {currentAiPlanEvidenceGapQueue.quickWinMinutes} 分钟。
+                  </p>
+                ) : null}
                 <p className="text-xs text-muted-foreground">
                   15 分钟冲刺：
                   {currentAiPlanEvidenceGapQueue.items
@@ -565,6 +572,13 @@ export default function ReviewTrends() {
                   <Button asChild size="sm" variant="outline">
                     <Link href={currentAiPlanEvidenceSprintHref}>
                       AI 生成15分钟冲刺
+                    </Link>
+                  </Button>
+                ) : null}
+                {currentAiPlanEvidenceGapQueue.quickWinHref ? (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={currentAiPlanEvidenceGapQueue.quickWinHref}>
+                      AI 生成快赢清单
                     </Link>
                   </Button>
                 ) : null}

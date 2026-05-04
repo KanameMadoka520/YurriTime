@@ -1059,4 +1059,57 @@ describe("GlobalCommandPalette AI route flows", () => {
     expect(href.searchParams.get("filePrompt")?.trim()).toBeTruthy();
     expectClosedBeforeNavigation();
   });
+
+  it("routes quick-win evidence gaps to an AI quick-win plan", () => {
+    const today = new Date().toISOString().slice(0, 10);
+    mocks.customRecords = [
+      {
+        id: 91,
+        date: today,
+        createdAt: `${today}T08:00:00.000Z`,
+        title: "AI 执行证据：命令面板快赢",
+        recordType: "ai-plan-evidence",
+        value: 80,
+        unit: "%",
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "",
+            artifact_ref: "commit quickwin",
+          },
+          ""
+        ),
+      },
+    ];
+    renderPalette();
+
+    const quickGroup = screen.getByLabelText("快速动作");
+    const quickWinAction = within(quickGroup).getByRole("button", {
+      name: /生成快赢补证据清单/,
+    });
+    expect(quickWinAction.textContent).toContain("快赢 1 条");
+    expect(quickWinAction.getAttribute("data-value")).toContain("5分钟快补");
+
+    fireEvent.click(quickWinAction);
+
+    const href = getLastNavigatedUrl();
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("draftText")).toContain(
+      "低风险快赢补证据清单"
+    );
+    expect(href.searchParams.get("draftText")).toContain(
+      "AI 执行证据：命令面板快赢"
+    );
+    expectClosedBeforeNavigation();
+  });
 });

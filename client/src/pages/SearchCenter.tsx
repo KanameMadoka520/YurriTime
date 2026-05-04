@@ -13,6 +13,7 @@ import {
   buildAiPlanEvidenceGapQueuePlanHref,
   formatAiPlanEvidenceGapConfirmationQuestionsMarkdown,
   formatAiPlanEvidenceGapDailyChecklistMarkdown,
+  formatAiPlanEvidenceGapQuickWinMarkdown,
   formatAiPlanEvidenceGapQueueMarkdown,
   formatAiPlanEvidenceGapSprintMarkdown,
   getAiPlanEvidenceGapHealthAdvice,
@@ -191,6 +192,13 @@ export default function SearchCenter() {
       }),
     [aiPlanEvidenceGapQueue]
   );
+  const aiPlanEvidenceQuickWinMarkdown = useMemo(
+    () =>
+      formatAiPlanEvidenceGapQuickWinMarkdown(aiPlanEvidenceGapQueue, {
+        includeLinks: true,
+      }),
+    [aiPlanEvidenceGapQueue]
+  );
   const aiPlanEvidenceConfirmationQuestionsMarkdown = useMemo(
     () =>
       formatAiPlanEvidenceGapConfirmationQuestionsMarkdown(
@@ -266,6 +274,14 @@ export default function SearchCenter() {
       toast.success("已复制 15 分钟 AI 补证据冲刺");
     } catch {
       toast.error("复制 15 分钟 AI 补证据冲刺失败");
+    }
+  };
+  const handleCopyAiPlanEvidenceQuickWin = async () => {
+    try {
+      await copyTextToClipboard(aiPlanEvidenceQuickWinMarkdown);
+      toast.success("已复制 AI 证据快赢清单");
+    } catch {
+      toast.error("复制 AI 证据快赢清单失败");
     }
   };
   const handleCopyAiPlanEvidenceConfirmationQuestions = async () => {
@@ -363,6 +379,9 @@ export default function SearchCenter() {
                     {aiPlanEvidenceGapQueue.directFillTotal > 0
                       ? ` 可直接补 ${aiPlanEvidenceGapQueue.directFillTotal} 条。`
                       : ""}
+                    {aiPlanEvidenceGapQueue.quickWinTotal > 0
+                      ? ` 快赢 ${aiPlanEvidenceGapQueue.quickWinTotal} 条，预计 ${aiPlanEvidenceGapQueue.quickWinMinutes} 分钟。`
+                      : ""}
                     {aiPlanEvidenceGapQueue.overdueTotal > 0
                       ? ` 已超期 ${aiPlanEvidenceGapQueue.overdueTotal} 条。`
                       : ""}
@@ -444,6 +463,18 @@ export default function SearchCenter() {
                           }
                         >
                           AI 生成15分钟冲刺
+                        </Button>
+                      ) : null}
+                      {aiPlanEvidenceGapQueue.quickWinHref ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setLocation(aiPlanEvidenceGapQueue.quickWinHref!)
+                          }
+                        >
+                          AI 生成快赢清单
                         </Button>
                       ) : null}
                       {aiPlanEvidenceGapQueue.confirmationQuestionsHref ? (
@@ -545,6 +576,16 @@ export default function SearchCenter() {
                     }}
                   >
                     复制15分钟冲刺
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      void handleCopyAiPlanEvidenceQuickWin();
+                    }}
+                  >
+                    复制快赢清单
                   </Button>
                   <Button
                     type="button"
@@ -661,6 +702,20 @@ export default function SearchCenter() {
                     }
                   >
                     只看可直接补
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setLocation(
+                        buildSearchCenterHref({
+                          query: "快赢补证据",
+                        })
+                      )
+                    }
+                  >
+                    只看快赢
                   </Button>
                   <Button
                     type="button"

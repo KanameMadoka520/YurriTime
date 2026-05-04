@@ -820,4 +820,91 @@ describe("SearchCenter primary page entries", () => {
     expect(staleQueue.textContent).toContain("长期积压");
     expect(staleQueue.textContent).not.toContain("AI 执行证据：当天中风险");
   });
+
+  it("surfaces quick-win evidence gaps and routes their AI plan", async () => {
+    mocks.customRecords = [
+      {
+        id: 81,
+        date: "2026-04-30",
+        createdAt: "2026-04-30T08:00:00.000Z",
+        title: "AI 执行证据：快赢验证",
+        recordType: "ai-plan-evidence",
+        value: 80,
+        unit: "%",
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "",
+            artifact_ref: "commit quick123",
+          },
+          ""
+        ),
+      },
+      {
+        id: 82,
+        date: "2026-04-30",
+        createdAt: "2026-04-30T09:00:00.000Z",
+        title: "AI 执行证据：需要产物",
+        recordType: "ai-plan-evidence",
+        value: 70,
+        unit: "%",
+        tags: ["ai", "plan-evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "人工检查",
+            artifact_ref: "",
+          },
+          ""
+        ),
+      },
+    ];
+    render(<SearchCenter />);
+
+    const queue = screen.getByTestId("search-ai-plan-evidence-gap-queue");
+    expect(queue.textContent).toContain("快赢 1 条，预计 5 分钟");
+    expect(queue.textContent).toContain("可先清理快赢缺口");
+    expect(within(queue).getByRole("button", { name: "AI 生成快赢清单" }));
+    expect(within(queue).getByRole("button", { name: "复制快赢清单" }));
+    expect(within(queue).getByRole("button", { name: "只看快赢" }));
+
+    fireEvent.click(
+      within(queue).getByRole("button", { name: "AI 生成快赢清单" })
+    );
+    const quickWinHref = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(quickWinHref.pathname).toBe("/ai");
+    expect(quickWinHref.searchParams.get("draftText")).toContain(
+      "低风险快赢补证据清单"
+    );
+    expect(quickWinHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：快赢验证"
+    );
+
+    fireEvent.click(within(queue).getByRole("button", { name: "只看快赢" }));
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      "/search?q=%E5%BF%AB%E8%B5%A2%E8%A1%A5%E8%AF%81%E6%8D%AE"
+    );
+  });
 });

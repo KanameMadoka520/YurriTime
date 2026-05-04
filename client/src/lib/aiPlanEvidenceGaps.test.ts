@@ -3,6 +3,7 @@ import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
 import {
   buildAiPlanEvidenceGapDailyWorklistHref,
   buildAiPlanEvidenceGapConfirmationQuestionsHref,
+  buildAiPlanEvidenceGapQuickWinHref,
   buildAiPlanEvidenceGapSprintHref,
   buildAiPlanEvidenceGapQueuePlanHref,
   buildAiPlanEvidenceGapAiHelpHref,
@@ -11,6 +12,7 @@ import {
   expandAiPlanEvidenceGapQuery,
   formatAiPlanEvidenceGapDailyChecklistMarkdown,
   formatAiPlanEvidenceGapConfirmationQuestionsMarkdown,
+  formatAiPlanEvidenceGapQuickWinMarkdown,
   formatAiPlanEvidenceGapQueueMarkdown,
   formatAiPlanEvidenceGapSprintMarkdown,
   getAiPlanEvidenceGapHealthAdvice,
@@ -19,6 +21,7 @@ import {
   getAiPlanEvidenceGapStaleItems,
   getAiPlanEvidenceGapDailyWorklistItems,
   getAiPlanEvidenceGapConfirmationQuestionItems,
+  getAiPlanEvidenceGapQuickWinItems,
   getAiPlanEvidenceGapSprintItems,
   sumAiPlanEvidenceGapEffortMinutes,
 } from "./aiPlanEvidenceGaps";
@@ -108,6 +111,8 @@ describe("aiPlanEvidenceGaps", () => {
     expect(queue.needsConfirmationTotal).toBe(2);
     expect(queue.mustConfirmTotal).toBe(1);
     expect(queue.directFillTotal).toBe(0);
+    expect(queue.quickWinTotal).toBe(0);
+    expect(queue.quickWinMinutes).toBe(0);
     expect(queue.debtScore).toBe(80);
     expect(queue.debtLevel).toBe("critical");
     expect(queue.debtLabel).toBe("严重证据债务");
@@ -565,6 +570,49 @@ describe("aiPlanEvidenceGaps", () => {
         now: "2026-04-20T12:00:00.000Z",
       }).items.map(item => item.id)
     ).toEqual([20]);
+    const quickWinQueue = buildAiPlanEvidenceGapQueue(records, {
+      query: "快赢补证据",
+      now: "2026-04-20T12:00:00.000Z",
+    });
+    expect(quickWinQueue).toEqual(
+      expect.objectContaining({
+        total: 1,
+        quickWinTotal: 1,
+        quickWinMinutes: 5,
+        directFillTotal: 1,
+        isFiltered: true,
+      })
+    );
+    expect(quickWinQueue.items.map(item => item.id)).toEqual([20]);
+    expect(getAiPlanEvidenceGapQuickWinItems(quickWinQueue)).toHaveLength(1);
+    expect(quickWinQueue.quickWinHref).toBeTruthy();
+
+    const quickWinHref = new URL(
+      quickWinQueue.quickWinHref ??
+        buildAiPlanEvidenceGapQuickWinHref(quickWinQueue) ??
+        "/",
+      "https://example.test"
+    );
+    expect(quickWinHref.pathname).toBe("/ai");
+    expect(quickWinHref.searchParams.get("draftText")).toContain(
+      "低风险快赢补证据清单"
+    );
+    expect(quickWinHref.searchParams.get("draftText")).toContain(
+      "快赢条目：1/1 条"
+    );
+    expect(quickWinHref.searchParams.get("draftText")).toContain(
+      "只缺验证方式"
+    );
+
+    const quickWinMarkdown = formatAiPlanEvidenceGapQuickWinMarkdown(
+      quickWinQueue,
+      {
+        includeLinks: true,
+      }
+    );
+    expect(quickWinMarkdown).toContain("# YurriTime AI 证据快赢清单");
+    expect(quickWinMarkdown).toContain("- 快赢条目：1/1 条");
+    expect(quickWinMarkdown).toContain("补齐入口：/records?");
     expect(
       buildAiPlanEvidenceGapQueue(records, {
         query: "补齐配方",
