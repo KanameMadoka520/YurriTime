@@ -16,6 +16,7 @@ import {
   buildProjectAutomationRules,
   buildProjectActionLinks,
   buildProjectAgingInsights,
+  buildProjectRecoveryBatchHref,
   buildDailyGoalOverview,
   buildDailyGoalSeries,
   buildProjectBoard,
@@ -331,6 +332,14 @@ export default function ProjectsHub() {
         today,
       }),
     [filteredProjectRecords, today]
+  );
+  const projectRecoveryBatchHref = useMemo(
+    () =>
+      buildProjectRecoveryBatchHref({
+        pulse: projectRecoveryPulse,
+        records: filteredProjectRecords,
+      }),
+    [filteredProjectRecords, projectRecoveryPulse]
   );
   const planArchive = useMemo(
     () => buildProjectPlanArchive(customRecords),
@@ -720,6 +729,11 @@ export default function ProjectsHub() {
               >
                 {projectRecoveryPulse.recommendedActionLabel}
               </Badge>
+              {projectRecoveryBatchHref ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={projectRecoveryBatchHref}>批量恢复建议</Link>
+                </Button>
+              ) : null}
             </div>
             <div className="mt-4 grid gap-3 md:grid-cols-3">
               <div className="rounded-xl border border-border/60 bg-background/40 p-3">

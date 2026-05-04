@@ -106,6 +106,47 @@ describe("buildGlobalSearchSections", () => {
     expect(sections.some(section => section.key === "runs")).toBe(true);
   });
 
+  it("adds AI analysis actions for file search results", () => {
+    const sections = buildGlobalSearchSections({
+      query: "review",
+      runs: [],
+      customRecords: [],
+      files: [
+        {
+          id: 3,
+          filename: "review-notes.md",
+          mimeType: "text/markdown",
+          category: "notes",
+          notes: "weekly notes",
+          createdAt: "2026-04-10T09:00:00.000Z",
+        },
+      ],
+      problems: [],
+      contests: [],
+    });
+
+    const fileItem = sections.find(section => section.key === "files")
+      ?.items[0];
+    expect(fileItem).toMatchObject({
+      id: "file:3",
+      href: "/files?fileId=3",
+      actions: [
+        expect.objectContaining({
+          label: "打开文件分析",
+          href: expect.stringContaining("action=file-analysis"),
+        }),
+        expect.objectContaining({
+          label: "提炼记录草稿",
+          href: expect.stringContaining("action=file-record-preview"),
+        }),
+        expect.objectContaining({
+          label: "生成文件工作流",
+          href: expect.stringContaining("action=file-workflow"),
+        }),
+      ],
+    });
+  });
+
   it("adds a project center action for project custom records", () => {
     const sections = buildGlobalSearchSections({
       query: "项目目标页",

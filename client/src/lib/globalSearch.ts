@@ -1,5 +1,6 @@
 import type { AiRunRecord } from "@shared/ai";
 import { buildAlgorithmTrainingHref } from "./algorithmRoute";
+import { buildAiAssistantHref } from "./aiAssistantRoute";
 import { formatFeatureLabel, formatRunStatus } from "./aiDisplay";
 import {
   getAiPlaybookActionLaunchHint,
@@ -512,6 +513,35 @@ export function buildGlobalSearchSections(input: {
           fileId: file.id,
         }),
         badge: "文件",
+        actions: [
+          {
+            label: "打开文件分析",
+            href: buildAiAssistantHref({
+              action: "file-analysis",
+              autoRun: true,
+              fileId: file.id,
+              filePrompt: `请分析文件「${file.filename}」并总结关键内容、风险和下一步。`,
+            }),
+          },
+          {
+            label: "提炼记录草稿",
+            href: buildAiAssistantHref({
+              action: "file-record-preview",
+              autoRun: true,
+              fileId: file.id,
+              filePrompt: `请从文件「${file.filename}」中提炼适合写入 YurriTime 的记录草稿。`,
+            }),
+          },
+          {
+            label: "生成文件工作流",
+            href: buildAiAssistantHref({
+              action: "file-workflow",
+              autoRun: true,
+              fileId: file.id,
+              filePrompt: `请基于文件「${file.filename}」生成可执行的工作流。`,
+            }),
+          },
+        ],
       }))
   );
 

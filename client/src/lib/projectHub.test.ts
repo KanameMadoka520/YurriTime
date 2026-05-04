@@ -10,6 +10,7 @@ import {
   buildProjectActionLinks,
   buildProjectAgingInsights,
   buildProjectRecoveryPulse,
+  buildProjectRecoveryBatchHref,
   buildDailyGoalOverview,
   buildDailyGoalSeries,
   mergeProjectAutomationRules,
@@ -238,12 +239,11 @@ describe("projectHub", () => {
       severity: "warning",
     });
 
-    expect(
-      buildProjectRecoveryPulse({
-        records,
-        today: "2026-04-20",
-      })
-    ).toMatchObject({
+    const pulse = buildProjectRecoveryPulse({
+      records,
+      today: "2026-04-20",
+    });
+    expect(pulse).toMatchObject({
       status: "action",
       headline: "有 1 个项目停滞较久，建议让 AI 生成恢复动作。",
       agingCount: 2,
@@ -252,6 +252,15 @@ describe("projectHub", () => {
       recommendedProjectIds: [2, 3],
       recommendedActionLabel: "恢复长期停滞项目",
     });
+
+    const batchHref = buildProjectRecoveryBatchHref({
+      pulse,
+      records,
+    });
+    expect(batchHref).toContain("action=workflow");
+    expect(batchHref).toContain("autoRun=1");
+    expect(decodeURIComponent(batchHref ?? "")).toContain("旧阻塞");
+    expect(decodeURIComponent(batchHref ?? "")).toContain("旧待办");
   });
 
   it("prioritizes blocked projects that do not have a next step", () => {

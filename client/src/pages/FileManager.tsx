@@ -49,6 +49,7 @@ import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import {
   buildFileManagerHref,
   parseFileManagerRoute,
+  type FileManagerRouteIntentKind,
 } from "@/lib/filesRoute";
 import { formatBytes } from "@/lib/formatBytes";
 import { useConsumeRouteQuery } from "@/hooks/useConsumeRouteQuery";
@@ -131,11 +132,69 @@ async function readFileAsBase64(file: File): Promise<string> {
   });
 }
 
+function formatFileRouteIntentLabel(intent: FileManagerRouteIntentKind) {
+  switch (intent) {
+    case "analysis":
+      return "AI 文件分析";
+    case "record-preview":
+      return "AI 记录草稿";
+    case "workflow":
+      return "AI 文件工作流";
+  }
+}
+
+function buildFileRouteIntentAiHref(input: {
+  file: {
+    id: number;
+    filename: string;
+    category?: string | null;
+    notes?: string | null;
+  };
+  intent: FileManagerRouteIntentKind;
+  prompt: string;
+}) {
+  const prompt =
+    input.prompt.trim() ||
+    [
+      `文件：${input.file.filename}`,
+      input.file.category ? `分类：${input.file.category}` : "",
+      input.file.notes ? `备注：${input.file.notes}` : "",
+    ]
+      .filter(Boolean)
+      .join("；");
+
+  switch (input.intent) {
+    case "analysis":
+      return buildAiAssistantHref({
+        action: "file-analysis",
+        autoRun: true,
+        fileId: input.file.id,
+        filePrompt: prompt,
+      });
+    case "record-preview":
+      return buildAiAssistantHref({
+        action: "file-record-preview",
+        autoRun: true,
+        fileId: input.file.id,
+        filePrompt: prompt,
+      });
+    case "workflow":
+      return buildAiAssistantHref({
+        action: "file-workflow",
+        autoRun: true,
+        fileId: input.file.id,
+        filePrompt: prompt,
+      });
+  }
+}
+
 export default function FileManager() {
   const [, setLocation] = useLocation();
   const routeSearch = useSearch();
-  const { registerScrollTarget, scrollToTarget } =
-    useScrollTargetRegistry<string, HTMLTableRowElement>();
+  const { registerScrollTarget, scrollToTarget } = useScrollTargetRegistry<
+    string,
+    HTMLTableRowElement
+  >();
   const utils = trpc.useUtils();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -156,6 +215,11 @@ export default function FileManager() {
   const [exportingBulkPackage, setExportingBulkPackage] = useState(false);
   const [workflowFileId, setWorkflowFileId] = useState<number | null>(null);
   const [highlightFileId, setHighlightFileId] = useState<number | null>(null);
+  const [routeFileIntent, setRouteFileIntent] = useState<{
+    fileId: number;
+    intent: FileManagerRouteIntentKind;
+    prompt: string;
+  } | null>(null);
 
   const filesQuery = trpc.file.list.useQuery(undefined, {
     retry: false,
@@ -227,7 +291,12 @@ export default function FileManager() {
             deduplicate: skipDuplicateImports,
           })
         : null,
-    [files, importPackagePreview, selectedImportCategoryKeys, skipDuplicateImports]
+    [
+      files,
+      importPackagePreview,
+      selectedImportCategoryKeys,
+      skipDuplicateImports,
+    ]
   );
   const importCategoryOptions = useMemo(
     () =>
@@ -245,6 +314,24 @@ export default function FileManager() {
         : [],
     [importPlan, selectedImportKeys]
   );
+  const routeIntentFile = useMemo(
+    () =>
+      routeFileIntent
+        ? (files.find(file => file.id === routeFileIntent.fileId) ?? null)
+        : null,
+    [files, routeFileIntent]
+  );
+  const routeFileIntentAiHref = useMemo(
+    () =>
+      routeFileIntent && routeIntentFile
+        ? buildFileRouteIntentAiHref({
+            file: routeIntentFile,
+            intent: routeFileIntent.intent,
+            prompt: routeFileIntent.prompt,
+          })
+        : null,
+    [routeFileIntent, routeIntentFile]
+  );
 
   useConsumeRouteQuery({
     search: routeSearch,
@@ -261,6 +348,15 @@ export default function FileManager() {
 
       if (routeIntent.fileId != null) {
         setHighlightFileId(routeIntent.fileId);
+        if (routeIntent.intent) {
+          setRouteFileIntent({
+            fileId: routeIntent.fileId,
+            intent: routeIntent.intent,
+            prompt: routeIntent.prompt,
+          });
+        } else {
+          setRouteFileIntent(null);
+        }
         consumed = true;
       }
 
@@ -394,10 +490,7 @@ export default function FileManager() {
         contentBase64,
       });
 
-      downloadJson(
-        buildUserFilePackageDownloadName(file.filename),
-        serialized
-      );
+      downloadJson(buildUserFilePackageDownloadName(file.filename), serialized);
       toast.success("文件备份包已导出");
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : "导出文件失败");
@@ -414,7 +507,9 @@ export default function FileManager() {
       return;
     }
 
-    const oversized = targetFiles.find(file => (file.size ?? 0) > 30 * 1024 * 1024);
+    const oversized = targetFiles.find(
+      file => (file.size ?? 0) > 30 * 1024 * 1024
+    );
     if (oversized) {
       toast.error(`文件过大，暂不支持打包：${oversized.filename}`);
       return;
@@ -587,7 +682,8 @@ export default function FileManager() {
                     <DialogHeader>
                       <DialogTitle>导入文件备份包</DialogTitle>
                       <DialogDescription>
-                        从 YurriTime 导出的附件备份包中选择要恢复的文件，并按分类或重复策略过滤导入。
+                        从 YurriTime
+                        导出的附件备份包中选择要恢复的文件，并按分类或重复策略过滤导入。
                       </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4">
@@ -608,7 +704,9 @@ export default function FileManager() {
                         />
                         <p className="text-xs text-muted-foreground">
                           当前文件：
-                          {importPackageFile ? importPackageFile.name : "未选择"}
+                          {importPackageFile
+                            ? importPackageFile.name
+                            : "未选择"}
                         </p>
                       </div>
 
@@ -632,12 +730,8 @@ export default function FileManager() {
                                 importPackagePreview.exportedAt
                               ).toLocaleString("zh-CN")}
                             </p>
-                            <p>
-                              计划恢复：{importPlan.importCount} 个
-                            </p>
-                            <p>
-                              重复跳过：{importPlan.duplicateCount} 个
-                            </p>
+                            <p>计划恢复：{importPlan.importCount} 个</p>
+                            <p>重复跳过：{importPlan.duplicateCount} 个</p>
                           </div>
                         </div>
                       ) : null}
@@ -645,14 +739,18 @@ export default function FileManager() {
                       {importCategoryOptions.length > 0 ? (
                         <div className="space-y-2">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-sm font-medium">按分类过滤恢复</p>
+                            <p className="text-sm font-medium">
+                              按分类过滤恢复
+                            </p>
                             <div className="flex flex-wrap gap-2">
                               <Button
                                 size="sm"
                                 variant="outline"
                                 onClick={() =>
                                   setSelectedImportCategoryKeys(
-                                    importCategoryOptions.map(option => option.key)
+                                    importCategoryOptions.map(
+                                      option => option.key
+                                    )
                                   )
                                 }
                               >
@@ -661,7 +759,9 @@ export default function FileManager() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => setSelectedImportCategoryKeys([])}
+                                onClick={() =>
+                                  setSelectedImportCategoryKeys([])
+                                }
                               >
                                 清空过滤
                               </Button>
@@ -669,9 +769,8 @@ export default function FileManager() {
                           </div>
                           <div className="flex flex-wrap gap-2">
                             {importCategoryOptions.map(option => {
-                              const selected = selectedImportCategoryKeys.includes(
-                                option.key
-                              );
+                              const selected =
+                                selectedImportCategoryKeys.includes(option.key);
                               return (
                                 <Button
                                   key={option.key}
@@ -680,13 +779,17 @@ export default function FileManager() {
                                   onClick={() =>
                                     setSelectedImportCategoryKeys(current =>
                                       current.includes(option.key)
-                                        ? current.filter(key => key !== option.key)
+                                        ? current.filter(
+                                            key => key !== option.key
+                                          )
                                         : [...current, option.key]
                                     )
                                   }
                                 >
-                                  {formatUserFileImportCategoryLabel(option.key)} ·{" "}
-                                  {option.count}
+                                  {formatUserFileImportCategoryLabel(
+                                    option.key
+                                  )}{" "}
+                                  · {option.count}
                                 </Button>
                               );
                             })}
@@ -774,8 +877,8 @@ export default function FileManager() {
                                       </p>
                                     </div>
                                     <p className="mt-1 text-xs text-muted-foreground">
-                                      {(item.mimeType ??
-                                        "application/octet-stream")}{" "}
+                                      {item.mimeType ??
+                                        "application/octet-stream"}{" "}
                                       · {formatBytes(item.size)}
                                       {item.category
                                         ? ` · ${item.category}`
@@ -808,7 +911,9 @@ export default function FileManager() {
                       <Button
                         type="button"
                         onClick={() => void handleImportPackage()}
-                        disabled={uploadMutation.isPending || !importPackagePreview}
+                        disabled={
+                          uploadMutation.isPending || !importPackagePreview
+                        }
                       >
                         {uploadMutation.isPending ? "恢复中..." : "恢复附件"}
                       </Button>
@@ -827,7 +932,8 @@ export default function FileManager() {
                     <DialogHeader>
                       <DialogTitle>上传文件</DialogTitle>
                       <DialogDescription>
-                        上传单个附件，并可选填写分类与备注，便于后续检索、导出和 AI 工作流使用。
+                        上传单个附件，并可选填写分类与备注，便于后续检索、导出和
+                        AI 工作流使用。
                       </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4">
@@ -948,6 +1054,39 @@ export default function FileManager() {
                 </Button>
               </div>
             </div>
+            {routeFileIntent && routeIntentFile && routeFileIntentAiHref ? (
+              <div className="mt-4 rounded-xl border border-violet-200/70 bg-violet-50/70 p-4 text-sm text-violet-950 dark:border-violet-900/60 dark:bg-violet-950/20 dark:text-violet-100">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-medium">
+                      已定位文件：{routeIntentFile.filename}
+                    </p>
+                    <p className="mt-1 text-xs text-violet-900/80 dark:text-violet-100/80">
+                      准备执行{" "}
+                      {formatFileRouteIntentLabel(routeFileIntent.intent)}
+                      {routeFileIntent.prompt
+                        ? ` · 提示词：${routeFileIntent.prompt}`
+                        : ""}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild size="sm">
+                      <a href={routeFileIntentAiHref}>
+                        打开{" "}
+                        {formatFileRouteIntentLabel(routeFileIntent.intent)}
+                      </a>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setRouteFileIntent(null)}
+                    >
+                      隐藏提示
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
 

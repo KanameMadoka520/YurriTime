@@ -998,6 +998,47 @@ export function buildProjectRecoveryPulse(input: {
   };
 }
 
+export function buildProjectRecoveryBatchHref(input: {
+  pulse: ProjectRecoveryPulse;
+  records: ProjectHubRecord[];
+}) {
+  const recommendedIds = new Set(input.pulse.recommendedProjectIds);
+  const projects = input.records.filter(record =>
+    recommendedIds.has(record.id)
+  );
+  if (projects.length === 0) return null;
+
+  const projectLines = projects
+    .slice(0, 6)
+    .map(record => {
+      const parts = [
+        `「${record.title.trim() || "项目节点"}」`,
+        `状态：${record.statusLabel}`,
+        record.nextStep ? `下一步：${record.nextStep}` : "下一步：待补充",
+        record.impact ? `影响：${record.impact}` : "",
+      ].filter(Boolean);
+      return parts.join("；");
+    })
+    .join("\n");
+
+  return buildAiAssistantHref({
+    action: "workflow",
+    autoRun: true,
+    workflowPeriod: "week",
+    workflowHorizon: "week",
+    workflowObjective: clampText(
+      [
+        `${input.pulse.recommendedActionLabel}：${input.pulse.headline}`,
+        "请按优先级输出每个项目的恢复动作、依赖、风险和今天可执行的一步。",
+        projectLines,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      900
+    ),
+  });
+}
+
 export function buildProjectPlanArchive(
   records: ProjectHubSourceRecord[],
   limit = 6
