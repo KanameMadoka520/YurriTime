@@ -1,15 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
 import {
+  buildAiPlanEvidenceGapDailyWorklistHref,
   buildAiPlanEvidenceGapQueuePlanHref,
   buildAiPlanEvidenceGapAiHelpHref,
   buildAiPlanEvidenceGapFillHref,
   buildAiPlanEvidenceGapQueue,
   expandAiPlanEvidenceGapQuery,
+  formatAiPlanEvidenceGapDailyChecklistMarkdown,
   formatAiPlanEvidenceGapQueueMarkdown,
   getAiPlanEvidenceGapHealthAdvice,
   getAiPlanEvidenceGapHighRiskItems,
+  getAiPlanEvidenceGapOverdueItems,
   getAiPlanEvidenceGapStaleItems,
+  getAiPlanEvidenceGapDailyWorklistItems,
 } from "./aiPlanEvidenceGaps";
 
 const template = {
@@ -88,12 +92,17 @@ describe("aiPlanEvidenceGaps", () => {
     expect(queue.total).toBe(2);
     expect(queue.missingVerification).toBe(1);
     expect(queue.missingArtifact).toBe(2);
+    expect(queue.todayTotal).toBe(0);
+    expect(queue.recentTotal).toBe(0);
     expect(queue.staleTotal).toBe(2);
+    expect(queue.overdueTotal).toBe(2);
+    expect(queue.criticalOverdueTotal).toBe(0);
     expect(queue.highRiskTotal).toBe(2);
     expect(queue.debtScore).toBe(80);
     expect(queue.debtLevel).toBe("critical");
     expect(queue.debtLabel).toBe("严重证据债务");
     expect(queue.debtSummary).toContain("高风险 2 条");
+    expect(queue.slaSummary).toContain("已超期 2 条");
     expect(queue.oldestAgeDays).toBe(9);
     expect(queue.oldestItem?.id).toBe(2);
     expect(queue.items.map(item => item.id)).toEqual([3, 2]);
@@ -106,6 +115,10 @@ describe("aiPlanEvidenceGaps", () => {
       ageDays: 8,
       ageLabel: "积压 8 天",
       isStale: true,
+      slaLevel: "overdue",
+      slaLabel: "已超期",
+      ageBucket: "stale",
+      ageBucketLabel: "长期积压",
       riskScore: 45,
       riskLevel: "critical",
       riskLabel: "极高风险",
@@ -163,6 +176,14 @@ describe("aiPlanEvidenceGaps", () => {
         item => item.id
       )
     ).toEqual([2, 3]);
+    expect(
+      getAiPlanEvidenceGapOverdueItems(queue, { criticalFirst: true }).map(
+        item => item.id
+      )
+    ).toEqual([2, 3]);
+    expect(
+      getAiPlanEvidenceGapDailyWorklistItems(queue).map(item => item.id)
+    ).toEqual([3, 2]);
 
     const highRiskHref = new URL(
       buildAiPlanEvidenceGapQueuePlanHref({
@@ -198,8 +219,24 @@ describe("aiPlanEvidenceGaps", () => {
       staleDraftText.indexOf("双缺口证据")
     );
 
+    const dailyHref = new URL(
+      queue.dailyWorklistHref ??
+        buildAiPlanEvidenceGapDailyWorklistHref(queue) ??
+        "/",
+      "https://example.test"
+    );
+    expect(dailyHref.pathname).toBe("/ai");
+    expect(dailyHref.searchParams.get("draftText")).toContain(
+      "今日清单：优先 2/2 条"
+    );
+    expect(dailyHref.searchParams.get("draftText")).toContain(
+      "SLA：今日新增 0 条"
+    );
+    expect(dailyHref.searchParams.get("draftText")).toContain("SLA：已超期");
+
     const healthAdvice = getAiPlanEvidenceGapHealthAdvice(queue);
     expect(healthAdvice.map(item => item.id)).toContain("debt");
+    expect(healthAdvice.map(item => item.id)).toContain("sla");
     expect(healthAdvice.map(item => item.id)).toContain("high-risk");
     expect(healthAdvice.map(item => item.id)).toContain("stale");
     expect(healthAdvice[0]).toMatchObject({
@@ -213,8 +250,17 @@ describe("aiPlanEvidenceGaps", () => {
     expect(markdown).toContain("# YurriTime AI 证据缺口摘要");
     expect(markdown).toContain("- 队列范围：全部 2 条");
     expect(markdown).toContain("- 证据债务：严重证据债务（80/100）");
+    expect(markdown).toContain("- SLA：今日新增 0 条");
+    expect(markdown).toContain("SLA：已超期");
     expect(markdown).toContain("1. 双缺口证据");
     expect(markdown).toContain("补齐证据：/records?");
+
+    const dailyMarkdown = formatAiPlanEvidenceGapDailyChecklistMarkdown(queue, {
+      includeLinks: true,
+    });
+    expect(dailyMarkdown).toContain("# YurriTime 今日 AI 补证据清单");
+    expect(dailyMarkdown).toContain("- 今日优先处理：2/2 条");
+    expect(dailyMarkdown).toContain("补齐入口：/records?");
   });
 
   it("orders equal-priority gaps by oldest first", () => {
@@ -371,6 +417,18 @@ describe("aiPlanEvidenceGaps", () => {
         item => item.id
       )
     ).toEqual([21]);
+    expect(
+      buildAiPlanEvidenceGapQueue(records, {
+        query: "今日清单",
+        now: "2026-04-30T12:00:00.000Z",
+      }).items.map(item => item.id)
+    ).toEqual([21, 20]);
+    expect(
+      buildAiPlanEvidenceGapQueue(records, {
+        query: "超期",
+        now: "2026-04-30T12:00:00.000Z",
+      }).items.map(item => item.id)
+    ).toEqual([21, 20]);
   });
 
   it("returns null fill hrefs for complete or non-evidence records", () => {
