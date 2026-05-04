@@ -58,8 +58,10 @@ describe("AttachmentRestoreHistorySection", () => {
     expect(screen.getByText("最近附件恢复")).toBeTruthy();
     expect(screen.getByText(/bundle\.json/)).toBeTruthy();
     expect(screen.getByText(/部分跳过/)).toBeTruthy();
-    expect(screen.getByText(/内容指纹回放/)).toBeTruthy();
+    expect(screen.getAllByText(/内容指纹回放/).length).toBeGreaterThan(0);
     expect(screen.getByText(/已保存 2 个内容指纹/)).toBeTruthy();
+    expect(screen.getByText(/回放风险：需复核/)).toBeTruthy();
+    expect(screen.getByText(/降低重名文件误选风险/)).toBeTruthy();
   });
 
   it("disables replay buttons when no package is loaded", () => {
@@ -103,7 +105,9 @@ describe("AttachmentRestoreHistorySection", () => {
       })
     );
 
-    expect(screen.getByText(/文件名回放/)).toBeTruthy();
+    expect(screen.getAllByText(/文件名回放/).length).toBeGreaterThan(0);
     expect(screen.getByText(/重名文件需要人工复核/)).toBeTruthy();
+    expect(screen.getByText(/回放风险：需复核/)).toBeTruthy();
+    expect(screen.getByText(/只能按文件名回放/)).toBeTruthy();
   });
 });

@@ -16,6 +16,7 @@ export const LOCAL_SETUP_GUIDE_STEP_IDS = [
   "restore-path-understood",
   "attachment-recovery-awareness",
   "app-entrypoint",
+  "frp-exposure-plan",
   "optional-ai-provider",
 ] as const;
 
@@ -359,6 +360,68 @@ function buildEntrypointStep(
   });
 }
 
+function buildFrpExposureStep(
+  input: BuildLocalSetupGuideInput
+): LocalSetupGuideStep {
+  const readinessStatus = getReadinessStatus(input.readiness, "frp-exposure");
+  const done = manualDone(input.state, "frp-exposure-plan");
+
+  if (readinessStatus === "ok") {
+    return buildStep({
+      id: "frp-exposure-plan",
+      title: "规划 frp/HTTPS 外部访问（可选）",
+      description:
+        "当前已经在 HTTPS 安全上下文访问；未来穿透时仍需保留登录保护、备份策略和附件目录权限检查。",
+      status: "done",
+      source: "auto",
+      canToggle: false,
+      optional: true,
+    });
+  }
+
+  if (done) {
+    return buildStep({
+      id: "frp-exposure-plan",
+      title: "规划 frp/HTTPS 外部访问（可选）",
+      description:
+        "已标记理解未来外部暴露前需要 HTTPS/TLS、登录保护、备份策略、附件目录权限和恢复演练。",
+      status: "done",
+      source: "manual",
+      canToggle: true,
+      optional: true,
+      autoCompleted: false,
+    });
+  }
+
+  if (!input.localAccess || readinessStatus === "unknown") {
+    return buildStep({
+      id: "frp-exposure-plan",
+      title: "规划 frp/HTTPS 外部访问（可选）",
+      description:
+        "正在检测访问上下文。本机使用 localhost 已足够；未来外部访问前再完成 frp/HTTPS 暴露演练。",
+      status: "warning",
+      source: "manual",
+      canToggle: false,
+      optional: true,
+      autoCompleted: false,
+    });
+  }
+
+  return buildStep({
+    id: "frp-exposure-plan",
+    title: "规划 frp/HTTPS 外部访问（可选）",
+    description:
+      readinessStatus === "action"
+        ? "当前不是 HTTPS 安全上下文；不要把普通 HTTP 直接穿透到公网。未来 frp 暴露前先准备域名/TLS、登录保护、备份和恢复演练。"
+        : "当前更适合本机使用。若未来通过 frp 暴露，应提前确认 HTTPS/TLS、登录保护、备份策略、附件目录权限和恢复演练。",
+    status: "warning",
+    source: "manual",
+    canToggle: true,
+    optional: true,
+    autoCompleted: false,
+  });
+}
+
 function buildAiStep(input: BuildLocalSetupGuideInput): LocalSetupGuideStep {
   const ai = input.services?.ai ?? null;
   const done = manualDone(input.state, "optional-ai-provider");
@@ -480,6 +543,7 @@ export function buildLocalSetupGuide(
     }),
     buildAttachmentStep(input),
     buildEntrypointStep(input),
+    buildFrpExposureStep(input),
     buildAiStep(input),
   ];
 

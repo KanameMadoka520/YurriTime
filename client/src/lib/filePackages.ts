@@ -70,6 +70,8 @@ export type UserFileImportPlanSummary = {
   categoryCount: number;
   uncategorizedCount: number;
   duplicateRatio: number;
+  estimatedRestoreSeconds: number;
+  estimatedRestoreLabel: string;
   largestFile: {
     filename: string;
     size: number;
@@ -333,6 +335,16 @@ export function summarizeUserFileImportPlan(
   ).length;
   const duplicateRatio =
     plan.total === 0 ? 0 : (plan.duplicateCount / plan.total) * 100;
+  const estimatedRestoreSeconds =
+    plan.importCount === 0
+      ? 0
+      : Math.ceil(plan.importCount * 0.4 + importBytes / (5 * 1024 * 1024));
+  const estimatedRestoreLabel =
+    estimatedRestoreSeconds === 0
+      ? "无需恢复"
+      : estimatedRestoreSeconds < 60
+        ? `约 ${estimatedRestoreSeconds} 秒`
+        : `约 ${Math.ceil(estimatedRestoreSeconds / 60)} 分钟`;
   const largestFile =
     [...plan.items].sort(
       (left, right) =>
@@ -368,6 +380,12 @@ export function summarizeUserFileImportPlan(
     );
   }
 
+  if (estimatedRestoreSeconds >= 60) {
+    advice.push(
+      `预计恢复耗时 ${estimatedRestoreLabel}，建议保持页面打开并避免同时导入其他大文件。`
+    );
+  }
+
   return {
     status,
     statusLabel:
@@ -388,6 +406,8 @@ export function summarizeUserFileImportPlan(
     categoryCount: categoryKeys.size,
     uncategorizedCount,
     duplicateRatio,
+    estimatedRestoreSeconds,
+    estimatedRestoreLabel,
     largestFile: largestFile
       ? {
           filename: largestFile.filename,

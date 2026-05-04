@@ -196,6 +196,8 @@ describe("filePackages", () => {
       categoryCount: 2,
       uncategorizedCount: 1,
       duplicateRatio: 50,
+      estimatedRestoreSeconds: 7,
+      estimatedRestoreLabel: "约 7 秒",
       largestFile: {
         filename: "big.bin",
         size: 30 * 1024 * 1024,
@@ -237,7 +239,30 @@ describe("filePackages", () => {
     expect(summarizeUserFileImportPlan(duplicatedPlan)).toMatchObject({
       status: "action",
       statusLabel: "无可恢复项",
+      estimatedRestoreSeconds: 0,
+      estimatedRestoreLabel: "无需恢复",
     });
+  });
+
+  it("warns when attachment restore is expected to take longer", () => {
+    const plan = planUserFilePackageImport({
+      existingFiles: [],
+      importedFiles: Array.from({ length: 200 }, (_, index) => ({
+        filename: `video-${index}.bin`,
+        mimeType: "application/octet-stream",
+        size: 5 * 1024 * 1024,
+        category: "archive",
+        notes: null,
+        createdAt: null,
+        contentBase64: "YQ==",
+      })),
+    });
+
+    const summary = summarizeUserFileImportPlan(plan);
+
+    expect(summary.estimatedRestoreSeconds).toBe(280);
+    expect(summary.estimatedRestoreLabel).toBe("约 5 分钟");
+    expect(summary.advice.join("\n")).toContain("保持页面打开");
   });
 
   it("builds a safe multi-file package filename", () => {

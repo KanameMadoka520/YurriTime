@@ -3,7 +3,10 @@ import type {
   SystemLocalAccessInfo,
   SystemServicesHealth,
 } from "@shared/system";
-import { buildLocalReadinessReport } from "./localReadiness";
+import {
+  buildLocalReadinessActionPlan,
+  buildLocalReadinessReport,
+} from "./localReadiness";
 
 const healthyServices: SystemServicesHealth = {
   status: "not-configured",
@@ -268,5 +271,54 @@ describe("buildLocalReadinessReport", () => {
 
     expect(report.summary.status).toBe("warning");
     expect(itemStatus(report, "ai-readiness")).toBe("action");
+  });
+
+  it("builds a prioritized local readiness action plan", () => {
+    const degradedServices: SystemServicesHealth = {
+      ...healthyServices,
+      status: "degraded",
+      database: {
+        ...healthyServices.database,
+        status: "degraded",
+        canConnect: false,
+      },
+      ai: {
+        ...healthyServices.ai,
+        status: "degraded",
+        enabledUsers: 1,
+        validConfigUsers: 1,
+        degradedUsers: 1,
+      },
+    };
+    const plainLanAccess: SystemLocalAccessInfo = {
+      ...healthyLocalAccess,
+      currentOrigin: "http://172.17.0.2:5000",
+      currentHost: "172.17.0.2",
+      secureContext: false,
+      serviceWorkerLikelyAvailable: false,
+      lanUrls: [],
+    };
+    const report = buildLocalReadinessReport({
+      localServerMode: true,
+      isAdmin: true,
+      services: degradedServices,
+      localAccess: plainLanAccess,
+      backupCount: 0,
+      attachmentCount: 0,
+      attachmentBytes: 0,
+    });
+
+    expect(
+      buildLocalReadinessActionPlan(report, 4).map(item => ({
+        id: item.id,
+        order: item.order,
+        actionLabel: item.actionLabel,
+      }))
+    ).toEqual([
+      { id: "database-health", order: 1, actionLabel: "立即处理" },
+      { id: "local-backups", order: 2, actionLabel: "立即处理" },
+      { id: "lan-access", order: 3, actionLabel: "建议补齐" },
+      { id: "pwa-install", order: 4, actionLabel: "建议补齐" },
+    ]);
   });
 });

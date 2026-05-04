@@ -33,6 +33,11 @@ export type LocalReadinessReport = {
   items: LocalReadinessItem[];
 };
 
+export type LocalReadinessActionPlanItem = LocalReadinessItem & {
+  order: number;
+  actionLabel: string;
+};
+
 export type BuildLocalReadinessReportInput = {
   localServerMode: boolean | null;
   isAdmin: boolean;
@@ -545,4 +550,48 @@ export function buildLocalReadinessReport(
     summary: buildSummary(items),
     items,
   };
+}
+
+function readinessPriorityRank(item: LocalReadinessItem) {
+  const statusRank: Record<LocalReadinessStatus, number> = {
+    action: 0,
+    warning: 1,
+    unknown: 2,
+    ok: 3,
+  };
+  const priorityRank: Record<LocalReadinessPriority, number> = {
+    required: 0,
+    recommended: 1,
+    optional: 2,
+  };
+
+  return priorityRank[item.priority] * 10 + statusRank[item.status];
+}
+
+function buildReadinessActionLabel(item: LocalReadinessItem) {
+  if (item.status === "action") return "立即处理";
+  if (item.status === "warning") return "建议补齐";
+  if (item.status === "unknown") return "等待确认";
+  return "已就绪";
+}
+
+export function buildLocalReadinessActionPlan(
+  report: LocalReadinessReport,
+  limit = 4
+): LocalReadinessActionPlanItem[] {
+  return report.items
+    .map((item, originalIndex) => ({ item, originalIndex }))
+    .filter(({ item }) => item.status !== "ok")
+    .sort((left, right) => {
+      const rankDiff =
+        readinessPriorityRank(left.item) - readinessPriorityRank(right.item);
+      if (rankDiff !== 0) return rankDiff;
+      return left.originalIndex - right.originalIndex;
+    })
+    .slice(0, Math.max(0, limit))
+    .map(({ item }, index) => ({
+      ...item,
+      order: index + 1,
+      actionLabel: buildReadinessActionLabel(item),
+    }));
 }

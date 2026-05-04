@@ -115,13 +115,18 @@ describe("localSetupGuide state", () => {
           "unknown-step",
           "export-user-data",
           "save-access-method",
+          "frp-exposure-plan",
         ],
         updatedAt: "2026-04-26T00:00:00.000Z",
       })
     );
 
     expect(parsed).toEqual({
-      completedStepIds: ["export-user-data", "save-access-method"],
+      completedStepIds: [
+        "export-user-data",
+        "save-access-method",
+        "frp-exposure-plan",
+      ],
       updatedAt: "2026-04-26T00:00:00.000Z",
     });
     expect(parseLocalSetupGuideState("not json")).toEqual(
@@ -194,6 +199,8 @@ describe("buildLocalSetupGuide", () => {
 
     expect(report.summary.status).toBe("complete");
     expect(report.summary.progressPercent).toBe(100);
+    expect(step(report, "frp-exposure-plan").status).toBe("warning");
+    expect(step(report, "frp-exposure-plan").optional).toBe(true);
     expect(step(report, "optional-ai-provider").status).toBe("optional");
   });
 
@@ -260,6 +267,70 @@ describe("buildLocalSetupGuide", () => {
       canToggle: false,
     });
     expect(step(report, "app-entrypoint").status).toBe("warning");
+    expect(step(report, "frp-exposure-plan")).toMatchObject({
+      status: "warning",
+      canToggle: false,
+      optional: true,
+    });
+  });
+
+  it("adds optional frp exposure rehearsal without blocking local-only completion", () => {
+    const state = setLocalSetupGuideStepCompletion(
+      createEmptyLocalSetupGuideState(),
+      "frp-exposure-plan",
+      true,
+      "2026-04-26T00:00:00.000Z"
+    );
+    const report = buildLocalSetupGuide(buildGuideInput({ state }));
+
+    expect(step(report, "frp-exposure-plan")).toMatchObject({
+      status: "done",
+      source: "manual",
+      canToggle: true,
+      optional: true,
+    });
+    expect(report.summary.requiredCount).toBe(7);
+  });
+
+  it("auto-completes frp rehearsal only in HTTPS secure contexts", () => {
+    const httpsAccess: SystemLocalAccessInfo = {
+      ...localAccess,
+      currentOrigin: "https://yurri.example.com",
+      currentHost: "yurri.example.com",
+      protocol: "https",
+      secureContext: true,
+      serviceWorkerLikelyAvailable: true,
+    };
+    const plainLanAccess: SystemLocalAccessInfo = {
+      ...localAccess,
+      currentOrigin: "http://172.17.0.2:5000",
+      currentHost: "172.17.0.2",
+      secureContext: false,
+      serviceWorkerLikelyAvailable: false,
+      lanUrls: [],
+    };
+
+    expect(
+      step(
+        buildLocalSetupGuide(buildGuideInput({ localAccess: httpsAccess })),
+        "frp-exposure-plan"
+      )
+    ).toMatchObject({
+      status: "done",
+      source: "auto",
+      canToggle: false,
+      optional: true,
+    });
+    expect(
+      step(
+        buildLocalSetupGuide(buildGuideInput({ localAccess: plainLanAccess })),
+        "frp-exposure-plan"
+      )
+    ).toMatchObject({
+      status: "warning",
+      canToggle: true,
+      optional: true,
+    });
   });
 
   it("auto-completes optional AI step only when provider health is proven", () => {

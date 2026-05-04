@@ -44,6 +44,7 @@ import {
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
+  buildLocalReadinessActionPlan,
   buildLocalReadinessReport,
   type LocalReadinessStatus,
   type LocalReadinessPriority,
@@ -449,6 +450,10 @@ export default function DataSafety() {
       systemHealthQuery.data?.services,
       user?.role,
     ]
+  );
+  const localReadinessActionPlan = useMemo(
+    () => buildLocalReadinessActionPlan(localReadinessReport, 3),
+    [localReadinessReport]
   );
 
   const exportFilename = useMemo(() => {
@@ -1114,6 +1119,29 @@ export default function DataSafety() {
               </div>
             </div>
 
+            {localReadinessActionPlan.length > 0 ? (
+              <div className="rounded-2xl border border-amber-300/60 bg-amber-50/70 p-4 text-sm dark:border-amber-900/60 dark:bg-amber-950/20">
+                <p className="font-medium text-amber-900 dark:text-amber-100">
+                  下一步优先处理
+                </p>
+                <div className="mt-3 grid gap-2 md:grid-cols-3">
+                  {localReadinessActionPlan.map(item => (
+                    <div
+                      key={`local-readiness-action-${item.id}`}
+                      className="rounded-xl border border-amber-200/70 bg-background/60 p-3 dark:border-amber-900/50"
+                    >
+                      <p className="text-xs font-medium text-amber-900 dark:text-amber-100">
+                        {item.order}. {item.title} · {item.actionLabel}
+                      </p>
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                        {item.description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
             <div className="grid gap-3 lg:grid-cols-3">
               {localReadinessReport.items.map(item => (
                 <div
@@ -1513,6 +1541,10 @@ export default function DataSafety() {
                         {formatBytes(attachmentImportPlanSummary.importBytes)} /
                         总计{" "}
                         {formatBytes(attachmentImportPlanSummary.totalBytes)}
+                      </p>
+                      <p>
+                        预计耗时：
+                        {attachmentImportPlanSummary.estimatedRestoreLabel}
                       </p>
                       <p>
                         分类覆盖：

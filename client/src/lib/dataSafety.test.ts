@@ -90,6 +90,12 @@ describe("dataSafety", () => {
     ).toEqual({
       replayMode: "fingerprint",
       replayModeLabel: "内容指纹回放",
+      riskLevel: "warning",
+      riskLabel: "需复核",
+      advice: [
+        "可优先使用内容指纹回放，能降低重名文件误选风险。",
+        "存在跳过项，回放前确认是否因为重复文件、分类筛选或手动取消造成。",
+      ],
       statusLabel: "部分跳过",
       statusDescription: "共处理 3 个，恢复 2 个，跳过 1 个，失败 0 个。",
       restoredFileLabel: "a.txt 等 2 个文件",
@@ -112,6 +118,12 @@ describe("dataSafety", () => {
     ).toMatchObject({
       replayMode: "filename",
       replayModeLabel: "文件名回放",
+      riskLevel: "action",
+      riskLabel: "需处理",
+      advice: expect.arrayContaining([
+        "只能按文件名回放，遇到重名文件或旧备份包时需要人工复核。",
+        "存在恢复失败项，建议重新检查备份包、附件目录权限和浏览器下载限制。",
+      ]),
       statusLabel: "恢复失败",
       restoredFileLabel: "未保存文件名",
     });

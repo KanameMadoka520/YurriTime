@@ -48,6 +48,9 @@ export type AttachmentRestoreReplayCategorySelection = {
 export type AttachmentRestoreHistoryRecordSummary = {
   replayMode: "fingerprint" | "filename";
   replayModeLabel: string;
+  riskLevel: "ok" | "warning" | "action";
+  riskLabel: string;
+  advice: string[];
   statusLabel: string;
   statusDescription: string;
   restoredFileLabel: string;
@@ -172,10 +175,39 @@ export function summarizeAttachmentRestoreHistoryRecord(
       : record.restoredFiles.length === 1
         ? record.restoredFiles[0]!
         : `${record.restoredFiles[0]} 等 ${record.restoredFiles.length} 个文件`;
+  const advice = [
+    canReplayByFingerprint
+      ? "可优先使用内容指纹回放，能降低重名文件误选风险。"
+      : "只能按文件名回放，遇到重名文件或旧备份包时需要人工复核。",
+    record.failedCount > 0
+      ? "存在恢复失败项，建议重新检查备份包、附件目录权限和浏览器下载限制。"
+      : null,
+    record.skippedCount > 0
+      ? "存在跳过项，回放前确认是否因为重复文件、分类筛选或手动取消造成。"
+      : null,
+    totalAttempted === 0
+      ? "这条历史没有处理任何文件，建议不要作为后续恢复依据。"
+      : null,
+  ].filter((item): item is string => Boolean(item));
+  const riskLevel: AttachmentRestoreHistoryRecordSummary["riskLevel"] =
+    record.failedCount > 0 || totalAttempted === 0
+      ? "action"
+      : !canReplayByFingerprint || record.skippedCount > 0
+        ? "warning"
+        : "ok";
+  const riskLabel =
+    riskLevel === "ok"
+      ? "低风险"
+      : riskLevel === "warning"
+        ? "需复核"
+        : "需处理";
 
   return {
     replayMode: canReplayByFingerprint ? "fingerprint" : "filename",
     replayModeLabel: canReplayByFingerprint ? "内容指纹回放" : "文件名回放",
+    riskLevel,
+    riskLabel,
+    advice,
     statusLabel,
     statusDescription: `共处理 ${totalAttempted} 个，恢复 ${record.restoredCount} 个，跳过 ${record.skippedCount} 个，失败 ${record.failedCount} 个。`,
     restoredFileLabel,

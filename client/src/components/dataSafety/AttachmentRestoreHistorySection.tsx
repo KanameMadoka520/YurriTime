@@ -93,6 +93,16 @@ export function AttachmentRestoreHistorySection({
               <p className="mt-1 text-xs text-muted-foreground">
                 文件：{summarizeAttachmentRestorePreview(item.restoredFiles)}
               </p>
+              <div className="mt-2 rounded-lg border border-border/50 bg-background/40 p-2 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">
+                  回放风险：{summary.riskLabel}
+                </p>
+                <ul className="mt-1 space-y-1">
+                  {summary.advice.slice(0, 2).map(advice => (
+                    <li key={advice}>{advice}</li>
+                  ))}
+                </ul>
+              </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button
                   size="sm"
