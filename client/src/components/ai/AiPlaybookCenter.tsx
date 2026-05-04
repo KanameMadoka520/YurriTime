@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
   BellRing,
   Bot,
@@ -46,6 +47,11 @@ import {
   findAiPlaybookRoutineLabelsForAction,
   listEnabledAiPlaybookRoutines,
 } from "@/lib/aiPlaybookRoutines";
+import {
+  buildAiPlaybookActionCatalogAiHref,
+  formatAiPlaybookActionCatalogCsv,
+  formatAiPlaybookActionCatalogMarkdown,
+} from "@/lib/aiPlaybookExports";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -110,6 +116,24 @@ const ICONS = {
   workflow: GitBranchPlus,
 } satisfies Record<AiPlaybookIconKey, LucideIcon>;
 
+function downloadTextFile(filename: string, content: string, type: string) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+async function copyTextToClipboard(value: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+  throw new Error("Clipboard API unavailable");
+}
+
 export function AiPlaybookCenter({
   actions,
   favoriteActionIds = [],
@@ -168,6 +192,39 @@ export function AiPlaybookCenter({
   const favoriteIdSet = new Set(favoriteActionIds);
   const hasActiveFilters =
     searchQuery.trim().length > 0 || groupFilter !== "all";
+  const actionCatalogScopeLabel = useMemo(() => {
+    const groupLabel =
+      groupFilter === "all"
+        ? "全部分组"
+        : (AI_PLAYBOOK_GROUPS.find(group => group.id === groupFilter)?.label ??
+          groupFilter);
+    const queryLabel = searchQuery.trim() ? `搜索：${searchQuery.trim()}` : "";
+    return [groupLabel, queryLabel].filter(Boolean).join(" / ");
+  }, [groupFilter, searchQuery]);
+  const actionCatalogMarkdown = useMemo(
+    () =>
+      formatAiPlaybookActionCatalogMarkdown({
+        actions: filteredActions,
+        scopeLabel: actionCatalogScopeLabel,
+      }),
+    [actionCatalogScopeLabel, filteredActions]
+  );
+  const actionCatalogCsv = useMemo(
+    () =>
+      formatAiPlaybookActionCatalogCsv({
+        actions: filteredActions,
+        scopeLabel: actionCatalogScopeLabel,
+      }),
+    [actionCatalogScopeLabel, filteredActions]
+  );
+  const actionCatalogAiHref = useMemo(
+    () =>
+      buildAiPlaybookActionCatalogAiHref({
+        actions: filteredActions,
+        scopeLabel: actionCatalogScopeLabel,
+      }),
+    [actionCatalogScopeLabel, filteredActions]
+  );
   const enabledRoutinesWithActions = useMemo(
     () => listEnabledAiPlaybookRoutines(routines, actions),
     [actions, routines]
@@ -189,6 +246,41 @@ export function AiPlaybookCenter({
   const clearFilters = () => {
     setSearchQuery("");
     setGroupFilter("all");
+  };
+
+  const handleCopyActionCatalog = async () => {
+    try {
+      await copyTextToClipboard(actionCatalogMarkdown);
+      toast.success("已复制 AI 行动目录");
+    } catch {
+      toast.error("复制 AI 行动目录失败");
+    }
+  };
+
+  const handleDownloadActionCatalogMarkdown = () => {
+    try {
+      downloadTextFile(
+        "yurritime-ai-action-catalog.md",
+        actionCatalogMarkdown,
+        "text/markdown;charset=utf-8"
+      );
+      toast.success("已导出 AI 行动目录 Markdown");
+    } catch {
+      toast.error("导出 AI 行动目录 Markdown 失败");
+    }
+  };
+
+  const handleDownloadActionCatalogCsv = () => {
+    try {
+      downloadTextFile(
+        "yurritime-ai-action-catalog.csv",
+        actionCatalogCsv,
+        "text/csv;charset=utf-8"
+      );
+      toast.success("已导出 AI 行动目录 CSV");
+    } catch {
+      toast.error("导出 AI 行动目录 CSV 失败");
+    }
   };
 
   const renderActionCard = (
@@ -334,6 +426,58 @@ export function AiPlaybookCenter({
                 {group.label}
               </Button>
             ))}
+          </div>
+        </section>
+
+        <section
+          className="rounded-xl border border-border/60 bg-background/30 p-4"
+          data-testid="ai-playbook-action-catalog-export"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <h2 className="text-sm font-semibold">AI 行动目录导出</h2>
+              <p className="text-xs leading-5 text-muted-foreground">
+                把当前筛选下的 AI 入口导出成 Markdown/CSV，或交给 AI
+                审查入口是否该置顶、合并、拆短。这里只导出入口元数据，不会执行动作。
+              </p>
+              <p className="text-xs text-muted-foreground">
+                当前范围：{actionCatalogScopeLabel} · {filteredActions.length}{" "}
+                个动作
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleCopyActionCatalog}
+              >
+                复制目录
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleDownloadActionCatalogMarkdown}
+              >
+                下载 Markdown
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleDownloadActionCatalogCsv}
+              >
+                导出 CSV
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => onOpenAction(actionCatalogAiHref)}
+              >
+                AI 优化目录
+              </Button>
+            </div>
           </div>
         </section>
 

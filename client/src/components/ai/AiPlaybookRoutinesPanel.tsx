@@ -1,8 +1,15 @@
 import * as React from "react";
+import { toast } from "sonner";
 import {
   getAiPlaybookActionButtonLabel,
   type AiPlaybookAction,
 } from "@/lib/aiActionRegistry";
+import {
+  buildAiPlaybookRoutineMaintenanceAiHref,
+  buildAiPlaybookSingleRoutineOptimizationAiHref,
+  formatAiPlaybookRoutineOverviewCsv,
+  formatAiPlaybookRoutineOverviewMarkdown,
+} from "@/lib/aiPlaybookExports";
 import {
   AI_PLAYBOOK_ROUTINE_CADENCES,
   AI_PLAYBOOK_ROUTINE_CATEGORIES,
@@ -49,6 +56,24 @@ type AiPlaybookRoutinesPanelProps = {
 };
 
 const MAX_ROUTINE_ACTION_SLOTS = 6;
+
+function downloadTextFile(filename: string, content: string, type: string) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+async function copyTextToClipboard(value: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+  throw new Error("Clipboard API unavailable");
+}
 
 function getValidRoutineActionIds(actionIds: readonly string[]) {
   const seen = new Set<string>();
@@ -177,6 +202,79 @@ export function AiPlaybookRoutinesPanel({
       }),
     [routineHealthItems]
   );
+  const routineOverviewMarkdown = React.useMemo(
+    () =>
+      formatAiPlaybookRoutineOverviewMarkdown({
+        routines,
+        actions,
+        progressSummaries: routineProgressSummaries,
+        momentum: routineMomentum,
+        diagnostics: routineDiagnostics,
+      }),
+    [
+      actions,
+      routineDiagnostics,
+      routineMomentum,
+      routineProgressSummaries,
+      routines,
+    ]
+  );
+  const routineOverviewCsv = React.useMemo(
+    () =>
+      formatAiPlaybookRoutineOverviewCsv({
+        routines,
+        actions,
+        progressSummaries: routineProgressSummaries,
+        momentum: routineMomentum,
+        diagnostics: routineDiagnostics,
+      }),
+    [
+      actions,
+      routineDiagnostics,
+      routineMomentum,
+      routineProgressSummaries,
+      routines,
+    ]
+  );
+  const routineMaintenanceAiHref = React.useMemo(
+    () =>
+      buildAiPlaybookRoutineMaintenanceAiHref({
+        routines,
+        actions,
+        progressSummaries: routineProgressSummaries,
+        momentum: routineMomentum,
+        diagnostics: routineDiagnostics,
+      }),
+    [
+      actions,
+      routineDiagnostics,
+      routineMomentum,
+      routineProgressSummaries,
+      routines,
+    ]
+  );
+  const routineOptimizationHrefById = React.useMemo(
+    () =>
+      new Map(
+        routines.map(routine => [
+          routine.id,
+          buildAiPlaybookSingleRoutineOptimizationAiHref({
+            routine,
+            actions,
+            progressSummary: routineProgressById.get(routine.id),
+            momentum: routineMomentumById.get(routine.id),
+            diagnostic: routineDiagnosticsById.get(routine.id),
+          }),
+        ])
+      ),
+    [
+      actions,
+      routineDiagnosticsById,
+      routineMomentumById,
+      routineProgressById,
+      routines,
+    ]
+  );
   const dueRoutineCount = routineScheduleItems.filter(
     item => item.dueState === "due"
   ).length;
@@ -297,6 +395,41 @@ export function AiPlaybookRoutinesPanel({
 
   const canImport = importPreview.status === "valid";
 
+  const handleCopyRoutineOverview = async () => {
+    try {
+      await copyTextToClipboard(routineOverviewMarkdown);
+      toast.success("已复制 AI 例程概览");
+    } catch {
+      toast.error("复制 AI 例程概览失败");
+    }
+  };
+
+  const handleDownloadRoutineOverviewMarkdown = () => {
+    try {
+      downloadTextFile(
+        "yurritime-ai-routines.md",
+        routineOverviewMarkdown,
+        "text/markdown;charset=utf-8"
+      );
+      toast.success("已导出 AI 例程 Markdown");
+    } catch {
+      toast.error("导出 AI 例程 Markdown 失败");
+    }
+  };
+
+  const handleDownloadRoutineOverviewCsv = () => {
+    try {
+      downloadTextFile(
+        "yurritime-ai-routines.csv",
+        routineOverviewCsv,
+        "text/csv;charset=utf-8"
+      );
+      toast.success("已导出 AI 例程 CSV");
+    } catch {
+      toast.error("导出 AI 例程 CSV 失败");
+    }
+  };
+
   return (
     <section
       className="space-y-4 rounded-xl border border-dashed border-border/70 bg-background/25 p-4"
@@ -378,6 +511,56 @@ export function AiPlaybookRoutinesPanel({
           <p className="text-muted-foreground">
             维护队列只读，不会修改例程、不会启动动作，也不会绕过 AI 写入确认。
           </p>
+        </div>
+      ) : null}
+
+      {routines.length > 0 ? (
+        <div
+          className="rounded-lg border border-border/50 bg-background/30 p-3 text-xs"
+          data-testid="ai-playbook-routine-overview-export"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <p className="font-medium text-foreground">例程导出与维护</p>
+              <p className="leading-5 text-muted-foreground">
+                导出当前 AI 例程、今日节奏、健康分和维护建议；AI
+                维护入口只生成建议，不会批量运行例程或写入数据。
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleCopyRoutineOverview}
+              >
+                复制例程概览
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleDownloadRoutineOverviewMarkdown}
+              >
+                下载例程 Markdown
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleDownloadRoutineOverviewCsv}
+              >
+                导出例程 CSV
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => onOpenAction(routineMaintenanceAiHref)}
+              >
+                AI 维护例程
+              </Button>
+            </div>
+          </div>
         </div>
       ) : null}
 
@@ -720,6 +903,19 @@ export function AiPlaybookRoutinesPanel({
                   </div>
                 ) : null}
                 <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      onOpenAction(
+                        routineOptimizationHrefById.get(routine.id) ??
+                          routineMaintenanceAiHref
+                      )
+                    }
+                  >
+                    AI 优化
+                  </Button>
                   {onUpsertRoutine ? (
                     <Button
                       type="button"

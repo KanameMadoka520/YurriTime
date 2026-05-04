@@ -185,7 +185,44 @@ describe("AiPlaybookCenter", () => {
     expect(
       screen.queryByTestId("ai-playbook-action-quick-ai-memory")
     ).toBeNull();
-    expect(screen.getByText("1 / 12 个动作")).toBeTruthy();
+    expect(screen.getByText("1 / 14 个动作")).toBeTruthy();
+  });
+
+  it("exports the filtered AI action catalog and routes AI optimization through preview", () => {
+    const onOpenAction = vi.fn();
+    renderCenter({ onOpenAction });
+
+    fireEvent.change(screen.getByLabelText("搜索 AI 动作"), {
+      target: { value: "周报" },
+    });
+
+    const exportPanel = screen.getByTestId("ai-playbook-action-catalog-export");
+    expect(exportPanel.textContent).toContain("AI 行动目录导出");
+    expect(exportPanel.textContent).toContain("搜索：周报");
+    expect(exportPanel.textContent).toContain("1 个动作");
+    expect(
+      within(exportPanel).getByRole("button", { name: "复制目录" })
+    ).toBeTruthy();
+    expect(
+      within(exportPanel).getByRole("button", { name: "下载 Markdown" })
+    ).toBeTruthy();
+    expect(
+      within(exportPanel).getByRole("button", { name: "导出 CSV" })
+    ).toBeTruthy();
+
+    fireEvent.click(
+      within(exportPanel).getByRole("button", { name: "AI 优化目录" })
+    );
+
+    const href = new URL(
+      String(onOpenAction.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("autoRun")).toBe("1");
+    expect(href.searchParams.get("draftText")).toContain("生成 AI 复盘");
+    expect(href.searchParams.get("draftText")).toContain("搜索：周报");
   });
 
   it("filters actions by group while preserving current action route behavior", () => {
@@ -198,7 +235,7 @@ describe("AiPlaybookCenter", () => {
       screen.queryByTestId("ai-playbook-action-quick-ai-review")
     ).toBeNull();
     expect(screen.getByTestId("ai-playbook-action-quick-ai-file")).toBeTruthy();
-    expect(screen.getByText("5 / 12 个动作")).toBeTruthy();
+    expect(screen.getByText("5 / 14 个动作")).toBeTruthy();
 
     fireEvent.click(
       within(screen.getByTestId("ai-playbook-action-quick-ai-file")).getByRole(
@@ -607,6 +644,44 @@ describe("AiPlaybookCenter", () => {
     expect(routines.textContent).toContain("建议：继续观察近 7 天完成率");
     expect(routines.textContent).toContain("例程诊断");
 
+    const exportPanel = screen.getByTestId(
+      "ai-playbook-routine-overview-export"
+    );
+    expect(exportPanel.textContent).toContain("例程导出与维护");
+    expect(
+      within(exportPanel).getByRole("button", { name: "复制例程概览" })
+    ).toBeTruthy();
+    expect(
+      within(exportPanel).getByRole("button", { name: "下载例程 Markdown" })
+    ).toBeTruthy();
+    expect(
+      within(exportPanel).getByRole("button", { name: "导出例程 CSV" })
+    ).toBeTruthy();
+    fireEvent.click(
+      within(exportPanel).getByRole("button", { name: "AI 维护例程" })
+    );
+    let href = new URL(
+      String(onOpenAction.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("draftText")).toContain("例程维护方案");
+
+    fireEvent.click(
+      within(
+        screen.getByTestId("ai-playbook-routine-routine-morning")
+      ).getByRole("button", { name: "AI 优化" })
+    );
+    href = new URL(
+      String(onOpenAction.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("draftText")).toContain(
+      "优化这个 YurriTime AI 例程"
+    );
+
     fireEvent.change(within(routines).getByLabelText("AI 例程名称"), {
       target: { value: "周例程" },
     });
@@ -943,7 +1018,7 @@ describe("AiPlaybookCenter", () => {
     });
 
     expect(screen.getByTestId("ai-playbook-empty")).toBeTruthy();
-    expect(screen.getByText("0 / 12 个动作")).toBeTruthy();
+    expect(screen.getByText("0 / 14 个动作")).toBeTruthy();
 
     fireEvent.click(
       within(screen.getByTestId("ai-playbook-empty")).getByRole("button", {
@@ -952,7 +1027,7 @@ describe("AiPlaybookCenter", () => {
     );
 
     expect(screen.queryByTestId("ai-playbook-empty")).toBeNull();
-    expect(screen.getByText("12 / 12 个动作")).toBeTruthy();
+    expect(screen.getByText("14 / 14 个动作")).toBeTruthy();
     expect(
       (screen.getByLabelText("搜索 AI 动作") as HTMLInputElement).value
     ).toBe("");
