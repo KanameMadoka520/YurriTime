@@ -28,6 +28,9 @@ export type AiPlaybookRecommendationDiagnosticRow = {
   scoreBreakdown: readonly AiPlaybookRecommendationScoreBreakdownItem[];
   feedbackPenalty: number;
   finalScore: number;
+  rank?: number | null;
+  visibleRank?: number | null;
+  selectionNote?: string;
   feedbackLabel?: string;
   feedbackCount?: number;
   dismissedUntil?: string;
@@ -105,6 +108,12 @@ export function buildAiPlaybookRecommendationDiagnostics(input: {
   const visibleIds = new Set(
     input.visibleRecommendations.map(recommendation => recommendation.action.id)
   );
+  const visibleRankById = new Map(
+    input.visibleRecommendations.map((recommendation, index) => [
+      recommendation.action.id,
+      index + 1,
+    ])
+  );
   const feedbackByActionId = new Map(
     (input.feedbacks ?? []).map(feedback => [feedback.actionId, feedback])
   );
@@ -113,58 +122,71 @@ export function buildAiPlaybookRecommendationDiagnostics(input: {
     input.recommendations.map(recommendation => recommendation.action.id)
   );
 
-  const recommendationRows = input.recommendations.map(recommendation => {
-    const actionId = recommendation.action.id;
-    const feedback = feedbackByActionId.get(actionId);
-    const feedbackPenalty =
-      getAiPlaybookRecommendationFeedbackPenalty(feedback);
-    const scoreBreakdown =
-      recommendation.scoreBreakdown.length > 0
-        ? recommendation.scoreBreakdown
-        : [
-            {
-              label: "基础推荐",
-              score: recommendation.score + feedbackPenalty,
-            },
-          ];
-    const baseScore = scoreBreakdown.reduce(
-      (total, item) => total + item.score,
-      0
-    );
-    const dismissal = findActiveDismissal(
-      actionId,
-      input.dismissals ?? [],
-      now
-    );
-    const status: AiPlaybookRecommendationDiagnosticStatus = visibleIds.has(
-      actionId
-    )
-      ? "visible"
-      : "hidden";
+  const recommendationRows = input.recommendations.map(
+    (recommendation, index) => {
+      const actionId = recommendation.action.id;
+      const feedback = feedbackByActionId.get(actionId);
+      const feedbackPenalty =
+        getAiPlaybookRecommendationFeedbackPenalty(feedback);
+      const scoreBreakdown =
+        recommendation.scoreBreakdown.length > 0
+          ? recommendation.scoreBreakdown
+          : [
+              {
+                label: "基础推荐",
+                score: recommendation.score + feedbackPenalty,
+              },
+            ];
+      const baseScore = scoreBreakdown.reduce(
+        (total, item) => total + item.score,
+        0
+      );
+      const dismissal = findActiveDismissal(
+        actionId,
+        input.dismissals ?? [],
+        now
+      );
+      const status: AiPlaybookRecommendationDiagnosticStatus = visibleIds.has(
+        actionId
+      )
+        ? "visible"
+        : "hidden";
+      const rank = index + 1;
+      const visibleRank = visibleRankById.get(actionId) ?? null;
+      const selectionNote =
+        status === "visible"
+          ? `总推荐第 ${rank} 位，当前展示第 ${visibleRank} 位。`
+          : dismissal
+            ? `总推荐第 ${rank} 位，但已临时隐藏到 ${dismissal.dismissedUntil}。`
+            : `总推荐第 ${rank} 位，但未进入当前展示列表。`;
 
-    return {
-      actionId,
-      label: recommendation.action.label,
-      href: recommendation.action.href,
-      reason: recommendation.reason,
-      details: recommendation.details,
-      status,
-      statusLabel: status === "visible" ? "展示中" : "已隐藏",
-      baseScore,
-      scoreBreakdown,
-      feedbackPenalty,
-      finalScore: recommendation.score,
-      ...(feedback
-        ? {
-            feedbackLabel: getAiPlaybookRecommendationFeedbackLabel(
-              feedback.reason
-            ),
-            feedbackCount: feedback.count,
-          }
-        : {}),
-      ...(dismissal ? { dismissedUntil: dismissal.dismissedUntil } : {}),
-    };
-  });
+      return {
+        actionId,
+        label: recommendation.action.label,
+        href: recommendation.action.href,
+        reason: recommendation.reason,
+        details: recommendation.details,
+        status,
+        statusLabel: status === "visible" ? "展示中" : "已隐藏",
+        baseScore,
+        scoreBreakdown,
+        feedbackPenalty,
+        finalScore: recommendation.score,
+        rank,
+        visibleRank,
+        selectionNote,
+        ...(feedback
+          ? {
+              feedbackLabel: getAiPlaybookRecommendationFeedbackLabel(
+                feedback.reason
+              ),
+              feedbackCount: feedback.count,
+            }
+          : {}),
+        ...(dismissal ? { dismissedUntil: dismissal.dismissedUntil } : {}),
+      };
+    }
+  );
 
   const notSelectedRows = (input.actions ?? [])
     .filter(action => !recommendedIds.has(action.id))
@@ -180,6 +202,9 @@ export function buildAiPlaybookRecommendationDiagnostics(input: {
       scoreBreakdown: [],
       feedbackPenalty: 0,
       finalScore: 0,
+      rank: null,
+      visibleRank: null,
+      selectionNote: getNotSelectedReason(action),
     }));
 
   const inactiveCustomRuleRows = (input.customRuleEvaluations ?? [])
@@ -206,6 +231,9 @@ export function buildAiPlaybookRecommendationDiagnostics(input: {
         ],
         feedbackPenalty: 0,
         finalScore: 0,
+        rank: null,
+        visibleRank: null,
+        selectionNote: `自定义规则未生效：${evaluation.reason}`,
       };
     });
 

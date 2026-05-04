@@ -75,6 +75,9 @@ function getDiagnosticRowSearchText(
       row.baseScore,
       row.feedbackPenalty,
       row.finalScore,
+      row.rank,
+      row.visibleRank,
+      row.selectionNote,
       row.feedbackLabel,
       row.feedbackCount,
       row.dismissedUntil,
@@ -228,6 +231,9 @@ export function AiRecommendationDiagnosticsPanel({
                   </div>
                   <div className="mt-2 grid gap-1 text-muted-foreground">
                     <span>基础分：{row.baseScore}</span>
+                    {row.selectionNote ? (
+                      <span>入选解释：{row.selectionNote}</span>
+                    ) : null}
                     <span>
                       分数组成：
                       {row.scoreBreakdown.length > 0

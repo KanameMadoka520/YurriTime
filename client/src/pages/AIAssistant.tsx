@@ -21,6 +21,7 @@ import {
 import type { AutomationRule } from "@shared/automation";
 import type { AiProviderType, AiRunRecord } from "@shared/ai";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -186,6 +187,7 @@ import {
   parseNotificationCenterState,
   serializeNotificationCenterState,
 } from "@/lib/notificationCenter";
+import { buildAiProviderSetupHint } from "@/lib/aiProviderSetup";
 import { motion } from "framer-motion";
 import { Bot, Save, Sparkles, TestTube2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
@@ -1388,6 +1390,14 @@ export default function AIAssistant() {
   });
 
   const runs = runsQuery.data ?? [];
+  const providerSetupHint = useMemo(
+    () =>
+      buildAiProviderSetupHint({
+        providerType: form.providerType,
+        baseUrl: form.baseUrl,
+      }),
+    [form.baseUrl, form.providerType]
+  );
   const latestAiActionFile = useMemo(
     () => pickLatestAiActionFile(files),
     [files]
@@ -3846,6 +3856,33 @@ export default function AIAssistant() {
                   placeholder="例如：gpt-4o-mini / qwen2.5:14b-instruct"
                 />
               </div>
+            </div>
+
+            <div className="rounded-xl border border-border/60 bg-background/40 p-4 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-foreground">
+                  {providerSetupHint.label} 配置提示
+                </p>
+                <Badge variant="outline">
+                  API Key：
+                  {providerSetupHint.apiKeyRequirement === "required"
+                    ? "必填"
+                    : providerSetupHint.apiKeyRequirement === "not-needed"
+                      ? "通常不需要"
+                      : "按网关要求"}
+                </Badge>
+              </div>
+              {providerSetupHint.endpointPreview ? (
+                <p className="mt-2 break-all">
+                  实际请求端点预览：{providerSetupHint.endpointPreview}
+                </p>
+              ) : null}
+              <p className="mt-2">
+                适用：{providerSetupHint.strengths.join("；")}
+              </p>
+              <p className="mt-1">
+                注意：{providerSetupHint.cautions.join("；")}
+              </p>
             </div>
 
             <div className="grid gap-4 lg:grid-cols-[1fr_220px]">

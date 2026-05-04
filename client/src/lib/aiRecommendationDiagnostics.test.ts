@@ -87,10 +87,16 @@ describe("aiRecommendationDiagnostics", () => {
       status: "hidden",
       statusLabel: "已隐藏",
       dismissedUntil: "2026-04-22T10:00:00.000Z",
+      rank: 1,
+      visibleRank: null,
+      selectionNote: "总推荐第 1 位，但已临时隐藏到 2026-04-22T10:00:00.000Z。",
     });
     expect(rows.find(row => row.actionId === "quick-ai-file")).toMatchObject({
       label: "打开文件智能",
       status: "visible",
+      rank: 5,
+      visibleRank: 4,
+      selectionNote: "总推荐第 5 位，当前展示第 4 位。",
       scoreBreakdown: [{ label: "最新文件摘要", score: 90 }],
       details: expect.arrayContaining([
         expect.stringContaining("latest-brief.pdf"),
@@ -111,7 +117,10 @@ describe("aiRecommendationDiagnostics", () => {
       statusLabel: "未入选",
       baseScore: 0,
       scoreBreakdown: [],
+      rank: null,
+      visibleRank: null,
       reason: "未入选：当前提醒或工作流信号弱于已展示的推荐。",
+      selectionNote: "未入选：当前提醒或工作流信号弱于已展示的推荐。",
     });
   });
 

@@ -25,6 +25,9 @@ const DIAGNOSTIC_ROWS = [
     ],
     feedbackPenalty: 48,
     finalScore: 42,
+    rank: 2,
+    visibleRank: 1,
+    selectionNote: "总推荐第 2 位，当前展示第 1 位。",
     feedbackLabel: "太频繁",
     feedbackCount: 2,
   },
@@ -49,6 +52,9 @@ const DIAGNOSTIC_ROWS = [
     ],
     feedbackPenalty: 0,
     finalScore: 110,
+    rank: 1,
+    visibleRank: null,
+    selectionNote: "总推荐第 1 位，但已临时隐藏到 2026-04-22T10:00:00.000Z。",
     dismissedUntil: "2026-04-22T10:00:00.000Z",
   },
   {
@@ -63,6 +69,9 @@ const DIAGNOSTIC_ROWS = [
     scoreBreakdown: [],
     feedbackPenalty: 0,
     finalScore: 0,
+    rank: null,
+    visibleRank: null,
+    selectionNote: "未入选：当前提醒或工作流信号弱于已展示的推荐。",
   },
 ];
 
@@ -103,6 +112,9 @@ describe("AiRecommendationDiagnosticsPanel", () => {
       "ai-recommendation-diagnostics-quick-ai-file"
     );
     expect(fileRow.textContent).toContain("基础分：90");
+    expect(fileRow.textContent).toContain(
+      "入选解释：总推荐第 2 位，当前展示第 1 位。"
+    );
     expect(fileRow.textContent).toContain("分数组成：最新文件摘要 +90");
     expect(fileRow.textContent).toContain(
       "信号权重：最新文件摘要：上下文 / 主信号 100%"
