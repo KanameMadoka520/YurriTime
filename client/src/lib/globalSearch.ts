@@ -15,6 +15,7 @@ import { buildAiPlanEvidenceGapFillHref } from "./aiPlanEvidenceGaps";
 import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
 import { buildFileManagerHref } from "./filesRoute";
 import { buildNotificationsHref } from "./notificationsRoute";
+import { buildProjectsHubHref } from "./projectsRoute";
 import { buildCustomRecordsHref } from "./recordsRoute";
 
 type SearchPageEntry = {
@@ -345,6 +346,17 @@ function buildAiPlanEvidenceSupportAction(record: SearchCustomRecord) {
   };
 }
 
+function buildProjectCenterSearchAction(record: SearchCustomRecord) {
+  if (record.recordType !== "project") return null;
+
+  return {
+    label: "打开项目中心",
+    href: buildProjectsHubHref({
+      projectId: record.id,
+    }),
+  };
+}
+
 function formatCustomRecordSearchSubtitle(record: SearchCustomRecord) {
   const supportBadges = listAiPlanEvidenceSupportSearchValues(record);
   return [
@@ -467,8 +479,11 @@ export function buildGlobalSearchSections(input: {
           recordId: record.id,
         }),
         badge: "记录",
-        actions: [buildAiPlanEvidenceSupportAction(record)].filter(
-          (action): action is { label: string; href: string } => Boolean(action)
+        actions: [
+          buildAiPlanEvidenceSupportAction(record),
+          buildProjectCenterSearchAction(record),
+        ].filter((action): action is { label: string; href: string } =>
+          Boolean(action)
         ),
       }))
   );

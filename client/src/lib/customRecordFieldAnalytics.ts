@@ -31,6 +31,12 @@ export type TemplateFieldRecentEntry = {
   valueText: string;
 };
 
+export type TemplateFieldMissingEntry = {
+  id: number;
+  date: string;
+  title: string;
+};
+
 export type TemplateFieldAnalytics = {
   field: CustomRecordTemplateField;
   totalRecords: number;
@@ -54,6 +60,7 @@ export type TemplateFieldAnalytics = {
   } | null;
   distribution: TemplateFieldDistributionItem[];
   recentEntries: TemplateFieldRecentEntry[];
+  missingEntries: TemplateFieldMissingEntry[];
 };
 
 function isValueEmpty(value: TemplateRecordValue) {
@@ -205,6 +212,9 @@ export function buildTemplateFieldAnalytics(
   const filledRecords = matchedRecords.filter(
     record => !isValueEmpty(record.rawValue)
   );
+  const missingRecords = matchedRecords.filter(record =>
+    isValueEmpty(record.rawValue)
+  );
   const latestFilled = filledRecords[0] ?? null;
 
   const distributionCounts = new Map<string, number>();
@@ -309,6 +319,11 @@ export function buildTemplateFieldAnalytics(
       date: record.date,
       title: record.title,
       valueText: formatFieldValueText(field, record.rawValue),
+    })),
+    missingEntries: missingRecords.slice(0, 6).map(record => ({
+      id: record.id,
+      date: record.date,
+      title: record.title,
     })),
   };
 }

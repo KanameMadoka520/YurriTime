@@ -396,6 +396,28 @@ export default function CustomRecordFieldAnalytics({
                 </Table>
               </div>
             ) : null}
+
+            {analytics.missingEntries.length > 0 ? (
+              <div className="rounded-xl border border-amber-300/60 bg-amber-50/70 p-4 text-xs text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-100">
+                <div className="flex items-center gap-2">
+                  <Rows3 size={16} />
+                  <p className="text-sm font-medium">建议补录字段的记录</p>
+                </div>
+                <div className="mt-2 grid gap-2 md:grid-cols-2">
+                  {analytics.missingEntries.map(entry => (
+                    <div
+                      key={`missing-${entry.id}`}
+                      className="rounded-lg border border-amber-200/70 bg-background/60 p-2 dark:border-amber-900/50"
+                    >
+                      <p className="font-medium">{entry.title}</p>
+                      <p className="mt-1 text-amber-900/80 dark:text-amber-100/80">
+                        {entry.date} · 缺少 {analytics.field.label}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </>
         ) : (
           <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground">

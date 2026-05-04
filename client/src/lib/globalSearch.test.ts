@@ -106,6 +106,41 @@ describe("buildGlobalSearchSections", () => {
     expect(sections.some(section => section.key === "runs")).toBe(true);
   });
 
+  it("adds a project center action for project custom records", () => {
+    const sections = buildGlobalSearchSections({
+      query: "项目目标页",
+      runs: [],
+      customRecords: [
+        {
+          id: 21,
+          date: "2026-04-12",
+          createdAt: "2026-04-12T08:00:00.000Z",
+          title: "项目目标页",
+          recordType: "project",
+          value: null,
+          unit: "",
+          tags: ["project", "doing"],
+          notes: "继续推进",
+        },
+      ],
+      files: [],
+      problems: [],
+      contests: [],
+    });
+
+    expect(sections.find(section => section.key === "records")?.items).toEqual([
+      expect.objectContaining({
+        id: "record:21",
+        actions: [
+          {
+            label: "打开项目中心",
+            href: "/projects?projectId=21",
+          },
+        ],
+      }),
+    ]);
+  });
+
   it("matches custom records by structured template field values", () => {
     const sections = buildGlobalSearchSections({
       query: "commit abc123",

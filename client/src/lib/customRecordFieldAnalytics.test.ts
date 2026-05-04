@@ -217,5 +217,17 @@ describe("custom record field analytics", () => {
       trendLabel: null,
     });
     expect(analytics?.quality.summary).toContain("复盘结论容易偏差");
+    expect(analytics?.missingEntries).toEqual([
+      {
+        id: 3,
+        date: "2026-04-03",
+        title: "训练 C",
+      },
+      {
+        id: 2,
+        date: "2026-04-02",
+        title: "训练 B",
+      },
+    ]);
   });
 });
