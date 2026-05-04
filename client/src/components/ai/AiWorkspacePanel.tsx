@@ -76,7 +76,14 @@ import {
   summarizeAiWorkspaceAssets,
 } from "@/lib/aiWorkspace";
 import {
+  buildAiWorkspaceInventory,
+  buildAiWorkspaceInventoryReviewHref,
+  formatAiWorkspaceInventoryCsv,
+  formatAiWorkspaceInventoryMarkdown,
+} from "@/lib/aiWorkspaceInventory";
+import {
   Archive,
+  Bot,
   Check,
   Copy,
   Brain,
@@ -171,7 +178,9 @@ type AiWorkspacePanelProps = {
     mode: "merge" | "replace";
     profileId?: string;
   }) => Promise<unknown> | unknown;
-  onDeleteWorkspaceImportProfile: (profileId: string) => Promise<unknown> | unknown;
+  onDeleteWorkspaceImportProfile: (
+    profileId: string
+  ) => Promise<unknown> | unknown;
   onTrimWorkspaceImportHistory: (limit: number) => Promise<unknown> | unknown;
   onClearWorkspaceImportHistory: () => Promise<unknown> | unknown;
 };
@@ -315,6 +324,31 @@ export function AiWorkspacePanel({
   const [detailCardId, setDetailCardId] = useState<string | null>(null);
   const workspaceAssetSummary = useMemo(
     () => summarizeAiWorkspaceAssets(workspaceAssets),
+    [workspaceAssets]
+  );
+  const workspaceInventory = useMemo(
+    () => buildAiWorkspaceInventory({ assets: workspaceAssets }),
+    [workspaceAssets]
+  );
+  const workspaceInventoryMarkdown = useMemo(
+    () =>
+      formatAiWorkspaceInventoryMarkdown({
+        assets: workspaceAssets,
+      }),
+    [workspaceAssets]
+  );
+  const workspaceInventoryCsv = useMemo(
+    () =>
+      formatAiWorkspaceInventoryCsv({
+        assets: workspaceAssets,
+      }),
+    [workspaceAssets]
+  );
+  const workspaceInventoryHref = useMemo(
+    () =>
+      buildAiWorkspaceInventoryReviewHref({
+        assets: workspaceAssets,
+      }),
     [workspaceAssets]
   );
   const sortedMemoryCards = [...memoryCards].sort(
@@ -500,7 +534,10 @@ export function AiWorkspacePanel({
     const datePart = (card.updatedAt || card.createdAt).slice(0, 10);
     const fileName = `yurritime-memory-${datePart}-${safeTitle}.${format}`;
     const blob = new Blob([content], {
-      type: format === "json" ? "application/json;charset=utf-8" : "text/markdown;charset=utf-8",
+      type:
+        format === "json"
+          ? "application/json;charset=utf-8"
+          : "text/markdown;charset=utf-8",
     });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -585,6 +622,28 @@ export function AiWorkspacePanel({
     toast.success("AI 工作区已导出");
   };
 
+  const handleDownloadWorkspaceInventory = (format: "md" | "csv") => {
+    const datePart = new Date().toISOString().slice(0, 10);
+    const fileName = `yurritime-ai-workspace-inventory-${datePart}.${format}`;
+    const content =
+      format === "md" ? workspaceInventoryMarkdown : workspaceInventoryCsv;
+    const blob = new Blob([content], {
+      type:
+        format === "md"
+          ? "text/markdown;charset=utf-8"
+          : "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = fileName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+    toast.success(`已导出 ${fileName}`);
+  };
+
   const handleWorkspaceImportFile = async (file: File | null) => {
     if (!file) return;
 
@@ -612,9 +671,7 @@ export function AiWorkspacePanel({
       );
       setWorkspaceImportDialogOpen(true);
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "解析导入文件失败"
-      );
+      toast.error(error instanceof Error ? error.message : "解析导入文件失败");
     }
   };
 
@@ -649,7 +706,9 @@ export function AiWorkspacePanel({
       return;
     }
 
-    if (normalizedSelectedKinds.length !== selectedWorkspaceImportKinds.length) {
+    if (
+      normalizedSelectedKinds.length !== selectedWorkspaceImportKinds.length
+    ) {
       setSelectedWorkspaceImportKinds(normalizedSelectedKinds);
       toast.info("已自动忽略当前导入文件中不存在的 AI 资产类型");
     }
@@ -700,9 +759,7 @@ export function AiWorkspacePanel({
   ) => {
     const replaySelection = getAiWorkspaceImportHistoryReplaySelection(
       item,
-      workspaceImportState
-        ? workspaceImportState.availableKinds
-        : undefined
+      workspaceImportState ? workspaceImportState.availableKinds : undefined
     );
     if (workspaceImportState && replaySelection.selectedKinds.length === 0) {
       toast.error("当前导入文件中没有匹配这条历史记录的 AI 资产类型");
@@ -728,9 +785,7 @@ export function AiWorkspacePanel({
   ) => {
     const replaySelection = getAiWorkspaceImportHistoryReplaySelection(
       profile,
-      workspaceImportState
-        ? workspaceImportState.availableKinds
-        : undefined
+      workspaceImportState ? workspaceImportState.availableKinds : undefined
     );
     if (workspaceImportState && replaySelection.selectedKinds.length === 0) {
       toast.error("当前导入文件中没有匹配这份方案的 AI 资产类型");
@@ -796,12 +851,72 @@ export function AiWorkspacePanel({
           当前 AI
           面板输入会按用户自动保留。你也可以把常用操作保存成运行配方或提示词，把结构化预览存成模板，并在后续直接复用。
           <div className="mt-2 text-xs">
-            当前共保存 {workspaceAssetSummary.total} 项 AI 资产：草稿
-            Inbox {workspaceAssetSummary.draftInboxItems}、提示词{" "}
+            当前共保存 {workspaceAssetSummary.total} 项 AI 资产：草稿 Inbox{" "}
+            {workspaceAssetSummary.draftInboxItems}、提示词{" "}
             {workspaceAssetSummary.promptPresets}、模板{" "}
             {workspaceAssetSummary.previewTemplates}、运行配方{" "}
             {workspaceAssetSummary.runRecipes}、记忆卡片{" "}
             {workspaceAssetSummary.memoryCards}。
+          </div>
+        </div>
+
+        <div
+          className="rounded-xl border border-border/60 bg-background/35 p-4"
+          data-testid="ai-workspace-inventory"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">AI 资产体检</p>
+              <p className="text-xs leading-5 text-muted-foreground">
+                当前资产总数 {workspaceInventory.total} 项，重名资产{" "}
+                {workspaceInventory.duplicateTitleGroups.length} 组，
+                长期未复查记忆 {workspaceInventory.staleMemoryCards.length} 张，
+                接近容量类型 {workspaceInventory.nearCapacityKinds.length} 个。
+              </p>
+              <p className="text-xs leading-5 text-muted-foreground">
+                推荐下一步：{workspaceInventory.recommendations[0]}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  handleCopyMemoryText(
+                    "AI 资产体检摘要",
+                    workspaceInventoryMarkdown
+                  )
+                }
+              >
+                <Copy />
+                复制体检摘要
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => handleDownloadWorkspaceInventory("md")}
+              >
+                <Download />
+                下载 Markdown
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => handleDownloadWorkspaceInventory("csv")}
+              >
+                <Download />
+                导出 CSV
+              </Button>
+              <Button asChild size="sm">
+                <a href={workspaceInventoryHref}>
+                  <Bot />
+                  AI 整理资产
+                </a>
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -1426,7 +1541,10 @@ export function AiWorkspacePanel({
                           size="sm"
                           variant="outline"
                           onClick={() =>
-                            void handleCopyMemoryText("摘要", detailCard.summary)
+                            void handleCopyMemoryText(
+                              "摘要",
+                              detailCard.summary
+                            )
                           }
                         >
                           <Copy />
@@ -1436,7 +1554,10 @@ export function AiWorkspacePanel({
                           size="sm"
                           variant="outline"
                           onClick={() =>
-                            void handleCopyMemoryText("全文", detailCard.content)
+                            void handleCopyMemoryText(
+                              "全文",
+                              detailCard.content
+                            )
                           }
                         >
                           <Copy />
@@ -1559,7 +1680,9 @@ export function AiWorkspacePanel({
                                 {item.rule.label}
                               </p>
                               <Badge variant="outline">
-                                {formatAutomationFeatureLabel(item.rule.feature)}
+                                {formatAutomationFeatureLabel(
+                                  item.rule.feature
+                                )}
                               </Badge>
                               <Badge variant="outline">
                                 {item.rule.enabled ? "启用中" : "已停用"}
@@ -1767,9 +1890,7 @@ export function AiWorkspacePanel({
             if (!open) {
               setWorkspaceImportState(null);
               setWorkspaceImportMode("merge");
-              setSelectedWorkspaceImportKinds([
-                ...AI_WORKSPACE_ASSET_KINDS,
-              ]);
+              setSelectedWorkspaceImportKinds([...AI_WORKSPACE_ASSET_KINDS]);
               setWorkspaceImportProfileTitle("");
               setEditingWorkspaceImportProfileId(null);
               setShowOnlyChangedImportDiffs(true);
@@ -1786,7 +1907,9 @@ export function AiWorkspacePanel({
             </DialogHeader>
             <div className="space-y-4">
               <div className="rounded-xl border border-border/60 bg-background/30 p-4 text-sm text-muted-foreground">
-                支持三种文件：AI 工作区导出包、AI 工作区原始 JSON，以及数据安全页导出的整库备份 JSON。此操作只影响 AI 工作区资产，不会改动算法训练、日程、睡眠等其他模块。
+                支持三种文件：AI 工作区导出包、AI 工作区原始
+                JSON，以及数据安全页导出的整库备份 JSON。此操作只影响 AI
+                工作区资产，不会改动算法训练、日程、睡眠等其他模块。
               </div>
 
               {workspaceImportState ? (
@@ -1804,13 +1927,13 @@ export function AiWorkspacePanel({
                     </p>
                     {importedWorkspaceAssetSummary ? (
                       <p>
-                        将导入 {importedWorkspaceAssetSummary.total} 项资产：草稿
-                        Inbox {importedWorkspaceAssetSummary.draftInboxItems}
+                        将导入 {importedWorkspaceAssetSummary.total}{" "}
+                        项资产：草稿 Inbox{" "}
+                        {importedWorkspaceAssetSummary.draftInboxItems}
                         、提示词 {importedWorkspaceAssetSummary.promptPresets}
                         、模板 {importedWorkspaceAssetSummary.previewTemplates}
                         、运行配方 {importedWorkspaceAssetSummary.runRecipes}
-                        、记忆卡片 {importedWorkspaceAssetSummary.memoryCards}
-                        。
+                        、记忆卡片 {importedWorkspaceAssetSummary.memoryCards}。
                       </p>
                     ) : null}
                   </div>
@@ -1869,9 +1992,8 @@ export function AiWorkspacePanel({
                       )[kind];
                       const declared =
                         workspaceImportState.availableKinds.includes(kind);
-                      const checked = selectedWorkspaceImportKinds.includes(
-                        kind
-                      );
+                      const checked =
+                        selectedWorkspaceImportKinds.includes(kind);
                       return (
                         <button
                           key={kind}
@@ -2098,7 +2220,9 @@ export function AiWorkspacePanel({
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
-                  variant={workspaceImportMode === "merge" ? "default" : "outline"}
+                  variant={
+                    workspaceImportMode === "merge" ? "default" : "outline"
+                  }
                   onClick={() => setWorkspaceImportMode("merge")}
                 >
                   合并导入
@@ -2155,8 +2279,8 @@ export function AiWorkspacePanel({
                           <div>
                             <p className="text-sm font-medium">{item.label}</p>
                             <p className="mt-1 text-xs text-muted-foreground">
-                              当前 {item.currentCount} · 导入 {item.importedCount}
-                              · 结果 {item.resultCount}
+                              当前 {item.currentCount} · 导入{" "}
+                              {item.importedCount}· 结果 {item.resultCount}
                             </p>
                           </div>
                           <div className="flex flex-wrap gap-2">

@@ -1,10 +1,19 @@
 import * as React from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AiWorkspacePanel } from "./AiWorkspacePanel";
-import { getDefaultAiWorkspaceAssets, type AiWorkspaceAssets } from "@/lib/aiWorkspace";
+import {
+  getDefaultAiWorkspaceAssets,
+  type AiWorkspaceAssets,
+} from "@/lib/aiWorkspace";
 
 const mocks = vi.hoisted(() => ({
   toast: {
@@ -116,6 +125,37 @@ describe("AiWorkspacePanel", () => {
     vi.clearAllMocks();
   });
 
+  it("renders workspace inventory export actions and routes AI cleanup through preview", () => {
+    render(React.createElement(AiWorkspacePanel, createBaseProps()));
+
+    const inventory = screen.getByTestId("ai-workspace-inventory");
+    expect(inventory.textContent).toContain("AI 资产体检");
+    expect(inventory.textContent).toContain("当前资产总数 1 项");
+    expect(
+      within(inventory).getByRole("button", { name: /复制体检摘要/ })
+    ).toBeTruthy();
+    expect(
+      within(inventory).getByRole("button", { name: /下载 Markdown/ })
+    ).toBeTruthy();
+    expect(
+      within(inventory).getByRole("button", { name: /导出 CSV/ })
+    ).toBeTruthy();
+
+    const href = new URL(
+      String(
+        within(inventory)
+          .getByRole("link", { name: /AI 整理资产/ })
+          .getAttribute("href") ?? ""
+      ),
+      "https://example.test"
+    );
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("autoRun")).toBe("1");
+    expect(href.searchParams.get("draftText")).toContain("AI 工作区资产");
+    expect(href.searchParams.get("draftText")).toContain("提示词 1/24");
+  });
+
   it("allows replace import to clear a declared empty asset kind", async () => {
     const user = userEvent.setup();
     const onImportWorkspaceAssets = vi.fn().mockResolvedValue(undefined);
@@ -137,15 +177,15 @@ describe("AiWorkspacePanel", () => {
     });
 
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "替换 AI 工作区" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "替换 AI 工作区" })
+    );
 
     const promptPresetCard = within(dialog)
       .getByText("提示词")
       .closest("button");
     expect(promptPresetCard).not.toBeNull();
-    expect(
-      within(dialog).getByText(/可用于清空当前同类资产/)
-    ).toBeTruthy();
+    expect(within(dialog).getByText(/可用于清空当前同类资产/)).toBeTruthy();
 
     await user.click(promptPresetCard!);
     await user.click(within(dialog).getByRole("button", { name: "开始导入" }));
@@ -284,7 +324,9 @@ describe("AiWorkspacePanel", () => {
     });
 
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "回填最近一次" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "回填最近一次" })
+    );
 
     expect(mocks.toast.info).toHaveBeenCalledWith(
       "已忽略当前导入文件中不存在的 AI 资产类型"
@@ -391,7 +433,9 @@ describe("AiWorkspacePanel", () => {
     });
 
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "回填最近一次" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "回填最近一次" })
+    );
 
     expect(mocks.toast.error).toHaveBeenCalledWith(
       "当前导入文件中没有匹配这条历史记录的 AI 资产类型"
