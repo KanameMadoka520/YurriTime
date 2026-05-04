@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import {
   formatAttachmentRestoreSourceLabel,
+  summarizeAttachmentRestoreHistoryRecord,
   type DataSafetyAttachmentRestoreRecord,
 } from "@/lib/dataSafety";
 import { formatUserFileImportCategoryLabel } from "@/lib/filePackages";
@@ -59,51 +60,60 @@ export function AttachmentRestoreHistorySection({
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        回填只会作用到当前已加载的附件备份包，用历史分类和文件名恢复筛选或勾选，不会自动重新读取旧文件。
+        回填只会作用到当前已加载的附件备份包，用历史分类、内容指纹或文件名恢复筛选和勾选，不会自动重新读取旧文件。
       </p>
       <div className="space-y-2">
-        {history.slice(0, 4).map(item => (
-          <div
-            key={item.id}
-            className="rounded-xl border border-border/60 bg-background/30 p-4"
-          >
-            <p className="text-sm font-medium">{item.sourceFileName}</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {new Date(item.createdAt).toLocaleString("zh-CN")} ·{" "}
-              {formatAttachmentRestoreSourceLabel(item.packageSource)}
-            </p>
-            <p className="mt-2 text-xs text-muted-foreground">
-              已恢复 {item.restoredCount} 个，跳过 {item.skippedCount} 个
-              {item.failedCount > 0 ? `，失败 ${item.failedCount} 个` : ""}
-              {item.selectedCategories.length > 0
-                ? ` · 分类：${item.selectedCategories
-                    .map(key => formatUserFileImportCategoryLabel(key))
-                    .join(" / ")}`
-                : ""}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              文件：{summarizeAttachmentRestorePreview(item.restoredFiles)}
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => onReplayCategories(item)}
-                disabled={!canReplay}
-              >
-                回填筛选
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => onReplaySelection(item)}
-                disabled={!canReplay}
-              >
-                回填选择
-              </Button>
+        {history.slice(0, 4).map(item => {
+          const summary = summarizeAttachmentRestoreHistoryRecord(item);
+
+          return (
+            <div
+              key={item.id}
+              className="rounded-xl border border-border/60 bg-background/30 p-4"
+            >
+              <p className="text-sm font-medium">{item.sourceFileName}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {new Date(item.createdAt).toLocaleString("zh-CN")} ·{" "}
+                {formatAttachmentRestoreSourceLabel(item.packageSource)}
+              </p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {summary.statusLabel} · {summary.statusDescription}
+                {item.selectedCategories.length > 0
+                  ? ` 分类：${item.selectedCategories
+                      .map(key => formatUserFileImportCategoryLabel(key))
+                      .join(" / ")}`
+                  : ""}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                回放依据：{summary.replayModeLabel} ·{" "}
+                {summary.replayMode === "fingerprint"
+                  ? `已保存 ${item.restoredFingerprints.length} 个内容指纹`
+                  : "旧备份将按文件名匹配，重名文件需要人工复核"}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                文件：{summarizeAttachmentRestorePreview(item.restoredFiles)}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onReplayCategories(item)}
+                  disabled={!canReplay}
+                >
+                  回填筛选
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onReplaySelection(item)}
+                  disabled={!canReplay}
+                >
+                  回填选择
+                </Button>
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

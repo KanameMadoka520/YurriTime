@@ -17,7 +17,10 @@ const dataSafetyAttachmentRestoreRecordSchema = z.object({
   failedCount: z.number().int().min(0).max(999).default(0),
   selectedCategories: z.array(z.string().min(1).max(64)).max(32).default([]),
   restoredFiles: z.array(z.string().min(1).max(256)).max(24).default([]),
-  restoredFingerprints: z.array(z.string().min(1).max(5000)).max(200).default([]),
+  restoredFingerprints: z
+    .array(z.string().min(1).max(5000))
+    .max(200)
+    .default([]),
   createdAt: z.string().min(1).max(64),
 });
 
@@ -41,6 +44,14 @@ export type AttachmentRestoreReplayCategorySelection = {
   hasExplicitCategoryFilter: boolean;
   hasAnyMatchedCategory: boolean;
   missingCount: number;
+};
+export type AttachmentRestoreHistoryRecordSummary = {
+  replayMode: "fingerprint" | "filename";
+  replayModeLabel: string;
+  statusLabel: string;
+  statusDescription: string;
+  restoredFileLabel: string;
+  totalAttempted: number;
 };
 
 function createId(prefix: string) {
@@ -71,23 +82,25 @@ export function appendAttachmentRestoreHistoryRecord(
   const createdAt =
     input.createdAt instanceof Date
       ? input.createdAt.toISOString()
-      : input.createdAt ?? new Date().toISOString();
+      : (input.createdAt ?? new Date().toISOString());
 
-  return dataSafetyAttachmentRestoreHistorySchema.parse([
-    {
-      id: createId("attachment_restore"),
-      sourceFileName: input.sourceFileName,
-      packageSource: input.packageSource,
-      restoredCount: input.restoredCount,
-      skippedCount: input.skippedCount,
-      failedCount: input.failedCount,
-      selectedCategories: input.selectedCategories,
-      restoredFiles: input.restoredFiles,
-      restoredFingerprints: input.restoredFingerprints,
-      createdAt,
-    },
-    ...current,
-  ].slice(0, 20));
+  return dataSafetyAttachmentRestoreHistorySchema.parse(
+    [
+      {
+        id: createId("attachment_restore"),
+        sourceFileName: input.sourceFileName,
+        packageSource: input.packageSource,
+        restoredCount: input.restoredCount,
+        skippedCount: input.skippedCount,
+        failedCount: input.failedCount,
+        selectedCategories: input.selectedCategories,
+        restoredFiles: input.restoredFiles,
+        restoredFingerprints: input.restoredFingerprints,
+        createdAt,
+      },
+      ...current,
+    ].slice(0, 20)
+  );
 }
 
 export function trimAttachmentRestoreHistory(
@@ -127,12 +140,47 @@ export function resolveAttachmentRestoreReplayCategories(input: {
 }
 
 function isContentAwareReplayFingerprint(value: string) {
-  const parts = value.split("::");
-  if (parts.length !== 6) {
-    return false;
-  }
+  const match = value.match(/::([0-9a-f]{16})$/i);
+  if (!match) return false;
 
-  return /^[0-9a-f]{16}$/i.test(parts[5] ?? "");
+  const metadataFingerprint = value.slice(0, -match[0].length);
+  const metadataFieldSeparators = metadataFingerprint.match(/::/g)?.length ?? 0;
+  return metadataFieldSeparators >= 4;
+}
+
+export function summarizeAttachmentRestoreHistoryRecord(
+  record: DataSafetyAttachmentRestoreRecord
+): AttachmentRestoreHistoryRecordSummary {
+  const canReplayByFingerprint =
+    record.restoredFingerprints.length > 0 &&
+    record.restoredFingerprints.every(isContentAwareReplayFingerprint);
+  const totalAttempted =
+    record.restoredCount + record.skippedCount + record.failedCount;
+  const statusLabel =
+    record.failedCount > 0
+      ? record.restoredCount > 0
+        ? "部分失败"
+        : "恢复失败"
+      : record.restoredCount === 0
+        ? "没有恢复"
+        : record.skippedCount > 0
+          ? "部分跳过"
+          : "全部恢复";
+  const restoredFileLabel =
+    record.restoredFiles.length === 0
+      ? "未保存文件名"
+      : record.restoredFiles.length === 1
+        ? record.restoredFiles[0]!
+        : `${record.restoredFiles[0]} 等 ${record.restoredFiles.length} 个文件`;
+
+  return {
+    replayMode: canReplayByFingerprint ? "fingerprint" : "filename",
+    replayModeLabel: canReplayByFingerprint ? "内容指纹回放" : "文件名回放",
+    statusLabel,
+    statusDescription: `共处理 ${totalAttempted} 个，恢复 ${record.restoredCount} 个，跳过 ${record.skippedCount} 个，失败 ${record.failedCount} 个。`,
+    restoredFileLabel,
+    totalAttempted,
+  };
 }
 
 export function resolveAttachmentRestoreReplaySelection(input: {
@@ -170,7 +218,8 @@ export function resolveAttachmentRestoreReplaySelection(input: {
 
   return {
     selectedSelectionKeys,
-    duplicateBlockedCount: matchedSelectionKeys.length - selectedSelectionKeys.length,
+    duplicateBlockedCount:
+      matchedSelectionKeys.length - selectedSelectionKeys.length,
     missingCount: replayTargets.length - matchedSelectionKeys.length,
     sourceMismatch:
       Boolean(input.currentSourceFileName) &&

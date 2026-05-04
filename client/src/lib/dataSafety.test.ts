@@ -7,6 +7,7 @@ import {
   resolveAttachmentRestoreReplayCategories,
   resolveAttachmentRestoreReplaySelection,
   serializeAttachmentRestoreHistory,
+  summarizeAttachmentRestoreHistoryRecord,
   trimAttachmentRestoreHistory,
 } from "./dataSafety";
 import { planUserFilePackageImport } from "./filePackages";
@@ -21,7 +22,10 @@ describe("dataSafety", () => {
       failedCount: 0,
       selectedCategories: ["notes", "screenshots"],
       restoredFiles: ["a.txt", "b.txt"],
-      restoredFingerprints: ["a::text/plain::1::notes::", "b::text/plain::2::::"],
+      restoredFingerprints: [
+        "a::text/plain::1::notes::",
+        "b::text/plain::2::::",
+      ],
       createdAt: "2026-04-14T08:00:00.000Z",
     });
 
@@ -31,11 +35,14 @@ describe("dataSafety", () => {
       restoredCount: 3,
       skippedCount: 1,
       failedCount: 0,
-      restoredFingerprints: ["a::text/plain::1::notes::", "b::text/plain::2::::"],
+      restoredFingerprints: [
+        "a::text/plain::1::notes::",
+        "b::text/plain::2::::",
+      ],
     });
-    expect(parseAttachmentRestoreHistory(serializeAttachmentRestoreHistory(history))).toEqual(
-      history
-    );
+    expect(
+      parseAttachmentRestoreHistory(serializeAttachmentRestoreHistory(history))
+    ).toEqual(history);
   });
 
   it("parses old attachment restore history without replay fingerprints", () => {
@@ -61,6 +68,53 @@ describe("dataSafety", () => {
   it("formats attachment restore source labels", () => {
     expect(formatAttachmentRestoreSourceLabel("bundle")).toBe("多文件备份包");
     expect(formatAttachmentRestoreSourceLabel("single")).toBe("单文件备份包");
+  });
+
+  it("summarizes attachment restore history with replay mode and status", () => {
+    expect(
+      summarizeAttachmentRestoreHistoryRecord({
+        id: "attachment_restore_1",
+        sourceFileName: "bundle.json",
+        packageSource: "bundle",
+        restoredCount: 2,
+        skippedCount: 1,
+        failedCount: 0,
+        selectedCategories: ["notes"],
+        restoredFiles: ["a.txt", "b.txt"],
+        restoredFingerprints: [
+          "a.txt::text/plain::1::notes::::1111111111111111",
+          "b.txt::text/plain::1::notes::::2222222222222222",
+        ],
+        createdAt: "2026-04-14T08:00:00.000Z",
+      })
+    ).toEqual({
+      replayMode: "fingerprint",
+      replayModeLabel: "内容指纹回放",
+      statusLabel: "部分跳过",
+      statusDescription: "共处理 3 个，恢复 2 个，跳过 1 个，失败 0 个。",
+      restoredFileLabel: "a.txt 等 2 个文件",
+      totalAttempted: 3,
+    });
+
+    expect(
+      summarizeAttachmentRestoreHistoryRecord({
+        id: "attachment_restore_2",
+        sourceFileName: "legacy.json",
+        packageSource: "single",
+        restoredCount: 0,
+        skippedCount: 0,
+        failedCount: 1,
+        selectedCategories: [],
+        restoredFiles: [],
+        restoredFingerprints: [],
+        createdAt: "2026-04-14T09:00:00.000Z",
+      })
+    ).toMatchObject({
+      replayMode: "filename",
+      replayModeLabel: "文件名回放",
+      statusLabel: "恢复失败",
+      restoredFileLabel: "未保存文件名",
+    });
   });
 
   it("normalizes replay categories against the currently available category keys", () => {
@@ -148,7 +202,7 @@ describe("dataSafety", () => {
           mimeType: "application/pdf",
           size: 10,
           category: "notes",
-          notes: "first",
+          notes: "first::with delimiter",
           createdAt: null,
           contentBase64: "YQ==",
         },

@@ -57,6 +57,9 @@ describe("AttachmentRestoreHistorySection", () => {
     expect(onReplaySelection).toHaveBeenCalledWith(item);
     expect(screen.getByText("最近附件恢复")).toBeTruthy();
     expect(screen.getByText(/bundle\.json/)).toBeTruthy();
+    expect(screen.getByText(/部分跳过/)).toBeTruthy();
+    expect(screen.getByText(/内容指纹回放/)).toBeTruthy();
+    expect(screen.getByText(/已保存 2 个内容指纹/)).toBeTruthy();
   });
 
   it("disables replay buttons when no package is loaded", () => {
@@ -80,5 +83,27 @@ describe("AttachmentRestoreHistorySection", () => {
     expect(
       screen.getByRole("button", { name: "回填选择" }).hasAttribute("disabled")
     ).toBe(true);
+  });
+
+  it("surfaces legacy filename replay risk for old restore history", () => {
+    render(
+      React.createElement(AttachmentRestoreHistorySection, {
+        history: [
+          {
+            ...createHistoryItem(),
+            restoredFingerprints: [],
+          },
+        ],
+        canReplay: true,
+        isSaving: false,
+        onTrimHistory: vi.fn(),
+        onClearHistory: vi.fn(),
+        onReplayCategories: vi.fn(),
+        onReplaySelection: vi.fn(),
+      })
+    );
+
+    expect(screen.getByText(/文件名回放/)).toBeTruthy();
+    expect(screen.getByText(/重名文件需要人工复核/)).toBeTruthy();
   });
 });
