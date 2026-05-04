@@ -1538,6 +1538,9 @@ export default function Dashboard() {
                                 {aiPlanEvidenceGapQueue.debtSummary}
                               </p>
                               <p className="mt-1 text-xs text-muted-foreground">
+                                {aiPlanEvidenceGapQueue.slaSummary}
+                              </p>
+                              <p className="mt-1 text-xs text-muted-foreground">
                                 下一条：
                                 {aiPlanEvidenceGapQueue.nextItem.title} ·{" "}
                                 {aiPlanEvidenceGapQueue.nextItem.priorityLabel}{" "}
@@ -1601,6 +1604,17 @@ export default function Dashboard() {
                                   href={aiPlanEvidenceGapQueue.aiTriageHref}
                                 >
                                   AI 生成补齐计划
+                                </Link>
+                              </Button>
+                            ) : null}
+                            {aiPlanEvidenceGapQueue.dailyWorklistHref ? (
+                              <Button asChild size="sm" variant="outline">
+                                <Link
+                                  href={
+                                    aiPlanEvidenceGapQueue.dailyWorklistHref
+                                  }
+                                >
+                                  AI 生成今日清单
                                 </Link>
                               </Button>
                             ) : null}

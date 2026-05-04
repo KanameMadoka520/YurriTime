@@ -345,6 +345,8 @@ describe("SearchCenter primary page entries", () => {
     expect(queue.textContent).toContain("严重证据债务 90/100");
     expect(queue.textContent).toContain("缺验证 1 条");
     expect(queue.textContent).toContain("缺产物 2 条");
+    expect(queue.textContent).toContain("已超期 2 条");
+    expect(queue.textContent).toContain("严重超期 2 条");
     expect(queue.textContent).toContain("高风险 2 条");
     expect(queue.textContent).toContain("长期积压 2 条");
     expect(queue.textContent).toContain("最久：积压 17 天");
@@ -362,10 +364,18 @@ describe("SearchCenter primary page entries", () => {
     expect(queue.textContent).toContain("AI 执行证据：缺产物");
     expect(queue.textContent).toContain("最久积压");
     expect(queue.textContent).toContain("证据债务严重");
+    expect(queue.textContent).toContain("存在严重超期证据");
     expect(queue.textContent).toContain("优先压低高风险缺口");
     expect(queue.textContent).toContain("清理长期积压");
+    expect(queue.textContent).toContain("SLA 严重超期");
+    expect(
+      within(queue).getByRole("button", { name: "AI 生成今日清单" })
+    ).toBeTruthy();
     expect(
       within(queue).getByRole("button", { name: "复制摘要" })
+    ).toBeTruthy();
+    expect(
+      within(queue).getByRole("button", { name: "复制今日清单" })
     ).toBeTruthy();
     expect(
       within(queue).getByRole("button", { name: "下载摘要" })
@@ -455,6 +465,22 @@ describe("SearchCenter primary page entries", () => {
     expect(triageHref.searchParams.get("draftText")).toContain("排序理由：");
 
     fireEvent.click(
+      within(queue).getByRole("button", { name: "AI 生成今日清单" })
+    );
+    const dailyHref = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(dailyHref.pathname).toBe("/ai");
+    expect(dailyHref.searchParams.get("draftText")).toContain(
+      "今日清单：优先 2/2 条"
+    );
+    expect(dailyHref.searchParams.get("draftText")).toContain(
+      "SLA：今日新增 0 条"
+    );
+    expect(dailyHref.searchParams.get("draftText")).toContain("严重超期");
+
+    fireEvent.click(
       within(queue).getByRole("button", { name: "AI 生成高风险计划" })
     );
     const highRiskHref = new URL(
@@ -497,6 +523,11 @@ describe("SearchCenter primary page entries", () => {
     fireEvent.click(within(queue).getByRole("button", { name: "只看高风险" }));
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
       "/search?q=%E9%AB%98%E9%A3%8E%E9%99%A9"
+    );
+
+    fireEvent.click(within(queue).getByRole("button", { name: "只看超期" }));
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      "/search?q=%E8%B6%85%E6%9C%9F"
     );
 
     fireEvent.click(

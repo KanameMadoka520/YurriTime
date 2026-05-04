@@ -11,6 +11,7 @@ import {
 import {
   buildAiPlanEvidenceGapQueue,
   buildAiPlanEvidenceGapQueuePlanHref,
+  formatAiPlanEvidenceGapDailyChecklistMarkdown,
   formatAiPlanEvidenceGapQueueMarkdown,
   getAiPlanEvidenceGapHealthAdvice,
 } from "@/lib/aiPlanEvidenceGaps";
@@ -174,6 +175,13 @@ export default function SearchCenter() {
       }),
     [aiPlanEvidenceGapQueue]
   );
+  const aiPlanEvidenceDailyChecklistMarkdown = useMemo(
+    () =>
+      formatAiPlanEvidenceGapDailyChecklistMarkdown(aiPlanEvidenceGapQueue, {
+        includeLinks: true,
+      }),
+    [aiPlanEvidenceGapQueue]
+  );
 
   useEffect(() => {
     setQuery(routeIntent.query);
@@ -223,6 +231,14 @@ export default function SearchCenter() {
       toast.success("已复制 AI 证据缺口摘要");
     } catch {
       toast.error("复制 AI 证据缺口摘要失败");
+    }
+  };
+  const handleCopyAiPlanEvidenceDailyChecklist = async () => {
+    try {
+      await copyTextToClipboard(aiPlanEvidenceDailyChecklistMarkdown);
+      toast.success("已复制今日 AI 补证据清单");
+    } catch {
+      toast.error("复制今日 AI 补证据清单失败");
     }
   };
   const handleDownloadAiPlanEvidenceSummary = () => {
@@ -306,6 +322,12 @@ export default function SearchCenter() {
                     {aiPlanEvidenceGapQueue.debtScore}/100，缺验证{" "}
                     {aiPlanEvidenceGapQueue.missingVerification} 条，缺产物{" "}
                     {aiPlanEvidenceGapQueue.missingArtifact} 条。
+                    {aiPlanEvidenceGapQueue.overdueTotal > 0
+                      ? ` 已超期 ${aiPlanEvidenceGapQueue.overdueTotal} 条。`
+                      : ""}
+                    {aiPlanEvidenceGapQueue.criticalOverdueTotal > 0
+                      ? ` 严重超期 ${aiPlanEvidenceGapQueue.criticalOverdueTotal} 条。`
+                      : ""}
                     {aiPlanEvidenceGapQueue.highRiskTotal > 0
                       ? ` 高风险 ${aiPlanEvidenceGapQueue.highRiskTotal} 条。`
                       : ""}
@@ -355,6 +377,20 @@ export default function SearchCenter() {
                           }
                         >
                           AI 生成补齐计划
+                        </Button>
+                      ) : null}
+                      {aiPlanEvidenceGapQueue.dailyWorklistHref ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setLocation(
+                              aiPlanEvidenceGapQueue.dailyWorklistHref!
+                            )
+                          }
+                        >
+                          AI 生成今日清单
                         </Button>
                       ) : null}
                       {aiPlanEvidenceHighRiskTriageHref ? (
@@ -427,6 +463,16 @@ export default function SearchCenter() {
                     type="button"
                     size="sm"
                     variant="outline"
+                    onClick={() => {
+                      void handleCopyAiPlanEvidenceDailyChecklist();
+                    }}
+                  >
+                    复制今日清单
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
                     onClick={handleDownloadAiPlanEvidenceSummary}
                   >
                     下载摘要
@@ -472,6 +518,20 @@ export default function SearchCenter() {
                     }
                   >
                     只看高风险
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setLocation(
+                        buildSearchCenterHref({
+                          query: "超期",
+                        })
+                      )
+                    }
+                  >
+                    只看超期
                   </Button>
                   <Button
                     type="button"
@@ -545,6 +605,7 @@ export default function SearchCenter() {
                         <p className="text-xs text-muted-foreground">
                           {item.date} · {item.ageLabel} · 缺少
                           {item.supportGapText}
+                          {` · ${item.slaLabel}`}
                           {item.value != null
                             ? ` · ${item.value}${item.unit ? ` ${item.unit}` : ""}`
                             : ""}
@@ -558,6 +619,9 @@ export default function SearchCenter() {
                           </span>
                           <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-700 dark:text-rose-300">
                             {item.riskLabel} {item.riskScore}
+                          </span>
+                          <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-700 dark:text-sky-300">
+                            SLA {item.slaLabel}
                           </span>
                           {item.isStale ? (
                             <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-700 dark:text-rose-300">

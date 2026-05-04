@@ -869,6 +869,7 @@ describe("ReviewTrends", () => {
     expect(card.textContent).toContain("2/2 条 AI");
     expect(card.textContent).toContain("缺验证 1 条，缺产物 2 条");
     expect(card.textContent).toContain("中等证据债务");
+    expect(card.textContent).toContain("SLA：");
     expect(card.textContent).toContain("高风险 1 条");
     expect(card.textContent).toContain("下一条：AI 执行证据：双缺口");
     expect(card.textContent).toContain("最高优先级");
@@ -878,6 +879,16 @@ describe("ReviewTrends", () => {
     expect(card.textContent).toContain("缺少验证方式和证据产物");
     expect(card.textContent).toContain("优先压低高风险缺口");
     expect(card.textContent).toContain("优先补双字段支撑");
+
+    const dailyHref = new URL(
+      within(card)
+        .getByRole("link", { name: "AI 生成今日清单" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(dailyHref.pathname).toBe("/ai");
+    expect(dailyHref.searchParams.get("draftText")).toContain("今日清单");
+    expect(dailyHref.searchParams.get("draftText")).toContain("SLA：");
 
     const gapHref = new URL(
       within(card)

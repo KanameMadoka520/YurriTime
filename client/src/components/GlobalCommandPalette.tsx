@@ -354,6 +354,32 @@ export default function GlobalCommandPalette({
             },
           ]
         : []),
+      ...(aiPlanEvidenceGapQueue.dailyWorklistHref
+        ? [
+            {
+              id: "quick-ai-plan-evidence-daily-worklist",
+              label: "生成今日补证据清单",
+              description: `${aiPlanEvidenceGapQueue.slaSummary} 生成今天实际执行的补证据顺序`,
+              href: aiPlanEvidenceGapQueue.dailyWorklistHref,
+              icon: ShieldCheck,
+              modeLabel: "今日清单",
+              keywords: [
+                "ai",
+                "evidence",
+                "gap",
+                "daily",
+                "worklist",
+                "today",
+                "今日",
+                "清单",
+                "执行",
+                "补证据",
+                "SLA",
+                "超期",
+              ],
+            },
+          ]
+        : []),
       ...(aiPlanEvidenceHighRiskTriageHref
         ? [
             {

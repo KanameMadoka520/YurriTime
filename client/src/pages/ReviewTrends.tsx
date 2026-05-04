@@ -479,6 +479,9 @@ export default function ReviewTrends() {
                   {currentAiPlanEvidenceGapQueue.debtSummary}
                 </p>
                 <p className="text-xs text-muted-foreground">
+                  {currentAiPlanEvidenceGapQueue.slaSummary}
+                </p>
+                <p className="text-xs text-muted-foreground">
                   下一条：{nextAiPlanEvidenceGap.title} ·{" "}
                   {nextAiPlanEvidenceGap.priorityLabel} ·{" "}
                   {nextAiPlanEvidenceGap.ageLabel} ·{" "}
@@ -523,6 +526,15 @@ export default function ReviewTrends() {
                   <Button asChild size="sm" variant="outline">
                     <Link href={currentAiPlanEvidenceGapQueue.aiTriageHref}>
                       AI 生成补齐计划
+                    </Link>
+                  </Button>
+                ) : null}
+                {currentAiPlanEvidenceGapQueue.dailyWorklistHref ? (
+                  <Button asChild size="sm" variant="outline">
+                    <Link
+                      href={currentAiPlanEvidenceGapQueue.dailyWorklistHref}
+                    >
+                      AI 生成今日清单
                     </Link>
                   </Button>
                 ) : null}
