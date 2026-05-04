@@ -44,6 +44,7 @@ import {
 } from "@/lib/aiWorkspace";
 import {
   CUSTOM_RECORD_TEMPLATES_KEY,
+  CUSTOM_RECORD_TEMPLATE_CATEGORIES,
   buildCustomRecordTemplatePackage,
   buildCustomRecordPayloadFromTemplate,
   createDefaultTemplate,
@@ -51,8 +52,11 @@ import {
   createFieldKeyFromLabel,
   createTemplateInitialValues,
   createTemplateValuesFromRecord,
+  formatCustomRecordTemplateCategoryLabel,
   getStarterCustomRecordTemplates,
+  inferCustomRecordTemplateCategory,
   mergeImportedCustomRecordTemplates,
+  matchesCustomRecordTemplateQuery,
   parseCustomRecordTemplatePackage,
   parseCustomRecordTemplates,
   parseStructuredCustomRecordNotes,
@@ -61,6 +65,7 @@ import {
   serializeCustomRecordTemplates,
   summarizeStructuredTemplateFields,
   type CustomRecordTemplate,
+  type CustomRecordTemplateCategory,
   type CustomRecordTemplateField,
   type CustomRecordTemplateFieldSlot,
   type CustomRecordTemplateFieldType,
@@ -88,6 +93,7 @@ import {
   Upload,
   Hash,
   Sparkles,
+  Search as SearchIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useSearch } from "wouter";
@@ -114,6 +120,8 @@ type TemplateEntryFormState = {
   userNotes: string;
   values: Record<string, TemplateRecordValue>;
 };
+
+type TemplateUsageFilter = "all" | "used" | "unused" | "starter";
 
 function createDefaultFormState(): CustomRecordFormState {
   return {
@@ -383,6 +391,12 @@ export default function CustomRecords() {
   const [templateEditorOpen, setTemplateEditorOpen] = useState(false);
   const [templateEntryOpen, setTemplateEntryOpen] = useState(false);
   const [filterType, setFilterType] = useState("all");
+  const [templateSearchQuery, setTemplateSearchQuery] = useState("");
+  const [templateCategoryFilter, setTemplateCategoryFilter] = useState<
+    CustomRecordTemplateCategory | "all"
+  >("all");
+  const [templateUsageFilter, setTemplateUsageFilter] =
+    useState<TemplateUsageFilter>("all");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<CustomRecordFormState>(
     createDefaultFormState
@@ -606,6 +620,55 @@ export default function CustomRecords() {
         limit: 5,
       }),
     [enrichedRecords, templates]
+  );
+  const templateCategoryCounts = useMemo(
+    () =>
+      CUSTOM_RECORD_TEMPLATE_CATEGORIES.map(category => ({
+        category,
+        label: formatCustomRecordTemplateCategoryLabel(category),
+        count: templates.filter(
+          template => inferCustomRecordTemplateCategory(template) === category
+        ).length,
+      })).filter(item => item.count > 0),
+    [templates]
+  );
+  const visibleTemplates = useMemo(
+    () =>
+      templates.filter(template => {
+        const category = inferCustomRecordTemplateCategory(template);
+        const usageStats = templateUsageStatsById.get(template.id);
+        const isStarter = starterTemplatesById.has(template.id);
+
+        if (
+          templateCategoryFilter !== "all" &&
+          category !== templateCategoryFilter
+        ) {
+          return false;
+        }
+
+        if (!matchesCustomRecordTemplateQuery(template, templateSearchQuery)) {
+          return false;
+        }
+
+        switch (templateUsageFilter) {
+          case "used":
+            return (usageStats?.count ?? 0) > 0;
+          case "unused":
+            return (usageStats?.count ?? 0) === 0;
+          case "starter":
+            return isStarter;
+          case "all":
+            return true;
+        }
+      }),
+    [
+      starterTemplatesById,
+      templateCategoryFilter,
+      templateSearchQuery,
+      templateUsageFilter,
+      templateUsageStatsById,
+      templates,
+    ]
   );
 
   const savedMemoryRecordIds = useMemo(
@@ -1861,6 +1924,95 @@ export default function CustomRecords() {
               </div>
 
               <div
+                className="rounded-xl border border-border/60 bg-background/40 p-4 space-y-3"
+                data-testid="custom-record-template-library-filters"
+              >
+                <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+                  <div className="relative">
+                    <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={templateSearchQuery}
+                      onChange={event =>
+                        setTemplateSearchQuery(event.target.value)
+                      }
+                      placeholder="搜索模板、记录类型、字段、标签，例如：阅读 摘录 / 健康 恢复 / AI 证据"
+                      className="pl-10"
+                    />
+                  </div>
+                  <span className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+                    显示 {visibleTemplates.length}/{templates.length} 个模板
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      templateCategoryFilter === "all" ? "default" : "outline"
+                    }
+                    onClick={() => setTemplateCategoryFilter("all")}
+                  >
+                    全部分类
+                  </Button>
+                  {templateCategoryCounts.map(item => (
+                    <Button
+                      key={item.category}
+                      type="button"
+                      size="sm"
+                      variant={
+                        templateCategoryFilter === item.category
+                          ? "default"
+                          : "outline"
+                      }
+                      onClick={() => setTemplateCategoryFilter(item.category)}
+                    >
+                      {item.label} · {item.count}
+                    </Button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      ["all", "全部模板"],
+                      ["used", "已使用"],
+                      ["unused", "未使用"],
+                      ["starter", "系统 starter"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <Button
+                      key={value}
+                      type="button"
+                      size="sm"
+                      variant={
+                        templateUsageFilter === value ? "secondary" : "outline"
+                      }
+                      onClick={() => setTemplateUsageFilter(value)}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                  {templateSearchQuery ||
+                  templateCategoryFilter !== "all" ||
+                  templateUsageFilter !== "all" ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setTemplateSearchQuery("");
+                        setTemplateCategoryFilter("all");
+                        setTemplateUsageFilter("all");
+                      }}
+                    >
+                      清空模板筛选
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+
+              <div
                 className="grid gap-3 lg:grid-cols-[1fr_1.4fr]"
                 data-testid="custom-record-template-insights"
               >
@@ -1941,15 +2093,17 @@ export default function CustomRecords() {
               </div>
 
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {templates.map(template => {
+                {visibleTemplates.map(template => {
                   const isStarterTemplate = starterTemplatesById.has(
                     template.id
                   );
                   const usageStats = templateUsageStatsById.get(template.id);
+                  const category = inferCustomRecordTemplateCategory(template);
                   return (
                     <div
                       key={template.id}
                       data-testid={`custom-record-template-card-${template.id}`}
+                      data-template-category={category}
                       className="rounded-xl border border-border/60 bg-background/40 p-4 space-y-3"
                     >
                       <div className="space-y-1">
@@ -1957,6 +2111,9 @@ export default function CustomRecords() {
                           <p className="text-sm font-medium">{template.name}</p>
                           <span className="rounded-full bg-cyan-500/10 px-2 py-1 text-[11px] font-medium text-cyan-600 dark:text-cyan-300">
                             {template.recordType}
+                          </span>
+                          <span className="rounded-full bg-sky-500/10 px-2 py-1 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                            {formatCustomRecordTemplateCategoryLabel(category)}
                           </span>
                           {isStarterTemplate ? (
                             <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
@@ -2027,6 +2184,11 @@ export default function CustomRecords() {
                     </div>
                   );
                 })}
+                {visibleTemplates.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground md:col-span-2 xl:col-span-3">
+                    没有匹配的模板。可以清空筛选，或用“新建模板”创建新的记录方案。
+                  </div>
+                ) : null}
               </div>
             </div>
 
