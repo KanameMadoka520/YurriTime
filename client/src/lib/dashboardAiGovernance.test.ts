@@ -1,0 +1,190 @@
+import { describe, expect, it } from "vitest";
+import type { AiRunRecord } from "@shared/ai";
+import {
+  buildDashboardAiGovernanceReviewHref,
+  buildDashboardAiGovernanceSummary,
+  formatDashboardAiGovernanceCsv,
+  formatDashboardAiGovernanceMarkdown,
+} from "./dashboardAiGovernance";
+import {
+  getDefaultAiWorkspaceAssets,
+  type AiWorkspaceAssets,
+} from "./aiWorkspace";
+
+const provider: AiRunRecord["provider"] = {
+  providerType: "openai-responses",
+  providerLabel: "OpenAI",
+  baseUrl: "https://api.openai.com/v1",
+  model: "gpt-4.1-mini",
+  configFingerprint: "test",
+};
+
+function createRun(overrides: Partial<AiRunRecord>): AiRunRecord {
+  return {
+    id: "run_default",
+    feature: "review",
+    status: "completed",
+    createdAt: "2026-05-01T09:00:00.000Z",
+    updatedAt: "2026-05-01T09:10:00.000Z",
+    confirmedAt: null,
+    undoneAt: null,
+    inputText: "复盘",
+    summary: "复盘完成",
+    warnings: [],
+    followUpQuestions: [],
+    artifacts: [],
+    operations: [],
+    appliedOperations: [],
+    responseText: null,
+    error: null,
+    provider,
+    ...overrides,
+  };
+}
+
+function createAssets(): AiWorkspaceAssets {
+  const assets = getDefaultAiWorkspaceAssets();
+  return {
+    ...assets,
+    promptPresets: [
+      {
+        id: "prompt_1",
+        title: "周复盘提示词",
+        target: "review-focus",
+        content: "复盘本周",
+        createdAt: "2026-04-01T08:00:00.000Z",
+        sourceFeature: "review",
+      },
+      {
+        id: "prompt_2",
+        title: "周复盘提示词",
+        target: "review-focus",
+        content: "复盘本周项目",
+        createdAt: "2026-04-02T08:00:00.000Z",
+        sourceFeature: "review",
+      },
+    ],
+    memoryCards: [
+      {
+        id: "memory_1",
+        title: "睡眠风险",
+        summary: "连续两周睡眠波动。",
+        content: "晚间训练后睡眠更差。",
+        tags: [],
+        sourceFeature: "review",
+        sourceRunId: "run_review_1",
+        sourceRecordId: null,
+        createdAt: "2026-03-01T08:00:00.000Z",
+        updatedAt: "2026-03-01T08:00:00.000Z",
+        lastReviewedAt: null,
+        reviewCount: 0,
+        timelineEvents: [],
+        pinned: true,
+        archived: false,
+      },
+    ],
+  };
+}
+
+describe("dashboardAiGovernance", () => {
+  it("builds a governance summary from runs, approval risks and assets", () => {
+    const summary = buildDashboardAiGovernanceSummary({
+      runs: [
+        createRun({
+          id: "run_failed",
+          status: "failed",
+          error: "模型 JSON 解析失败",
+        }),
+        createRun({
+          id: "run_high_risk_preview",
+          feature: "workflow",
+          status: "preview_ready",
+          updatedAt: "2026-05-01T08:00:00.000Z",
+          warnings: ["会批量新增记录", "请确认日期范围"],
+          followUpQuestions: ["是否覆盖已有计划？"],
+          operations: [
+            {
+              kind: "addScheduleBlock",
+              data: {
+                title: "复盘",
+                category: "project",
+                dayOfWeek: 1,
+                startHour: 9,
+                startMinute: 0,
+                endHour: 10,
+                endMinute: 0,
+              },
+            },
+            {
+              kind: "setDailyGoal",
+              data: {
+                date: "2026-05-01",
+                targetProblems: 3,
+              },
+            },
+          ],
+        }),
+      ],
+      workspaceAssets: createAssets(),
+      planEvidenceGapQueue: {
+        total: 4,
+        highRiskTotal: 2,
+        staleTotal: 1,
+        overdueTotal: 1,
+        debtScore: 70,
+        debtLevel: "high",
+        debtLabel: "高债务",
+        aiTriageHref: "/search?q=%E8%AF%81%E6%8D%AE%E7%BC%BA%E5%8F%A3",
+      },
+      generatedAt: "2026-05-04T08:00:00.000Z",
+      now: "2026-05-04T08:00:00.000Z",
+    });
+
+    expect(summary.level).toBe("critical");
+    expect(summary.failedRuns).toBe(1);
+    expect(summary.pendingApprovals).toBe(1);
+    expect(summary.highRiskApprovals).toBe(1);
+    expect(summary.staleApprovals).toBe(1);
+    expect(summary.duplicateAssetGroups).toBe(1);
+    expect(summary.staleMemoryCards).toBe(1);
+    expect(summary.untaggedMemoryCards).toBe(1);
+    expect(summary.planEvidenceDebtScore).toBe(70);
+    expect(summary.recommendations.map(item => item.id)).toContain(
+      "high-risk-approvals"
+    );
+    expect(summary.recommendations.map(item => item.id)).toContain(
+      "plan-evidence-debt"
+    );
+  });
+
+  it("formats exports and builds an approval-first AI governance href", () => {
+    const summary = buildDashboardAiGovernanceSummary({
+      runs: [
+        createRun({
+          id: "run_failed",
+          status: "failed",
+          error: "供应商超时",
+        }),
+      ],
+      workspaceAssets: getDefaultAiWorkspaceAssets(),
+      generatedAt: "2026-05-04T08:00:00.000Z",
+      now: "2026-05-04T08:00:00.000Z",
+    });
+    const markdown = formatDashboardAiGovernanceMarkdown(summary);
+    const csv = formatDashboardAiGovernanceCsv(summary);
+    const href = new URL(
+      buildDashboardAiGovernanceReviewHref(summary),
+      "https://example.test"
+    );
+
+    expect(markdown).toContain("# YurriTime Dashboard AI 治理概览");
+    expect(markdown).toContain("失败运行：1");
+    expect(csv.split("\n")[0]).toBe("metric,value");
+    expect(csv).toContain("failedRuns,1");
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("autoRun")).toBe("1");
+    expect(href.searchParams.get("draftText")).toContain("治理评分");
+    expect(href.searchParams.get("draftText")).toContain("失败：1");
+  });
+});

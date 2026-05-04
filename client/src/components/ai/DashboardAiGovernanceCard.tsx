@@ -1,0 +1,295 @@
+import {
+  AlertTriangle,
+  BellRing,
+  Bot,
+  Boxes,
+  ClipboardList,
+  Gauge,
+  ShieldCheck,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
+import {
+  buildDashboardAiGovernanceReviewHref,
+  formatDashboardAiGovernanceCsv,
+  formatDashboardAiGovernanceMarkdown,
+  type DashboardAiGovernanceLevel,
+  type DashboardAiGovernanceRecommendationSeverity,
+  type DashboardAiGovernanceSummary,
+} from "@/lib/dashboardAiGovernance";
+
+type DashboardAiGovernanceCardProps = {
+  summary: DashboardAiGovernanceSummary;
+};
+
+const RUN_LOG_HREF = buildAiAssistantHref({ sectionId: "ai-run-log" });
+const APPROVAL_INBOX_HREF = buildAiAssistantHref({
+  sectionId: "ai-approval-inbox",
+});
+const WORKSPACE_ASSETS_HREF = buildAiAssistantHref({
+  sectionId: "ai-workspace-assets",
+});
+
+function downloadTextFile(filename: string, content: string, type: string) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+async function copyTextToClipboard(value: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+  throw new Error("Clipboard API unavailable");
+}
+
+function getLevelTone(level: DashboardAiGovernanceLevel) {
+  switch (level) {
+    case "critical":
+      return "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300";
+    case "watch":
+      return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+    case "stable":
+      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+    default:
+      return "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300";
+  }
+}
+
+function getRecommendationTone(
+  severity: DashboardAiGovernanceRecommendationSeverity
+) {
+  switch (severity) {
+    case "critical":
+      return "border-rose-500/30 bg-rose-500/10";
+    case "warning":
+      return "border-amber-500/30 bg-amber-500/10";
+    case "success":
+      return "border-emerald-500/30 bg-emerald-500/10";
+    default:
+      return "border-sky-500/30 bg-sky-500/10";
+  }
+}
+
+export function DashboardAiGovernanceCard({
+  summary,
+}: DashboardAiGovernanceCardProps) {
+  const markdown = formatDashboardAiGovernanceMarkdown(summary);
+  const csv = formatDashboardAiGovernanceCsv(summary);
+  const reviewHref = buildDashboardAiGovernanceReviewHref(summary);
+  const metrics = [
+    {
+      label: "失败运行",
+      value: summary.failedRuns,
+      detail: `${summary.runTotal} 次运行中需要复盘`,
+      icon: AlertTriangle,
+    },
+    {
+      label: "高风险审批",
+      value: summary.highRiskApprovals,
+      detail: `${summary.pendingApprovals} 个待审批草稿`,
+      icon: BellRing,
+    },
+    {
+      label: "资产体检",
+      value: summary.workspaceAssetTotal,
+      detail: `${summary.duplicateAssetGroups} 组重名资产`,
+      icon: Boxes,
+    },
+    {
+      label: "证据债务",
+      value: summary.planEvidenceDebtScore,
+      detail: summary.planEvidenceDebt?.debtLabel ?? "暂无计划证据缺口",
+      icon: ClipboardList,
+    },
+  ];
+
+  const handleCopy = async () => {
+    try {
+      await copyTextToClipboard(markdown);
+      toast.success("已复制 Dashboard AI 治理概览");
+    } catch {
+      toast.error("复制 Dashboard AI 治理概览失败");
+    }
+  };
+
+  const handleDownloadMarkdown = () => {
+    try {
+      downloadTextFile(
+        "yurritime-dashboard-ai-governance.md",
+        markdown,
+        "text/markdown;charset=utf-8"
+      );
+      toast.success("已导出 Dashboard AI 治理 Markdown");
+    } catch {
+      toast.error("导出 Dashboard AI 治理 Markdown 失败");
+    }
+  };
+
+  const handleDownloadCsv = () => {
+    try {
+      downloadTextFile(
+        "yurritime-dashboard-ai-governance.csv",
+        csv,
+        "text/csv;charset=utf-8"
+      );
+      toast.success("已导出 Dashboard AI 治理 CSV");
+    } catch {
+      toast.error("导出 Dashboard AI 治理 CSV 失败");
+    }
+  };
+
+  return (
+    <Card className="glass-card border-0" data-testid="dashboard-ai-governance">
+      <CardHeader className="pb-2">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <ShieldCheck size={18} className="text-emerald-500" />
+              AI 治理概览
+            </CardTitle>
+            <p className="max-w-3xl text-sm text-muted-foreground">
+              汇总运行质量、审批风险、工作区资产和计划证据债务，首页先看到最该处理的
+              AI 风险。
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline" className={getLevelTone(summary.level)}>
+              {summary.levelLabel}
+            </Badge>
+            {summary.criticalIssueCount > 0 ? (
+              <Badge variant="secondary">
+                关键项 {summary.criticalIssueCount}
+              </Badge>
+            ) : null}
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4 pb-5">
+        <div className="rounded-2xl border border-border/60 bg-background/35 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3">
+                <Gauge className="text-emerald-500" />
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                  Governance Score
+                </p>
+                <p className="text-3xl font-semibold">
+                  {summary.score}
+                  <span className="text-base text-muted-foreground">/100</span>
+                </p>
+              </div>
+            </div>
+            <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
+              {summary.headline}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {metrics.map(metric => (
+            <div
+              key={metric.label}
+              className="rounded-xl border border-border/60 bg-background/40 p-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                    {metric.label}
+                  </p>
+                  <p className="mt-2 text-2xl font-semibold">{metric.value}</p>
+                </div>
+                <metric.icon size={18} className="text-sky-500" />
+              </div>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                {metric.detail}
+              </p>
+            </div>
+          ))}
+        </div>
+
+        <div
+          className="rounded-xl border border-border/60 bg-background/35 p-4"
+          data-testid="dashboard-ai-governance-recommendations"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium">优先治理建议</p>
+              <p className="text-xs leading-5 text-muted-foreground">
+                建议只生成审批草稿或跳转人工确认，不直接写入业务数据。
+              </p>
+            </div>
+            <Button asChild size="sm">
+              <a href={reviewHref}>
+                <Bot size={14} />
+                AI 生成治理清单
+              </a>
+            </Button>
+          </div>
+          <div className="mt-3 grid gap-2 md:grid-cols-2">
+            {summary.recommendations.map(item => (
+              <a
+                key={item.id}
+                href={item.href}
+                className={`rounded-lg border p-3 text-left transition hover:bg-background/60 ${getRecommendationTone(
+                  item.severity
+                )}`}
+              >
+                <p className="text-sm font-medium">{item.title}</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  {item.body}
+                </p>
+              </a>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleCopy}
+          >
+            复制治理摘要
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleDownloadMarkdown}
+          >
+            下载治理 Markdown
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleDownloadCsv}
+          >
+            导出治理 CSV
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <a href={RUN_LOG_HREF}>打开运行洞察</a>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <a href={APPROVAL_INBOX_HREF}>打开审批队列</a>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <a href={WORKSPACE_ASSETS_HREF}>打开资产体检</a>
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

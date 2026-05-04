@@ -1,0 +1,105 @@
+import * as React from "react";
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { DashboardAiGovernanceCard } from "./DashboardAiGovernanceCard";
+import type { DashboardAiGovernanceSummary } from "@/lib/dashboardAiGovernance";
+
+vi.mock("sonner", () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+  },
+}));
+
+const summary: DashboardAiGovernanceSummary = {
+  generatedAt: "2026-05-04T08:00:00.000Z",
+  score: 42,
+  level: "critical",
+  levelLabel: "需要立即处理",
+  headline: "AI 工作台存在高优先级治理风险。",
+  runTotal: 8,
+  failedRuns: 2,
+  completedRuns: 4,
+  pendingApprovals: 3,
+  staleApprovals: 1,
+  highRiskApprovals: 1,
+  mediumRiskApprovals: 1,
+  workspaceAssetTotal: 6,
+  duplicateAssetGroups: 1,
+  staleMemoryCards: 2,
+  untaggedMemoryCards: 1,
+  planEvidenceDebt: {
+    total: 5,
+    highRiskTotal: 2,
+    staleTotal: 1,
+    overdueTotal: 1,
+    debtScore: 64,
+    debtLevel: "high",
+    debtLabel: "高债务",
+    aiTriageHref: "/search?q=%E8%AF%81%E6%8D%AE%E7%BC%BA%E5%8F%A3",
+  },
+  planEvidenceDebtScore: 64,
+  criticalIssueCount: 4,
+  recommendations: [
+    {
+      id: "high-risk-approvals",
+      severity: "critical",
+      title: "先处理 1 个高风险审批",
+      body: "逐条确认后再应用。",
+      href: "/ai?section=ai-approval-inbox",
+    },
+    {
+      id: "failed-runs",
+      severity: "warning",
+      title: "复盘 2 次失败运行",
+      body: "检查 provider 和 JSON 解析。",
+      href: "/ai?section=ai-run-log",
+    },
+  ],
+};
+
+describe("DashboardAiGovernanceCard", () => {
+  it("renders governance metrics, exports and approval-first AI action", () => {
+    render(<DashboardAiGovernanceCard summary={summary} />);
+
+    const card = screen.getByTestId("dashboard-ai-governance");
+    expect(card.textContent).toContain("AI 治理概览");
+    expect(card.textContent).toContain("42/100");
+    expect(card.textContent).toContain("需要立即处理");
+    expect(card.textContent).toContain("失败运行");
+    expect(card.textContent).toContain("高风险审批");
+    expect(card.textContent).toContain("证据债务");
+
+    const recommendations = screen.getByTestId(
+      "dashboard-ai-governance-recommendations"
+    );
+    expect(recommendations.textContent).toContain("先处理 1 个高风险审批");
+    expect(recommendations.textContent).toContain("复盘 2 次失败运行");
+    expect(
+      within(recommendations).getByRole("link", {
+        name: /AI 生成治理清单/,
+      })
+    ).toBeTruthy();
+
+    const reviewLink = within(recommendations).getByRole("link", {
+      name: /AI 生成治理清单/,
+    });
+    const href = new URL(
+      String(reviewLink.getAttribute("href") ?? ""),
+      "https://example.test"
+    );
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("autoRun")).toBe("1");
+    expect(href.searchParams.get("draftText")).toContain("治理评分：42/100");
+
+    expect(screen.getByRole("button", { name: /复制治理摘要/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /下载治理 Markdown/ })
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /导出治理 CSV/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /打开运行洞察/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /打开审批队列/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /打开资产体检/ })).toBeTruthy();
+  });
+});

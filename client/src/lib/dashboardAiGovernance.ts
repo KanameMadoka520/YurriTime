@@ -1,0 +1,444 @@
+import type { AiRunRecord } from "@shared/ai";
+import { summarizeAiApprovalRisks } from "./aiApprovalRisk";
+import { buildAiAssistantHref } from "./aiAssistantRoute";
+import type { AiPlanEvidenceGapQueue } from "./aiPlanEvidenceGaps";
+import { buildAiRunLogInsights } from "./aiRunInsights";
+import type { AiWorkspaceAssets } from "./aiWorkspace";
+import { buildAiWorkspaceInventory } from "./aiWorkspaceInventory";
+
+export type DashboardAiGovernanceLevel =
+  | "empty"
+  | "critical"
+  | "watch"
+  | "stable";
+
+export type DashboardAiGovernanceRecommendationSeverity =
+  | "critical"
+  | "warning"
+  | "info"
+  | "success";
+
+export type DashboardAiGovernanceRecommendation = {
+  id: string;
+  severity: DashboardAiGovernanceRecommendationSeverity;
+  title: string;
+  body: string;
+  href: string;
+};
+
+export type DashboardAiGovernancePlanEvidenceDebt = Pick<
+  AiPlanEvidenceGapQueue,
+  | "total"
+  | "highRiskTotal"
+  | "staleTotal"
+  | "overdueTotal"
+  | "debtScore"
+  | "debtLevel"
+  | "debtLabel"
+  | "aiTriageHref"
+>;
+
+export type DashboardAiGovernanceSummary = {
+  generatedAt: string;
+  score: number;
+  level: DashboardAiGovernanceLevel;
+  levelLabel: string;
+  headline: string;
+  runTotal: number;
+  failedRuns: number;
+  completedRuns: number;
+  pendingApprovals: number;
+  staleApprovals: number;
+  highRiskApprovals: number;
+  mediumRiskApprovals: number;
+  workspaceAssetTotal: number;
+  duplicateAssetGroups: number;
+  staleMemoryCards: number;
+  untaggedMemoryCards: number;
+  planEvidenceDebt: DashboardAiGovernancePlanEvidenceDebt | null;
+  planEvidenceDebtScore: number;
+  criticalIssueCount: number;
+  recommendations: DashboardAiGovernanceRecommendation[];
+};
+
+type DashboardAiGovernanceInput = {
+  runs: readonly AiRunRecord[];
+  workspaceAssets: AiWorkspaceAssets;
+  planEvidenceGapQueue?: DashboardAiGovernancePlanEvidenceDebt | null;
+  generatedAt?: Date | string | null;
+  now?: Date | string | null;
+  stalePreviewMs?: number | null;
+  staleMemoryMs?: number | null;
+};
+
+const RUN_LOG_HREF = buildAiAssistantHref({ sectionId: "ai-run-log" });
+const APPROVAL_INBOX_HREF = buildAiAssistantHref({
+  sectionId: "ai-approval-inbox",
+});
+const WORKSPACE_ASSETS_HREF = buildAiAssistantHref({
+  sectionId: "ai-workspace-assets",
+});
+
+function csvEscape(value: unknown) {
+  const text = String(value ?? "");
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function csvLine(values: readonly unknown[]) {
+  return values.map(csvEscape).join(",");
+}
+
+function formatGeneratedAt(value: Date | string | null | undefined) {
+  if (!value) return new Date().toISOString();
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime())
+    ? new Date().toISOString()
+    : date.toISOString();
+}
+
+function toDate(value: Date | string | null | undefined) {
+  if (value instanceof Date) return value;
+  if (!value) return new Date();
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? new Date() : date;
+}
+
+function clampScore(value: number) {
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+function getGovernanceLevel(
+  score: number,
+  hasAnyGovernanceData: boolean
+): DashboardAiGovernanceLevel {
+  if (!hasAnyGovernanceData) return "empty";
+  if (score < 50) return "critical";
+  if (score < 75) return "watch";
+  return "stable";
+}
+
+export function formatDashboardAiGovernanceLevel(
+  level: DashboardAiGovernanceLevel
+) {
+  switch (level) {
+    case "critical":
+      return "需要立即处理";
+    case "watch":
+      return "需要关注";
+    case "stable":
+      return "运行稳定";
+    default:
+      return "等待沉淀";
+  }
+}
+
+function getGovernanceHeadline(level: DashboardAiGovernanceLevel) {
+  switch (level) {
+    case "critical":
+      return "AI 工作台存在高优先级治理风险，建议先处理失败运行和高风险审批。";
+    case "watch":
+      return "AI 工作台整体可用，但存在积压、证据债务或资产整理任务。";
+    case "stable":
+      return "AI 工作台处于稳定状态，可以继续沉淀可复用资产和自动化经验。";
+    default:
+      return "还没有足够 AI 治理数据，先完成配置测试、审批流或资产沉淀。";
+  }
+}
+
+function buildRecommendations(input: {
+  failedRuns: number;
+  pendingApprovals: number;
+  staleApprovals: number;
+  highRiskApprovals: number;
+  mediumRiskApprovals: number;
+  duplicateAssetGroups: number;
+  staleMemoryCards: number;
+  untaggedMemoryCards: number;
+  planEvidenceDebt: DashboardAiGovernancePlanEvidenceDebt | null;
+  hasAnyGovernanceData: boolean;
+}) {
+  const recommendations: DashboardAiGovernanceRecommendation[] = [];
+  const planEvidenceHref =
+    input.planEvidenceDebt?.aiTriageHref || buildAiAssistantHref();
+
+  if (!input.hasAnyGovernanceData) {
+    recommendations.push({
+      id: "bootstrap-ai-governance",
+      severity: "info",
+      title: "先建立第一批 AI 治理数据",
+      body: "建议先完成一次供应商测试、一次 Inbox 草稿审批，并保存至少一条提示词或记忆卡片。",
+      href: buildAiAssistantHref(),
+    });
+    return recommendations;
+  }
+
+  if (input.highRiskApprovals > 0) {
+    recommendations.push({
+      id: "high-risk-approvals",
+      severity: "critical",
+      title: `先处理 ${input.highRiskApprovals} 个高风险审批`,
+      body: "高风险草稿通常包含批量、覆盖、日程或目标写入，应该逐条确认后再应用。",
+      href: APPROVAL_INBOX_HREF,
+    });
+  } else if (input.mediumRiskApprovals > 0) {
+    recommendations.push({
+      id: "medium-risk-approvals",
+      severity: "warning",
+      title: `复核 ${input.mediumRiskApprovals} 个中风险审批`,
+      body: "中风险草稿建议按功能分组审批，避免长期堆积后失去上下文。",
+      href: APPROVAL_INBOX_HREF,
+    });
+  }
+
+  if (input.failedRuns > 0) {
+    recommendations.push({
+      id: "failed-runs",
+      severity: "warning",
+      title: `复盘 ${input.failedRuns} 次失败运行`,
+      body: "优先检查 provider、模型、JSON 解析、文件读取和提示词约束是否稳定。",
+      href: RUN_LOG_HREF,
+    });
+  }
+
+  if (input.staleApprovals > 0) {
+    recommendations.push({
+      id: "stale-approvals",
+      severity: "warning",
+      title: `清理 ${input.staleApprovals} 个长期未审批草稿`,
+      body: "超过 24 小时的草稿更容易失去上下文，建议审批、转存为记录或放弃。",
+      href: APPROVAL_INBOX_HREF,
+    });
+  }
+
+  if (
+    input.planEvidenceDebt &&
+    (input.planEvidenceDebt.debtLevel === "critical" ||
+      input.planEvidenceDebt.debtLevel === "high")
+  ) {
+    recommendations.push({
+      id: "plan-evidence-debt",
+      severity:
+        input.planEvidenceDebt.debtLevel === "critical"
+          ? "critical"
+          : "warning",
+      title: `处理 AI 计划证据债务：${input.planEvidenceDebt.debtLabel}`,
+      body: `当前有 ${input.planEvidenceDebt.total} 条证据缺口，其中 ${input.planEvidenceDebt.highRiskTotal} 条高风险、${input.planEvidenceDebt.overdueTotal} 条超期。`,
+      href: planEvidenceHref,
+    });
+  }
+
+  if (input.duplicateAssetGroups > 0) {
+    recommendations.push({
+      id: "duplicate-assets",
+      severity: "info",
+      title: `合并 ${input.duplicateAssetGroups} 组重名资产`,
+      body: "重复提示词、模板或配方会降低复用效率，建议保留最清晰版本并补充标签。",
+      href: WORKSPACE_ASSETS_HREF,
+    });
+  }
+
+  if (input.staleMemoryCards > 0) {
+    recommendations.push({
+      id: "stale-memory",
+      severity: "info",
+      title: `复查 ${input.staleMemoryCards} 张长期未复查记忆卡片`,
+      body: "过期记忆会影响后续 AI 判断，建议确认仍有效、归档或更新结论。",
+      href: WORKSPACE_ASSETS_HREF,
+    });
+  }
+
+  if (input.untaggedMemoryCards > 0) {
+    recommendations.push({
+      id: "untagged-memory",
+      severity: "info",
+      title: `给 ${input.untaggedMemoryCards} 张记忆卡片补标签`,
+      body: "标签能让记忆更容易被复用到复盘、规划和文件工作流。",
+      href: WORKSPACE_ASSETS_HREF,
+    });
+  }
+
+  if (recommendations.length === 0) {
+    recommendations.push({
+      id: "stable-ai-governance",
+      severity: "success",
+      title: "继续沉淀高价值 AI 资产",
+      body: "当前没有明显治理风险，可以把成功运行沉淀为配方、提示词、模板或记忆卡片。",
+      href: WORKSPACE_ASSETS_HREF,
+    });
+  }
+
+  return recommendations.slice(0, 6);
+}
+
+export function buildDashboardAiGovernanceSummary(
+  input: DashboardAiGovernanceInput
+): DashboardAiGovernanceSummary {
+  const now = input.now ?? new Date();
+  const runInsights = buildAiRunLogInsights(input.runs, {
+    now,
+    staleMs: input.stalePreviewMs ?? undefined,
+  });
+  const approvalRisks = summarizeAiApprovalRisks(input.runs, {
+    now: toDate(now),
+    staleMs: input.stalePreviewMs ?? undefined,
+  });
+  const workspaceInventory = buildAiWorkspaceInventory({
+    assets: input.workspaceAssets,
+    now,
+    staleMemoryMs: input.staleMemoryMs ?? undefined,
+  });
+  const planEvidenceDebt = input.planEvidenceGapQueue ?? null;
+  const planEvidenceDebtScore = planEvidenceDebt?.debtScore ?? 0;
+
+  const hasAnyGovernanceData =
+    runInsights.totalCount > 0 ||
+    workspaceInventory.total > 0 ||
+    (planEvidenceDebt?.total ?? 0) > 0;
+
+  const penalty =
+    Math.min(30, runInsights.failedCount * 10) +
+    Math.min(24, runInsights.stalePreviewCount * 8) +
+    Math.min(30, approvalRisks.high * 15) +
+    Math.min(18, approvalRisks.medium * 6) +
+    Math.min(15, workspaceInventory.duplicateTitleGroups.length * 5) +
+    Math.min(15, workspaceInventory.staleMemoryCards.length * 5) +
+    Math.min(9, workspaceInventory.untaggedMemoryCards.length * 3) +
+    Math.min(35, Math.round(planEvidenceDebtScore * 0.35));
+  const score = hasAnyGovernanceData ? clampScore(100 - penalty) : 0;
+  const level = getGovernanceLevel(score, hasAnyGovernanceData);
+  const recommendations = buildRecommendations({
+    failedRuns: runInsights.failedCount,
+    pendingApprovals: approvalRisks.total,
+    staleApprovals: runInsights.stalePreviewCount,
+    highRiskApprovals: approvalRisks.high,
+    mediumRiskApprovals: approvalRisks.medium,
+    duplicateAssetGroups: workspaceInventory.duplicateTitleGroups.length,
+    staleMemoryCards: workspaceInventory.staleMemoryCards.length,
+    untaggedMemoryCards: workspaceInventory.untaggedMemoryCards.length,
+    planEvidenceDebt,
+    hasAnyGovernanceData,
+  });
+
+  return {
+    generatedAt: formatGeneratedAt(input.generatedAt),
+    score,
+    level,
+    levelLabel: formatDashboardAiGovernanceLevel(level),
+    headline: getGovernanceHeadline(level),
+    runTotal: runInsights.totalCount,
+    failedRuns: runInsights.failedCount,
+    completedRuns: runInsights.completedCount + runInsights.appliedCount,
+    pendingApprovals: approvalRisks.total,
+    staleApprovals: runInsights.stalePreviewCount,
+    highRiskApprovals: approvalRisks.high,
+    mediumRiskApprovals: approvalRisks.medium,
+    workspaceAssetTotal: workspaceInventory.total,
+    duplicateAssetGroups: workspaceInventory.duplicateTitleGroups.length,
+    staleMemoryCards: workspaceInventory.staleMemoryCards.length,
+    untaggedMemoryCards: workspaceInventory.untaggedMemoryCards.length,
+    planEvidenceDebt,
+    planEvidenceDebtScore,
+    criticalIssueCount:
+      runInsights.failedCount +
+      approvalRisks.high +
+      (planEvidenceDebt?.debtLevel === "critical" ? 1 : 0),
+    recommendations,
+  };
+}
+
+export function formatDashboardAiGovernanceMarkdown(
+  summary: DashboardAiGovernanceSummary
+) {
+  const lines = [
+    "# YurriTime Dashboard AI 治理概览",
+    "",
+    `- 治理评分：${summary.score}/100（${summary.levelLabel}）`,
+    `- 运行总数：${summary.runTotal}`,
+    `- 成功写入/完成：${summary.completedRuns}`,
+    `- 失败运行：${summary.failedRuns}`,
+    `- 待审批草稿：${summary.pendingApprovals}`,
+    `- 高风险审批：${summary.highRiskApprovals}`,
+    `- 中风险审批：${summary.mediumRiskApprovals}`,
+    `- 长期未审批：${summary.staleApprovals}`,
+    `- 工作区资产：${summary.workspaceAssetTotal}`,
+    `- 重名资产组：${summary.duplicateAssetGroups}`,
+    `- 长期未复查记忆：${summary.staleMemoryCards}`,
+    `- 无标签记忆：${summary.untaggedMemoryCards}`,
+    `- 计划证据债务：${summary.planEvidenceDebtScore}`,
+    `- 生成时间：${summary.generatedAt}`,
+    "",
+    "## 判断",
+    summary.headline,
+    "",
+    "## 优先建议",
+    ...summary.recommendations.map(
+      item => `- [${item.severity}] ${item.title}：${item.body}`
+    ),
+  ];
+
+  if (summary.planEvidenceDebt) {
+    lines.push(
+      "",
+      "## AI 计划证据债务",
+      `- 缺口总数：${summary.planEvidenceDebt.total}`,
+      `- 高风险：${summary.planEvidenceDebt.highRiskTotal}`,
+      `- 长期积压：${summary.planEvidenceDebt.staleTotal}`,
+      `- 超期：${summary.planEvidenceDebt.overdueTotal}`,
+      `- 等级：${summary.planEvidenceDebt.debtLabel}`
+    );
+  }
+
+  return lines.join("\n");
+}
+
+export function formatDashboardAiGovernanceCsv(
+  summary: DashboardAiGovernanceSummary
+) {
+  return [
+    csvLine(["metric", "value"]),
+    csvLine(["score", summary.score]),
+    csvLine(["level", summary.level]),
+    csvLine(["levelLabel", summary.levelLabel]),
+    csvLine(["runTotal", summary.runTotal]),
+    csvLine(["completedRuns", summary.completedRuns]),
+    csvLine(["failedRuns", summary.failedRuns]),
+    csvLine(["pendingApprovals", summary.pendingApprovals]),
+    csvLine(["highRiskApprovals", summary.highRiskApprovals]),
+    csvLine(["mediumRiskApprovals", summary.mediumRiskApprovals]),
+    csvLine(["staleApprovals", summary.staleApprovals]),
+    csvLine(["workspaceAssetTotal", summary.workspaceAssetTotal]),
+    csvLine(["duplicateAssetGroups", summary.duplicateAssetGroups]),
+    csvLine(["staleMemoryCards", summary.staleMemoryCards]),
+    csvLine(["untaggedMemoryCards", summary.untaggedMemoryCards]),
+    csvLine(["planEvidenceDebtScore", summary.planEvidenceDebtScore]),
+    csvLine(["criticalIssueCount", summary.criticalIssueCount]),
+    ...summary.recommendations.map(item =>
+      csvLine([`recommendation:${item.id}`, item.severity, item.title])
+    ),
+  ].join("\n");
+}
+
+export function buildDashboardAiGovernanceReviewHref(
+  summary: DashboardAiGovernanceSummary
+) {
+  const draftText = [
+    "请根据 YurriTime Dashboard AI 治理概览生成一份可执行治理清单，所有写入必须进入 Inbox 预览，不要直接改数据。",
+    `治理评分：${summary.score}/100（${summary.levelLabel}）`,
+    `运行总数：${summary.runTotal}；失败：${summary.failedRuns}；待审批：${summary.pendingApprovals}；高风险审批：${summary.highRiskApprovals}；长期未审批：${summary.staleApprovals}`,
+    `工作区资产：${summary.workspaceAssetTotal}；重名资产组：${summary.duplicateAssetGroups}；长期未复查记忆：${summary.staleMemoryCards}；无标签记忆：${summary.untaggedMemoryCards}`,
+    summary.planEvidenceDebt
+      ? `计划证据债务：${summary.planEvidenceDebt.debtLabel}，缺口 ${summary.planEvidenceDebt.total}，高风险 ${summary.planEvidenceDebt.highRiskTotal}，超期 ${summary.planEvidenceDebt.overdueTotal}`
+      : "计划证据债务：暂无",
+    "当前优先建议：",
+    summary.recommendations
+      .map((item, index) => `${index + 1}. ${item.title} - ${item.body}`)
+      .join("\n"),
+    "请输出：1）今天先处理哪 3 件事；2）每件事的验收标准；3）需要保存为记忆、配方或自定义记录的内容；4）哪些操作必须人工审批。",
+  ].join("\n");
+
+  return buildAiAssistantHref({
+    action: "inbox-preview",
+    autoRun: true,
+    draftText,
+  });
+}

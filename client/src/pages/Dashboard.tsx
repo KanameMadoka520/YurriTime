@@ -7,6 +7,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { AiApprovalCenterCard } from "@/components/ai/AiApprovalCenterCard";
 import { AutomationSystemHealthStrip } from "@/components/ai/AutomationSystemHealthStrip";
 import { DashboardAiFavoritesCard } from "@/components/ai/DashboardAiFavoritesCard";
+import { DashboardAiGovernanceCard } from "@/components/ai/DashboardAiGovernanceCard";
 import { DashboardAiRecommendationsCard } from "@/components/ai/DashboardAiRecommendationsCard";
 import { DashboardAiRoutinesCard } from "@/components/ai/DashboardAiRoutinesCard";
 import { Badge } from "@/components/ui/badge";
@@ -70,6 +71,7 @@ import {
   buildAiPlanEvidenceGapSprintHref,
   getAiPlanEvidenceGapHealthAdvice,
 } from "@/lib/aiPlanEvidenceGaps";
+import { buildDashboardAiGovernanceSummary } from "@/lib/dashboardAiGovernance";
 import {
   AI_ASSISTANT_ASSETS_KEY,
   parseAiWorkspaceAssets,
@@ -703,6 +705,15 @@ export default function Dashboard() {
   const aiWorkspaceAssets = useMemo(
     () => parseAiWorkspaceAssets(aiAssetsRaw),
     [aiAssetsRaw]
+  );
+  const aiGovernanceSummary = useMemo(
+    () =>
+      buildDashboardAiGovernanceSummary({
+        runs: aiRuns,
+        workspaceAssets: aiWorkspaceAssets,
+        planEvidenceGapQueue: aiPlanEvidenceGapQueue,
+      }),
+    [aiPlanEvidenceGapQueue, aiRuns, aiWorkspaceAssets]
   );
   const activeAiMemoryCards = useMemo(
     () => aiWorkspaceAssets.memoryCards.filter(card => !card.archived),
@@ -1434,6 +1445,14 @@ export default function Dashboard() {
 
         {user ? (
           <>
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.305, duration: 0.4 }}
+            >
+              <DashboardAiGovernanceCard summary={aiGovernanceSummary} />
+            </motion.div>
+
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
