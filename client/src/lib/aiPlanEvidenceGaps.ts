@@ -21,6 +21,53 @@ export type AiPlanEvidenceGapRecord = {
   notes: string | null | undefined;
 };
 
+export type AiPlanEvidenceGapRiskLevel = "critical" | "high" | "medium" | "low";
+
+export type AiPlanEvidenceGapQueuePlanScope =
+  | "all"
+  | "filtered"
+  | "high-risk"
+  | "stale";
+
+export type AiPlanEvidenceGapHealthAdviceSeverity =
+  | "critical"
+  | "warning"
+  | "info"
+  | "success";
+
+export type AiPlanEvidenceGapHealthAdvice = {
+  id: string;
+  severity: AiPlanEvidenceGapHealthAdviceSeverity;
+  title: string;
+  body: string;
+  actionLabel?: string;
+  actionHref?: string;
+};
+
+export type AiPlanEvidenceGapSearchAliasKey =
+  | "generic"
+  | "missingVerification"
+  | "missingArtifact"
+  | "highRisk"
+  | "stale"
+  | "critical"
+  | "mediumRisk"
+  | "lowRisk";
+
+export type AiPlanEvidenceGapSearchAlias = {
+  key: AiPlanEvidenceGapSearchAliasKey;
+  canonicalQuery: string;
+  aliases: readonly string[];
+};
+
+export type AiPlanEvidenceGapExpandedQuery = {
+  normalizedQuery: string;
+  canonicalQuery: string;
+  aliases: readonly string[];
+  aliasKeys: readonly AiPlanEvidenceGapSearchAliasKey[];
+  isGeneric: boolean;
+};
+
 export type AiPlanEvidenceGapItem = {
   id: number;
   title: string;
@@ -31,7 +78,7 @@ export type AiPlanEvidenceGapItem = {
   ageLabel: string;
   isStale: boolean;
   riskScore: number;
-  riskLevel: "critical" | "high" | "medium" | "low";
+  riskLevel: AiPlanEvidenceGapRiskLevel;
   riskLabel: string;
   priority: "critical" | "artifact" | "verification";
   priorityLabel: string;
@@ -70,6 +117,76 @@ const STALE_GAP_DAYS = 7;
 const TRIAGE_ITEM_LIMIT = 6;
 const MAX_DEBT_SCORE = 100;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+const AI_PLAN_EVIDENCE_GAP_SEARCH_ALIASES: readonly AiPlanEvidenceGapSearchAlias[] =
+  [
+    {
+      key: "generic",
+      canonicalQuery: "证据缺口",
+      aliases: [
+        "证据缺口",
+        "支撑缺口",
+        "缺口",
+        "待补证据",
+        "补证据",
+        "ai证据",
+        "ai 证据",
+        "计划证据",
+      ],
+    },
+    {
+      key: "missingVerification",
+      canonicalQuery: "缺验证",
+      aliases: ["缺验证", "验证缺失", "无验证", "验证方式", "补验证"],
+    },
+    {
+      key: "missingArtifact",
+      canonicalQuery: "缺产物",
+      aliases: [
+        "缺产物",
+        "产物缺失",
+        "无产物",
+        "证据产物",
+        "补产物",
+        "缺附件",
+        "缺commit",
+        "缺截图",
+      ],
+    },
+    {
+      key: "highRisk",
+      canonicalQuery: "高风险",
+      aliases: [
+        "高风险",
+        "极高风险",
+        "critical",
+        "high",
+        "风险高",
+        "严重证据债务",
+        "优先处理",
+      ],
+    },
+    {
+      key: "stale",
+      canonicalQuery: "长期积压",
+      aliases: ["长期积压", "积压", "过期", "陈旧", "stale", "超过7天"],
+    },
+    {
+      key: "critical",
+      canonicalQuery: "双缺口",
+      aliases: ["最高优先级", "双缺口", "验证和产物都缺"],
+    },
+    {
+      key: "mediumRisk",
+      canonicalQuery: "中风险",
+      aliases: ["中风险", "中等风险", "medium"],
+    },
+    {
+      key: "lowRisk",
+      canonicalQuery: "低风险",
+      aliases: ["低风险", "轻风险", "low"],
+    },
+  ];
 
 function isAiPlanEvidenceRecord(record: AiPlanEvidenceGapRecord) {
   return record.recordType === "ai-plan-evidence";
@@ -243,17 +360,169 @@ function getAiPlanEvidenceDebt(input: {
   };
 }
 
+function getAiPlanEvidenceGapOldestItem(
+  items: readonly AiPlanEvidenceGapItem[]
+) {
+  return (
+    items.reduce<AiPlanEvidenceGapItem | null>((oldest, item) => {
+      if (!oldest || item.ageDays > oldest.ageDays) return item;
+      return oldest;
+    }, null) ?? null
+  );
+}
+
+function getAiPlanEvidenceGapMetrics(items: readonly AiPlanEvidenceGapItem[]) {
+  const missingVerification = items.filter(item =>
+    item.supportGaps.includes("验证方式")
+  ).length;
+  const missingArtifact = items.filter(item =>
+    item.supportGaps.includes("证据产物")
+  ).length;
+  const staleTotal = items.filter(item => item.isStale).length;
+  const highRiskTotal = items.filter(
+    item => item.riskLevel === "critical" || item.riskLevel === "high"
+  ).length;
+  const debt = getAiPlanEvidenceDebt({
+    total: items.length,
+    missingVerification,
+    missingArtifact,
+    staleTotal,
+    highRiskTotal,
+    riskScoreTotal: items.reduce((sum, item) => sum + item.riskScore, 0),
+  });
+
+  return {
+    missingVerification,
+    missingArtifact,
+    staleTotal,
+    highRiskTotal,
+    ...debt,
+    oldestItem: getAiPlanEvidenceGapOldestItem(items),
+  };
+}
+
+function readAiPlanEvidenceGapItems(
+  input: AiPlanEvidenceGapQueue | readonly AiPlanEvidenceGapItem[]
+): readonly AiPlanEvidenceGapItem[] {
+  return "items" in input ? input.items : input;
+}
+
+export function getAiPlanEvidenceGapHighRiskItems(
+  input: AiPlanEvidenceGapQueue | readonly AiPlanEvidenceGapItem[],
+  options: { limit?: number } = {}
+): AiPlanEvidenceGapItem[] {
+  const items = readAiPlanEvidenceGapItems(input).filter(
+    item => item.riskLevel === "critical" || item.riskLevel === "high"
+  );
+
+  return typeof options.limit === "number"
+    ? items.slice(0, options.limit)
+    : items;
+}
+
+export function getAiPlanEvidenceGapStaleItems(
+  input: AiPlanEvidenceGapQueue | readonly AiPlanEvidenceGapItem[],
+  options: { limit?: number; oldestFirst?: boolean } = {}
+): AiPlanEvidenceGapItem[] {
+  const items = readAiPlanEvidenceGapItems(input).filter(item => item.isStale);
+  const sortedItems = options.oldestFirst
+    ? [...items].sort(
+        (left, right) =>
+          right.ageDays - left.ageDays ||
+          left.date.localeCompare(right.date) ||
+          left.id - right.id
+      )
+    : items;
+
+  return typeof options.limit === "number"
+    ? sortedItems.slice(0, options.limit)
+    : sortedItems;
+}
+
 function normalizeGapQuery(query: string | null | undefined) {
-  return (query ?? "").trim().toLocaleLowerCase();
+  return (query ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
-function isGenericGapQuery(query: string) {
-  return ["证据缺口", "支撑缺口", "缺口"].includes(query);
+function compactGapQuery(query: string) {
+  return query.replace(/\s+/g, "");
 }
 
-function gapItemMatchesQuery(item: AiPlanEvidenceGapItem, query: string) {
-  if (!query || isGenericGapQuery(query)) return true;
+export function getAiPlanEvidenceGapSearchAliases() {
+  return AI_PLAN_EVIDENCE_GAP_SEARCH_ALIASES;
+}
 
+export function expandAiPlanEvidenceGapQuery(
+  query: string | null | undefined
+): AiPlanEvidenceGapExpandedQuery {
+  const normalizedQuery = normalizeGapQuery(query);
+  if (!normalizedQuery) {
+    return {
+      normalizedQuery: "",
+      canonicalQuery: "",
+      aliases: [],
+      aliasKeys: [],
+      isGeneric: false,
+    };
+  }
+
+  const compactQuery = compactGapQuery(normalizedQuery);
+  const matchedAliases = AI_PLAN_EVIDENCE_GAP_SEARCH_ALIASES.filter(alias =>
+    [alias.canonicalQuery, ...alias.aliases].some(value => {
+      const normalizedAlias = normalizeGapQuery(value);
+      return (
+        normalizedAlias === normalizedQuery ||
+        compactGapQuery(normalizedAlias) === compactQuery
+      );
+    })
+  );
+  const aliases = new Set<string>([normalizedQuery, compactQuery]);
+  for (const alias of matchedAliases) {
+    aliases.add(normalizeGapQuery(alias.canonicalQuery));
+    aliases.add(compactGapQuery(normalizeGapQuery(alias.canonicalQuery)));
+    alias.aliases.forEach(value => {
+      aliases.add(normalizeGapQuery(value));
+      aliases.add(compactGapQuery(normalizeGapQuery(value)));
+    });
+  }
+
+  return {
+    normalizedQuery,
+    canonicalQuery: matchedAliases[0]?.canonicalQuery ?? normalizedQuery,
+    aliases: Array.from(aliases).filter(Boolean),
+    aliasKeys: matchedAliases.map(alias => alias.key),
+    isGeneric: matchedAliases.some(alias => alias.key === "generic"),
+  };
+}
+
+function gapItemMatchesAliasKey(
+  item: AiPlanEvidenceGapItem,
+  key: AiPlanEvidenceGapSearchAliasKey
+) {
+  switch (key) {
+    case "generic":
+      return true;
+    case "missingVerification":
+      return item.supportGaps.includes("验证方式");
+    case "missingArtifact":
+      return item.supportGaps.includes("证据产物");
+    case "highRisk":
+      return item.riskLevel === "critical" || item.riskLevel === "high";
+    case "stale":
+      return item.isStale;
+    case "critical":
+      return item.priority === "critical";
+    case "mediumRisk":
+      return item.riskLevel === "medium";
+    case "lowRisk":
+      return item.riskLevel === "low";
+    default:
+      return false;
+  }
+}
+
+export function getAiPlanEvidenceGapItemSearchText(
+  item: AiPlanEvidenceGapItem
+) {
   return [
     item.title,
     item.date,
@@ -267,8 +536,24 @@ function gapItemMatchesQuery(item: AiPlanEvidenceGapItem, query: string) {
     item.priorityLabel,
   ]
     .join(" ")
-    .toLocaleLowerCase()
-    .includes(query);
+    .toLowerCase();
+}
+
+function gapItemMatchesQuery(
+  item: AiPlanEvidenceGapItem,
+  query: AiPlanEvidenceGapExpandedQuery
+) {
+  if (!query.normalizedQuery || query.isGeneric) return true;
+
+  if (query.aliasKeys.some(key => gapItemMatchesAliasKey(item, key))) {
+    return true;
+  }
+
+  const searchText = getAiPlanEvidenceGapItemSearchText(item);
+  const compactSearchText = compactGapQuery(searchText);
+  return query.aliases.some(
+    alias => searchText.includes(alias) || compactSearchText.includes(alias)
+  );
 }
 
 export function buildAiPlanEvidenceGapFillHref(
@@ -354,12 +639,17 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
   debtLabel: string;
   oldestItem: AiPlanEvidenceGapItem | null;
   isFiltered: boolean;
+  scopeLine?: string;
+  promptTitle?: string;
+  planInstruction?: string;
 }) {
   if (input.items.length === 0) return null;
 
-  const scopeLine = input.isFiltered
-    ? `队列范围：当前筛选 ${input.total}/${input.allTotal} 条`
-    : `队列范围：全部 ${input.total} 条`;
+  const scopeLine =
+    input.scopeLine ??
+    (input.isFiltered
+      ? `队列范围：当前筛选 ${input.total}/${input.allTotal} 条`
+      : `队列范围：全部 ${input.total} 条`);
   const topItems = input.items.slice(0, TRIAGE_ITEM_LIMIT);
   const itemLines = topItems.map((item, index) => {
     const scoreText =
@@ -381,9 +671,11 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
     action: "inbox-preview",
     autoRun: true,
     draftText: [
-      "请为 YurriTime 当前 AI 计划执行证据缺口队列生成一份批量补证据计划。",
+      input.promptTitle ??
+        "请为 YurriTime 当前 AI 计划执行证据缺口队列生成一份批量补证据计划。",
       "",
       scopeLine,
+      ...(input.planInstruction ? [`计划重点：${input.planInstruction}`] : []),
       `缺验证：${input.missingVerification} 条`,
       `缺产物：${input.missingArtifact} 条`,
       `高风险：${input.highRiskTotal} 条`,
@@ -404,6 +696,265 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
   });
 }
 
+function getAiPlanEvidenceGapScopeItems(
+  queue: AiPlanEvidenceGapQueue,
+  scope: AiPlanEvidenceGapQueuePlanScope
+): readonly AiPlanEvidenceGapItem[] {
+  switch (scope) {
+    case "high-risk":
+      return getAiPlanEvidenceGapHighRiskItems(queue);
+    case "stale":
+      return getAiPlanEvidenceGapStaleItems(queue, { oldestFirst: true });
+    case "all":
+    case "filtered":
+    default:
+      return queue.items;
+  }
+}
+
+function getAiPlanEvidenceGapScopeText(input: {
+  queue: AiPlanEvidenceGapQueue;
+  scope: AiPlanEvidenceGapQueuePlanScope;
+  total: number;
+}) {
+  switch (input.scope) {
+    case "high-risk":
+      return {
+        scopeLine: `队列范围：高风险 ${input.total}/${input.queue.total} 条`,
+        promptTitle:
+          "请为 YurriTime 当前 AI 计划执行证据缺口队列生成一份高风险优先补证据计划。",
+        planInstruction:
+          "只处理极高风险和高风险证据缺口，先降低最容易影响复盘可信度的证据债务。",
+      };
+    case "stale":
+      return {
+        scopeLine: `队列范围：长期积压 ${input.total}/${input.queue.total} 条`,
+        promptTitle:
+          "请为 YurriTime 当前 AI 计划执行证据缺口队列生成一份长期积压清理计划。",
+        planInstruction:
+          "只处理长期积压证据缺口，优先给出保守、可回溯、需要用户确认的补齐动作。",
+      };
+    case "filtered":
+      return {
+        scopeLine: input.queue.isFiltered
+          ? `队列范围：当前筛选 ${input.total}/${input.queue.allTotal} 条`
+          : `队列范围：全部 ${input.total} 条`,
+      };
+    case "all":
+    default:
+      return {
+        scopeLine: `队列范围：全部 ${input.total} 条`,
+      };
+  }
+}
+
+export function buildAiPlanEvidenceGapQueuePlanHref(input: {
+  queue: AiPlanEvidenceGapQueue;
+  scope?: AiPlanEvidenceGapQueuePlanScope;
+}) {
+  const scope = input.scope ?? (input.queue.isFiltered ? "filtered" : "all");
+  const items = getAiPlanEvidenceGapScopeItems(input.queue, scope);
+  if (items.length === 0) return null;
+
+  const metrics = getAiPlanEvidenceGapMetrics(items);
+  const scopeText = getAiPlanEvidenceGapScopeText({
+    queue: input.queue,
+    scope,
+    total: items.length,
+  });
+
+  return buildAiPlanEvidenceGapQueueTriageHref({
+    items,
+    total: items.length,
+    allTotal: input.queue.allTotal,
+    missingVerification: metrics.missingVerification,
+    missingArtifact: metrics.missingArtifact,
+    staleTotal: metrics.staleTotal,
+    highRiskTotal: metrics.highRiskTotal,
+    debtScore: metrics.debtScore,
+    debtLabel: metrics.debtLabel,
+    oldestItem: metrics.oldestItem,
+    isFiltered: input.queue.isFiltered || scope !== "all",
+    ...scopeText,
+  });
+}
+
+export function getAiPlanEvidenceGapHealthAdvice(
+  queue: AiPlanEvidenceGapQueue,
+  options: { maxItems?: number } = {}
+): AiPlanEvidenceGapHealthAdvice[] {
+  const advice: AiPlanEvidenceGapHealthAdvice[] = [];
+
+  if (queue.allTotal === 0) {
+    return [
+      {
+        id: "clear",
+        severity: "success",
+        title: "证据队列健康",
+        body: "当前没有待补齐的 AI 计划执行证据缺口。",
+      },
+    ];
+  }
+
+  if (queue.total === 0) {
+    return [
+      {
+        id: "filtered-empty",
+        severity: "info",
+        title: "当前筛选无缺口",
+        body: "当前关键词没有命中证据缺口，可切回完整队列继续处理。",
+        actionLabel: "查看全部缺口",
+        actionHref: `/search?q=${encodeURIComponent("证据缺口")}`,
+      },
+    ];
+  }
+
+  if (queue.debtLevel === "critical" || queue.debtLevel === "high") {
+    advice.push({
+      id: "debt",
+      severity: queue.debtLevel === "critical" ? "critical" : "warning",
+      title: queue.debtLevel === "critical" ? "证据债务严重" : "证据债务偏高",
+      body: `${queue.debtSummary} 建议先生成批量补齐计划，再逐条补验证方式和证据产物。`,
+      actionLabel: "AI 生成补齐计划",
+      actionHref: buildAiPlanEvidenceGapQueuePlanHref({ queue }) ?? undefined,
+    });
+  }
+
+  if (queue.highRiskTotal > 0) {
+    advice.push({
+      id: "high-risk",
+      severity: queue.highRiskTotal >= 3 ? "critical" : "warning",
+      title: "优先压低高风险缺口",
+      body: `当前有 ${queue.highRiskTotal} 条高风险证据缺口，建议优先处理会同时缺验证和产物、或风险分最高的记录。`,
+      actionLabel: "AI 生成高风险计划",
+      actionHref:
+        buildAiPlanEvidenceGapQueuePlanHref({
+          queue,
+          scope: "high-risk",
+        }) ?? undefined,
+    });
+  }
+
+  if (queue.staleTotal > 0) {
+    advice.push({
+      id: "stale",
+      severity: queue.staleTotal >= 3 ? "warning" : "info",
+      title: "清理长期积压",
+      body: `当前有 ${queue.staleTotal} 条长期积压证据，最久 ${queue.oldestItem?.ageLabel ?? "未知"}；越旧越应该保守标注来源和待确认信息。`,
+      actionLabel: "AI 生成积压清理计划",
+      actionHref:
+        buildAiPlanEvidenceGapQueuePlanHref({
+          queue,
+          scope: "stale",
+        }) ?? undefined,
+    });
+  }
+
+  if (queue.missingVerification > 0 && queue.missingArtifact > 0) {
+    advice.push({
+      id: "dual-gap",
+      severity: "info",
+      title: "优先补双字段支撑",
+      body: `缺验证 ${queue.missingVerification} 条、缺产物 ${queue.missingArtifact} 条。双缺口记录应先补最小验证方式，再补可回溯产物引用。`,
+      actionLabel: queue.nextItem ? "处理下一条" : undefined,
+      actionHref: queue.nextItem?.fillHref,
+    });
+  }
+
+  if (advice.length === 0) {
+    advice.push({
+      id: "manageable",
+      severity: "success",
+      title: "证据债务可控",
+      body: "当前证据缺口数量和风险都较低，按队列顺序补齐即可。",
+      actionLabel: queue.nextItem ? "处理下一条" : undefined,
+      actionHref: queue.nextItem?.fillHref,
+    });
+  }
+
+  return advice.slice(0, options.maxItems ?? 3);
+}
+
+function formatAiPlanEvidenceGapItemValue(item: AiPlanEvidenceGapItem) {
+  if (item.value == null) return "完成度未填";
+  return `完成度 ${item.value}${item.unit}`;
+}
+
+function sanitizeMarkdownText(value: string | number | null | undefined) {
+  return String(value ?? "")
+    .replace(/\r?\n/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function formatAiPlanEvidenceGapQueueMarkdown(
+  queue: AiPlanEvidenceGapQueue,
+  options: {
+    title?: string;
+    scope?: AiPlanEvidenceGapQueuePlanScope;
+    items?: readonly AiPlanEvidenceGapItem[];
+    limit?: number;
+    includeLinks?: boolean;
+  } = {}
+) {
+  const scope = options.scope ?? (queue.isFiltered ? "filtered" : "all");
+  const items = options.items ?? getAiPlanEvidenceGapScopeItems(queue, scope);
+  const metrics = getAiPlanEvidenceGapMetrics(items);
+  const scopeText = getAiPlanEvidenceGapScopeText({
+    queue,
+    scope,
+    total: items.length,
+  });
+  const visibleItems = items.slice(0, options.limit ?? 20);
+  const healthAdvice = getAiPlanEvidenceGapHealthAdvice(queue, { maxItems: 3 });
+
+  return [
+    `# ${sanitizeMarkdownText(options.title ?? "YurriTime AI 证据缺口摘要")}`,
+    "",
+    "## 队列概览",
+    `- ${scopeText.scopeLine}`,
+    `- 证据债务：${metrics.debtLabel}（${metrics.debtScore}/100）`,
+    `- 缺验证：${metrics.missingVerification} 条`,
+    `- 缺产物：${metrics.missingArtifact} 条`,
+    `- 高风险：${metrics.highRiskTotal} 条`,
+    `- 长期积压：${metrics.staleTotal} 条`,
+    `- 最久缺口：${metrics.oldestItem ? `${sanitizeMarkdownText(metrics.oldestItem.title)}（${metrics.oldestItem.ageLabel}）` : "无"}`,
+    "",
+    "## 队列建议",
+    ...healthAdvice.map(
+      item =>
+        `- ${sanitizeMarkdownText(item.title)}：${sanitizeMarkdownText(item.body)}`
+    ),
+    "",
+    "## 缺口清单",
+    ...(visibleItems.length > 0
+      ? visibleItems.flatMap((item, index) => [
+          `${index + 1}. ${sanitizeMarkdownText(item.title)}`,
+          `   - 日期：${item.date}`,
+          `   - 积压：${item.ageLabel}`,
+          `   - 风险：${item.riskLabel}（${item.riskScore} 分）`,
+          `   - 优先级：${item.priorityLabel}`,
+          `   - 缺少：${item.supportGapText}`,
+          `   - ${formatAiPlanEvidenceGapItemValue(item)}`,
+          `   - 排序理由：${sanitizeMarkdownText(item.rankReason)}`,
+          ...(options.includeLinks
+            ? [
+                `   - 打开记录：${item.recordHref}`,
+                `   - 补齐证据：${item.fillHref}`,
+                `   - AI 帮补：${item.aiHelpHref}`,
+              ]
+            : []),
+        ])
+      : ["- 当前范围没有证据缺口。"]),
+    "",
+    visibleItems.length < items.length
+      ? `> 还有 ${items.length - visibleItems.length} 条未列出。`
+      : "",
+  ]
+    .filter(line => line !== "")
+    .join("\n");
+}
+
 export function buildAiPlanEvidenceGapQueue(
   records: readonly AiPlanEvidenceGapRecord[],
   options: {
@@ -412,6 +963,7 @@ export function buildAiPlanEvidenceGapQueue(
   } = {}
 ): AiPlanEvidenceGapQueue {
   const normalizedQuery = normalizeGapQuery(options.query);
+  const expandedQuery = expandAiPlanEvidenceGapQuery(normalizedQuery);
   const now = normalizeNow(options.now);
   const allItems = records
     .filter(isAiPlanEvidenceRecord)
@@ -473,61 +1025,40 @@ export function buildAiPlanEvidenceGapQueue(
     })
     .map(({ time: _time, ...item }) => item);
   const items = allItems.filter(item =>
-    gapItemMatchesQuery(item, normalizedQuery)
+    gapItemMatchesQuery(item, expandedQuery)
   );
-  const oldestItem =
-    items.reduce<AiPlanEvidenceGapItem | null>((oldest, item) => {
-      if (!oldest || item.ageDays > oldest.ageDays) return item;
-      return oldest;
-    }, null) ?? null;
-  const missingVerification = items.filter(item =>
-    item.supportGaps.includes("验证方式")
-  ).length;
-  const missingArtifact = items.filter(item =>
-    item.supportGaps.includes("证据产物")
-  ).length;
-  const staleTotal = items.filter(item => item.isStale).length;
-  const highRiskTotal = items.filter(
-    item => item.riskLevel === "critical" || item.riskLevel === "high"
-  ).length;
-  const debt = getAiPlanEvidenceDebt({
-    total: items.length,
-    missingVerification,
-    missingArtifact,
-    staleTotal,
-    highRiskTotal,
-    riskScoreTotal: items.reduce((sum, item) => sum + item.riskScore, 0),
-  });
-  const isFiltered = Boolean(
-    normalizedQuery && !isGenericGapQuery(normalizedQuery)
-  );
+  const metrics = getAiPlanEvidenceGapMetrics(items);
+  const isFiltered = Boolean(normalizedQuery && !expandedQuery.isGeneric);
   const aiTriageHref = buildAiPlanEvidenceGapQueueTriageHref({
     items,
     total: items.length,
     allTotal: allItems.length,
-    missingVerification,
-    missingArtifact,
-    staleTotal,
-    highRiskTotal,
-    debtScore: debt.debtScore,
-    debtLabel: debt.debtLabel,
-    oldestItem,
+    missingVerification: metrics.missingVerification,
+    missingArtifact: metrics.missingArtifact,
+    staleTotal: metrics.staleTotal,
+    highRiskTotal: metrics.highRiskTotal,
+    debtScore: metrics.debtScore,
+    debtLabel: metrics.debtLabel,
+    oldestItem: metrics.oldestItem,
     isFiltered,
   });
 
   return {
     total: items.length,
     allTotal: allItems.length,
-    missingVerification,
-    missingArtifact,
-    staleTotal,
-    highRiskTotal,
-    ...debt,
-    oldestAgeDays: oldestItem?.ageDays ?? 0,
-    query: normalizedQuery,
+    missingVerification: metrics.missingVerification,
+    missingArtifact: metrics.missingArtifact,
+    staleTotal: metrics.staleTotal,
+    highRiskTotal: metrics.highRiskTotal,
+    debtScore: metrics.debtScore,
+    debtLevel: metrics.debtLevel,
+    debtLabel: metrics.debtLabel,
+    debtSummary: metrics.debtSummary,
+    oldestAgeDays: metrics.oldestItem?.ageDays ?? 0,
+    query: expandedQuery.canonicalQuery || normalizedQuery,
     isFiltered,
     nextItem: items[0] ?? null,
-    oldestItem,
+    oldestItem: metrics.oldestItem,
     aiTriageHref,
     items,
   };

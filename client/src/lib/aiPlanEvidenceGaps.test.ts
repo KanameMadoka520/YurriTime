@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
 import {
+  buildAiPlanEvidenceGapQueuePlanHref,
   buildAiPlanEvidenceGapAiHelpHref,
   buildAiPlanEvidenceGapFillHref,
   buildAiPlanEvidenceGapQueue,
+  expandAiPlanEvidenceGapQuery,
+  formatAiPlanEvidenceGapQueueMarkdown,
+  getAiPlanEvidenceGapHealthAdvice,
+  getAiPlanEvidenceGapHighRiskItems,
+  getAiPlanEvidenceGapStaleItems,
 } from "./aiPlanEvidenceGaps";
 
 const template = {
@@ -148,6 +154,67 @@ describe("aiPlanEvidenceGaps", () => {
     );
     expect(triageHref.searchParams.get("draftText")).toContain("2. 缺产物证据");
     expect(triageHref.searchParams.get("draftText")).toContain("不要凭空编造");
+
+    expect(
+      getAiPlanEvidenceGapHighRiskItems(queue).map(item => item.id)
+    ).toEqual([3, 2]);
+    expect(
+      getAiPlanEvidenceGapStaleItems(queue, { oldestFirst: true }).map(
+        item => item.id
+      )
+    ).toEqual([2, 3]);
+
+    const highRiskHref = new URL(
+      buildAiPlanEvidenceGapQueuePlanHref({
+        queue,
+        scope: "high-risk",
+      }) ?? "/",
+      "https://example.test"
+    );
+    expect(highRiskHref.pathname).toBe("/ai");
+    expect(highRiskHref.searchParams.get("draftText")).toContain(
+      "高风险优先补证据计划"
+    );
+    expect(highRiskHref.searchParams.get("draftText")).toContain(
+      "队列范围：高风险 2/2 条"
+    );
+
+    const staleHref = new URL(
+      buildAiPlanEvidenceGapQueuePlanHref({
+        queue,
+        scope: "stale",
+      }) ?? "/",
+      "https://example.test"
+    );
+    expect(staleHref.pathname).toBe("/ai");
+    expect(staleHref.searchParams.get("draftText")).toContain(
+      "长期积压清理计划"
+    );
+    expect(staleHref.searchParams.get("draftText")).toContain(
+      "队列范围：长期积压 2/2 条"
+    );
+    const staleDraftText = staleHref.searchParams.get("draftText") ?? "";
+    expect(staleDraftText.indexOf("缺产物证据")).toBeLessThan(
+      staleDraftText.indexOf("双缺口证据")
+    );
+
+    const healthAdvice = getAiPlanEvidenceGapHealthAdvice(queue);
+    expect(healthAdvice.map(item => item.id)).toContain("debt");
+    expect(healthAdvice.map(item => item.id)).toContain("high-risk");
+    expect(healthAdvice.map(item => item.id)).toContain("stale");
+    expect(healthAdvice[0]).toMatchObject({
+      severity: "critical",
+      title: "证据债务严重",
+    });
+
+    const markdown = formatAiPlanEvidenceGapQueueMarkdown(queue, {
+      includeLinks: true,
+    });
+    expect(markdown).toContain("# YurriTime AI 证据缺口摘要");
+    expect(markdown).toContain("- 队列范围：全部 2 条");
+    expect(markdown).toContain("- 证据债务：严重证据债务（80/100）");
+    expect(markdown).toContain("1. 双缺口证据");
+    expect(markdown).toContain("补齐证据：/records?");
   });
 
   it("orders equal-priority gaps by oldest first", () => {
@@ -282,6 +349,28 @@ describe("aiPlanEvidenceGaps", () => {
         "https://example.test"
       ).searchParams.get("draftText")
     ).toContain("队列范围：当前筛选 1/2 条");
+
+    expect(expandAiPlanEvidenceGapQuery("补证据")).toMatchObject({
+      canonicalQuery: "证据缺口",
+      isGeneric: true,
+    });
+    expect(buildAiPlanEvidenceGapQueue(records, { query: "补证据" })).toEqual(
+      expect.objectContaining({
+        total: 2,
+        allTotal: 2,
+        isFiltered: false,
+      })
+    );
+    expect(
+      buildAiPlanEvidenceGapQueue(records, { query: "验证缺失" }).items.map(
+        item => item.id
+      )
+    ).toEqual([20]);
+    expect(
+      buildAiPlanEvidenceGapQueue(records, { query: "产物缺失" }).items.map(
+        item => item.id
+      )
+    ).toEqual([21]);
   });
 
   it("returns null fill hrefs for complete or non-evidence records", () => {
