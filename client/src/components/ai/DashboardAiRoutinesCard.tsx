@@ -1,4 +1,5 @@
 import { Bot, ListChecks } from "lucide-react";
+import { toast } from "sonner";
 import { getAiPlaybookActionButtonLabel } from "@/lib/aiActionRegistry";
 import type {
   AiPlaybookRoutineMomentum,
@@ -14,6 +15,11 @@ import {
   getAiPlaybookRoutinePriorityLabel,
   getAiPlaybookRoutineScheduleItems,
 } from "@/lib/aiPlaybookRoutines";
+import {
+  buildDashboardAiRoutinesAiHref,
+  formatDashboardAiRoutinesCsv,
+  formatDashboardAiRoutinesMarkdown,
+} from "@/lib/dashboardAiExports";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,6 +32,24 @@ type DashboardAiRoutinesCardProps = {
   onCompleteRoutineStep?: (routineId: string, actionId: string) => void;
   onResetRoutineProgress?: (routineId: string) => void;
 };
+
+function downloadTextFile(filename: string, content: string, type: string) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+async function copyTextToClipboard(value: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+  throw new Error("Clipboard API unavailable");
+}
 
 export function DashboardAiRoutinesCard({
   routines,
@@ -71,6 +95,15 @@ export function DashboardAiRoutinesCard({
     routineHealthItems,
     { limit: 2 }
   );
+  const routineExportInput = {
+    routines,
+    routineProgressSummaries,
+    routineMomentum,
+  };
+  const routinesMarkdown =
+    formatDashboardAiRoutinesMarkdown(routineExportInput);
+  const routinesCsv = formatDashboardAiRoutinesCsv(routineExportInput);
+  const routinesAiHref = buildDashboardAiRoutinesAiHref(routineExportInput);
   const dueRoutineCount = routineScheduleItems.filter(
     item => item.dueState === "due"
   ).length;
@@ -85,6 +118,41 @@ export function DashboardAiRoutinesCard({
       item => item.dueState === "upcoming" && item.nextAction
     ) ??
     routineScheduleItems.find(item => item.nextAction);
+
+  const handleCopyRoutines = async () => {
+    try {
+      await copyTextToClipboard(routinesMarkdown);
+      toast.success("已复制 Dashboard AI 例程摘要");
+    } catch {
+      toast.error("复制 Dashboard AI 例程摘要失败");
+    }
+  };
+
+  const handleDownloadRoutinesMarkdown = () => {
+    try {
+      downloadTextFile(
+        "yurritime-dashboard-ai-routines.md",
+        routinesMarkdown,
+        "text/markdown;charset=utf-8"
+      );
+      toast.success("已导出 Dashboard AI 例程 Markdown");
+    } catch {
+      toast.error("导出 Dashboard AI 例程 Markdown 失败");
+    }
+  };
+
+  const handleDownloadRoutinesCsv = () => {
+    try {
+      downloadTextFile(
+        "yurritime-dashboard-ai-routines.csv",
+        routinesCsv,
+        "text/csv;charset=utf-8"
+      );
+      toast.success("已导出 Dashboard AI 例程 CSV");
+    } catch {
+      toast.error("导出 Dashboard AI 例程 CSV 失败");
+    }
+  };
 
   return (
     <Card className="glass-card border-0" data-testid="dashboard-ai-routines">
@@ -175,6 +243,49 @@ export function DashboardAiRoutinesCard({
             </p>
           </div>
         ) : null}
+        <div
+          className="rounded-xl border border-border/60 bg-background/35 p-4"
+          data-testid="dashboard-ai-routines-export"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">例程摘要导出</p>
+              <p className="text-xs leading-5 text-muted-foreground">
+                导出首页启用例程、今日进度、完成率和健康判断；AI
+                维护入口只生成建议，不会批量运行例程。
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleCopyRoutines}
+              >
+                复制例程摘要
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleDownloadRoutinesMarkdown}
+              >
+                下载例程 Markdown
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleDownloadRoutinesCsv}
+              >
+                导出例程 CSV
+              </Button>
+              <Button asChild size="sm">
+                <Link href={routinesAiHref}>AI 维护例程</Link>
+              </Button>
+            </div>
+          </div>
+        </div>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {routines.map(routine => {
             const scheduleItem = routineScheduleById.get(routine.id);

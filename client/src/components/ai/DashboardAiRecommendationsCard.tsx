@@ -1,8 +1,14 @@
 import { Bot, Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import type { AiPlaybookRecommendation } from "@/lib/aiActionRegistry";
 import type { AiPlaybookRecommendationFeedbackReason } from "@/lib/aiRecommendationFeedbacks";
 import type { AiPlaybookRecommendationDiagnosticRow } from "@/lib/aiRecommendationDiagnostics";
 import type { AiPlaybookRecommendationSnoozePreset } from "@/lib/aiRecommendationDismissals";
+import {
+  buildDashboardAiRecommendationsAiHref,
+  formatDashboardAiRecommendationsCsv,
+  formatDashboardAiRecommendationsMarkdown,
+} from "@/lib/dashboardAiExports";
 import { AiRecommendationActionCard } from "@/components/ai/AiRecommendationActionCard";
 import { AiRecommendationDiagnosticsPanel } from "@/components/ai/AiRecommendationDiagnosticsPanel";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +36,24 @@ type DashboardAiRecommendationsCardProps = {
   onResetRecommendationFeedbacks?: () => void;
 };
 
+function downloadTextFile(filename: string, content: string, type: string) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+async function copyTextToClipboard(value: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+  throw new Error("Clipboard API unavailable");
+}
+
 export function DashboardAiRecommendationsCard({
   recommendations,
   recommendationDiagnostics = [],
@@ -43,6 +67,58 @@ export function DashboardAiRecommendationsCard({
   onFeedbackRecommendation,
   onResetRecommendationFeedbacks,
 }: DashboardAiRecommendationsCardProps) {
+  const recommendationExportInput = {
+    recommendations,
+    hiddenRecommendationCount,
+    recommendationFeedbackCount,
+    customRecommendationRuleCount,
+    activeCustomRecommendationRuleCount,
+  };
+  const recommendationsMarkdown = formatDashboardAiRecommendationsMarkdown(
+    recommendationExportInput
+  );
+  const recommendationsCsv = formatDashboardAiRecommendationsCsv(
+    recommendationExportInput
+  );
+  const recommendationsAiHref = buildDashboardAiRecommendationsAiHref(
+    recommendationExportInput
+  );
+
+  const handleCopyRecommendations = async () => {
+    try {
+      await copyTextToClipboard(recommendationsMarkdown);
+      toast.success("已复制 Dashboard AI 推荐摘要");
+    } catch {
+      toast.error("复制 Dashboard AI 推荐摘要失败");
+    }
+  };
+
+  const handleDownloadRecommendationsMarkdown = () => {
+    try {
+      downloadTextFile(
+        "yurritime-dashboard-ai-recommendations.md",
+        recommendationsMarkdown,
+        "text/markdown;charset=utf-8"
+      );
+      toast.success("已导出 Dashboard AI 推荐 Markdown");
+    } catch {
+      toast.error("导出 Dashboard AI 推荐 Markdown 失败");
+    }
+  };
+
+  const handleDownloadRecommendationsCsv = () => {
+    try {
+      downloadTextFile(
+        "yurritime-dashboard-ai-recommendations.csv",
+        recommendationsCsv,
+        "text/csv;charset=utf-8"
+      );
+      toast.success("已导出 Dashboard AI 推荐 CSV");
+    } catch {
+      toast.error("导出 Dashboard AI 推荐 CSV 失败");
+    }
+  };
+
   return (
     <Card
       className="glass-card border-0"
@@ -56,12 +132,14 @@ export function DashboardAiRecommendationsCard({
               AI 推荐动作
             </CardTitle>
             <p className="text-sm text-muted-foreground">
-              根据待审批草稿、最新文件、日期和最近自定义记录，给出今天更值得先运行的 AI 入口。
+              根据待审批草稿、最新文件、日期和最近自定义记录，给出今天更值得先运行的
+              AI 入口。
             </p>
             {customRecommendationRuleCount > 0 ? (
               <p className="text-xs text-muted-foreground">
                 已读取 {customRecommendationRuleCount} 条自定义推荐规则，其中{" "}
-                {activeCustomRecommendationRuleCount} 条当前生效；规则管理在智能行动中心完成。
+                {activeCustomRecommendationRuleCount}{" "}
+                条当前生效；规则管理在智能行动中心完成。
               </p>
             ) : null}
           </div>
@@ -159,6 +237,49 @@ export function DashboardAiRecommendationsCard({
             </div>
           </div>
         )}
+        <div
+          className="rounded-xl border border-border/60 bg-background/35 p-4"
+          data-testid="dashboard-ai-recommendations-export"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-sm font-medium">推荐动作导出</p>
+              <p className="text-xs leading-5 text-muted-foreground">
+                把当前推荐、隐藏数、反馈数和规则状态导出，或让 AI
+                帮你整理今天先执行哪几个入口。
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleCopyRecommendations}
+              >
+                复制推荐摘要
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleDownloadRecommendationsMarkdown}
+              >
+                下载推荐 Markdown
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleDownloadRecommendationsCsv}
+              >
+                导出推荐 CSV
+              </Button>
+              <Button asChild size="sm">
+                <Link href={recommendationsAiHref}>AI 生成执行清单</Link>
+              </Button>
+            </div>
+          </div>
+        </div>
         <AiRecommendationDiagnosticsPanel
           rows={recommendationDiagnostics}
           testId="dashboard-ai-recommendation-diagnostics"

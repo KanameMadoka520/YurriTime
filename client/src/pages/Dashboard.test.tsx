@@ -396,6 +396,34 @@ describe("Dashboard", () => {
     );
     expect(evidenceCard.textContent).toContain("记录模板");
     expect(evidenceCard.textContent).toContain("不会自动调用 AI");
+    const exportPanel = within(card).getByTestId(
+      "dashboard-ai-favorites-export"
+    );
+    expect(exportPanel.textContent).toContain("常用动作导出");
+    expect(
+      within(exportPanel).getByRole("button", { name: "复制收藏摘要" })
+    ).toBeTruthy();
+    expect(
+      within(exportPanel).getByRole("button", {
+        name: "下载收藏 Markdown",
+      })
+    ).toBeTruthy();
+    expect(
+      within(exportPanel).getByRole("button", { name: "导出收藏 CSV" })
+    ).toBeTruthy();
+    const favoritesAiHref = new URL(
+      within(exportPanel)
+        .getByRole("link", { name: "AI 优化收藏" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(favoritesAiHref.pathname).toBe("/ai");
+    expect(favoritesAiHref.searchParams.get("action")).toBe("inbox-preview");
+    expect(favoritesAiHref.searchParams.get("autoRun")).toBe("1");
+    expect(favoritesAiHref.searchParams.get("draftText")).toContain(
+      "Dashboard"
+    );
+    expect(favoritesAiHref.searchParams.get("draftText")).toContain("高频入口");
 
     const memoryHref = new URL(
       within(card)
@@ -478,7 +506,9 @@ describe("Dashboard", () => {
       within(card).getByTestId("dashboard-ai-recommendation-quick-project-plan")
     ).toBeTruthy();
     expect(
-      within(card).getByTestId("dashboard-ai-recommendation-quick-ai-memory")
+      within(card).getByTestId(
+        "dashboard-ai-recommendation-quick-custom-record-review"
+      )
     ).toBeTruthy();
     expect(
       within(card).getByTestId("dashboard-ai-recommendation-quick-ai-review")
@@ -504,6 +534,37 @@ describe("Dashboard", () => {
         "dashboard-ai-recommendation-details-quick-project-plan"
       )
     ).toBeTruthy();
+    const exportPanel = within(card).getByTestId(
+      "dashboard-ai-recommendations-export"
+    );
+    expect(exportPanel.textContent).toContain("推荐动作导出");
+    expect(
+      within(exportPanel).getByRole("button", { name: "复制推荐摘要" })
+    ).toBeTruthy();
+    expect(
+      within(exportPanel).getByRole("button", {
+        name: "下载推荐 Markdown",
+      })
+    ).toBeTruthy();
+    expect(
+      within(exportPanel).getByRole("button", { name: "导出推荐 CSV" })
+    ).toBeTruthy();
+    const recommendationAiHref = new URL(
+      within(exportPanel)
+        .getByRole("link", { name: "AI 生成执行清单" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(recommendationAiHref.pathname).toBe("/ai");
+    expect(recommendationAiHref.searchParams.get("action")).toBe(
+      "inbox-preview"
+    );
+    expect(recommendationAiHref.searchParams.get("draftText")).toContain(
+      "今天的执行清单"
+    );
+    expect(recommendationAiHref.searchParams.get("draftText")).toContain(
+      "项目 AI 规划"
+    );
 
     const planHref = new URL(
       within(
@@ -752,9 +813,11 @@ describe("Dashboard", () => {
 
     fireEvent.click(
       within(
-        within(card).getByTestId("dashboard-ai-recommendation-quick-ai-memory")
+        within(card).getByTestId(
+          "dashboard-ai-recommendation-quick-custom-record-review"
+        )
       ).getByRole("button", {
-        name: /隐藏 7 天 AI 趋势问答/,
+        name: /隐藏 7 天 自定义记录 AI 复盘/,
       })
     );
     expect(mocks.settingsSetMutate).toHaveBeenLastCalledWith({
@@ -884,6 +947,35 @@ describe("Dashboard", () => {
     expect(maintenanceQueue.textContent).toContain("晨间启动");
     expect(maintenanceQueue.textContent).toContain("只读");
     expect(within(maintenanceQueue).queryAllByRole("link")).toHaveLength(0);
+    const exportPanel = within(card).getByTestId(
+      "dashboard-ai-routines-export"
+    );
+    expect(exportPanel.textContent).toContain("例程摘要导出");
+    expect(
+      within(exportPanel).getByRole("button", { name: "复制例程摘要" })
+    ).toBeTruthy();
+    expect(
+      within(exportPanel).getByRole("button", {
+        name: "下载例程 Markdown",
+      })
+    ).toBeTruthy();
+    expect(
+      within(exportPanel).getByRole("button", { name: "导出例程 CSV" })
+    ).toBeTruthy();
+    const routinesAiHref = new URL(
+      within(exportPanel)
+        .getByRole("link", { name: "AI 维护例程" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(routinesAiHref.pathname).toBe("/ai");
+    expect(routinesAiHref.searchParams.get("action")).toBe("inbox-preview");
+    expect(routinesAiHref.searchParams.get("draftText")).toContain(
+      "Dashboard 日常使用"
+    );
+    expect(routinesAiHref.searchParams.get("draftText")).toContain(
+      "例程维护方案"
+    );
     const routineArticle = within(card).getByTestId(
       "dashboard-ai-routine-routine-morning"
     );
@@ -949,14 +1041,16 @@ describe("Dashboard", () => {
       "[data-testid^='dashboard-ai-recommendation-']"
     );
     expect(firstRecommendation?.getAttribute("data-testid")).toBe(
-      "dashboard-ai-recommendation-quick-ai-memory"
+      "dashboard-ai-recommendation-quick-custom-record-review"
     );
 
     fireEvent.click(
       within(
-        within(card).getByTestId("dashboard-ai-recommendation-quick-ai-memory")
+        within(card).getByTestId(
+          "dashboard-ai-recommendation-quick-custom-record-review"
+        )
       ).getByRole("button", {
-        name: /不相关 AI 趋势问答/,
+        name: /不相关 自定义记录 AI 复盘/,
       })
     );
     expect(mocks.settingsSetMutate).toHaveBeenCalledWith({
@@ -997,16 +1091,16 @@ describe("Dashboard", () => {
         screen
           .getByTestId("dashboard-ai-recommendations")
           .querySelector(
-            "[data-testid='dashboard-ai-recommendation-quick-ai-memory']"
+            "[data-testid='dashboard-ai-recommendation-quick-custom-record-review']"
           ) as HTMLElement
       ).getByRole("button", {
-        name: /稍后 1 天 AI 趋势问答/,
+        name: /稍后 1 天 自定义记录 AI 复盘/,
       })
     );
     const snoozeVariables = mocks.settingsSetMutate.mock.calls.at(-1)?.[0];
     expect(snoozeVariables).toMatchObject({
       key: AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY,
-      value: expect.stringContaining("quick-ai-memory"),
+      value: expect.stringContaining("quick-custom-record-review"),
     });
 
     mocks.settingsSetData.mockClear();

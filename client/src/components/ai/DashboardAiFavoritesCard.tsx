@@ -8,6 +8,7 @@ import {
   Star,
   type LucideIcon,
 } from "lucide-react";
+import { toast } from "sonner";
 import type {
   AiPlaybookAction,
   AiPlaybookIconKey,
@@ -17,6 +18,11 @@ import {
   getAiPlaybookActionLaunchHint,
   getAiPlaybookActionModeBadgeLabel,
 } from "@/lib/aiActionRegistry";
+import {
+  buildDashboardAiFavoritesAiHref,
+  formatDashboardAiFavoritesCsv,
+  formatDashboardAiFavoritesMarkdown,
+} from "@/lib/dashboardAiExports";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,9 +43,66 @@ const ICONS = {
   workflow: GitBranchPlus,
 } satisfies Record<AiPlaybookIconKey, LucideIcon>;
 
+function downloadTextFile(filename: string, content: string, type: string) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+async function copyTextToClipboard(value: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+  throw new Error("Clipboard API unavailable");
+}
+
 export function DashboardAiFavoritesCard({
   actions,
 }: DashboardAiFavoritesCardProps) {
+  const favoritesMarkdown = formatDashboardAiFavoritesMarkdown({ actions });
+  const favoritesCsv = formatDashboardAiFavoritesCsv({ actions });
+  const favoritesAiHref = buildDashboardAiFavoritesAiHref({ actions });
+
+  const handleCopyFavorites = async () => {
+    try {
+      await copyTextToClipboard(favoritesMarkdown);
+      toast.success("已复制 Dashboard AI 常用动作摘要");
+    } catch {
+      toast.error("复制 Dashboard AI 常用动作摘要失败");
+    }
+  };
+
+  const handleDownloadFavoritesMarkdown = () => {
+    try {
+      downloadTextFile(
+        "yurritime-dashboard-ai-favorites.md",
+        favoritesMarkdown,
+        "text/markdown;charset=utf-8"
+      );
+      toast.success("已导出 Dashboard AI 常用动作 Markdown");
+    } catch {
+      toast.error("导出 Dashboard AI 常用动作 Markdown 失败");
+    }
+  };
+
+  const handleDownloadFavoritesCsv = () => {
+    try {
+      downloadTextFile(
+        "yurritime-dashboard-ai-favorites.csv",
+        favoritesCsv,
+        "text/csv;charset=utf-8"
+      );
+      toast.success("已导出 Dashboard AI 常用动作 CSV");
+    } catch {
+      toast.error("导出 Dashboard AI 常用动作 CSV 失败");
+    }
+  };
+
   return (
     <Card className="glass-card border-0" data-testid="dashboard-ai-favorites">
       <CardHeader className="pb-2">
@@ -141,6 +204,52 @@ export function DashboardAiFavoritesCard({
             </div>
           </div>
         )}
+
+        {actions.length > 0 ? (
+          <div
+            className="rounded-xl border border-border/60 bg-background/35 p-4"
+            data-testid="dashboard-ai-favorites-export"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-sm font-medium">常用动作导出</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  把首页收藏的 AI 入口导出成 Markdown/CSV，或交给 AI
+                  判断哪些入口应该继续置顶、取消收藏或改成例程。
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleCopyFavorites}
+                >
+                  复制收藏摘要
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDownloadFavoritesMarkdown}
+                >
+                  下载收藏 Markdown
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDownloadFavoritesCsv}
+                >
+                  导出收藏 CSV
+                </Button>
+                <Button asChild size="sm">
+                  <Link href={favoritesAiHref}>AI 优化收藏</Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap gap-2">
           <Button asChild size="sm" variant="outline">
