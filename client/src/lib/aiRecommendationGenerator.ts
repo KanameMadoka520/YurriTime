@@ -28,6 +28,7 @@ import {
   isAiReviewRecordType,
 } from "./aiInsightReview";
 import { buildAiPlanEvidenceTemplateHref as buildAiPlanEvidenceRecordHref } from "./aiPlanEvidenceHref";
+import { buildSearchCenterHref } from "./searchRoute";
 import type {
   AiActionCustomRecord,
   AiActionFile,
@@ -757,6 +758,30 @@ function collectAiInsightLoopRecommendationCandidates({
         ],
       }),
     });
+
+    if (customRecordSummary.aiPlanIncompleteEvidenceSupportCount >= 2) {
+      candidates.push({
+        id: "quick-ai-evidence-gaps",
+        score: 93,
+        scoreBreakdown: buildScoreBreakdown(
+          "AI 计划证据缺口成队列",
+          93,
+          "context"
+        ),
+        reason: `最近 AI 计划后有 ${customRecordSummary.aiPlanIncompleteEvidenceSupportCount} 条执行证据缺少支撑，适合打开证据缺口队列批量处理。`,
+        details: [
+          `最近计划：${formatRecommendationRecordDetail(
+            customRecordSummary.latestAiPlanRecord
+          )}`,
+          `缺口规模：缺验证 ${customRecordSummary.aiPlanMissingEvidenceVerificationCount} 条，缺产物 ${customRecordSummary.aiPlanMissingEvidenceArtifactCount} 条。`,
+          "队列入口会展示下一条、高风险、长期积压、今日清单、15 分钟冲刺和快赢补证据清单。",
+          "该推荐只打开搜索中心证据缺口工作台，不会自动写入记录。",
+        ],
+        href: buildSearchCenterHref({
+          query: "证据缺口",
+        }),
+      });
+    }
   }
 
   if (

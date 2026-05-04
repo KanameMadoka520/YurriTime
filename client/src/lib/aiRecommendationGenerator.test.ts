@@ -696,6 +696,83 @@ describe("aiRecommendationGenerator", () => {
     expect(supportRepairHref.searchParams.get("notes")).toContain("支撑缺口");
   });
 
+  it("recommends the evidence gap queue when multiple AI plan evidence records need support", () => {
+    const recommendations = listRecommendedAiPlaybookActions(
+      buildAiPlaybookActions(),
+      {
+        now: "2026-04-22T09:00:00.000Z",
+        customRecords: [
+          {
+            id: 236,
+            date: "2026-04-20",
+            createdAt: "2026-04-20T08:00:00.000Z",
+            recordType: "ai-weekly-plan",
+            title: "AI 周计划",
+            tags: ["ai", "plan", "week", "algorithm"],
+          },
+          {
+            id: 237,
+            date: "2026-04-21",
+            createdAt: "2026-04-21T09:00:00.000Z",
+            recordType: "ai-plan-evidence",
+            title: "AI 执行证据：完成算法训练",
+            tags: ["ai", "plan-evidence"],
+            notes: buildAiPlanEvidenceNotes(
+              {
+                evidence_title: "AI 执行证据：完成算法训练",
+                evidence_status: "partial",
+                evidence_score: 70,
+                evidence_result: "完成算法训练，但还没有补齐验收信息。",
+                verification_method: "",
+                artifact_ref: "",
+              },
+              "完成算法训练，待补验证方式和产物。"
+            ),
+          },
+          {
+            id: 238,
+            date: "2026-04-21",
+            createdAt: "2026-04-21T10:00:00.000Z",
+            recordType: "ai-plan-evidence",
+            title: "AI 执行证据：整理复盘",
+            tags: ["ai", "plan-evidence"],
+            notes: buildAiPlanEvidenceNotes(
+              {
+                evidence_title: "AI 执行证据：整理复盘",
+                evidence_status: "partial",
+                evidence_score: 65,
+                evidence_result: "整理了复盘草稿，但还没有关联产物。",
+                verification_method: "人工复盘完成。",
+                artifact_ref: "",
+              },
+              "整理复盘草稿，缺产物。"
+            ),
+          },
+        ],
+      }
+    );
+
+    const gapQueue = recommendations.find(
+      item => item.action.id === "quick-ai-evidence-gaps"
+    );
+    const gapQueueHref = new URL(
+      gapQueue?.action.href ?? "",
+      "http://localhost"
+    );
+
+    expect(gapQueue?.scoreBreakdown[0]).toMatchObject({
+      label: "AI 计划证据缺口成队列",
+      sourceId: "ai-insight-loop",
+    });
+    expect(gapQueue?.reason).toContain("打开证据缺口队列批量处理");
+    expect(gapQueue?.details.join(" ")).toContain(
+      "缺口规模：缺验证 1 条，缺产物 2 条"
+    );
+    expect(gapQueue?.details.join(" ")).toContain("快赢补证据清单");
+    expect(gapQueueHref.pathname).toBe("/search");
+    expect(gapQueueHref.searchParams.get("q")).toBe("证据缺口");
+  });
+
   it("recommends reviewing explicit AI plan execution evidence", () => {
     const recommendations = listRecommendedAiPlaybookActions(
       buildAiPlaybookActions(),
