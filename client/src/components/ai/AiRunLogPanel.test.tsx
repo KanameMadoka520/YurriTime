@@ -1,0 +1,168 @@
+import * as React from "react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { AiRunRecord } from "@shared/ai";
+import { AiRunLogPanel } from "./AiRunLogPanel";
+
+const provider: AiRunRecord["provider"] = {
+  providerType: "openai-responses",
+  providerLabel: "OpenAI",
+  baseUrl: "https://api.openai.com/v1",
+  model: "gpt-4.1-mini",
+  configFingerprint: "test",
+};
+
+function createRun(overrides: Partial<AiRunRecord>): AiRunRecord {
+  return {
+    id: "run_default",
+    feature: "review",
+    status: "completed",
+    createdAt: "2026-05-01T09:00:00.000Z",
+    updatedAt: "2026-05-01T09:01:00.000Z",
+    confirmedAt: null,
+    undoneAt: null,
+    inputText: "复盘本周项目",
+    summary: "项目推进稳定。",
+    warnings: [],
+    followUpQuestions: [],
+    artifacts: [],
+    operations: [],
+    appliedOperations: [],
+    responseText: "复盘输出",
+    error: null,
+    provider,
+    ...overrides,
+  };
+}
+
+function renderPanel(runs: AiRunRecord[]) {
+  return render(
+    <AiRunLogPanel
+      runs={runs}
+      activeRunId={null}
+      isUndoPending={false}
+      isSavingArtifact={false}
+      isSavingWorkspaceAsset={false}
+      isSavingStructuredRecord={false}
+      isRerunningRun={false}
+      capturedStructuredRunIds={new Set()}
+      onViewPreview={vi.fn()}
+      onReuseRunInput={vi.fn()}
+      onRerunRun={vi.fn()}
+      onUndoRun={vi.fn()}
+      onSaveRunRecipe={vi.fn()}
+      onSaveMemoryCard={vi.fn()}
+      onSaveStructuredRecord={vi.fn()}
+      onSaveArtifact={vi.fn()}
+    />
+  );
+}
+
+describe("AiRunLogPanel", () => {
+  it("exports the filtered run log and sends review through the preview route", async () => {
+    renderPanel([
+      createRun({
+        id: "run_failed_review",
+        feature: "review",
+        status: "failed",
+        summary: "",
+        responseText: null,
+        error: "模型 JSON 解析失败",
+      }),
+      createRun({
+        id: "run_success_plan",
+        feature: "planning",
+        status: "completed",
+        summary: "规划成功",
+      }),
+    ]);
+
+    fireEvent.change(
+      screen.getByPlaceholderText(
+        "搜 feature、provider、模型、总结、输入、错误"
+      ),
+      {
+        target: { value: "解析失败" },
+      }
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("当前显示 1 / 2 条运行记录")).toBeTruthy();
+    });
+
+    const exportPanel = screen.getByTestId("ai-run-log-export");
+    expect(exportPanel.textContent).toContain("运行日志导出与复盘");
+    expect(exportPanel.textContent).toContain("搜索：解析失败");
+    expect(exportPanel.textContent).toContain("1 条记录");
+    expect(
+      within(exportPanel).getByRole("button", { name: /复制日志摘要/ })
+    ).toBeTruthy();
+    expect(
+      within(exportPanel).getByRole("button", { name: /下载日志 Markdown/ })
+    ).toBeTruthy();
+    expect(
+      within(exportPanel).getByRole("button", { name: /导出日志 CSV/ })
+    ).toBeTruthy();
+
+    const aiLink = within(exportPanel).getByRole("link", {
+      name: /AI 复盘日志/,
+    });
+    const href = new URL(
+      String(aiLink.getAttribute("href") ?? ""),
+      "https://example.test"
+    );
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("autoRun")).toBe("1");
+    expect(href.searchParams.get("draftText")).toContain("run_failed_review");
+    expect(href.searchParams.get("draftText")).not.toContain(
+      "run_success_plan"
+    );
+  });
+
+  it("adds a per-run AI review entry that carries the run id and failure context", () => {
+    renderPanel([
+      createRun({
+        id: "run_single_failure",
+        status: "failed",
+        summary: "",
+        responseText: null,
+        error: "供应商超时",
+        operations: [
+          {
+            kind: "addCustomRecord",
+            data: {
+              date: "2026-05-01",
+              recordType: "debug",
+              title: "AI 供应商超时",
+              value: null,
+              unit: "",
+              tags: ["ai", "timeout"],
+              notes: "记录超时上下文。",
+            },
+          },
+        ],
+      }),
+    ]);
+
+    const runReviewLink = screen.getByRole("link", {
+      name: /AI 复盘本次运行/,
+    });
+    const href = new URL(
+      String(runReviewLink.getAttribute("href") ?? ""),
+      "https://example.test"
+    );
+
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("autoRun")).toBe("1");
+    expect(href.searchParams.get("draftText")).toContain("run_single_failure");
+    expect(href.searchParams.get("draftText")).toContain("供应商超时");
+    expect(href.searchParams.get("draftText")).toContain("自定义记录");
+  });
+});

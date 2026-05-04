@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
   aiProviderTypeSchema,
   aiRunFeatureSchema,
@@ -34,8 +35,11 @@ import {
 import { canReplayAiRun } from "@/lib/aiRunReplay";
 import { filterAiRuns, type AiRunScopeFilter } from "@/lib/aiRunFilters";
 import {
+  Bot,
   Brain,
   Clock3,
+  Copy,
+  Download,
   NotebookPen,
   Play,
   RotateCcw,
@@ -47,6 +51,12 @@ import {
   canCreateCustomRecordFromAiRun,
   getAiRunStructuredRecordLabel,
 } from "@/lib/aiRunStructuredRecords";
+import {
+  buildAiRunLogReviewHref,
+  buildSingleAiRunReviewHref,
+  formatAiRunLogCsv,
+  formatAiRunLogMarkdown,
+} from "@/lib/aiRunExports";
 
 const SCOPE_OPTIONS: Array<{ value: AiRunScopeFilter; label: string }> = [
   { value: "all", label: "全部内容" },
@@ -55,6 +65,24 @@ const SCOPE_OPTIONS: Array<{ value: AiRunScopeFilter; label: string }> = [
   { value: "has-error", label: "有错误" },
   { value: "has-applied", label: "已应用过写入" },
 ];
+
+function downloadTextFile(filename: string, content: string, type: string) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+async function copyTextToClipboard(value: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+  throw new Error("Clipboard API unavailable");
+}
 
 type AiRunLogPanelProps = {
   runs: AiRunRecord[];
@@ -122,14 +150,70 @@ export function AiRunLogPanel({
     [filteredRuns]
   );
   const [expandedDateGroups, setExpandedDateGroups] = useState<string[]>([]);
+  const runLogScopeLabel = useMemo(() => {
+    const parts = [
+      SCOPE_OPTIONS.find(option => option.value === scopeFilter)?.label,
+      featureFilter === "all" ? null : formatFeatureLabel(featureFilter),
+      statusFilter === "all" ? null : formatRunStatus(statusFilter),
+      providerTypeFilter === "all" ? null : providerTypeFilter,
+      searchText.trim() ? `搜索：${searchText.trim()}` : null,
+    ].filter((part): part is string => Boolean(part));
+    return parts.join(" / ") || "全部运行";
+  }, [
+    featureFilter,
+    providerTypeFilter,
+    scopeFilter,
+    searchText,
+    statusFilter,
+  ]);
+  const runLogMarkdown = useMemo(
+    () =>
+      formatAiRunLogMarkdown({
+        runs: filteredRuns,
+        scopeLabel: runLogScopeLabel,
+      }),
+    [filteredRuns, runLogScopeLabel]
+  );
+  const runLogCsv = useMemo(
+    () =>
+      formatAiRunLogCsv({
+        runs: filteredRuns,
+        scopeLabel: runLogScopeLabel,
+      }),
+    [filteredRuns, runLogScopeLabel]
+  );
+  const runLogAiReviewHref = useMemo(
+    () =>
+      buildAiRunLogReviewHref({
+        runs: filteredRuns,
+        scopeLabel: runLogScopeLabel,
+      }),
+    [filteredRuns, runLogScopeLabel]
+  );
 
   useEffect(() => {
     setExpandedDateGroups(current => {
       const allowed = new Set(groupedRuns.map(group => group.dateKey));
       const next = current.filter(dateKey => allowed.has(dateKey));
-      return next.length > 0
-        ? next
-        : groupedRuns.slice(0, 3).map(group => group.dateKey);
+      if (next.length > 0) {
+        if (
+          next.length === current.length &&
+          next.every((dateKey, index) => dateKey === current[index])
+        ) {
+          return current;
+        }
+        return next;
+      }
+
+      const initialGroups = groupedRuns.slice(0, 3).map(group => group.dateKey);
+      if (
+        initialGroups.length === current.length &&
+        initialGroups.every((dateKey, index) => dateKey === current[index])
+      ) {
+        return current;
+      }
+
+      return initialGroups;
     });
   }, [groupedRuns]);
 
@@ -139,6 +223,41 @@ export function AiRunLogPanel({
     setStatusFilter("all");
     setProviderTypeFilter("all");
     setScopeFilter("all");
+  };
+
+  const handleCopyRunLog = async () => {
+    try {
+      await copyTextToClipboard(runLogMarkdown);
+      toast.success("已复制 AI 运行日志摘要");
+    } catch {
+      toast.error("复制 AI 运行日志摘要失败");
+    }
+  };
+
+  const handleDownloadRunLogMarkdown = () => {
+    try {
+      downloadTextFile(
+        "yurritime-ai-run-log.md",
+        runLogMarkdown,
+        "text/markdown;charset=utf-8"
+      );
+      toast.success("已导出 AI 运行日志 Markdown");
+    } catch {
+      toast.error("导出 AI 运行日志 Markdown 失败");
+    }
+  };
+
+  const handleDownloadRunLogCsv = () => {
+    try {
+      downloadTextFile(
+        "yurritime-ai-run-log.csv",
+        runLogCsv,
+        "text/csv;charset=utf-8"
+      );
+      toast.success("已导出 AI 运行日志 CSV");
+    } catch {
+      toast.error("导出 AI 运行日志 CSV 失败");
+    }
   };
 
   const renderRunCard = (run: AiRunRecord) => {
@@ -246,6 +365,12 @@ export function AiRunLogPanel({
                 撤销
               </Button>
             ) : null}
+            <Button asChild size="sm" variant="outline">
+              <a href={buildSingleAiRunReviewHref(run)}>
+                <Bot />
+                AI 复盘本次运行
+              </a>
+            </Button>
           </div>
         </div>
 
@@ -460,6 +585,57 @@ export function AiRunLogPanel({
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="rounded-xl border border-border/60 bg-background/35 p-4"
+              data-testid="ai-run-log-export"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">运行日志导出与复盘</p>
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    范围：{runLogScopeLabel}。导出当前筛选的{" "}
+                    {filteredRuns.length} 条记录，或交给 AI
+                    聚类失败、沉淀配方和检查审批风险。
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleCopyRunLog}
+                  >
+                    <Copy />
+                    复制日志摘要
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleDownloadRunLogMarkdown}
+                  >
+                    <Download />
+                    下载日志 Markdown
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleDownloadRunLogCsv}
+                  >
+                    <Download />
+                    导出日志 CSV
+                  </Button>
+                  <Button asChild size="sm">
+                    <a href={runLogAiReviewHref}>
+                      <Bot />
+                      AI 复盘日志
+                    </a>
+                  </Button>
                 </div>
               </div>
             </div>
