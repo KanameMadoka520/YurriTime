@@ -9,6 +9,7 @@ import {
   buildProjectFileActionLinks,
   buildProjectActionLinks,
   buildProjectAgingInsights,
+  buildProjectRecoveryPulse,
   buildDailyGoalOverview,
   buildDailyGoalSeries,
   mergeProjectAutomationRules,
@@ -235,6 +236,54 @@ describe("projectHub", () => {
       title: "旧待办",
       ageDays: 9,
       severity: "warning",
+    });
+
+    expect(
+      buildProjectRecoveryPulse({
+        records,
+        today: "2026-04-20",
+      })
+    ).toMatchObject({
+      status: "action",
+      headline: "有 1 个项目停滞较久，建议让 AI 生成恢复动作。",
+      agingCount: 2,
+      blockedWithoutNextStepCount: 0,
+      missingNextStepCount: 0,
+      recommendedProjectIds: [2, 3],
+      recommendedActionLabel: "恢复长期停滞项目",
+    });
+  });
+
+  it("prioritizes blocked projects that do not have a next step", () => {
+    const records = buildProjectHubRecords([
+      {
+        id: 4,
+        date: "2026-04-19",
+        title: "缺下一步阻塞",
+        recordType: "project",
+        value: null,
+        unit: "",
+        tags: ["project", "blocked"],
+        notes: buildStructuredCustomRecordNotes(
+          projectTemplate,
+          { status: "blocked", next_step: "" },
+          ""
+        ),
+        createdAt: "2026-04-19T08:00:00.000Z",
+      },
+    ]);
+
+    expect(
+      buildProjectRecoveryPulse({
+        records,
+        today: "2026-04-20",
+      })
+    ).toMatchObject({
+      status: "action",
+      headline: "有 1 个阻塞项目缺少下一步，建议先补恢复动作。",
+      blockedWithoutNextStepCount: 1,
+      missingNextStepCount: 1,
+      recommendedProjectIds: [4],
     });
   });
 

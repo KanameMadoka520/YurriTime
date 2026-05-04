@@ -23,6 +23,7 @@ import {
   buildProjectHubRecords,
   buildProjectHubSummary,
   buildProjectPlanArchive,
+  buildProjectRecoveryPulse,
   buildProjectTagSummary,
   listRecentProjectFiles,
   listProjectNextActions,
@@ -318,6 +319,14 @@ export default function ProjectsHub() {
   const projectAgingInsights = useMemo(
     () =>
       buildProjectAgingInsights({
+        records: filteredProjectRecords,
+        today,
+      }),
+    [filteredProjectRecords, today]
+  );
+  const projectRecoveryPulse = useMemo(
+    () =>
+      buildProjectRecoveryPulse({
         records: filteredProjectRecords,
         today,
       }),
@@ -692,6 +701,48 @@ export default function ProjectsHub() {
             </CardContent>
           </Card>
         </div>
+
+        <Card className="glass-card border-0">
+          <CardContent className="pt-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">项目恢复脉冲</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {projectRecoveryPulse.headline}
+                </p>
+              </div>
+              <Badge
+                variant={
+                  projectRecoveryPulse.status === "clear"
+                    ? "outline"
+                    : "secondary"
+                }
+              >
+                {projectRecoveryPulse.recommendedActionLabel}
+              </Badge>
+            </div>
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              <div className="rounded-xl border border-border/60 bg-background/40 p-3">
+                <p className="text-xs text-muted-foreground">停滞项目</p>
+                <p className="mt-1 text-xl font-semibold">
+                  {projectRecoveryPulse.agingCount}
+                </p>
+              </div>
+              <div className="rounded-xl border border-border/60 bg-background/40 p-3">
+                <p className="text-xs text-muted-foreground">阻塞且缺下一步</p>
+                <p className="mt-1 text-xl font-semibold">
+                  {projectRecoveryPulse.blockedWithoutNextStepCount}
+                </p>
+              </div>
+              <div className="rounded-xl border border-border/60 bg-background/40 p-3">
+                <p className="text-xs text-muted-foreground">缺少下一步</p>
+                <p className="mt-1 text-xl font-semibold">
+                  {projectRecoveryPulse.missingNextStepCount}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
         {projectAgingInsights.length > 0 ? (
           <Card className="glass-card border-0">

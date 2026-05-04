@@ -11,7 +11,11 @@ import { useNotificationCenter } from "@/hooks/useNotificationCenter";
 import { formatRunTime } from "@/lib/aiDisplay";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { buildProjectsHubHref } from "@/lib/projectsRoute";
-import { buildNotificationCenterTriageSummary } from "@/lib/notificationCenter";
+import {
+  buildNotificationCenterDigestGroups,
+  buildNotificationCenterProjectDigestGroups,
+  buildNotificationCenterTriageSummary,
+} from "@/lib/notificationCenter";
 import { trpc } from "@/lib/trpc";
 import {
   BellRing,
@@ -191,6 +195,14 @@ export default function Notifications() {
   );
   const triageSummary = useMemo(
     () => buildNotificationCenterTriageSummary(filteredItems),
+    [filteredItems]
+  );
+  const digestGroups = useMemo(
+    () => buildNotificationCenterDigestGroups(filteredItems),
+    [filteredItems]
+  );
+  const projectDigestGroups = useMemo(
+    () => buildNotificationCenterProjectDigestGroups(filteredItems, 4),
     [filteredItems]
   );
   const filteredUnreadCount = filteredUnreadItemIds.length;
@@ -658,6 +670,64 @@ export default function Notifications() {
                 </p>
               </div>
             </div>
+
+            {digestGroups.length > 0 ? (
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                {digestGroups.map(group => (
+                  <button
+                    key={group.scope}
+                    type="button"
+                    className="rounded-xl border border-border/60 bg-background/30 p-4 text-left transition hover:bg-background/60"
+                    onClick={() => setScope(group.scope)}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-medium">{group.label}</p>
+                      <Badge variant="outline">
+                        未读 {group.unreadCount} / {group.count}
+                      </Badge>
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {group.actionLabel}
+                      {group.latestAt
+                        ? ` · 最新 ${formatRunTime(group.latestAt)}`
+                        : ""}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {projectDigestGroups.length > 0 ? (
+              <div className="rounded-xl border border-border/60 bg-background/30 p-4">
+                <p className="text-sm font-medium">项目通知热点</p>
+                <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-4">
+                  {projectDigestGroups.map(group => {
+                    const projectLabel =
+                      projectTitlesById.get(group.projectId) ??
+                      `项目 #${group.projectId}`;
+                    return (
+                      <button
+                        key={group.projectId}
+                        type="button"
+                        className="rounded-lg border border-border/60 bg-background/40 p-3 text-left transition hover:bg-background/60"
+                        onClick={() => setProjectFilterId(group.projectId)}
+                      >
+                        <p className="text-sm font-medium">{projectLabel}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          未读 {group.unreadCount} / {group.count} · 失败{" "}
+                          {group.failedCount} · 跳过 {group.skippedCount}
+                        </p>
+                        {group.latestAt ? (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            最新 {formatRunTime(group.latestAt)}
+                          </p>
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
 
             {projectFilterId != null ? (
               <div className="rounded-xl border border-border/60 bg-background/30 p-4">

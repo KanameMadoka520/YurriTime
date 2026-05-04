@@ -275,6 +275,16 @@ export type ProjectAgingInsight = {
   recoveryHref: string;
 };
 
+export type ProjectRecoveryPulse = {
+  status: "clear" | "review" | "action";
+  headline: string;
+  agingCount: number;
+  blockedWithoutNextStepCount: number;
+  missingNextStepCount: number;
+  recommendedProjectIds: number[];
+  recommendedActionLabel: string;
+};
+
 const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
   todo: "待办",
   doing: "进行中",
@@ -909,6 +919,83 @@ export function buildProjectAgingInsights(input: {
       return left.title.localeCompare(right.title);
     })
     .slice(0, limit);
+}
+
+export function buildProjectRecoveryPulse(input: {
+  records: ProjectHubRecord[];
+  today: string;
+}): ProjectRecoveryPulse {
+  const agingInsights = buildProjectAgingInsights({
+    records: input.records,
+    today: input.today,
+    limit: input.records.length,
+  });
+  const blockedWithoutNextStep = input.records.filter(
+    record => record.status === "blocked" && !record.nextStep.trim()
+  );
+  const missingNextStep = input.records.filter(
+    record => record.status !== "done" && !record.nextStep.trim()
+  );
+  const actionAging = agingInsights.filter(
+    insight => insight.severity === "action"
+  );
+  const recommendedProjectIds = Array.from(
+    new Set([
+      ...blockedWithoutNextStep.map(record => record.id),
+      ...actionAging.map(insight => insight.id),
+      ...agingInsights.map(insight => insight.id),
+      ...missingNextStep.map(record => record.id),
+    ])
+  ).slice(0, 6);
+
+  if (blockedWithoutNextStep.length > 0) {
+    return {
+      status: "action",
+      headline: `有 ${blockedWithoutNextStep.length} 个阻塞项目缺少下一步，建议先补恢复动作。`,
+      agingCount: agingInsights.length,
+      blockedWithoutNextStepCount: blockedWithoutNextStep.length,
+      missingNextStepCount: missingNextStep.length,
+      recommendedProjectIds,
+      recommendedActionLabel: "先补阻塞项目下一步",
+    };
+  }
+
+  if (actionAging.length > 0) {
+    return {
+      status: "action",
+      headline: `有 ${actionAging.length} 个项目停滞较久，建议让 AI 生成恢复动作。`,
+      agingCount: agingInsights.length,
+      blockedWithoutNextStepCount: 0,
+      missingNextStepCount: missingNextStep.length,
+      recommendedProjectIds,
+      recommendedActionLabel: "恢复长期停滞项目",
+    };
+  }
+
+  if (agingInsights.length > 0 || missingNextStep.length > 0) {
+    return {
+      status: "review",
+      headline:
+        agingInsights.length > 0
+          ? `有 ${agingInsights.length} 个项目需要复核推进节奏。`
+          : `有 ${missingNextStep.length} 个项目缺少下一步。`,
+      agingCount: agingInsights.length,
+      blockedWithoutNextStepCount: 0,
+      missingNextStepCount: missingNextStep.length,
+      recommendedProjectIds,
+      recommendedActionLabel: "复核项目推进节奏",
+    };
+  }
+
+  return {
+    status: "clear",
+    headline: "当前项目节点没有明显停滞或下一步缺口。",
+    agingCount: 0,
+    blockedWithoutNextStepCount: 0,
+    missingNextStepCount: 0,
+    recommendedProjectIds: [],
+    recommendedActionLabel: "保持当前节奏",
+  };
 }
 
 export function buildProjectPlanArchive(

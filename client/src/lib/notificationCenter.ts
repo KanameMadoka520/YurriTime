@@ -63,6 +63,34 @@ export type NotificationCenterTriageSummary = {
   recommendedNotificationIds: string[];
 };
 
+export type NotificationCenterDigestScope =
+  | "approvals"
+  | "failed"
+  | "completed"
+  | "skipped";
+
+export type NotificationCenterDigestGroup = {
+  scope: NotificationCenterDigestScope;
+  label: string;
+  count: number;
+  unreadCount: number;
+  latestAt: string | null;
+  severity: NotificationCenterItem["severity"];
+  actionLabel: string;
+  notificationIds: string[];
+};
+
+export type NotificationCenterProjectDigestGroup = {
+  projectId: number;
+  count: number;
+  unreadCount: number;
+  failedCount: number;
+  skippedCount: number;
+  completedCount: number;
+  latestAt: string | null;
+  notificationIds: string[];
+};
+
 const DEFAULT_NOTIFICATION_CENTER_STATE = notificationCenterStateSchema.parse(
   {}
 );
@@ -399,6 +427,131 @@ export function buildNotificationCenterTriageSummary(
       unreadItems.length > 0 ? "标记当前未读为已读" : "无需操作",
     recommendedNotificationIds: unreadItems.map(item => item.id),
   };
+}
+
+const NOTIFICATION_DIGEST_DEFINITIONS: Array<{
+  scope: NotificationCenterDigestScope;
+  kind: NotificationCenterItem["kind"];
+  label: string;
+  actionLabel: string;
+  severity: NotificationCenterItem["severity"];
+}> = [
+  {
+    scope: "failed",
+    kind: "automation-failed",
+    label: "失败任务",
+    actionLabel: "处理失败",
+    severity: "warning",
+  },
+  {
+    scope: "approvals",
+    kind: "approval",
+    label: "待审批草稿",
+    actionLabel: "审批草稿",
+    severity: "info",
+  },
+  {
+    scope: "skipped",
+    kind: "automation-skipped",
+    label: "跳过评估",
+    actionLabel: "复核跳过",
+    severity: "warning",
+  },
+  {
+    scope: "completed",
+    kind: "automation-completed",
+    label: "完成任务",
+    actionLabel: "查看结果",
+    severity: "success",
+  },
+];
+
+export function buildNotificationCenterDigestGroups(
+  items: NotificationCenterItem[]
+): NotificationCenterDigestGroup[] {
+  return NOTIFICATION_DIGEST_DEFINITIONS.reduce<
+    NotificationCenterDigestGroup[]
+  >((groups, definition) => {
+    const groupItems = items.filter(item => item.kind === definition.kind);
+    if (groupItems.length === 0) return groups;
+    const sorted = [...groupItems].sort(
+      (left, right) => toTime(right.createdAt) - toTime(left.createdAt)
+    );
+
+    groups.push({
+      scope: definition.scope,
+      label: definition.label,
+      count: groupItems.length,
+      unreadCount: groupItems.filter(item => item.unread).length,
+      latestAt: sorted[0]?.createdAt ?? null,
+      severity: definition.severity,
+      actionLabel: definition.actionLabel,
+      notificationIds: sorted.map(item => item.id),
+    });
+    return groups;
+  }, []).sort((left, right) => {
+    if (right.unreadCount !== left.unreadCount) {
+      return right.unreadCount - left.unreadCount;
+    }
+    const severityRank = { warning: 0, info: 1, success: 2 };
+    if (severityRank[left.severity] !== severityRank[right.severity]) {
+      return severityRank[left.severity] - severityRank[right.severity];
+    }
+    return toTime(right.latestAt) - toTime(left.latestAt);
+  });
+}
+
+export function buildNotificationCenterProjectDigestGroups(
+  items: NotificationCenterItem[],
+  limit = 6
+): NotificationCenterProjectDigestGroup[] {
+  const groups = new Map<number, NotificationCenterItem[]>();
+
+  for (const item of items) {
+    if (
+      typeof item.sourceRecordId !== "number" ||
+      !Number.isInteger(item.sourceRecordId) ||
+      item.sourceRecordId <= 0
+    ) {
+      continue;
+    }
+    const current = groups.get(item.sourceRecordId) ?? [];
+    current.push(item);
+    groups.set(item.sourceRecordId, current);
+  }
+
+  return Array.from(groups.entries())
+    .map(([projectId, groupItems]) => {
+      const sorted = [...groupItems].sort(
+        (left, right) => toTime(right.createdAt) - toTime(left.createdAt)
+      );
+      return {
+        projectId,
+        count: groupItems.length,
+        unreadCount: groupItems.filter(item => item.unread).length,
+        failedCount: groupItems.filter(
+          item => item.kind === "automation-failed"
+        ).length,
+        skippedCount: groupItems.filter(
+          item => item.kind === "automation-skipped"
+        ).length,
+        completedCount: groupItems.filter(
+          item => item.kind === "automation-completed"
+        ).length,
+        latestAt: sorted[0]?.createdAt ?? null,
+        notificationIds: sorted.map(item => item.id),
+      } satisfies NotificationCenterProjectDigestGroup;
+    })
+    .sort((left, right) => {
+      if (right.unreadCount !== left.unreadCount) {
+        return right.unreadCount - left.unreadCount;
+      }
+      if (right.failedCount !== left.failedCount) {
+        return right.failedCount - left.failedCount;
+      }
+      return toTime(right.latestAt) - toTime(left.latestAt);
+    })
+    .slice(0, Math.max(0, limit));
 }
 
 export function formatNotificationCenterDocumentTitle(input: {

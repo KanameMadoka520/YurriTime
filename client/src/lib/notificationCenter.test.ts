@@ -6,6 +6,8 @@ import type {
 import type { AiRunRecord } from "@shared/ai";
 import {
   buildNotificationCenterItems,
+  buildNotificationCenterDigestGroups,
+  buildNotificationCenterProjectDigestGroups,
   buildNotificationCenterTriageSummary,
   computeUnreadNotificationCount,
   formatNotificationCenterDocumentTitle,
@@ -439,6 +441,49 @@ describe("notificationCenter", () => {
       recommendedActionLabel: "重试并标记 1 条最新失败通知",
       recommendedNotificationIds: ["automation-failed:job_failed_new"],
     });
+    expect(buildNotificationCenterDigestGroups(items)).toEqual([
+      expect.objectContaining({
+        scope: "failed",
+        label: "失败任务",
+        count: 2,
+        unreadCount: 2,
+        actionLabel: "处理失败",
+        notificationIds: [
+          "automation-failed:job_failed_new",
+          "automation-failed:job_failed_old",
+        ],
+      }),
+      expect.objectContaining({
+        scope: "skipped",
+        label: "跳过评估",
+        count: 1,
+        unreadCount: 1,
+      }),
+      expect.objectContaining({
+        scope: "completed",
+        label: "完成任务",
+        count: 1,
+        unreadCount: 1,
+      }),
+      expect.objectContaining({
+        scope: "approvals",
+        label: "待审批草稿",
+        count: 1,
+        unreadCount: 0,
+      }),
+    ]);
+    expect(buildNotificationCenterProjectDigestGroups(items)).toEqual([
+      {
+        projectId: 21,
+        count: 1,
+        unreadCount: 1,
+        failedCount: 1,
+        skippedCount: 0,
+        completedCount: 0,
+        latestAt: "2026-04-12T13:00:00.000Z",
+        notificationIds: ["automation-failed:job_failed_new"],
+      },
+    ]);
   });
 
   it("falls back to approval and clear triage states", () => {
