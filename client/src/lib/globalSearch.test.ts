@@ -175,6 +175,14 @@ describe("buildGlobalSearchSections", () => {
             label: "按模板录入",
             href: "/records?templateId=starter_reading_note",
           },
+          expect.objectContaining({
+            label: "AI 生成草稿",
+            href: expect.stringContaining("action=inbox-preview"),
+          }),
+          expect.objectContaining({
+            label: "AI 优化模板",
+            href: expect.stringContaining("action=inbox-preview"),
+          }),
         ],
       }),
     ]);
@@ -206,6 +214,10 @@ describe("buildGlobalSearchSections", () => {
       expect.objectContaining({
         id: "record:21",
         actions: [
+          expect.objectContaining({
+            label: "AI 复盘",
+            href: expect.stringContaining("action=inbox-preview"),
+          }),
           {
             label: "打开项目中心",
             href: "/projects?projectId=21",
@@ -312,7 +324,16 @@ describe("buildGlobalSearchSections", () => {
       }),
     ]);
 
-    const action = recordItems?.[0]?.actions?.[0];
+    expect(recordItems?.[0]?.actions?.[0]).toEqual(
+      expect.objectContaining({
+        label: "AI 复盘",
+        href: expect.stringContaining("action=inbox-preview"),
+      })
+    );
+
+    const action = recordItems?.[0]?.actions?.find(
+      item => item.label === "补齐证据"
+    );
     expect(action).toEqual(
       expect.objectContaining({
         label: "补齐证据",

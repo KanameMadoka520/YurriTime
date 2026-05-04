@@ -82,6 +82,17 @@ import {
   summarizeCustomRecordTemplateUsage,
   type CustomRecordTemplateRecommendation,
 } from "@/lib/customRecordTemplateInsights";
+import { buildCustomRecordTemplateAiDraftHref } from "@/lib/customRecordTemplateActions";
+import {
+  CUSTOM_RECORD_PERIOD_FILTERS,
+  buildCustomRecordsAiReviewHref,
+  filterCustomRecordsForView,
+  formatCustomRecordPeriodFilterLabel,
+  formatCustomRecordsCsv,
+  type CustomRecordPeriodFilter,
+} from "@/lib/customRecordActions";
+import { summarizeCustomRecordTemplateQuality } from "@/lib/customRecordTemplateQuality";
+import { buildCustomRecordTemplateOptimizationHref } from "@/lib/customRecordTemplateOptimization";
 import { motion } from "framer-motion";
 import {
   Brain,
@@ -181,6 +192,20 @@ function formatUsageRatio(value: number) {
 
 function formatTemplateLastUsedLabel(value: string | null) {
   return value ? `最近 ${value}` : "尚未使用";
+}
+
+function downloadTextFile(filename: string, content: string, type: string) {
+  const blob = new Blob([content], {
+    type,
+  });
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
 }
 
 function createTemplateDraftFromRecommendation(
@@ -391,6 +416,9 @@ export default function CustomRecords() {
   const [templateEditorOpen, setTemplateEditorOpen] = useState(false);
   const [templateEntryOpen, setTemplateEntryOpen] = useState(false);
   const [filterType, setFilterType] = useState("all");
+  const [recordSearchQuery, setRecordSearchQuery] = useState("");
+  const [recordPeriodFilter, setRecordPeriodFilter] =
+    useState<CustomRecordPeriodFilter>("all");
   const [templateSearchQuery, setTemplateSearchQuery] = useState("");
   const [templateCategoryFilter, setTemplateCategoryFilter] = useState<
     CustomRecordTemplateCategory | "all"
@@ -562,16 +590,18 @@ export default function CustomRecords() {
 
   const filteredRecords = useMemo(
     () =>
-      [...enrichedRecords]
-        .filter(record =>
-          filterType === "all" ? true : record.recordType === filterType
-        )
+      filterCustomRecordsForView(enrichedRecords, {
+        type: filterType,
+        query: recordSearchQuery,
+        period: recordPeriodFilter,
+      })
+        .slice()
         .sort(
           (a, b) =>
             b.date.localeCompare(a.date) ||
             new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         ),
-    [enrichedRecords, filterType]
+    [enrichedRecords, filterType, recordPeriodFilter, recordSearchQuery]
   );
   const highlightedRecordExists =
     highlightRecordId != null &&
@@ -611,6 +641,20 @@ export default function CustomRecords() {
         records: enrichedRecords,
       }),
     [enrichedRecords, templates]
+  );
+  const templateQualitySummary = useMemo(
+    () => summarizeCustomRecordTemplateQuality(templates),
+    [templates]
+  );
+  const templateQualityById = useMemo(
+    () =>
+      new Map(
+        templateQualitySummary.reports.map(report => [
+          report.templateId,
+          report,
+        ])
+      ),
+    [templateQualitySummary.reports]
   );
   const templateRecommendations = useMemo(
     () =>
@@ -941,6 +985,18 @@ export default function CustomRecords() {
     window.URL.revokeObjectURL(url);
 
     toast.success(`已导出 ${templatePackage.templates.length} 个模板`);
+  };
+
+  const handleExportFilteredRecordsCsv = () => {
+    if (typeof window === "undefined") return;
+
+    const datePart = new Date().toISOString().split("T")[0];
+    downloadTextFile(
+      `yurritime-custom-records-${datePart}.csv`,
+      formatCustomRecordsCsv(filteredRecords),
+      "text/csv;charset=utf-8"
+    );
+    toast.success(`已导出 ${filteredRecords.length} 条记录`);
   };
 
   const triggerTemplateImport = (mode: "merge" | "replace") => {
@@ -2035,6 +2091,12 @@ export default function CustomRecords() {
                         templateUsageSummary.averageFieldCoverageRatio
                       )}
                     </span>
+                    <span className="rounded-lg bg-muted/60 px-3 py-2">
+                      模板质量 {templateQualitySummary.averageScore}/100
+                    </span>
+                    <span className="rounded-lg bg-muted/60 px-3 py-2">
+                      待增强 {templateQualitySummary.attentionCount} 个
+                    </span>
                   </div>
                   {templateUsageSummary.recordTypesWithoutTemplate.length >
                   0 ? (
@@ -2098,6 +2160,7 @@ export default function CustomRecords() {
                     template.id
                   );
                   const usageStats = templateUsageStatsById.get(template.id);
+                  const qualityReport = templateQualityById.get(template.id);
                   const category = inferCustomRecordTemplateCategory(template);
                   return (
                     <div
@@ -2118,6 +2181,22 @@ export default function CustomRecords() {
                           {isStarterTemplate ? (
                             <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
                               系统 starter
+                            </span>
+                          ) : null}
+                          {qualityReport ? (
+                            <span
+                              className={`rounded-full px-2 py-1 text-[11px] font-medium ${
+                                qualityReport.tone === "success"
+                                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                  : qualityReport.tone === "critical"
+                                    ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                                    : qualityReport.tone === "warning"
+                                      ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                      : "bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                              }`}
+                            >
+                              质量 {qualityReport.score}/100 ·{" "}
+                              {qualityReport.label}
                             </span>
                           ) : null}
                         </div>
@@ -2151,6 +2230,12 @@ export default function CustomRecords() {
                           </span>
                         ) : null}
                       </div>
+                      {qualityReport?.issues.length ? (
+                        <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                          {qualityReport.issues[0].label}：
+                          {qualityReport.issues[0].description}
+                        </div>
+                      ) : null}
 
                       <div className="flex flex-wrap gap-2">
                         <Button
@@ -2161,6 +2246,29 @@ export default function CustomRecords() {
                         >
                           <Sparkles size={14} />
                           按模板录入
+                        </Button>
+                        <Button size="sm" variant="secondary" asChild>
+                          <a
+                            data-testid={`custom-record-template-ai-draft-link-${template.id}`}
+                            href={buildCustomRecordTemplateAiDraftHref(
+                              template
+                            )}
+                          >
+                            <Brain size={14} />
+                            AI 草稿
+                          </a>
+                        </Button>
+                        <Button size="sm" variant="outline" asChild>
+                          <a
+                            data-testid={`custom-record-template-ai-optimize-link-${template.id}`}
+                            href={buildCustomRecordTemplateOptimizationHref(
+                              template,
+                              qualityReport
+                            )}
+                          >
+                            <Sparkles size={14} />
+                            AI 优化
+                          </a>
                         </Button>
                         <Button
                           data-testid={`custom-record-template-edit-button-${template.id}`}
@@ -2197,6 +2305,9 @@ export default function CustomRecords() {
                 共 {summary.count} 条
               </span>
               <span className="rounded-full bg-muted/60 px-3 py-1 text-sm">
+                当前 {filteredRecords.length} 条
+              </span>
+              <span className="rounded-full bg-muted/60 px-3 py-1 text-sm">
                 {summary.typeCount} 个类型
               </span>
               <span className="rounded-full bg-muted/60 px-3 py-1 text-sm">
@@ -2208,6 +2319,83 @@ export default function CustomRecords() {
               <span className="rounded-full bg-muted/60 px-3 py-1 text-sm">
                 {workspaceAssets.memoryCards.length} 条记忆卡片
               </span>
+            </div>
+
+            <div
+              className="rounded-xl border border-border/60 bg-background/40 p-4 space-y-3"
+              data-testid="custom-record-list-controls"
+            >
+              <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto_auto]">
+                <div className="relative">
+                  <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={recordSearchQuery}
+                    onChange={event => setRecordSearchQuery(event.target.value)}
+                    placeholder="搜索记录标题、类型、标签、备注和结构化字段，例如：reading 缓存 / project blocked"
+                    className="pl-10"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  asChild
+                  disabled={filteredRecords.length === 0}
+                >
+                  <a
+                    data-testid="custom-record-filtered-ai-review-link"
+                    href={buildCustomRecordsAiReviewHref(filteredRecords, {
+                      type: filterType,
+                      query: recordSearchQuery,
+                      period: recordPeriodFilter,
+                    })}
+                  >
+                    <Brain size={14} />
+                    AI 复盘当前结果
+                  </a>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExportFilteredRecordsCsv}
+                >
+                  <Download size={14} />
+                  导出当前 CSV
+                </Button>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {CUSTOM_RECORD_PERIOD_FILTERS.map(period => (
+                  <Button
+                    key={period}
+                    type="button"
+                    size="sm"
+                    variant={
+                      recordPeriodFilter === period ? "secondary" : "outline"
+                    }
+                    onClick={() => setRecordPeriodFilter(period)}
+                  >
+                    {formatCustomRecordPeriodFilterLabel(period)}
+                  </Button>
+                ))}
+                {recordSearchQuery ||
+                recordPeriodFilter !== "all" ||
+                filterType !== "all" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setRecordSearchQuery("");
+                      setRecordPeriodFilter("all");
+                      setFilterType("all");
+                    }}
+                  >
+                    清空记录筛选
+                  </Button>
+                ) : null}
+              </div>
             </div>
 
             <div className="flex flex-wrap gap-2">

@@ -892,6 +892,32 @@ describe("GlobalCommandPalette AI route flows", () => {
     expectClosedBeforeNavigation();
   });
 
+  it("surfaces secondary search-result actions such as template AI drafts", () => {
+    renderPalette();
+
+    fireEvent.change(
+      screen.getByPlaceholderText(/搜索页面、记录、文件、AI run/),
+      {
+        target: { value: "学习 摘录" },
+      }
+    );
+
+    const actionGroup = screen.getByLabelText("搜索结果动作");
+    const aiDraftAction = within(actionGroup).getByRole("button", {
+      name: /AI 生成草稿：阅读笔记/,
+    });
+
+    expect(aiDraftAction.textContent).toContain("模板");
+    fireEvent.click(aiDraftAction);
+
+    const href = getLastNavigatedUrl();
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("autoRun")).toBe("1");
+    expect(href.searchParams.get("draftText")).toContain("阅读笔记");
+    expectClosedBeforeNavigation();
+  });
+
   it("routes the memory shortcut to the expected memory-query auto-run", () => {
     const href = clickQuickAction(/AI 趋势问答/);
 

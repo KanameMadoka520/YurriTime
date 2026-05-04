@@ -1,4 +1,10 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+} from "react";
 import { useLocation } from "wouter";
 import {
   AlarmClockCheck,
@@ -74,7 +80,7 @@ type QuickAction = {
   label: string;
   description: string;
   href: string;
-  icon: typeof Search;
+  icon: ComponentType<{ className?: string }>;
   shortcut?: string;
   modeLabel?: string;
   keywords?: readonly string[];
@@ -790,6 +796,23 @@ export default function GlobalCommandPalette({
       sleepRecords,
     ]
   );
+  const searchResultActions = useMemo<QuickAction[]>(
+    () =>
+      sections.flatMap(section =>
+        section.items.flatMap(item =>
+          (item.actions ?? []).map(action => ({
+            id: `search-action-${item.id}-${action.label}`,
+            label: `${action.label}：${item.title}`,
+            description: `${section.title} · ${item.subtitle}`,
+            href: action.href,
+            icon: Search,
+            modeLabel: item.badge,
+            keywords: [section.title, item.title, item.subtitle, action.label],
+          }))
+        )
+      ),
+    [sections]
+  );
 
   useEffect(() => {
     if (open) return;
@@ -889,6 +912,32 @@ export default function GlobalCommandPalette({
         </CommandGroup>
 
         <CommandSeparator />
+
+        {searchResultActions.length > 0 ? (
+          <>
+            <CommandGroup heading="搜索结果动作">
+              {searchResultActions.map(action => (
+                <CommandItem
+                  key={action.id}
+                  value={`${buildQuickActionValue(action)} 搜索结果动作`}
+                  onSelect={() => handleNavigate(action.href)}
+                >
+                  <action.icon className="text-cyan-500" />
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span>{action.label}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {action.description}
+                    </span>
+                  </div>
+                  {action.modeLabel ? (
+                    <CommandShortcut>{action.modeLabel}</CommandShortcut>
+                  ) : null}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+            <CommandSeparator />
+          </>
+        ) : null}
 
         {sections.map(section => (
           <CommandGroup key={section.key} heading={section.title}>

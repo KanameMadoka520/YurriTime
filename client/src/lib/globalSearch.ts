@@ -20,6 +20,12 @@ import {
   parseStructuredCustomRecordNotes,
   type CustomRecordTemplate,
 } from "./customRecordTemplates";
+import { buildCustomRecordsAiReviewHref } from "./customRecordActions";
+import {
+  buildCustomRecordTemplateAiDraftHref,
+  buildCustomRecordTemplateEntryHref,
+} from "./customRecordTemplateActions";
+import { buildCustomRecordTemplateOptimizationHref } from "./customRecordTemplateOptimization";
 import { buildFileManagerHref } from "./filesRoute";
 import { buildNotificationsHref } from "./notificationsRoute";
 import { buildProjectsHubHref } from "./projectsRoute";
@@ -369,9 +375,7 @@ function buildProjectCenterSearchAction(record: SearchCustomRecord) {
 
 function buildTemplateSearchItem(template: SearchCustomRecordTemplate) {
   const category = inferCustomRecordTemplateCategory(template);
-  const href = buildCustomRecordsHref({
-    templateId: template.id,
-  });
+  const href = buildCustomRecordTemplateEntryHref(template);
 
   return {
     id: `template:${template.id}`,
@@ -391,6 +395,14 @@ function buildTemplateSearchItem(template: SearchCustomRecordTemplate) {
       {
         label: "按模板录入",
         href,
+      },
+      {
+        label: "AI 生成草稿",
+        href: buildCustomRecordTemplateAiDraftHref(template),
+      },
+      {
+        label: "AI 优化模板",
+        href: buildCustomRecordTemplateOptimizationHref(template),
       },
     ],
     category,
@@ -540,6 +552,22 @@ export function buildGlobalSearchSections(input: {
         }),
         badge: "记录",
         actions: [
+          {
+            label: "AI 复盘",
+            href: buildCustomRecordsAiReviewHref([
+              {
+                id: record.id,
+                date: record.date,
+                createdAt: record.createdAt,
+                title: record.title,
+                recordType: record.recordType,
+                value: record.value,
+                unit: record.unit,
+                tags: record.tags,
+                notes: record.notes,
+              },
+            ]),
+          },
           buildAiPlanEvidenceSupportAction(record),
           buildProjectCenterSearchAction(record),
         ].filter((action): action is { label: string; href: string } =>

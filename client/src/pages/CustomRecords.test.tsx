@@ -308,6 +308,73 @@ describe("CustomRecords", () => {
     expect(mocks.toast.success).toHaveBeenCalledWith("模板记录已添加");
   });
 
+  it("surfaces an AI draft link on template cards without writing records", () => {
+    render(<CustomRecords />);
+
+    const aiDraftLink = screen.getByTestId(
+      "custom-record-template-ai-draft-link-starter_project"
+    ) as HTMLAnchorElement;
+    const href = new URL(aiDraftLink.href);
+
+    expect(aiDraftLink.textContent).toContain("AI 草稿");
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("autoRun")).toBe("1");
+    expect(href.searchParams.get("draftText")).toContain("项目节点");
+    expect(mocks.customRecordAddMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("links template quality findings to AI optimization drafts", () => {
+    render(<CustomRecords />);
+
+    const optimizeLink = screen.getByTestId(
+      "custom-record-template-ai-optimize-link-starter_project"
+    ) as HTMLAnchorElement;
+    const href = new URL(optimizeLink.href);
+
+    expect(optimizeLink.textContent).toContain("AI 优化");
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("draftText")).toContain("优化 YurriTime");
+    expect(href.searchParams.get("draftText")).toContain("项目节点");
+    expect(href.searchParams.get("draftText")).toContain("当前质量评分");
+  });
+
+  it("shows template quality scoring in the template library", () => {
+    render(<CustomRecords />);
+
+    const starterProjectCard = screen.getByTestId(
+      "custom-record-template-card-starter_project"
+    );
+    expect(starterProjectCard.textContent).toContain("质量");
+    expect(starterProjectCard.textContent).toContain("稳健");
+    expect(
+      screen.getByTestId("custom-record-template-insights").textContent
+    ).toContain("模板质量");
+  });
+
+  it("filters the record list by free text and keeps an AI review link for current results", () => {
+    render(<CustomRecords />);
+
+    fireEvent.change(
+      screen.getByPlaceholderText(/搜索记录标题、类型、标签、备注/),
+      {
+        target: { value: "睡眠" },
+      }
+    );
+
+    expect(screen.getByTestId("custom-record-item-22")).toBeTruthy();
+    expect(screen.queryByTestId("custom-record-item-21")).toBeNull();
+    const aiReviewLink = screen.getByTestId(
+      "custom-record-filtered-ai-review-link"
+    ) as HTMLAnchorElement;
+    const href = new URL(aiReviewLink.href);
+
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("draftText")).toContain("睡眠守护项目");
+    expect(href.searchParams.get("draftText")).toContain("关键词：睡眠");
+  });
+
   it("hydrates template route field params into a template-backed record", async () => {
     window.history.replaceState(
       {},
