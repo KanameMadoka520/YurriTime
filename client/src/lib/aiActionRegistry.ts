@@ -138,6 +138,8 @@ const AI_PLAN_EVIDENCE_PLACEHOLDER_PLAN = {
   tags: ["ai", "plan"],
   summary: "从这里补记最近 AI 计划后的真实执行证据。",
 } as const;
+const CUSTOM_RECORD_REVIEW_QUESTION =
+  "请基于 YurriTime 最近的自定义记录，做一次面向行动的记录系统复盘：总结记录类型、标签、模板覆盖、自由记录质量、数值字段可比性和下周最值得降低摩擦的记录动作。不要臆造不存在的记录。";
 const MEMORY_QUESTION = "我最近两周最值得复盘的变化是什么？";
 const FILE_ANALYSIS_PROMPT =
   "总结这份文件，并提炼出值得进入 YurriTime 的记录、行动项和后续追问。";
@@ -324,6 +326,34 @@ export function buildAiPlaybookActions(
         "优先级",
       ],
       producesDraft: true,
+      showInCommandPalette: true,
+    },
+    {
+      id: "quick-custom-record-review",
+      label: "自定义记录 AI 复盘",
+      description:
+        "让 AI 复盘最近自定义记录结构，找出模板、标签和记录摩擦的改进点",
+      href: buildAiAssistantHref({
+        action: "memory-query",
+        autoRun: true,
+        memoryQuestion: CUSTOM_RECORD_REVIEW_QUESTION,
+      }),
+      groupId: "review-planning",
+      iconKey: "review",
+      autoRun: true,
+      keywords: [
+        "custom records",
+        "records",
+        "journal",
+        "template",
+        "tags",
+        "自定义记录",
+        "记录复盘",
+        "模板覆盖",
+        "自由记录",
+        "标签",
+        "降低摩擦",
+      ],
       showInCommandPalette: true,
     },
     {

@@ -117,6 +117,30 @@ describe("aiActionRegistry", () => {
     );
     expect(planHref.searchParams.get("planGoal")?.trim()).toBeTruthy();
 
+    const customRecordReviewHref = getHref("quick-custom-record-review");
+    const customRecordReviewAction = getAction("quick-custom-record-review");
+    expectHrefParams(
+      customRecordReviewHref,
+      {
+        section: "ai-memory-file",
+        action: "memory-query",
+        autoRun: "1",
+      },
+      ["section", "memoryQuestion", "action", "autoRun"]
+    );
+    expect(customRecordReviewHref.searchParams.get("memoryQuestion")).toContain(
+      "自定义记录"
+    );
+    expect(customRecordReviewHref.searchParams.get("memoryQuestion")).toContain(
+      "不要臆造不存在的记录"
+    );
+    expect(getAiPlaybookActionButtonLabel(customRecordReviewAction)).toBe(
+      "运行"
+    );
+    expect(getAiPlaybookActionModeBadgeLabel(customRecordReviewAction)).toBe(
+      "自动运行"
+    );
+
     const planRefineHref = getHref("quick-ai-plan-refine");
     expectHrefParams(
       planRefineHref,
@@ -293,6 +317,11 @@ describe("aiActionRegistry", () => {
         action => action.id
       )
     ).toEqual(["quick-ai-evidence-gaps"]);
+    expect(
+      filterAiPlaybookActions(actions, { query: "记录复盘" }).map(
+        action => action.id
+      )
+    ).toEqual(["quick-custom-record-review"]);
   });
 
   it("filters AI playbook actions by group and keyword together", () => {
