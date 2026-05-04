@@ -473,7 +473,7 @@ describe("aiActionRegistry", () => {
     ).toBe(originalReviewHref);
   });
 
-  it("uses recent custom record trends to recommend planning, memory, and review", () => {
+  it("uses recent custom record trends to recommend planning, custom review, and review", () => {
     const actions = buildAiPlaybookActions();
 
     const recommendations = listRecommendedAiPlaybookActions(actions, {
@@ -520,11 +520,12 @@ describe("aiActionRegistry", () => {
 
     expect(recommendations.map(item => item.action.id)).toEqual([
       "quick-project-plan",
-      "quick-ai-memory",
+      "quick-custom-record-review",
       "quick-ai-review",
     ]);
     expect(recommendations[0].reason).toContain("2 条项目记录");
     expect(recommendations[1].reason).toContain("5 条自定义记录");
+    expect(recommendations[1].details.join(" ")).toContain("模板覆盖");
     expect(recommendations[2].reason).toContain("3 类自定义记录");
     expect(recommendations[0].details.join(" ")).toContain(
       "YurriTime 推荐系统"

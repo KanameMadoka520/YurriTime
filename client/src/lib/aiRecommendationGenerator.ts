@@ -655,16 +655,17 @@ function collectCustomRecordRecommendationCandidates({
 
   if (customRecordSummary.total >= 5) {
     candidates.push({
-      id: "quick-ai-memory",
-      score: 84,
-      scoreBreakdown: buildScoreBreakdown("自定义记录活跃", 84, "context"),
-      reason: `最近 7 天新增 ${customRecordSummary.total} 条自定义记录，适合做一次趋势问答。`,
+      id: "quick-custom-record-review",
+      score: 86,
+      scoreBreakdown: buildScoreBreakdown("自定义记录活跃", 86, "context"),
+      reason: `最近 7 天新增 ${customRecordSummary.total} 条自定义记录，适合做一次记录系统复盘。`,
       details: [
         `最近 7 天自定义记录：${customRecordSummary.total} 条`,
         `记录示例：${formatRecommendationRecordExamples(
           customRecordSummary.recentRecords,
           5
         )}`,
+        "该动作会聚焦记录类型、标签、模板覆盖、自由记录质量和记录摩擦改进。",
       ],
     });
   }
