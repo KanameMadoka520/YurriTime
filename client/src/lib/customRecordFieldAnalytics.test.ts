@@ -134,6 +134,11 @@ describe("custom record field analytics", () => {
       { date: "2026-04-01", label: "04-01", value: 5, count: 1 },
       { date: "2026-04-02", label: "04-02", value: 8, count: 2 },
     ]);
+    expect(analytics?.quality).toMatchObject({
+      status: "ok",
+      label: "字段稳定",
+      trendLabel: "数值上升 3.0",
+    });
   });
 
   it("builds distribution data for non-numeric fields", () => {
@@ -169,5 +174,48 @@ describe("custom record field analytics", () => {
       { label: "耐力", count: 1 },
     ]);
     expect(analytics?.recentEntries[0]?.valueText).toBe("节奏");
+  });
+
+  it("flags low field coverage before using it in reviews", () => {
+    const analytics = buildTemplateFieldAnalytics(
+      [
+        {
+          id: 1,
+          date: "2026-04-01",
+          title: "训练 A",
+          notes: buildStructuredCustomRecordNotes(
+            workoutTemplate,
+            { distance: 5 },
+            ""
+          ),
+        },
+        {
+          id: 2,
+          date: "2026-04-02",
+          title: "训练 B",
+          notes: buildStructuredCustomRecordNotes(workoutTemplate, {}, ""),
+        },
+        {
+          id: 3,
+          date: "2026-04-03",
+          title: "训练 C",
+          notes: buildStructuredCustomRecordNotes(
+            workoutTemplate,
+            { distance: null },
+            ""
+          ),
+        },
+      ],
+      workoutTemplate,
+      "distance"
+    );
+
+    expect(analytics?.coverageRate).toBeCloseTo(33.33, 1);
+    expect(analytics?.quality).toMatchObject({
+      status: "action",
+      label: "覆盖不足",
+      trendLabel: null,
+    });
+    expect(analytics?.quality.summary).toContain("复盘结论容易偏差");
   });
 });

@@ -185,6 +185,34 @@ export default function CustomRecordFieldAnalytics({
 
         {analytics ? (
           <>
+            <div className="rounded-xl border border-border/60 bg-background/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium">
+                  字段质量：{analytics.quality.label}
+                </p>
+                <Badge
+                  variant={
+                    analytics.quality.status === "ok" ? "outline" : "secondary"
+                  }
+                >
+                  {analytics.quality.status === "ok"
+                    ? "可复盘"
+                    : analytics.quality.status === "warning"
+                      ? "谨慎使用"
+                      : "先补数据"}
+                </Badge>
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                {analytics.quality.summary}
+                {analytics.quality.trendLabel
+                  ? ` · ${analytics.quality.trendLabel}`
+                  : ""}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                {analytics.quality.suggestedAction}
+              </p>
+            </div>
+
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
               <div className="rounded-xl border border-border/60 bg-background/40 p-4">
                 <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">

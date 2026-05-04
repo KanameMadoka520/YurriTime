@@ -36,6 +36,13 @@ export type TemplateFieldAnalytics = {
   totalRecords: number;
   filledCount: number;
   coverageRate: number;
+  quality: {
+    status: "ok" | "warning" | "action";
+    label: string;
+    summary: string;
+    suggestedAction: string;
+    trendLabel: string | null;
+  };
   latestValueText: string | null;
   latestDate: string | null;
   numericSummary: {
@@ -77,6 +84,68 @@ function toDistributionLabel(
     return value === true ? "是" : "否";
   }
   return formatFieldValueText(field, value);
+}
+
+function buildFieldQuality(input: {
+  totalRecords: number;
+  filledCount: number;
+  coverageRate: number;
+  field: CustomRecordTemplateField;
+  numericPoints: TemplateFieldNumericPoint[];
+}) {
+  const firstPoint = input.numericPoints[0] ?? null;
+  const latestPoint = input.numericPoints.at(-1) ?? null;
+  const numericDelta =
+    firstPoint && latestPoint ? latestPoint.value - firstPoint.value : 0;
+  const trendLabel =
+    input.numericPoints.length < 2
+      ? null
+      : Math.abs(numericDelta) < 0.001
+        ? "数值趋势稳定"
+        : numericDelta > 0
+          ? `数值上升 ${numericDelta.toFixed(1)}`
+          : `数值下降 ${Math.abs(numericDelta).toFixed(1)}`;
+
+  if (input.totalRecords === 0) {
+    return {
+      status: "action" as const,
+      label: "无数据",
+      summary: "当前模板还没有可分析记录。",
+      suggestedAction: "先使用该模板补 1 条记录，再观察字段趋势。",
+      trendLabel,
+    };
+  }
+
+  if (input.coverageRate < 50) {
+    return {
+      status: "action" as const,
+      label: "覆盖不足",
+      summary: `${input.field.label} 字段填写率 ${input.coverageRate.toFixed(0)}%，复盘结论容易偏差。`,
+      suggestedAction:
+        "把该字段设为必填或降低填写难度，先补齐最近几条关键记录。",
+      trendLabel,
+    };
+  }
+
+  if (input.coverageRate < 80) {
+    return {
+      status: "warning" as const,
+      label: "覆盖一般",
+      summary: `${input.field.label} 字段填写率 ${input.coverageRate.toFixed(0)}%，可以看趋势但仍需留意缺失样本。`,
+      suggestedAction: "后续记录优先补齐该字段，复盘时避免只比较已填写样本。",
+      trendLabel,
+    };
+  }
+
+  return {
+    status: "ok" as const,
+    label: "字段稳定",
+    summary: `${input.field.label} 字段填写率 ${input.coverageRate.toFixed(0)}%，适合纳入周/月复盘。`,
+    suggestedAction: trendLabel
+      ? "结合趋势变化解释原因，并补充对应的自由文本背景。"
+      : "继续保持填写，积累更多周期后再判断趋势。",
+    trendLabel,
+  };
 }
 
 export function countStructuredTemplateRecords(
@@ -204,14 +273,23 @@ export function buildTemplateFieldAnalytics(
     };
   }
 
+  const coverageRate =
+    matchedRecords.length === 0
+      ? 0
+      : (filledRecords.length / matchedRecords.length) * 100;
+
   return {
     field,
     totalRecords: matchedRecords.length,
     filledCount: filledRecords.length,
-    coverageRate:
-      matchedRecords.length === 0
-        ? 0
-        : (filledRecords.length / matchedRecords.length) * 100,
+    coverageRate,
+    quality: buildFieldQuality({
+      totalRecords: matchedRecords.length,
+      filledCount: filledRecords.length,
+      coverageRate,
+      field,
+      numericPoints: numericSummary?.points ?? [],
+    }),
     latestValueText: latestFilled
       ? formatFieldValueText(field, latestFilled.rawValue)
       : null,

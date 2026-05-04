@@ -485,8 +485,13 @@ describe("buildGlobalSearchSections", () => {
         href: "/notifications",
       },
       { queries: ["复盘", "review"], title: "统计复盘", href: "/review" },
-      { queries: ["数据", "backup"], title: "数据安全", href: "/data" },
+      {
+        queries: ["数据", "backup", "frp", "本地 server", "附件恢复"],
+        title: "数据安全",
+        href: "/data",
+      },
       { queries: ["文件", "files"], title: "文件管理", href: "/files" },
+      { queries: ["ollama", "responses"], title: "AI Agent", href: "/ai" },
     ];
 
     for (const testCase of cases) {
