@@ -192,8 +192,18 @@ describe("SearchCenter primary page entries", () => {
       "starter_ai_plan_evidence"
     );
     expect(href.searchParams.get("field.evidence_status")).toBe("partial");
-    expect(screen.getByText("记录模板")).toBeTruthy();
+    expect(screen.getAllByText("记录模板").length).toBeGreaterThan(0);
     expect(screen.getByText(/不会自动调用 AI/)).toBeTruthy();
+  });
+
+  it("routes record template search results into template entry", async () => {
+    render(<SearchCenter />);
+
+    await searchAndClickPage("学习 摘录", "阅读笔记");
+
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      "/records?templateId=starter_reading_note"
+    );
   });
 
   it("prefills the search box from route query params", async () => {

@@ -24,6 +24,10 @@ import {
   listEnabledAiPlaybookRoutines,
   parseAiPlaybookRoutines,
 } from "@/lib/aiPlaybookRoutines";
+import {
+  CUSTOM_RECORD_TEMPLATES_KEY,
+  parseCustomRecordTemplates,
+} from "@/lib/customRecordTemplates";
 import { buildCustomRecordsHref } from "@/lib/recordsRoute";
 import {
   buildSearchCenterHref,
@@ -120,6 +124,15 @@ export default function SearchCenter() {
   const aiPlaybookRoutinesRaw =
     trpc.settings.get.useQuery({ key: AI_PLAYBOOK_ROUTINES_KEY }, queryOptions)
       .data ?? null;
+  const customRecordTemplatesRaw =
+    trpc.settings.get.useQuery(
+      { key: CUSTOM_RECORD_TEMPLATES_KEY },
+      queryOptions
+    ).data ?? null;
+  const customRecordTemplates = useMemo(
+    () => parseCustomRecordTemplates(customRecordTemplatesRaw),
+    [customRecordTemplatesRaw]
+  );
   const latestAiActionFile = useMemo(
     () => pickLatestAiActionFile(files),
     [files]
@@ -220,6 +233,7 @@ export default function SearchCenter() {
         query: deferredQuery,
         runs,
         customRecords,
+        templates: customRecordTemplates,
         files,
         problems,
         contests,
@@ -237,6 +251,7 @@ export default function SearchCenter() {
       aiRoutines,
       contests,
       customRecords,
+      customRecordTemplates,
       deferredQuery,
       files,
       notificationItems,
@@ -322,9 +337,9 @@ export default function SearchCenter() {
             搜索中心
           </h1>
           <p className="text-muted-foreground mt-1 text-sm lg:text-base max-w-2xl">
-            统一搜索页面、自定义记录、文件、AI runs 和算法记录。也可以搜索
-            “缺验证”“缺产物”快速找到需要补强的 AI 计划证据。支持 `Ctrl/Cmd + K`
-            快速打开。
+            统一搜索页面、记录模板、自定义记录、文件、AI runs
+            和算法记录。也可以搜索 “缺验证”“缺产物”快速找到需要补强的 AI
+            计划证据。支持 `Ctrl/Cmd + K` 快速打开。
           </p>
         </div>
       </div>
@@ -340,7 +355,7 @@ export default function SearchCenter() {
               <Input
                 value={query}
                 onChange={event => setQuery(event.target.value)}
-                placeholder="搜索页面、记录标题、文件名、AI 总结、题目标签、缺验证、缺产物..."
+                placeholder="搜索页面、记录标题、模板、文件名、AI 总结、题目标签、缺验证、缺产物..."
                 className="pl-10"
                 autoFocus
               />

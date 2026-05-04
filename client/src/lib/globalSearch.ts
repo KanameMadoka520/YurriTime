@@ -13,7 +13,13 @@ import {
   getAiPlanEvidenceSupportGaps,
 } from "./aiPlanEvidenceSupport";
 import { buildAiPlanEvidenceGapFillHref } from "./aiPlanEvidenceGaps";
-import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
+import {
+  buildCustomRecordTemplateSearchText,
+  formatCustomRecordTemplateCategoryLabel,
+  inferCustomRecordTemplateCategory,
+  parseStructuredCustomRecordNotes,
+  type CustomRecordTemplate,
+} from "./customRecordTemplates";
 import { buildFileManagerHref } from "./filesRoute";
 import { buildNotificationsHref } from "./notificationsRoute";
 import { buildProjectsHubHref } from "./projectsRoute";
@@ -57,6 +63,8 @@ type SearchCustomRecord = {
   tags: string[];
   notes: string;
 };
+
+type SearchCustomRecordTemplate = CustomRecordTemplate;
 
 type SearchFile = {
   id: number;
@@ -135,6 +143,7 @@ export type GlobalSearchItem = {
   id: string;
   kind:
     | "page"
+    | "template"
     | "record"
     | "file"
     | "ai-action"
@@ -358,6 +367,36 @@ function buildProjectCenterSearchAction(record: SearchCustomRecord) {
   };
 }
 
+function buildTemplateSearchItem(template: SearchCustomRecordTemplate) {
+  const category = inferCustomRecordTemplateCategory(template);
+  const href = buildCustomRecordsHref({
+    templateId: template.id,
+  });
+
+  return {
+    id: `template:${template.id}`,
+    kind: "template" as const,
+    title: template.name,
+    subtitle: [
+      formatCustomRecordTemplateCategoryLabel(category),
+      template.recordType,
+      `${template.fields.length} 个字段`,
+      template.description,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    href,
+    badge: "模板",
+    actions: [
+      {
+        label: "按模板录入",
+        href,
+      },
+    ],
+    category,
+  };
+}
+
 function formatCustomRecordSearchSubtitle(record: SearchCustomRecord) {
   const supportBadges = listAiPlanEvidenceSupportSearchValues(record);
   return [
@@ -391,6 +430,7 @@ export function buildGlobalSearchSections(input: {
   query: string;
   runs: AiRunRecord[];
   customRecords: SearchCustomRecord[];
+  templates?: SearchCustomRecordTemplate[];
   files: SearchFile[];
   problems: SearchProblem[];
   contests: SearchContest[];
@@ -450,6 +490,25 @@ export function buildGlobalSearchSections(input: {
         href: `/ai?runId=${run.id}`,
         badge: "AI",
       }))
+  );
+
+  const templateItems = limitSectionItems(
+    (input.templates ?? [])
+      .filter(template =>
+        matchesQuery(
+          buildCustomRecordTemplateSearchText(template),
+          normalizedQuery
+        )
+      )
+      .map(buildTemplateSearchItem)
+      .sort((left, right) => {
+        if (left.category !== right.category) {
+          return left.category.localeCompare(right.category);
+        }
+        return left.title.localeCompare(right.title);
+      })
+      .map(({ category: _category, ...item }) => item),
+    10
   );
 
   const customRecordItems = limitSectionItems(
@@ -805,6 +864,11 @@ export function buildGlobalSearchSections(input: {
         items: aiRoutineItems.slice(0, 6),
       },
       {
+        key: "templates",
+        title: "记录模板",
+        items: templateItems.slice(0, 6),
+      },
+      {
         key: "recent-runs",
         title: "最近 AI Runs",
         items: runItems.slice(0, 6),
@@ -837,6 +901,11 @@ export function buildGlobalSearchSections(input: {
       key: "records",
       title: "自定义记录",
       items: customRecordItems,
+    },
+    {
+      key: "templates",
+      title: "记录模板",
+      items: templateItems,
     },
     {
       key: "files",

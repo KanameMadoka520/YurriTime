@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { AiRunRecord } from "@shared/ai";
-import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
+import {
+  buildStructuredCustomRecordNotes,
+  getStarterCustomRecordTemplates,
+} from "./customRecordTemplates";
 import { buildGlobalSearchSections } from "./globalSearch";
 
 function createRun(id: string, feature = "review"): AiRunRecord {
@@ -145,6 +148,36 @@ describe("buildGlobalSearchSections", () => {
         }),
       ],
     });
+  });
+
+  it("matches custom record templates by category, fields, and scenario text", () => {
+    const sections = buildGlobalSearchSections({
+      query: "学习 摘录",
+      runs: [],
+      customRecords: [],
+      templates: getStarterCustomRecordTemplates(),
+      files: [],
+      problems: [],
+      contests: [],
+    });
+
+    expect(
+      sections.find(section => section.key === "templates")?.items
+    ).toEqual([
+      expect.objectContaining({
+        id: "template:starter_reading_note",
+        kind: "template",
+        title: "阅读笔记",
+        href: "/records?templateId=starter_reading_note",
+        badge: "模板",
+        actions: [
+          {
+            label: "按模板录入",
+            href: "/records?templateId=starter_reading_note",
+          },
+        ],
+      }),
+    ]);
   });
 
   it("adds a project center action for project custom records", () => {

@@ -83,6 +83,20 @@ export const customRecordTemplateSchema = z
 
 export type CustomRecordTemplate = z.infer<typeof customRecordTemplateSchema>;
 
+export const CUSTOM_RECORD_TEMPLATE_CATEGORIES = [
+  "ai",
+  "project",
+  "learning",
+  "health",
+  "finance",
+  "work",
+  "life",
+  "other",
+] as const;
+
+export type CustomRecordTemplateCategory =
+  (typeof CUSTOM_RECORD_TEMPLATE_CATEGORIES)[number];
+
 export const customRecordTemplatesSchema = z
   .array(customRecordTemplateSchema)
   .max(32)
@@ -1435,6 +1449,141 @@ const STARTER_TEMPLATES: CustomRecordTemplates =
 
 export function getStarterCustomRecordTemplates() {
   return STARTER_TEMPLATES;
+}
+
+function normalizeTemplateLookupText(value: string) {
+  return value.trim().toLocaleLowerCase();
+}
+
+function templateHasAnyToken(
+  template: CustomRecordTemplate,
+  tokens: readonly string[]
+) {
+  const text = normalizeTemplateLookupText(
+    [
+      template.id,
+      template.name,
+      template.description,
+      template.recordType,
+      template.defaultTitle,
+      template.defaultUnit,
+      ...template.defaultTags,
+    ].join(" ")
+  );
+  return tokens.some(token => text.includes(token));
+}
+
+export function inferCustomRecordTemplateCategory(
+  template: CustomRecordTemplate
+): CustomRecordTemplateCategory {
+  const recordType = normalizeTemplateLookupText(template.recordType);
+  const tags = template.defaultTags.map(normalizeTemplateLookupText);
+
+  if (recordType.startsWith("ai-") || tags.includes("ai")) return "ai";
+  if (recordType === "project") return "project";
+  if (
+    ["reading", "learning-session", "study", "course", "paper"].includes(
+      recordType
+    )
+  ) {
+    return "learning";
+  }
+  if (
+    [
+      "workout",
+      "mood",
+      "habit",
+      "health-check",
+      "medication",
+      "recovery",
+      "sleep",
+    ].includes(recordType) ||
+    tags.some(tag => ["health", "mood", "habit"].includes(tag))
+  ) {
+    return "health";
+  }
+  if (
+    ["expense", "finance", "budget", "payment"].includes(recordType) ||
+    tags.includes("finance")
+  ) {
+    return "finance";
+  }
+  if (
+    ["meeting", "incident", "worklog", "weekly-report"].includes(recordType) ||
+    templateHasAnyToken(template, ["会议", "复盘", "incident", "meeting"])
+  ) {
+    return "work";
+  }
+  if (
+    ["travel", "idea", "journal", "life"].includes(recordType) ||
+    tags.some(tag => ["travel", "idea", "life"].includes(tag))
+  ) {
+    return "life";
+  }
+
+  return "other";
+}
+
+export function formatCustomRecordTemplateCategoryLabel(
+  category: CustomRecordTemplateCategory
+) {
+  switch (category) {
+    case "ai":
+      return "AI";
+    case "project":
+      return "项目";
+    case "learning":
+      return "学习";
+    case "health":
+      return "健康";
+    case "finance":
+      return "财务";
+    case "work":
+      return "工作";
+    case "life":
+      return "生活";
+    case "other":
+      return "其他";
+  }
+}
+
+export function buildCustomRecordTemplateSearchText(
+  template: CustomRecordTemplate
+) {
+  const category = inferCustomRecordTemplateCategory(template);
+  return normalizeTemplateLookupText(
+    [
+      template.id,
+      template.name,
+      template.description,
+      template.recordType,
+      template.defaultTitle,
+      template.defaultUnit,
+      ...template.defaultTags,
+      category,
+      formatCustomRecordTemplateCategoryLabel(category),
+      ...template.fields.flatMap(field => [
+        field.key,
+        field.label,
+        field.type,
+        field.slot,
+        field.placeholder,
+        field.defaultValue,
+        ...field.options,
+      ]),
+    ].join(" ")
+  );
+}
+
+export function matchesCustomRecordTemplateQuery(
+  template: CustomRecordTemplate,
+  query: string
+) {
+  const tokens = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+
+  const searchText = buildCustomRecordTemplateSearchText(template);
+  return tokens.every(token => searchText.includes(token));
 }
 
 function mergeStarterTemplates(templates: CustomRecordTemplates) {

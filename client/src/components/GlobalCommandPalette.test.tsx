@@ -870,6 +870,28 @@ describe("GlobalCommandPalette AI route flows", () => {
     expectClosedBeforeNavigation();
   });
 
+  it("surfaces record templates in the command palette and opens the selected template entry", () => {
+    renderPalette();
+
+    fireEvent.change(
+      screen.getByPlaceholderText(/搜索页面、记录、文件、AI run/),
+      {
+        target: { value: "学习 摘录" },
+      }
+    );
+
+    const templatesGroup = screen.getByLabelText("记录模板");
+    const readingTemplate = within(templatesGroup).getByRole("button", {
+      name: /阅读笔记/,
+    });
+    fireEvent.click(readingTemplate);
+
+    const href = getLastNavigatedUrl();
+    expect(href.pathname).toBe("/records");
+    expect(href.searchParams.get("templateId")).toBe("starter_reading_note");
+    expectClosedBeforeNavigation();
+  });
+
   it("routes the memory shortcut to the expected memory-query auto-run", () => {
     const href = clickQuickAction(/AI 趋势问答/);
 

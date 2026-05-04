@@ -4,8 +4,11 @@ import {
   buildCustomRecordPayloadFromTemplate,
   createDefaultTemplate,
   createDefaultTemplateField,
+  formatCustomRecordTemplateCategoryLabel,
   getStarterCustomRecordTemplates,
+  inferCustomRecordTemplateCategory,
   mergeImportedCustomRecordTemplates,
+  matchesCustomRecordTemplateQuery,
   parseCustomRecordTemplatePackage,
   parseCustomRecordTemplates,
   parseStructuredCustomRecordNotes,
@@ -47,6 +50,31 @@ describe("customRecordTemplates", () => {
         "starter_incident_review",
       ])
     );
+  });
+
+  it("classifies and searches templates by general-purpose record scenarios", () => {
+    const templates = getStarterCustomRecordTemplates();
+    const reading = templates.find(item => item.id === "starter_reading_note");
+    const aiEvidence = templates.find(
+      item => item.id === "starter_ai_plan_evidence"
+    );
+    const expense = templates.find(item => item.id === "starter_expense");
+
+    expect(reading).toBeTruthy();
+    expect(aiEvidence).toBeTruthy();
+    expect(expense).toBeTruthy();
+
+    expect(inferCustomRecordTemplateCategory(reading!)).toBe("learning");
+    expect(formatCustomRecordTemplateCategoryLabel("learning")).toBe("学习");
+    expect(inferCustomRecordTemplateCategory(aiEvidence!)).toBe("ai");
+    expect(inferCustomRecordTemplateCategory(expense!)).toBe("finance");
+
+    expect(matchesCustomRecordTemplateQuery(reading!, "论文 摘录")).toBe(true);
+    expect(matchesCustomRecordTemplateQuery(expense!, "财务 金额")).toBe(true);
+    expect(matchesCustomRecordTemplateQuery(aiEvidence!, "AI 证据 产物")).toBe(
+      true
+    );
+    expect(matchesCustomRecordTemplateQuery(reading!, "运动")).toBe(false);
   });
 
   it("builds a custom record payload from template fields", () => {

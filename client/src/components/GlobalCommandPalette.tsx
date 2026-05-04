@@ -45,6 +45,10 @@ import {
   listEnabledAiPlaybookRoutines,
   parseAiPlaybookRoutines,
 } from "@/lib/aiPlaybookRoutines";
+import {
+  CUSTOM_RECORD_TEMPLATES_KEY,
+  parseCustomRecordTemplates,
+} from "@/lib/customRecordTemplates";
 import { buildFileManagerHref } from "@/lib/filesRoute";
 import { buildGlobalSearchSections } from "@/lib/globalSearch";
 import { buildCustomRecordsHref } from "@/lib/recordsRoute";
@@ -199,6 +203,14 @@ export default function GlobalCommandPalette({
         enabled: open,
       }
     ).data ?? null;
+  const customRecordTemplatesRaw =
+    trpc.settings.get.useQuery(
+      { key: CUSTOM_RECORD_TEMPLATES_KEY },
+      {
+        ...queryOptions,
+        enabled: open,
+      }
+    ).data ?? null;
 
   const firstPendingRun = useMemo(
     () => pickNextPendingAiActionRun(runs),
@@ -216,6 +228,10 @@ export default function GlobalCommandPalette({
   const aiPlaybookActionIds = useMemo(
     () => aiPlaybookActions.map(action => action.id),
     [aiPlaybookActions]
+  );
+  const customRecordTemplates = useMemo(
+    () => parseCustomRecordTemplates(customRecordTemplatesRaw),
+    [customRecordTemplatesRaw]
   );
   const favoriteAiActionIds = useMemo(
     () =>
@@ -751,6 +767,7 @@ export default function GlobalCommandPalette({
         query: deferredQuery,
         runs,
         customRecords,
+        templates: customRecordTemplates,
         files,
         problems,
         contests,
@@ -762,6 +779,7 @@ export default function GlobalCommandPalette({
     [
       contests,
       customRecords,
+      customRecordTemplates,
       deferredQuery,
       files,
       notificationItems,
@@ -789,13 +807,13 @@ export default function GlobalCommandPalette({
       open={open}
       onOpenChange={onOpenChange}
       title="命令面板"
-      description="搜索页面、记录、文件和快速动作"
+      description="搜索页面、模板、记录、文件和快速动作"
       className="sm:max-w-2xl"
     >
       <CommandInput
         value={query}
         onValueChange={setQuery}
-        placeholder="搜索页面、记录、文件、AI run，或执行快捷动作..."
+        placeholder="搜索页面、记录、文件、AI run、模板，或执行快捷动作..."
       />
       <CommandList className="max-h-[70vh]">
         <CommandEmpty>没有匹配结果。</CommandEmpty>
