@@ -67,6 +67,7 @@ import { buildAiPlaybookRecommendationDiagnostics } from "@/lib/aiRecommendation
 import {
   buildAiPlanEvidenceGapQueue,
   buildAiPlanEvidenceGapQueuePlanHref,
+  buildAiPlanEvidenceGapSprintHref,
   getAiPlanEvidenceGapHealthAdvice,
 } from "@/lib/aiPlanEvidenceGaps";
 import {
@@ -672,6 +673,10 @@ export default function Dashboard() {
   const aiPlanEvidenceGapHealthAdvice = useMemo(
     () =>
       getAiPlanEvidenceGapHealthAdvice(aiPlanEvidenceGapQueue, { maxItems: 2 }),
+    [aiPlanEvidenceGapQueue]
+  );
+  const aiPlanEvidenceSprintHref = useMemo(
+    () => buildAiPlanEvidenceGapSprintHref(aiPlanEvidenceGapQueue),
     [aiPlanEvidenceGapQueue]
   );
   const hiddenAiRecommendationCount =
@@ -1541,6 +1546,13 @@ export default function Dashboard() {
                                 {aiPlanEvidenceGapQueue.slaSummary}
                               </p>
                               <p className="mt-1 text-xs text-muted-foreground">
+                                15 分钟冲刺：
+                                {aiPlanEvidenceGapQueue.items
+                                  .slice(0, 3)
+                                  .map(item => item.effortLabel)
+                                  .join("、")}
+                              </p>
+                              <p className="mt-1 text-xs text-muted-foreground">
                                 下一条：
                                 {aiPlanEvidenceGapQueue.nextItem.title} ·{" "}
                                 {aiPlanEvidenceGapQueue.nextItem.priorityLabel}{" "}
@@ -1615,6 +1627,13 @@ export default function Dashboard() {
                                   }
                                 >
                                   AI 生成今日清单
+                                </Link>
+                              </Button>
+                            ) : null}
+                            {aiPlanEvidenceSprintHref ? (
+                              <Button asChild size="sm" variant="outline">
+                                <Link href={aiPlanEvidenceSprintHref}>
+                                  AI 生成15分钟冲刺
                                 </Link>
                               </Button>
                             ) : null}

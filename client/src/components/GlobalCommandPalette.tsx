@@ -33,6 +33,7 @@ import {
 import {
   buildAiPlanEvidenceGapQueue,
   buildAiPlanEvidenceGapQueuePlanHref,
+  buildAiPlanEvidenceGapSprintHref,
 } from "@/lib/aiPlanEvidenceGaps";
 import {
   AI_PLAYBOOK_FAVORITES_KEY,
@@ -303,6 +304,10 @@ export default function GlobalCommandPalette({
       }),
     [aiPlanEvidenceGapQueue]
   );
+  const aiPlanEvidenceSprintHref = useMemo(
+    () => buildAiPlanEvidenceGapSprintHref(aiPlanEvidenceGapQueue),
+    [aiPlanEvidenceGapQueue]
+  );
   const quickActions = useMemo<QuickAction[]>(
     () => [
       ...(aiPlanEvidenceGapQueue.nextItem
@@ -373,6 +378,30 @@ export default function GlobalCommandPalette({
                 "今日",
                 "清单",
                 "执行",
+                "补证据",
+                "SLA",
+                "超期",
+              ],
+            },
+          ]
+        : []),
+      ...(aiPlanEvidenceSprintHref
+        ? [
+            {
+              id: "quick-ai-plan-evidence-sprint",
+              label: "生成15分钟冲刺",
+              description: `${aiPlanEvidenceGapQueue.slaSummary} 生成当前可在 15 分钟内完成的补证据冲刺`,
+              href: aiPlanEvidenceSprintHref,
+              icon: ShieldCheck,
+              modeLabel: "15 分钟冲刺",
+              keywords: [
+                "ai",
+                "evidence",
+                "gap",
+                "sprint",
+                "15分钟",
+                "冲刺",
+                "快速",
                 "补证据",
                 "SLA",
                 "超期",
@@ -594,6 +623,7 @@ export default function GlobalCommandPalette({
     [
       aiPlanEvidenceGapQueue,
       aiPlanEvidenceHighRiskTriageHref,
+      aiPlanEvidenceSprintHref,
       aiPlanEvidenceStaleTriageHref,
       aiPlaybookQuickActions,
       query,

@@ -655,6 +655,13 @@ describe("GlobalCommandPalette AI route flows", () => {
     expect(dailyWorklistAction.getAttribute("data-value")).toContain("SLA");
     expect(dailyWorklistAction.getAttribute("data-value")).toContain("超期");
 
+    const sprintAction = within(quickGroup).getByRole("button", {
+      name: /生成15分钟冲刺/,
+    });
+    expect(sprintAction.textContent).toContain("15 分钟冲刺");
+    expect(sprintAction.getAttribute("data-value")).toContain("sprint");
+    expect(sprintAction.getAttribute("data-value")).toContain("冲刺");
+
     const highRiskTriageAction = within(quickGroup).getByRole("button", {
       name: /生成高风险证据计划/,
     });
@@ -706,6 +713,21 @@ describe("GlobalCommandPalette AI route flows", () => {
       "今日清单：优先 2/2 条"
     );
     expect(dailyHref.searchParams.get("draftText")).toContain("今日执行清单");
+    expectClosedBeforeNavigation();
+
+    mocks.setLocation.mockClear();
+    mocks.onOpenChange.mockClear();
+
+    fireEvent.click(sprintAction);
+
+    const sprintHref = getLastNavigatedUrl();
+    expect(sprintHref.pathname).toBe("/ai");
+    expect(sprintHref.searchParams.get("draftText")).toContain(
+      "15 分钟内可完成的冲刺计划"
+    );
+    expect(sprintHref.searchParams.get("draftText")).toContain(
+      "预计总计 15 分钟"
+    );
     expectClosedBeforeNavigation();
 
     mocks.setLocation.mockClear();

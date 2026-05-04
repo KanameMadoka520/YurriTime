@@ -368,14 +368,22 @@ describe("SearchCenter primary page entries", () => {
     expect(queue.textContent).toContain("优先压低高风险缺口");
     expect(queue.textContent).toContain("清理长期积压");
     expect(queue.textContent).toContain("SLA 严重超期");
+    expect(queue.textContent).toContain("预计 15 分钟");
+    expect(queue.textContent).toContain("下一步：补验证和产物");
     expect(
       within(queue).getByRole("button", { name: "AI 生成今日清单" })
+    ).toBeTruthy();
+    expect(
+      within(queue).getByRole("button", { name: "AI 生成15分钟冲刺" })
     ).toBeTruthy();
     expect(
       within(queue).getByRole("button", { name: "复制摘要" })
     ).toBeTruthy();
     expect(
       within(queue).getByRole("button", { name: "复制今日清单" })
+    ).toBeTruthy();
+    expect(
+      within(queue).getByRole("button", { name: "复制15分钟冲刺" })
     ).toBeTruthy();
     expect(
       within(queue).getByRole("button", { name: "下载摘要" })
@@ -479,6 +487,21 @@ describe("SearchCenter primary page entries", () => {
       "SLA：今日新增 0 条"
     );
     expect(dailyHref.searchParams.get("draftText")).toContain("严重超期");
+
+    fireEvent.click(
+      within(queue).getByRole("button", { name: "AI 生成15分钟冲刺" })
+    );
+    const sprintHref = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(sprintHref.pathname).toBe("/ai");
+    expect(sprintHref.searchParams.get("draftText")).toContain(
+      "15 分钟内可完成的冲刺计划"
+    );
+    expect(sprintHref.searchParams.get("draftText")).toContain(
+      "预计总计 15 分钟"
+    );
 
     fireEvent.click(
       within(queue).getByRole("button", { name: "AI 生成高风险计划" })

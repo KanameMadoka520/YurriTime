@@ -13,6 +13,7 @@ import {
   buildAiPlanEvidenceGapQueuePlanHref,
   formatAiPlanEvidenceGapDailyChecklistMarkdown,
   formatAiPlanEvidenceGapQueueMarkdown,
+  formatAiPlanEvidenceGapSprintMarkdown,
   getAiPlanEvidenceGapHealthAdvice,
 } from "@/lib/aiPlanEvidenceGaps";
 import { buildGlobalSearchSections } from "@/lib/globalSearch";
@@ -182,6 +183,13 @@ export default function SearchCenter() {
       }),
     [aiPlanEvidenceGapQueue]
   );
+  const aiPlanEvidenceSprintMarkdown = useMemo(
+    () =>
+      formatAiPlanEvidenceGapSprintMarkdown(aiPlanEvidenceGapQueue, {
+        includeLinks: true,
+      }),
+    [aiPlanEvidenceGapQueue]
+  );
 
   useEffect(() => {
     setQuery(routeIntent.query);
@@ -239,6 +247,14 @@ export default function SearchCenter() {
       toast.success("已复制今日 AI 补证据清单");
     } catch {
       toast.error("复制今日 AI 补证据清单失败");
+    }
+  };
+  const handleCopyAiPlanEvidenceSprint = async () => {
+    try {
+      await copyTextToClipboard(aiPlanEvidenceSprintMarkdown);
+      toast.success("已复制 15 分钟 AI 补证据冲刺");
+    } catch {
+      toast.error("复制 15 分钟 AI 补证据冲刺失败");
     }
   };
   const handleDownloadAiPlanEvidenceSummary = () => {
@@ -393,6 +409,18 @@ export default function SearchCenter() {
                           AI 生成今日清单
                         </Button>
                       ) : null}
+                      {aiPlanEvidenceGapQueue.sprintHref ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setLocation(aiPlanEvidenceGapQueue.sprintHref!)
+                          }
+                        >
+                          AI 生成15分钟冲刺
+                        </Button>
+                      ) : null}
                       {aiPlanEvidenceHighRiskTriageHref ? (
                         <Button
                           type="button"
@@ -468,6 +496,16 @@ export default function SearchCenter() {
                     }}
                   >
                     复制今日清单
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      void handleCopyAiPlanEvidenceSprint();
+                    }}
+                  >
+                    复制15分钟冲刺
                   </Button>
                   <Button
                     type="button"
@@ -605,13 +643,16 @@ export default function SearchCenter() {
                         <p className="text-xs text-muted-foreground">
                           {item.date} · {item.ageLabel} · 缺少
                           {item.supportGapText}
-                          {` · ${item.slaLabel}`}
+                          {` · ${item.slaLabel} · 预计 ${item.effortMinutes} 分钟`}
                           {item.value != null
                             ? ` · ${item.value}${item.unit ? ` ${item.unit}` : ""}`
                             : ""}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           排序原因：{item.rankReason}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          下一步：{item.nextActionLabel}，{item.nextActionText}
                         </p>
                         <div className="flex flex-wrap gap-1">
                           <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">
@@ -622,6 +663,9 @@ export default function SearchCenter() {
                           </span>
                           <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-700 dark:text-sky-300">
                             SLA {item.slaLabel}
+                          </span>
+                          <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-700 dark:text-emerald-300">
+                            {item.effortLabel}
                           </span>
                           {item.isStale ? (
                             <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-700 dark:text-rose-300">

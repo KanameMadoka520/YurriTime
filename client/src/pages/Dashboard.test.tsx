@@ -587,6 +587,7 @@ describe("Dashboard", () => {
     expect(alert.textContent).toContain("支撑缺口：缺验证 1 条，缺产物 2 条");
     expect(alert.textContent).toContain("中等证据债务");
     expect(alert.textContent).toContain("SLA：今日新增 1 条，新近待补 1 条");
+    expect(alert.textContent).toContain("15 分钟冲刺");
     expect(alert.textContent).toContain("高风险 1 条");
     expect(alert.textContent).toContain("下一条：AI 执行证据：完成算法训练");
     expect(alert.textContent).toContain("最高优先级");
@@ -671,6 +672,18 @@ describe("Dashboard", () => {
       "今日清单：优先 2/2 条"
     );
     expect(dailyHref.searchParams.get("draftText")).toContain("今日执行清单");
+
+    const sprintHref = new URL(
+      within(alert)
+        .getByRole("link", { name: "AI 生成15分钟冲刺" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(sprintHref.pathname).toBe("/ai");
+    expect(sprintHref.searchParams.get("draftText")).toContain(
+      "15 分钟内可完成的冲刺计划"
+    );
+    expect(sprintHref.searchParams.get("draftText")).toContain("预计总计");
 
     const highRiskHref = new URL(
       within(alert)

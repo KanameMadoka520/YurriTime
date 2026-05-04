@@ -8,6 +8,7 @@ import { trpc } from "@/lib/trpc";
 import {
   buildAiPlanEvidenceGapQueue,
   buildAiPlanEvidenceGapQueuePlanHref,
+  buildAiPlanEvidenceGapSprintHref,
   getAiPlanEvidenceGapHealthAdvice,
 } from "@/lib/aiPlanEvidenceGaps";
 import { buildSearchCenterHref } from "@/lib/searchRoute";
@@ -415,6 +416,10 @@ export default function ReviewTrends() {
       }),
     [currentAiPlanEvidenceGapQueue]
   );
+  const currentAiPlanEvidenceSprintHref = useMemo(
+    () => buildAiPlanEvidenceGapSprintHref(currentAiPlanEvidenceGapQueue),
+    [currentAiPlanEvidenceGapQueue]
+  );
 
   return (
     <div className="pb-24 lg:pb-8">
@@ -482,6 +487,13 @@ export default function ReviewTrends() {
                   {currentAiPlanEvidenceGapQueue.slaSummary}
                 </p>
                 <p className="text-xs text-muted-foreground">
+                  15 分钟冲刺：
+                  {currentAiPlanEvidenceGapQueue.items
+                    .slice(0, 3)
+                    .map(item => item.effortLabel)
+                    .join("、")}
+                </p>
+                <p className="text-xs text-muted-foreground">
                   下一条：{nextAiPlanEvidenceGap.title} ·{" "}
                   {nextAiPlanEvidenceGap.priorityLabel} ·{" "}
                   {nextAiPlanEvidenceGap.ageLabel} ·{" "}
@@ -535,6 +547,13 @@ export default function ReviewTrends() {
                       href={currentAiPlanEvidenceGapQueue.dailyWorklistHref}
                     >
                       AI 生成今日清单
+                    </Link>
+                  </Button>
+                ) : null}
+                {currentAiPlanEvidenceSprintHref ? (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={currentAiPlanEvidenceSprintHref}>
+                      AI 生成15分钟冲刺
                     </Link>
                   </Button>
                 ) : null}
