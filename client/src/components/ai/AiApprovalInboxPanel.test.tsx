@@ -155,4 +155,54 @@ describe("AiApprovalInboxPanel", () => {
       "run_other_preview"
     );
   });
+
+  it("shows risk triage for complex approval drafts", () => {
+    renderPanel([
+      createRun({
+        id: "run_high_risk_preview",
+        feature: "workflow",
+        updatedAt: "2026-05-04T09:00:00.000Z",
+        warnings: ["会批量新增记录", "请确认日期范围"],
+        followUpQuestions: ["是否覆盖已有计划？"],
+        operations: [
+          {
+            kind: "addCustomRecord",
+            data: {
+              date: "2026-05-04",
+              recordType: "project",
+              title: "批量恢复计划",
+              value: null,
+              unit: "",
+              tags: ["project"],
+              notes: "恢复计划。",
+            },
+          },
+          {
+            kind: "addScheduleBlock",
+            data: {
+              title: "复盘",
+              category: "project",
+              dayOfWeek: 1,
+              startHour: 9,
+              startMinute: 0,
+              endHour: 10,
+              endMinute: 0,
+            },
+          },
+          {
+            kind: "setDailyGoal",
+            data: {
+              date: "2026-05-04",
+              targetProblems: 3,
+            },
+          },
+        ],
+      }),
+    ]);
+
+    expect(screen.getByText(/高风险/)).toBeTruthy();
+    expect(screen.getByText(/风险原因/).textContent).toContain("AI 警告");
+    expect(screen.getByText(/风险原因/).textContent).toContain("敏感词");
+    expect(screen.getByText(/风险分布：高 1/)).toBeTruthy();
+  });
 });

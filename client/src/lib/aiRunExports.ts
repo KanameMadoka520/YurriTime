@@ -6,6 +6,7 @@ import {
   formatOperationKindLabel,
   formatRunStatus,
 } from "./aiDisplay";
+import { evaluateAiApprovalRisk } from "./aiApprovalRisk";
 
 type AiRunExportInput = {
   runs: readonly AiRunRecord[];
@@ -239,11 +240,18 @@ export function formatAiApprovalQueueMarkdown(
   }
 
   for (const run of selectedRuns) {
+    const risk = evaluateAiApprovalRisk(run);
     lines.push(`## ${formatFeatureLabel(run.feature)} · ${run.id}`);
     lines.push(
       `- Provider：${run.provider.providerLabel} / ${run.provider.model}`
     );
     lines.push(`- 更新：${run.updatedAt}`);
+    lines.push(`- 风险：${risk.label}（${risk.score}）`);
+    if (risk.reasons.length > 0) {
+      lines.push(
+        `- 风险原因：${risk.reasons.map(reason => reason.label).join("；")}`
+      );
+    }
     lines.push(`- 操作数：${run.operations.length}`);
     if (run.summary) lines.push(`- 摘要：${truncateText(run.summary, 500)}`);
     if (run.operations.length > 0)
@@ -266,23 +274,32 @@ export function formatAiApprovalQueueCsv(input: AiApprovalQueueExportInput) {
       "provider",
       "model",
       "updatedAt",
+      "riskLevel",
+      "riskLabel",
+      "riskScore",
+      "riskReasons",
       "operations",
       "warnings",
       "summary",
     ]),
-    ...selectedRuns.map(run =>
-      csvLine([
+    ...selectedRuns.map(run => {
+      const risk = evaluateAiApprovalRisk(run);
+      return csvLine([
         run.id,
         run.feature,
         formatFeatureLabel(run.feature),
         run.provider.providerLabel,
         run.provider.model,
         run.updatedAt,
+        risk.level,
+        risk.label,
+        risk.score,
+        risk.reasons.map(reason => reason.label).join("；"),
         run.operations.length,
         run.warnings.length,
         truncateText(run.summary, 240),
-      ])
-    ),
+      ]);
+    }),
   ].join("\n");
 }
 
@@ -297,7 +314,16 @@ export function buildAiApprovalQueueReviewHref(
     `当前导出：${selectedRuns.length}`,
     "待审批草稿：",
     selectedRuns.length > 0
-      ? selectedRuns.slice(0, 20).map(compactRunLine).join("\n")
+      ? selectedRuns
+          .slice(0, 20)
+          .map((run, index) => {
+            const risk = evaluateAiApprovalRisk(run);
+            return `${compactRunLine(run, index)} / ${risk.label} ${risk.score} / ${risk.reasons
+              .slice(0, 3)
+              .map(reason => reason.label)
+              .join("；")}`;
+          })
+          .join("\n")
       : "当前没有可审查的待审批草稿。",
     "请输出：1）建议先审批哪几条；2）每条审批前要确认什么；3）哪些应该保存为记录或配方；4）哪些需要暂缓，不要直接写入数据。",
   ].join("\n");

@@ -28,6 +28,13 @@ import {
   formatAiApprovalQueueCsv,
   formatAiApprovalQueueMarkdown,
 } from "@/lib/aiRunExports";
+import {
+  evaluateAiApprovalRisk,
+  formatAiApprovalRiskLevel,
+  getAiApprovalRiskTone,
+  summarizeAiApprovalRisks,
+  type AiApprovalRiskLevel,
+} from "@/lib/aiApprovalRisk";
 
 type AiApprovalInboxPanelProps = {
   runs: AiRunRecord[];
@@ -57,6 +64,9 @@ export function AiApprovalInboxPanel({
   const [featureFilter, setFeatureFilter] = useState<
     "all" | AiRunRecord["feature"]
   >("all");
+  const [riskFilter, setRiskFilter] = useState<"all" | AiApprovalRiskLevel>(
+    "all"
+  );
 
   useEffect(() => {
     setSelectedRunIds(current => {
@@ -69,12 +79,33 @@ export function AiApprovalInboxPanel({
     });
   }, [state.pendingPreviewRuns]);
 
+  const riskByRunId = useMemo(
+    () =>
+      new Map(
+        state.pendingPreviewRuns.map(run => [
+          run.id,
+          evaluateAiApprovalRisk(run),
+        ])
+      ),
+    [state.pendingPreviewRuns]
+  );
+  const riskSummary = useMemo(
+    () => summarizeAiApprovalRisks(state.pendingPreviewRuns),
+    [state.pendingPreviewRuns]
+  );
+
   const filteredRuns = useMemo(
     () =>
-      state.pendingPreviewRuns.filter(run =>
-        featureFilter === "all" ? true : run.feature === featureFilter
-      ),
-    [featureFilter, state.pendingPreviewRuns]
+      state.pendingPreviewRuns.filter(run => {
+        if (featureFilter !== "all" && run.feature !== featureFilter) {
+          return false;
+        }
+        if (riskFilter !== "all") {
+          return riskByRunId.get(run.id)?.level === riskFilter;
+        }
+        return true;
+      }),
+    [featureFilter, riskByRunId, riskFilter, state.pendingPreviewRuns]
   );
 
   const selectedRuns = useMemo(
@@ -90,12 +121,13 @@ export function AiApprovalInboxPanel({
   const approvalQueueScopeLabel = useMemo(() => {
     const labels = [
       featureFilter === "all" ? "全部功能" : formatFeatureLabel(featureFilter),
+      riskFilter === "all" ? null : formatAiApprovalRiskLevel(riskFilter),
       selectedRunIds.length > 0
         ? `已选 ${selectedRunIds.length} 条`
         : "当前队列",
-    ];
+    ].filter((label): label is string => Boolean(label));
     return labels.join(" / ");
-  }, [featureFilter, selectedRunIds.length]);
+  }, [featureFilter, riskFilter, selectedRunIds.length]);
   const approvalQueueSelectedRunIds =
     selectedRunIds.length > 0 ? selectedRunIds : undefined;
   const approvalQueueMarkdown = useMemo(
@@ -237,6 +269,24 @@ export function AiApprovalInboxPanel({
                 </SelectContent>
               </Select>
             </div>
+            <div className="min-w-[150px]">
+              <Select
+                value={riskFilter}
+                onValueChange={value =>
+                  setRiskFilter(value as "all" | AiApprovalRiskLevel)
+                }
+              >
+                <SelectTrigger aria-label="筛选审批风险">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部风险</SelectItem>
+                  <SelectItem value="high">高风险</SelectItem>
+                  <SelectItem value="medium">中风险</SelectItem>
+                  <SelectItem value="low">低风险</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <Button
               size="sm"
               variant="outline"
@@ -266,7 +316,9 @@ export function AiApprovalInboxPanel({
               <p className="mt-1 text-xs text-muted-foreground">
                 本次会顺序确认每个草稿的全部结构化操作，共{" "}
                 {selectedOperationCount}{" "}
-                条。每份草稿后续仍可在运行日志里单独撤销。
+                条。每份草稿后续仍可在运行日志里单独撤销。风险分布：高{" "}
+                {riskSummary.high} / 中 {riskSummary.medium} / 低{" "}
+                {riskSummary.low}。
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -367,6 +419,7 @@ export function AiApprovalInboxPanel({
           <div className="space-y-3">
             {filteredRuns.map(run => {
               const isSelected = selectedRunIds.includes(run.id);
+              const risk = riskByRunId.get(run.id);
 
               return (
                 <div
@@ -396,10 +449,26 @@ export function AiApprovalInboxPanel({
                           {activeRunId === run.id ? (
                             <Badge variant="outline">当前打开</Badge>
                           ) : null}
+                          {risk ? (
+                            <Badge
+                              className={getAiApprovalRiskTone(risk.level)}
+                            >
+                              {risk.label} {risk.score}
+                            </Badge>
+                          ) : null}
                         </div>
                         <p className="text-xs text-muted-foreground">
                           最近更新于 {formatRunTime(run.updatedAt)}
                         </p>
+                        {risk?.reasons.length ? (
+                          <p className="text-xs text-muted-foreground">
+                            风险原因：
+                            {risk.reasons
+                              .slice(0, 3)
+                              .map(reason => reason.label)
+                              .join("、")}
+                          </p>
+                        ) : null}
                         <p className="text-sm text-muted-foreground line-clamp-2">
                           {run.summary || "草稿已准备好，等待确认。"}
                         </p>

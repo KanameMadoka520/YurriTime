@@ -57,6 +57,12 @@ import {
   formatAiRunLogCsv,
   formatAiRunLogMarkdown,
 } from "@/lib/aiRunExports";
+import {
+  buildAiRunLogInsights,
+  buildAiRunLogInsightsReviewHref,
+  formatAiRunLogInsightsCsv,
+  formatAiRunLogInsightsMarkdown,
+} from "@/lib/aiRunInsights";
 
 const SCOPE_OPTIONS: Array<{ value: AiRunScopeFilter; label: string }> = [
   { value: "all", label: "全部内容" },
@@ -190,6 +196,34 @@ export function AiRunLogPanel({
       }),
     [filteredRuns, runLogScopeLabel]
   );
+  const runLogInsights = useMemo(
+    () => buildAiRunLogInsights(filteredRuns),
+    [filteredRuns]
+  );
+  const runLogInsightsMarkdown = useMemo(
+    () =>
+      formatAiRunLogInsightsMarkdown({
+        runs: filteredRuns,
+        scopeLabel: runLogScopeLabel,
+      }),
+    [filteredRuns, runLogScopeLabel]
+  );
+  const runLogInsightsCsv = useMemo(
+    () =>
+      formatAiRunLogInsightsCsv({
+        runs: filteredRuns,
+        scopeLabel: runLogScopeLabel,
+      }),
+    [filteredRuns, runLogScopeLabel]
+  );
+  const runLogInsightsHref = useMemo(
+    () =>
+      buildAiRunLogInsightsReviewHref({
+        runs: filteredRuns,
+        scopeLabel: runLogScopeLabel,
+      }),
+    [filteredRuns, runLogScopeLabel]
+  );
 
   useEffect(() => {
     setExpandedDateGroups(current => {
@@ -257,6 +291,41 @@ export function AiRunLogPanel({
       toast.success("已导出 AI 运行日志 CSV");
     } catch {
       toast.error("导出 AI 运行日志 CSV 失败");
+    }
+  };
+
+  const handleCopyRunLogInsights = async () => {
+    try {
+      await copyTextToClipboard(runLogInsightsMarkdown);
+      toast.success("已复制 AI 运行洞察摘要");
+    } catch {
+      toast.error("复制 AI 运行洞察摘要失败");
+    }
+  };
+
+  const handleDownloadRunLogInsightsMarkdown = () => {
+    try {
+      downloadTextFile(
+        "yurritime-ai-run-log-insights.md",
+        runLogInsightsMarkdown,
+        "text/markdown;charset=utf-8"
+      );
+      toast.success("已导出 AI 运行洞察 Markdown");
+    } catch {
+      toast.error("导出 AI 运行洞察 Markdown 失败");
+    }
+  };
+
+  const handleDownloadRunLogInsightsCsv = () => {
+    try {
+      downloadTextFile(
+        "yurritime-ai-run-log-insights.csv",
+        runLogInsightsCsv,
+        "text/csv;charset=utf-8"
+      );
+      toast.success("已导出 AI 运行洞察 CSV");
+    } catch {
+      toast.error("导出 AI 运行洞察 CSV 失败");
     }
   };
 
@@ -468,6 +537,63 @@ export function AiRunLogPanel({
           </div>
         ) : (
           <>
+            <div
+              className="rounded-xl border border-border/60 bg-background/35 p-4"
+              data-testid="ai-run-log-insights"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">运行质量概览</p>
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    当前筛选下共有 {runLogInsights.totalCount} 条运行，失败{" "}
+                    {runLogInsights.failedCount} 条，待确认{" "}
+                    {runLogInsights.previewReadyCount} 条，已写入{" "}
+                    {runLogInsights.appliedCount} 条，待确认积压{" "}
+                    {runLogInsights.stalePreviewCount} 条。
+                  </p>
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    成功率 {Math.round(runLogInsights.successRate * 100)}%，
+                    最近更新时间 {runLogInsights.newestUpdatedAt ?? "无"}。
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleCopyRunLogInsights}
+                  >
+                    <Copy />
+                    复制洞察摘要
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleDownloadRunLogInsightsMarkdown}
+                  >
+                    <Download />
+                    下载洞察 Markdown
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleDownloadRunLogInsightsCsv}
+                  >
+                    <Download />
+                    导出洞察 CSV
+                  </Button>
+                  <Button asChild size="sm">
+                    <a href={runLogInsightsHref}>
+                      <Bot />
+                      AI 复盘洞察
+                    </a>
+                  </Button>
+                </div>
+              </div>
+            </div>
+
             <div className="rounded-xl border border-border/60 bg-background/30 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-1">

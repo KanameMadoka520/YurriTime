@@ -96,6 +96,11 @@ describe("AiRunLogPanel", () => {
       expect(screen.getByText("当前显示 1 / 2 条运行记录")).toBeTruthy();
     });
 
+    const insightsPanel = screen.getByTestId("ai-run-log-insights");
+    expect(insightsPanel.textContent).toContain("运行质量概览");
+    expect(insightsPanel.textContent).toContain("失败 1 条");
+    expect(insightsPanel.textContent).toContain("待确认 0 条");
+
     const exportPanel = screen.getByTestId("ai-run-log-export");
     expect(exportPanel.textContent).toContain("运行日志导出与复盘");
     expect(exportPanel.textContent).toContain("搜索：解析失败");
@@ -108,6 +113,9 @@ describe("AiRunLogPanel", () => {
     ).toBeTruthy();
     expect(
       within(exportPanel).getByRole("button", { name: /导出日志 CSV/ })
+    ).toBeTruthy();
+    expect(
+      within(insightsPanel).getByRole("link", { name: /AI 复盘洞察/ })
     ).toBeTruthy();
 
     const aiLink = within(exportPanel).getByRole("link", {
