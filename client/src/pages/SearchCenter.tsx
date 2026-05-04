@@ -256,6 +256,22 @@ export default function SearchCenter() {
                           AI 生成补齐计划
                         </Button>
                       ) : null}
+                      {aiPlanEvidenceGapQueue.oldestItem &&
+                      aiPlanEvidenceGapQueue.oldestItem.id !==
+                        aiPlanEvidenceGapQueue.nextItem.id ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setLocation(
+                              aiPlanEvidenceGapQueue.oldestItem!.fillHref
+                            )
+                          }
+                        >
+                          处理最久积压
+                        </Button>
+                      ) : null}
                     </>
                   ) : null}
                   <Button
@@ -361,6 +377,11 @@ export default function SearchCenter() {
                           {item.isStale ? (
                             <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-700 dark:text-rose-300">
                               长期积压
+                            </span>
+                          ) : null}
+                          {aiPlanEvidenceGapQueue.oldestItem?.id === item.id ? (
+                            <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-700 dark:text-rose-300">
+                              最久积压
                             </span>
                           ) : null}
                           {item.supportBadges.map(label => (

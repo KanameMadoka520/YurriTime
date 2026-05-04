@@ -335,6 +335,34 @@ export default function GlobalCommandPalette({
             },
           ]
         : []),
+      ...(aiPlanEvidenceGapQueue.oldestItem &&
+      aiPlanEvidenceGapQueue.nextItem &&
+      aiPlanEvidenceGapQueue.oldestItem.id !==
+        aiPlanEvidenceGapQueue.nextItem.id
+        ? [
+            {
+              id: "quick-ai-plan-evidence-oldest-gap",
+              label: "处理最久积压证据",
+              description: `最久：${aiPlanEvidenceGapQueue.oldestItem.title} · ${aiPlanEvidenceGapQueue.oldestItem.ageLabel} · ${aiPlanEvidenceGapQueue.oldestItem.rankReason}`,
+              href: aiPlanEvidenceGapQueue.oldestItem.fillHref,
+              icon: ShieldCheck,
+              modeLabel: "长期积压",
+              keywords: [
+                "ai",
+                "evidence",
+                "gap",
+                "oldest",
+                "stale",
+                "长期",
+                "积压",
+                "最久",
+                "证据缺口",
+                aiPlanEvidenceGapQueue.oldestItem.title,
+                ...aiPlanEvidenceGapQueue.oldestItem.supportBadges,
+              ],
+            },
+          ]
+        : []),
       {
         id: "quick-start-pomodoro",
         label: "开始番茄钟",

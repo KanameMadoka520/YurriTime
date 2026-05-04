@@ -360,6 +360,7 @@ describe("SearchCenter primary page entries", () => {
     expect(queue.textContent).toContain("高风险 40");
     expect(queue.textContent).toContain("AI 执行证据：双缺口");
     expect(queue.textContent).toContain("AI 执行证据：缺产物");
+    expect(queue.textContent).toContain("最久积压");
 
     fireEvent.click(within(queue).getByRole("button", { name: "处理下一条" }));
     const nextHref = new URL(
@@ -372,6 +373,21 @@ describe("SearchCenter primary page entries", () => {
     );
     expect(nextHref.searchParams.get("field.next_gap")).toContain(
       "缺少验证方式和证据产物"
+    );
+
+    fireEvent.click(
+      within(queue).getByRole("button", { name: "处理最久积压" })
+    );
+    const oldestHref = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(oldestHref.pathname).toBe("/records");
+    expect(oldestHref.searchParams.get("templateId")).toBe(
+      "starter_ai_plan_evidence"
+    );
+    expect(oldestHref.searchParams.get("field.evidence_result")).toContain(
+      "AI 执行证据：缺产物"
     );
 
     fireEvent.click(
