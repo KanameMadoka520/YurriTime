@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import DeferredSection from "@/components/DeferredSection";
 import { trpc } from "@/lib/trpc";
 import {
@@ -29,10 +29,19 @@ import {
   buildCurrentCustomTagDistribution,
   buildCurrentCustomTemplateDistribution,
   buildCurrentCustomTypeDistribution,
+  buildCustomRecordReviewAiReviewHref,
   buildCustomRecordReviewInsights,
   buildCustomRecordReviewSeries,
+  formatCustomRecordReviewInsightMarkdown,
 } from "@/lib/customRecordReview";
+import {
+  CUSTOM_RECORD_TEMPLATES_KEY,
+  parseCustomRecordTemplates,
+} from "@/lib/customRecordTemplates";
+import { summarizeCustomRecordTemplateQuality } from "@/lib/customRecordTemplateQuality";
+import { buildCustomRecordTemplateOptimizationHref } from "@/lib/customRecordTemplateOptimization";
 import { Link } from "wouter";
+import { toast } from "sonner";
 
 const ReviewTrendsCharts = lazy(
   () => import("@/components/charts/ReviewTrendsCharts")
@@ -77,6 +86,37 @@ function getReviewAiPlanEvidenceAdviceClassName(severity: string) {
   }
 }
 
+async function copyTextToClipboard(value: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+
+  const textarea = document.createElement("textarea");
+  textarea.value = value;
+  textarea.setAttribute("readonly", "true");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  document.execCommand("copy");
+  document.body.removeChild(textarea);
+}
+
+function downloadMarkdownFile(filename: string, content: string) {
+  const blob = new Blob([content], {
+    type: "text/markdown;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  URL.revokeObjectURL(url);
+}
+
 export default function ReviewTrends() {
   const queryOptions = {
     retry: false,
@@ -97,6 +137,15 @@ export default function ReviewTrends() {
     trpc.customRecord.list.useQuery(undefined, queryOptions).data ?? [];
   const scheduleBlocks =
     trpc.schedule.list.useQuery(undefined, queryOptions).data ?? [];
+  const customRecordTemplatesRaw =
+    trpc.settings.get.useQuery(
+      { key: CUSTOM_RECORD_TEMPLATES_KEY },
+      queryOptions
+    ).data ?? null;
+  const customRecordTemplates = useMemo(
+    () => parseCustomRecordTemplates(customRecordTemplatesRaw),
+    [customRecordTemplatesRaw]
+  );
 
   const buckets = useMemo(() => createTimeBuckets(period), [period]);
 
@@ -241,6 +290,47 @@ export default function ReviewTrends() {
         selectedRecordType
       ),
     [buckets, customRecords, selectedRecordType]
+  );
+  const customReviewPeriodLabel = period === "week" ? "当前周" : "当前月";
+  const customRecordReviewMarkdown = useMemo(
+    () =>
+      formatCustomRecordReviewInsightMarkdown({
+        insights: customReviewInsights,
+        selectedRecordType,
+        periodLabel: customReviewPeriodLabel,
+      }),
+    [customReviewInsights, customReviewPeriodLabel, selectedRecordType]
+  );
+  const customRecordReviewAiHref = useMemo(
+    () =>
+      buildCustomRecordReviewAiReviewHref({
+        insights: customReviewInsights,
+        selectedRecordType,
+        periodLabel: customReviewPeriodLabel,
+      }),
+    [customReviewInsights, customReviewPeriodLabel, selectedRecordType]
+  );
+  const templateQualitySummary = useMemo(
+    () => summarizeCustomRecordTemplateQuality(customRecordTemplates),
+    [customRecordTemplates]
+  );
+  const weakestTemplate = useMemo(
+    () =>
+      customRecordTemplates.find(
+        template =>
+          template.id === templateQualitySummary.lowestReport?.templateId
+      ) ?? null,
+    [customRecordTemplates, templateQualitySummary.lowestReport?.templateId]
+  );
+  const weakestTemplateOptimizationHref = useMemo(
+    () =>
+      weakestTemplate
+        ? buildCustomRecordTemplateOptimizationHref(
+            weakestTemplate,
+            templateQualitySummary.lowestReport ?? undefined
+          )
+        : null,
+    [templateQualitySummary.lowestReport, weakestTemplate]
   );
   const aiInsightSeries = useMemo(
     () => buildAiInsightSeries(customRecords, buckets),
@@ -420,6 +510,26 @@ export default function ReviewTrends() {
     () => buildAiPlanEvidenceGapSprintHref(currentAiPlanEvidenceGapQueue),
     [currentAiPlanEvidenceGapQueue]
   );
+  const handleCopyCustomReviewSummary = async () => {
+    try {
+      await copyTextToClipboard(customRecordReviewMarkdown);
+      toast.success("已复制记录复盘摘要");
+    } catch {
+      toast.error("复制记录复盘摘要失败");
+    }
+  };
+  const handleDownloadCustomReviewSummary = () => {
+    try {
+      const datePart = new Date().toISOString().slice(0, 10);
+      downloadMarkdownFile(
+        `yurritime-custom-record-review-${datePart}.md`,
+        customRecordReviewMarkdown
+      );
+      toast.success("已下载记录复盘摘要");
+    } catch {
+      toast.error("下载记录复盘摘要失败");
+    }
+  };
 
   return (
     <div className="pb-24 lg:pb-8">
@@ -459,6 +569,69 @@ export default function ReviewTrends() {
             </div>
           </motion.div>
         </div>
+      </div>
+
+      <div className="px-4 lg:px-8 mb-6">
+        <Card
+          className="glass-card border-0"
+          data-testid="review-export-actions"
+        >
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold">
+              复盘导出与模板健康
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-1 text-sm text-muted-foreground">
+              <p>
+                {customReviewPeriodLabel} ·{" "}
+                {selectedRecordType === "all"
+                  ? "全部自定义记录"
+                  : selectedRecordType}
+                ：{customReviewInsights.momentum.label}，模板覆盖{" "}
+                {customReviewInsights.currentTemplateCoverage.toFixed(0)}%。
+              </p>
+              <p>
+                模板质量均分 {templateQualitySummary.averageScore}/100，待增强{" "}
+                {templateQualitySummary.attentionCount} 个，严重问题{" "}
+                {templateQualitySummary.criticalIssueCount} 个。
+                {weakestTemplate
+                  ? ` 最弱模板：${weakestTemplate.name}（${templateQualitySummary.lowestReport?.score ?? 0}/100）。`
+                  : ""}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void handleCopyCustomReviewSummary();
+                }}
+              >
+                复制复盘摘要
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleDownloadCustomReviewSummary}
+              >
+                下载复盘 Markdown
+              </Button>
+              <Button asChild size="sm" variant="secondary">
+                <Link href={customRecordReviewAiHref}>AI 生成记录复盘</Link>
+              </Button>
+              {weakestTemplateOptimizationHref ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={weakestTemplateOptimizationHref}>
+                    AI 优化最弱模板
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {aiPlanEvidenceSupportGap.incompleteRecords > 0 &&

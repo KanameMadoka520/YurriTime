@@ -5,8 +5,7 @@ import DataSafety from "./DataSafety";
 
 const mocks = vi.hoisted(() => {
   const backupFilename = "2026-04-26T15-00-00-000Z-manual.json";
-  const importedBackupFilename =
-    "2026-04-26T16-30-00-000Z-nightly-copy.json";
+  const importedBackupFilename = "2026-04-26T16-30-00-000Z-nightly-copy.json";
   const backupState = {
     includeImportedBackup: false,
   };
@@ -71,6 +70,7 @@ const mocks = vi.hoisted(() => {
     importMineMutateAsync: vi.fn(async () => ({
       warnings: ["服务端导入提醒"],
     })),
+    files: [] as unknown[],
     invalidateContestList: vi.fn(),
     invalidateProblemList: vi.fn(),
     invalidateCustomRecordList: vi.fn(),
@@ -244,7 +244,7 @@ vi.mock("@/lib/trpc", () => ({
     file: {
       list: {
         useQuery: () => ({
-          data: [],
+          data: mocks.files,
         }),
       },
       upload: {
@@ -316,10 +316,7 @@ vi.mock("@/lib/trpc", () => ({
         useMutation: (options?: {
           onSuccess?: (result: { warnings: string[] }) => Promise<void> | void;
         }) =>
-          mocks.createMutationWithSuccess(
-            mocks.importMineMutateAsync,
-            options
-          ),
+          mocks.createMutationWithSuccess(mocks.importMineMutateAsync, options),
       },
       createBackup: {
         useMutation: (options?: {
@@ -346,18 +343,14 @@ vi.mock("@/lib/trpc", () => ({
           ),
       },
       deleteBackup: {
-        useMutation: (options?: {
-          onSuccess?: () => Promise<void> | void;
-        }) =>
+        useMutation: (options?: { onSuccess?: () => Promise<void> | void }) =>
           mocks.createMutationWithSuccess(
             mocks.deleteBackupMutateAsync,
             options
           ),
       },
       restoreBackup: {
-        useMutation: (options?: {
-          onSuccess?: () => Promise<void> | void;
-        }) =>
+        useMutation: (options?: { onSuccess?: () => Promise<void> | void }) =>
           mocks.createMutationWithSuccess(
             mocks.restoreBackupMutateAsync,
             options
@@ -395,6 +388,7 @@ function expectNoUserImportMutation() {
 
 function resetBackupMocks() {
   mocks.backupState.includeImportedBackup = false;
+  mocks.files = [];
   Object.assign(mocks.backupInspection, {
     filename: mocks.backupFilename,
     archiveType: "archive",
@@ -548,6 +542,39 @@ describe("DataSafety backup preview integration", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
       () => undefined
     );
+  });
+
+  it("exports attachment inventory metadata and links an AI backup plan", () => {
+    mocks.files = [
+      {
+        id: 7,
+        filename: "review-notes.md",
+        mimeType: "text/markdown",
+        size: 2048,
+        category: "notes",
+        notes: "weekly review",
+        createdAt: "2026-05-04T08:00:00.000Z",
+      },
+    ];
+
+    render(<DataSafety />);
+
+    const inventoryCard = screen.getByTestId("attachment-inventory-card");
+    expect(inventoryCard.textContent).toContain("1 个");
+    expect(inventoryCard.textContent).toContain("2.0 KB");
+
+    const aiPlanLink = screen.getByRole("link", {
+      name: /AI 生成附件备份计划/,
+    }) as HTMLAnchorElement;
+    const href = new URL(aiPlanLink.href);
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("draftText")).toContain("review-notes.md");
+
+    fireEvent.click(screen.getByRole("button", { name: /导出附件 CSV/ }));
+
+    expect(mocks.createObjectURL).toHaveBeenCalledTimes(1);
+    expect(mocks.toast.success).toHaveBeenCalledWith("已导出附件清单 CSV");
   });
 
   it("keeps backup actions preview-gated and renders the attachment diff after preview", async () => {
@@ -757,7 +784,9 @@ describe("DataSafety backup preview integration", () => {
       await previewBackup();
 
       mocks.backupInspection.filename = `${testCase.buttonName}-mismatched.json`;
-      fireEvent.click(screen.getByRole("button", { name: testCase.buttonName }));
+      fireEvent.click(
+        screen.getByRole("button", { name: testCase.buttonName })
+      );
 
       expect(mocks.toast.error).toHaveBeenCalledWith(testCase.error);
       expect(confirmSpy).not.toHaveBeenCalled();
@@ -786,9 +815,7 @@ describe("DataSafety backup preview integration", () => {
     expect(mocks.listBackupsRefetch).not.toHaveBeenCalled();
     expectNoBackupRestoreInvalidation();
     expect(mocks.createObjectURL).toHaveBeenCalledTimes(1);
-    expect(mocks.revokeObjectURL).toHaveBeenCalledWith(
-      "blob:yurritime-backup"
-    );
+    expect(mocks.revokeObjectURL).toHaveBeenCalledWith("blob:yurritime-backup");
     expect(mocks.toast.success).toHaveBeenCalledWith("已下载备份包");
   });
 
@@ -869,9 +896,7 @@ describe("DataSafety backup preview integration", () => {
     expectNoBackupRestoreInvalidation();
 
     await waitFor(() => {
-      expect(screen.getAllByRole("button", { name: "先预览" })).toHaveLength(
-        3
-      );
+      expect(screen.getAllByRole("button", { name: "先预览" })).toHaveLength(3);
     });
     expect(screen.queryByText("附件二进制指纹差异")).toBeNull();
     expect(mocks.toast.success).toHaveBeenCalledWith("已删除本地快照");

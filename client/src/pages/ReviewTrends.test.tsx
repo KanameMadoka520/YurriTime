@@ -9,7 +9,10 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildStructuredCustomRecordNotes,
+  getStarterCustomRecordTemplates,
   type CustomRecordTemplate,
+  serializeCustomRecordTemplates,
+  CUSTOM_RECORD_TEMPLATES_KEY,
 } from "@/lib/customRecordTemplates";
 import ReviewTrends from "./ReviewTrends";
 
@@ -341,6 +344,18 @@ vi.mock("@/lib/trpc", () => ({
     schedule: {
       list: {
         useQuery: () => ({ data: mocks.scheduleBlocks }),
+      },
+    },
+    settings: {
+      get: {
+        useQuery: ({ key }: { key: string }) => ({
+          data:
+            key === CUSTOM_RECORD_TEMPLATES_KEY
+              ? serializeCustomRecordTemplates(
+                  getStarterCustomRecordTemplates()
+                )
+              : null,
+        }),
       },
     },
   },
@@ -713,6 +728,33 @@ describe("ReviewTrends", () => {
       label: "学习",
       hours: 2,
     });
+  });
+
+  it("exposes custom review export actions and weakest template optimization", () => {
+    render(<ReviewTrends />);
+
+    const actionCard = screen.getByTestId("review-export-actions");
+    expect(actionCard.textContent).toContain("复制复盘摘要");
+    expect(actionCard.textContent).toContain("下载复盘 Markdown");
+    expect(actionCard.textContent).toContain("AI 生成记录复盘");
+    expect(actionCard.textContent).toContain("模板质量均分");
+
+    const reviewLink = screen.getByRole("link", {
+      name: "AI 生成记录复盘",
+    }) as HTMLAnchorElement;
+    const reviewHref = new URL(reviewLink.href);
+    expect(reviewHref.pathname).toBe("/ai");
+    expect(reviewHref.searchParams.get("action")).toBe("memory-query");
+
+    const optimizeLink = screen.getByRole("link", {
+      name: "AI 优化最弱模板",
+    }) as HTMLAnchorElement;
+    const optimizeHref = new URL(optimizeLink.href);
+    expect(optimizeHref.pathname).toBe("/ai");
+    expect(optimizeHref.searchParams.get("action")).toBe("inbox-preview");
+    expect(optimizeHref.searchParams.get("draftText")).toContain(
+      "优化 YurriTime 自定义记录模板"
+    );
   });
 
   it("surfaces saved AI plan follow-up reviews in the chart boundary", async () => {

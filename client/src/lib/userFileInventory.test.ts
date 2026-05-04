@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildUserFileInventoryAiBackupPlanHref,
+  formatUserFileInventoryCsv,
+  formatUserFileInventoryMarkdown,
+} from "./userFileInventory";
+
+describe("userFileInventory", () => {
+  const files = [
+    {
+      id: 7,
+      filename: 'review "notes".md',
+      mimeType: "text/markdown",
+      size: 2048,
+      category: "notes",
+      notes: "周复盘附件",
+      createdAt: "2026-05-04T08:00:00.000Z",
+    },
+    {
+      id: 8,
+      filename: "screenshot.png",
+      mimeType: "image/png",
+      size: 1024,
+      category: null,
+      notes: "",
+      createdAt: "2026-05-04T09:00:00.000Z",
+    },
+  ];
+
+  it("formats attachment inventory as csv and markdown", () => {
+    const csv = formatUserFileInventoryCsv(files);
+    const markdown = formatUserFileInventoryMarkdown(files);
+
+    expect(csv.split("\n")[0]).toContain('"filename"');
+    expect(csv).toContain('"review ""notes"".md"');
+    expect(csv).toContain('"notes"');
+    expect(markdown).toContain("# YurriTime 附件清单");
+    expect(markdown).toContain("- 附件数量：2 个");
+    expect(markdown).toContain("未分类：1 个");
+    expect(markdown).toContain('review "notes".md');
+  });
+
+  it("builds an AI backup plan href for current attachments", () => {
+    const href = buildUserFileInventoryAiBackupPlanHref(files);
+    const url = new URL(href, "https://example.test");
+
+    expect(url.pathname).toBe("/ai");
+    expect(url.searchParams.get("action")).toBe("inbox-preview");
+    expect(url.searchParams.get("autoRun")).toBe("1");
+    expect(url.searchParams.get("draftText")).toContain("附件备份与整理计划");
+    expect(url.searchParams.get("draftText")).toContain("frp 外部访问");
+  });
+});

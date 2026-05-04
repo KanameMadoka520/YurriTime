@@ -530,6 +530,30 @@ describe("SearchCenterKnowledgeFlows", () => {
     expect(mocks.scrolledElementIds).toContain("custom-record-21");
   });
 
+  it("surfaces search summary export actions and routes the AI summary flow", () => {
+    render(<SearchCenter />);
+
+    fireEvent.change(screen.getByPlaceholderText(/搜索页面、记录标题/), {
+      target: { value: "项目" },
+    });
+
+    const actions = screen.getByTestId("search-summary-actions");
+    expect(actions.textContent).toContain("复制摘要");
+    expect(actions.textContent).toContain("下载摘要");
+    expect(actions.textContent).toContain("导出 CSV");
+    expect(actions.textContent).toContain("AI 汇总结果");
+
+    fireEvent.click(screen.getByRole("button", { name: "AI 汇总结果" }));
+
+    const href = new URL(
+      mocks.setLocation.mock.calls.at(-1)?.[0] as string,
+      "https://example.test"
+    );
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("draftText")).toContain("搜索结果摘要");
+  });
+
   it("hands off a search ai run result into the ai active run selection", async () => {
     vi.useRealTimers();
 

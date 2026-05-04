@@ -1,0 +1,116 @@
+import { buildAiAssistantHref } from "./aiAssistantRoute";
+import { formatBytes } from "./formatBytes";
+
+export type UserFileInventoryItem = {
+  id?: number;
+  filename: string;
+  mimeType?: string | null;
+  size?: number | null;
+  category?: string | null;
+  notes?: string | null;
+  createdAt?: string | Date | null;
+};
+
+function escapeCsvCell(value: string | number | null | undefined) {
+  const text = String(value ?? "");
+  return `"${text.replaceAll('"', '""')}"`;
+}
+
+function normalizeDate(value: string | Date | null | undefined) {
+  if (!value) return "";
+  return value instanceof Date ? value.toISOString() : value;
+}
+
+function summarizeInventory(files: readonly UserFileInventoryItem[]) {
+  const totalBytes = files.reduce((sum, file) => sum + (file.size ?? 0), 0);
+  const categoryCounts = new Map<string, number>();
+
+  for (const file of files) {
+    const category = file.category?.trim() || "未分类";
+    categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + 1);
+  }
+
+  return {
+    totalBytes,
+    categoryRows: Array.from(categoryCounts.entries())
+      .map(([category, count]) => ({ category, count }))
+      .sort(
+        (left, right) =>
+          right.count - left.count ||
+          left.category.localeCompare(right.category)
+      ),
+    uncategorizedCount: categoryCounts.get("未分类") ?? 0,
+  };
+}
+
+export function formatUserFileInventoryCsv(
+  files: readonly UserFileInventoryItem[]
+) {
+  const rows = files.map(file => [
+    file.id ?? "",
+    file.filename,
+    file.mimeType ?? "",
+    file.size ?? 0,
+    file.category ?? "",
+    file.notes ?? "",
+    normalizeDate(file.createdAt),
+  ]);
+
+  return [
+    ["id", "filename", "mimeType", "size", "category", "notes", "createdAt"],
+    ...rows,
+  ]
+    .map(row => row.map(cell => escapeCsvCell(cell)).join(","))
+    .join("\n");
+}
+
+export function formatUserFileInventoryMarkdown(
+  files: readonly UserFileInventoryItem[]
+) {
+  const summary = summarizeInventory(files);
+
+  return [
+    "# YurriTime 附件清单",
+    "",
+    `- 附件数量：${files.length} 个`,
+    `- 总大小：${formatBytes(summary.totalBytes)}`,
+    `- 分类数量：${summary.categoryRows.length} 个`,
+    `- 未分类：${summary.uncategorizedCount} 个`,
+    "",
+    "## 分类分布",
+    ...(summary.categoryRows.length > 0
+      ? summary.categoryRows.map(row => `- ${row.category}：${row.count} 个`)
+      : ["- 暂无附件。"]),
+    "",
+    "## 附件样本",
+    ...(files.length > 0
+      ? files.slice(0, 20).map(file => {
+          const size = formatBytes(file.size ?? 0);
+          const category = file.category?.trim() || "未分类";
+          const note = file.notes?.trim() ? ` · ${file.notes.trim()}` : "";
+          return `- ${file.filename} · ${category} · ${file.mimeType ?? "application/octet-stream"} · ${size}${note}`;
+        })
+      : ["- 当前没有附件。"]),
+  ].join("\n");
+}
+
+export function buildUserFileInventoryAiBackupPlanHref(
+  files: readonly UserFileInventoryItem[]
+) {
+  return buildAiAssistantHref({
+    action: "inbox-preview",
+    autoRun: true,
+    draftText: [
+      "请基于下面的 YurriTime 附件清单，生成本地附件备份与整理计划。",
+      "",
+      formatUserFileInventoryMarkdown(files),
+      "",
+      "请输出：",
+      "1. 当前附件备份风险和需要优先处理的类别。",
+      "2. 哪些文件需要补分类、备注或去重。",
+      "3. 本地备份、导出包、frp 外部访问前的检查清单。",
+      "4. 如果要分批整理，给出 15 分钟内可完成的第一批动作。",
+      "不要臆造不存在的文件，只基于清单回答。",
+    ].join("\n"),
+  });
+}

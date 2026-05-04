@@ -70,10 +70,19 @@ import {
 } from "@/lib/userImportPreview";
 import { formatBytes } from "@/lib/formatBytes";
 import { buildLocalBackupRetentionReport } from "@/lib/localBackupRetention";
+import {
+  buildUserFileInventoryAiBackupPlanHref,
+  formatUserFileInventoryCsv,
+  formatUserFileInventoryMarkdown,
+} from "@/lib/userFileInventory";
 
 function downloadJson(filename: string, data: unknown) {
-  const blob = new Blob([JSON.stringify(data, null, 2)], {
-    type: "application/json",
+  downloadTextFile(filename, JSON.stringify(data, null, 2), "application/json");
+}
+
+function downloadTextFile(filename: string, content: string, type: string) {
+  const blob = new Blob([content], {
+    type,
   });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -401,6 +410,18 @@ export default function DataSafety() {
       totalBytes,
     };
   }, [files]);
+  const attachmentInventoryMarkdown = useMemo(
+    () => formatUserFileInventoryMarkdown(files),
+    [files]
+  );
+  const attachmentInventoryCsv = useMemo(
+    () => formatUserFileInventoryCsv(files),
+    [files]
+  );
+  const attachmentInventoryAiBackupPlanHref = useMemo(
+    () => buildUserFileInventoryAiBackupPlanHref(files),
+    [files]
+  );
   const localReadinessReport = useMemo(
     () =>
       buildLocalReadinessReport({
@@ -547,6 +568,29 @@ export default function DataSafety() {
       toast.success("已复制访问地址");
     } catch {
       toast.error("复制失败，请手动选择地址");
+    }
+  };
+
+  const handleCopyAttachmentInventory = async () => {
+    try {
+      await copyTextToClipboard(attachmentInventoryMarkdown);
+      toast.success("已复制附件清单");
+    } catch {
+      toast.error("复制附件清单失败");
+    }
+  };
+
+  const handleExportAttachmentInventoryCsv = () => {
+    try {
+      const datePart = new Date().toISOString().slice(0, 10);
+      downloadTextFile(
+        `yurritime-attachment-inventory-${datePart}.csv`,
+        attachmentInventoryCsv,
+        "text/csv;charset=utf-8"
+      );
+      toast.success("已导出附件清单 CSV");
+    } catch {
+      toast.error("导出附件清单 CSV 失败");
     }
   };
 
@@ -1475,6 +1519,63 @@ export default function DataSafety() {
                 暂时无法读取访问诊断信息，请确认已经登录并刷新页面。
               </div>
             )}
+          </CardContent>
+        </Card>
+
+        <Card
+          className="glass-card border-0"
+          data-testid="attachment-inventory-card"
+        >
+          <CardHeader className="pb-2">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <CardTitle className="text-base font-semibold flex items-center gap-2">
+                  <Archive size={18} className="text-violet-500" />
+                  附件清单与备份计划
+                </CardTitle>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  将当前上传附件整理成可复制、可导出的清单，方便本地备份、迁移前检查和
+                  AI 规划。
+                </p>
+              </div>
+              <Badge variant="outline">
+                {attachmentSummary.count} 个 ·{" "}
+                {formatBytes(attachmentSummary.totalBytes)}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3 pb-5">
+            <p className="text-sm text-muted-foreground">
+              清单只导出元数据，不包含附件二进制；真正迁移附件仍应使用文件页的附件包导出或本地快照。
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void handleCopyAttachmentInventory();
+                }}
+              >
+                <Copy size={14} />
+                复制附件清单
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleExportAttachmentInventoryCsv}
+              >
+                <Archive size={14} />
+                导出附件 CSV
+              </Button>
+              <Button asChild size="sm" variant="secondary">
+                <a href={attachmentInventoryAiBackupPlanHref}>
+                  <ListChecks size={14} />
+                  AI 生成附件备份计划
+                </a>
+              </Button>
+            </div>
           </CardContent>
         </Card>
 

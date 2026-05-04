@@ -33,6 +33,11 @@ import {
   buildSearchCenterHref,
   parseSearchCenterRoute,
 } from "@/lib/searchRoute";
+import {
+  buildGlobalSearchAiSummaryHref,
+  formatGlobalSearchResultsCsv,
+  formatGlobalSearchSummaryMarkdown,
+} from "@/lib/globalSearchExport";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -75,8 +80,12 @@ async function copyTextToClipboard(value: string) {
 }
 
 function downloadMarkdownFile(filename: string, content: string) {
+  downloadTextFile(filename, content, "text/markdown;charset=utf-8");
+}
+
+function downloadTextFile(filename: string, content: string, type: string) {
   const blob = new Blob([content], {
-    type: "text/markdown;charset=utf-8",
+    type,
   });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -267,6 +276,66 @@ export default function SearchCenter() {
     (sum, section) => sum + section.items.length,
     0
   );
+  const searchSummaryMarkdown = useMemo(
+    () =>
+      formatGlobalSearchSummaryMarkdown({
+        query: deferredQuery,
+        sections,
+        totalCount,
+      }),
+    [deferredQuery, sections, totalCount]
+  );
+  const searchResultsCsv = useMemo(
+    () =>
+      formatGlobalSearchResultsCsv({
+        query: deferredQuery,
+        sections,
+        totalCount,
+      }),
+    [deferredQuery, sections, totalCount]
+  );
+  const searchAiSummaryHref = useMemo(
+    () =>
+      buildGlobalSearchAiSummaryHref({
+        query: deferredQuery,
+        sections,
+        totalCount,
+      }),
+    [deferredQuery, sections, totalCount]
+  );
+  const handleCopySearchSummary = async () => {
+    try {
+      await copyTextToClipboard(searchSummaryMarkdown);
+      toast.success("已复制搜索摘要");
+    } catch {
+      toast.error("复制搜索摘要失败");
+    }
+  };
+  const handleDownloadSearchSummary = () => {
+    try {
+      const datePart = new Date().toISOString().slice(0, 10);
+      downloadMarkdownFile(
+        `yurritime-search-summary-${datePart}.md`,
+        searchSummaryMarkdown
+      );
+      toast.success("已下载搜索摘要");
+    } catch {
+      toast.error("下载搜索摘要失败");
+    }
+  };
+  const handleDownloadSearchCsv = () => {
+    try {
+      const datePart = new Date().toISOString().slice(0, 10);
+      downloadTextFile(
+        `yurritime-search-results-${datePart}.csv`,
+        searchResultsCsv,
+        "text/csv;charset=utf-8"
+      );
+      toast.success("已导出搜索 CSV");
+    } catch {
+      toast.error("导出搜索 CSV 失败");
+    }
+  };
   const handleCopyAiPlanEvidenceSummary = async () => {
     try {
       await copyTextToClipboard(aiPlanEvidenceGapMarkdown);
@@ -366,6 +435,49 @@ export default function SearchCenter() {
                 ? `，关键词：${deferredQuery.trim()}`
                 : "，未输入时展示最近内容"}
             </p>
+            <div
+              className="flex flex-wrap gap-2"
+              data-testid="search-summary-actions"
+            >
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void handleCopySearchSummary();
+                }}
+                disabled={totalCount === 0}
+              >
+                复制摘要
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleDownloadSearchSummary}
+                disabled={totalCount === 0}
+              >
+                下载摘要
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleDownloadSearchCsv}
+                disabled={totalCount === 0}
+              >
+                导出 CSV
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setLocation(searchAiSummaryHref)}
+                disabled={totalCount === 0}
+              >
+                AI 汇总结果
+              </Button>
+            </div>
           </CardContent>
         </Card>
 
