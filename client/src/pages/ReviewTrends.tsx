@@ -487,6 +487,13 @@ export default function ReviewTrends() {
                   {currentAiPlanEvidenceGapQueue.slaSummary}
                 </p>
                 <p className="text-xs text-muted-foreground">
+                  确认成本：待确认{" "}
+                  {currentAiPlanEvidenceGapQueue.needsConfirmationTotal}{" "}
+                  条，必须确认 {currentAiPlanEvidenceGapQueue.mustConfirmTotal}{" "}
+                  条，可直接补 {currentAiPlanEvidenceGapQueue.directFillTotal}{" "}
+                  条。
+                </p>
+                <p className="text-xs text-muted-foreground">
                   15 分钟冲刺：
                   {currentAiPlanEvidenceGapQueue.items
                     .slice(0, 3)
@@ -498,10 +505,14 @@ export default function ReviewTrends() {
                   {nextAiPlanEvidenceGap.priorityLabel} ·{" "}
                   {nextAiPlanEvidenceGap.ageLabel} ·{" "}
                   {nextAiPlanEvidenceGap.riskLabel} · 缺少
-                  {nextAiPlanEvidenceGap.supportGapText}
+                  {nextAiPlanEvidenceGap.supportGapText} ·{" "}
+                  {nextAiPlanEvidenceGap.confirmationLabel}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   排序原因：{nextAiPlanEvidenceGap.rankReason}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  最小完成：{nextAiPlanEvidenceGap.minimumDoneText}
                 </p>
                 {currentAiPlanEvidenceGapQueue.staleTotal > 0 ? (
                   <p className="text-xs text-muted-foreground">

@@ -676,6 +676,15 @@ describe("GlobalCommandPalette AI route flows", () => {
     expect(staleTriageAction.textContent).toContain("长期积压");
     expect(staleTriageAction.getAttribute("data-value")).toContain("最久");
 
+    const needsConfirmationAction = within(quickGroup).getByRole("button", {
+      name: /查看待确认证据/,
+    });
+    expect(needsConfirmationAction.textContent).toContain("待确认 2 条");
+    expect(needsConfirmationAction.textContent).toContain("必须确认 1 条");
+    expect(needsConfirmationAction.getAttribute("data-value")).toContain(
+      "需要确认"
+    );
+
     const oldestGapAction = within(quickGroup).getByRole("button", {
       name: /处理最久积压证据/,
     });
@@ -758,6 +767,16 @@ describe("GlobalCommandPalette AI route flows", () => {
     expect(staleHref.searchParams.get("draftText")).toContain(
       "队列范围：长期积压 2/2 条"
     );
+    expectClosedBeforeNavigation();
+
+    mocks.setLocation.mockClear();
+    mocks.onOpenChange.mockClear();
+
+    fireEvent.click(needsConfirmationAction);
+
+    const needsConfirmationHref = getLastNavigatedUrl();
+    expect(needsConfirmationHref.pathname).toBe("/search");
+    expect(needsConfirmationHref.searchParams.get("q")).toBe("待确认");
     expectClosedBeforeNavigation();
 
     mocks.setLocation.mockClear();

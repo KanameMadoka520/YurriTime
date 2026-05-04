@@ -36,6 +36,8 @@ export type AiPlanEvidenceGapAgeBucket =
   | "stale"
   | "critical";
 
+export type AiPlanEvidenceGapConfirmationLevel = "low" | "medium" | "high";
+
 export type AiPlanEvidenceGapQueuePlanScope =
   | "all"
   | "filtered"
@@ -66,6 +68,9 @@ export type AiPlanEvidenceGapSearchAliasKey =
   | "overdue"
   | "dailyWorklist"
   | "sprint"
+  | "needsConfirmation"
+  | "directFill"
+  | "recipes"
   | "critical"
   | "mediumRisk"
   | "lowRisk";
@@ -115,6 +120,12 @@ export type AiPlanEvidenceGapItem = {
   effortMinutes: number;
   effortLabel: string;
   effortReason: string;
+  confirmationLevel: AiPlanEvidenceGapConfirmationLevel;
+  confirmationLabel: string;
+  confirmationReason: string;
+  verificationRecipe: string;
+  artifactRecipe: string;
+  minimumDoneText: string;
   recordHref: string;
   fillHref: string;
   aiHelpHref: string;
@@ -131,6 +142,9 @@ export type AiPlanEvidenceGapQueue = {
   overdueTotal: number;
   criticalOverdueTotal: number;
   highRiskTotal: number;
+  needsConfirmationTotal: number;
+  mustConfirmTotal: number;
+  directFillTotal: number;
   debtScore: number;
   debtLevel: "critical" | "high" | "medium" | "low" | "none";
   debtLabel: string;
@@ -237,6 +251,45 @@ const AI_PLAN_EVIDENCE_GAP_SEARCH_ALIASES: readonly AiPlanEvidenceGapSearchAlias
         "快速补证据",
         "短时处理",
         "sprint",
+      ],
+    },
+    {
+      key: "needsConfirmation",
+      canonicalQuery: "待确认",
+      aliases: [
+        "待确认",
+        "需要确认",
+        "必须确认",
+        "需要复核",
+        "确认成本",
+        "用户确认",
+        "不能直接补",
+      ],
+    },
+    {
+      key: "directFill",
+      canonicalQuery: "可直接补",
+      aliases: [
+        "可直接补",
+        "直接补",
+        "低确认成本",
+        "低风险补齐",
+        "快补",
+        "无需确认",
+      ],
+    },
+    {
+      key: "recipes",
+      canonicalQuery: "补齐配方",
+      aliases: [
+        "补齐配方",
+        "证据配方",
+        "验证配方",
+        "产物配方",
+        "最小完成标准",
+        "完成标准",
+        "done 标准",
+        "done标准",
       ],
     },
     {
@@ -465,6 +518,84 @@ function getAiPlanEvidenceGapNextAction(
   };
 }
 
+function getAiPlanEvidenceGapConfirmation(input: {
+  support: {
+    verificationMethod: string;
+    artifactRef: string;
+  };
+  supportGaps: readonly AiPlanEvidenceSupportGap[];
+  slaLevel?: AiPlanEvidenceGapSlaLevel;
+}) {
+  const missingVerification = input.supportGaps.includes("验证方式");
+  const missingArtifact = input.supportGaps.includes("证据产物");
+  const hasArtifact = Boolean(input.support.artifactRef.trim());
+  const isOverdue =
+    input.slaLevel === "critical" || input.slaLevel === "overdue";
+
+  if (missingVerification && missingArtifact) {
+    return {
+      confirmationLevel: "high" as const,
+      confirmationLabel: "必须确认",
+      confirmationReason:
+        "验证方式和证据产物都缺失，不能从描述中安全推断真实产物。",
+    };
+  }
+
+  if (missingArtifact) {
+    return {
+      confirmationLevel: "medium" as const,
+      confirmationLabel: "需要复核",
+      confirmationReason:
+        "证据产物缺失，需要确认真实文件、commit、附件、截图或记录 ID 后再补齐。",
+    };
+  }
+
+  if (missingVerification && hasArtifact && isOverdue) {
+    return {
+      confirmationLevel: "medium" as const,
+      confirmationLabel: "需要复核",
+      confirmationReason:
+        "已有产物但记录已超期，补验证方式前应复核产物仍能支撑这条证据。",
+    };
+  }
+
+  return {
+    confirmationLevel: "low" as const,
+    confirmationLabel: "可直接补",
+    confirmationReason:
+      "已有可回溯产物，可基于产物补最小验证方式，但仍需标注验证来源。",
+  };
+}
+
+function getAiPlanEvidenceGapRecipes(input: {
+  support: {
+    verificationMethod: string;
+    artifactRef: string;
+  };
+  supportGaps: readonly AiPlanEvidenceSupportGap[];
+  confirmationLabel: string;
+}) {
+  const missingVerification = input.supportGaps.includes("验证方式");
+  const missingArtifact = input.supportGaps.includes("证据产物");
+  const verificationRecipe = missingVerification
+    ? "补一条可复核的验证方式：测试通过、运行日志、人工验收、截图复盘或对照记录；如果只能从现有产物判断，写明验证来源。"
+    : `保留已有验证方式：${input.support.verificationMethod}`;
+  const artifactRecipe = missingArtifact
+    ? "补一个真实可回溯产物：文件路径、附件、commit、记录 ID、截图说明或外部链接；没有真实产物时写明待补产物和追踪动作。"
+    : `保留已有证据产物：${input.support.artifactRef}`;
+
+  return {
+    verificationRecipe,
+    artifactRecipe,
+    minimumDoneText: [
+      `完成标准：${input.confirmationLabel}`,
+      missingVerification ? "写清楚验证方式" : "保留已有验证方式",
+      missingArtifact ? "补真实产物引用" : "保留已有产物引用",
+      "无法确认的信息必须标注待确认，不得编造不存在的文件、commit、截图、附件或运行结果。",
+    ].join("；"),
+  };
+}
+
 function getAiPlanEvidenceGapEffort(input: {
   supportGaps: readonly AiPlanEvidenceSupportGap[];
   riskLevel: AiPlanEvidenceGapRiskLevel;
@@ -504,6 +635,7 @@ function getAiPlanEvidenceDebt(input: {
   missingArtifact: number;
   staleTotal: number;
   highRiskTotal: number;
+  needsConfirmationTotal: number;
   riskScoreTotal: number;
 }) {
   if (input.total === 0) {
@@ -537,7 +669,7 @@ function getAiPlanEvidenceDebt(input: {
     debtScore,
     debtLevel,
     debtLabel,
-    debtSummary: `${debtLabel}：${input.total} 条待补，缺验证 ${input.missingVerification} 条，缺产物 ${input.missingArtifact} 条，高风险 ${input.highRiskTotal} 条，长期积压 ${input.staleTotal} 条。`,
+    debtSummary: `${debtLabel}：${input.total} 条待补，缺验证 ${input.missingVerification} 条，缺产物 ${input.missingArtifact} 条，高风险 ${input.highRiskTotal} 条，长期积压 ${input.staleTotal} 条，待确认 ${input.needsConfirmationTotal} 条。`,
   };
 }
 
@@ -585,12 +717,22 @@ function getAiPlanEvidenceGapMetrics(items: readonly AiPlanEvidenceGapItem[]) {
   const highRiskTotal = items.filter(
     item => item.riskLevel === "critical" || item.riskLevel === "high"
   ).length;
+  const needsConfirmationTotal = items.filter(
+    item => item.confirmationLevel !== "low"
+  ).length;
+  const mustConfirmTotal = items.filter(
+    item => item.confirmationLevel === "high"
+  ).length;
+  const directFillTotal = items.filter(
+    item => item.confirmationLevel === "low"
+  ).length;
   const debt = getAiPlanEvidenceDebt({
     total: items.length,
     missingVerification,
     missingArtifact,
     staleTotal,
     highRiskTotal,
+    needsConfirmationTotal,
     riskScoreTotal: items.reduce((sum, item) => sum + item.riskScore, 0),
   });
 
@@ -603,6 +745,9 @@ function getAiPlanEvidenceGapMetrics(items: readonly AiPlanEvidenceGapItem[]) {
     overdueTotal,
     criticalOverdueTotal,
     highRiskTotal,
+    needsConfirmationTotal,
+    mustConfirmTotal,
+    directFillTotal,
     ...debt,
     slaSummary: getAiPlanEvidenceGapSlaSummary({
       total: items.length,
@@ -806,6 +951,12 @@ function gapItemMatchesAliasKey(
       return true;
     case "sprint":
       return true;
+    case "needsConfirmation":
+      return item.confirmationLevel !== "low";
+    case "directFill":
+      return item.confirmationLevel === "low";
+    case "recipes":
+      return true;
     case "critical":
       return item.priority === "critical";
     case "mediumRisk":
@@ -836,6 +987,11 @@ export function getAiPlanEvidenceGapItemSearchText(
     item.nextActionText,
     item.effortLabel,
     item.effortReason,
+    item.confirmationLabel,
+    item.confirmationReason,
+    item.verificationRecipe,
+    item.artifactRecipe,
+    item.minimumDoneText,
     ...item.supportBadges,
     item.priorityLabel,
   ]
@@ -853,6 +1009,8 @@ function gapItemMatchesQuery(
     return true;
   }
 
+  if (query.aliasKeys.length > 0) return false;
+
   const searchText = getAiPlanEvidenceGapItemSearchText(item);
   const compactSearchText = compactGapQuery(searchText);
   return query.aliases.some(
@@ -868,6 +1026,15 @@ export function buildAiPlanEvidenceGapFillHref(
   const support = extractAiPlanEvidenceSupportFromNotes(record.notes);
   const supportGaps = getAiPlanEvidenceSupportGaps(support);
   if (supportGaps.length === 0) return null;
+  const confirmation = getAiPlanEvidenceGapConfirmation({
+    support,
+    supportGaps,
+  });
+  const recipes = getAiPlanEvidenceGapRecipes({
+    support,
+    supportGaps,
+    confirmationLabel: confirmation.confirmationLabel,
+  });
 
   return buildAiPlanEvidenceTemplateHref({
     plan: {
@@ -890,6 +1057,10 @@ export function buildAiPlanEvidenceGapFillHref(
     noteLines: [
       `搜索命中：${record.title}（${record.date}）`,
       `缺少字段：${supportGaps.join("、")}`,
+      `确认等级：${confirmation.confirmationLabel}`,
+      `验证配方：${recipes.verificationRecipe}`,
+      `产物配方：${recipes.artifactRecipe}`,
+      `最小完成标准：${recipes.minimumDoneText}`,
     ],
   });
 }
@@ -904,6 +1075,15 @@ export function buildAiPlanEvidenceGapAiHelpHref(
   if (supportGaps.length === 0) return null;
 
   const supportGapText = formatAiPlanEvidenceSupportGaps(supportGaps);
+  const confirmation = getAiPlanEvidenceGapConfirmation({
+    support,
+    supportGaps,
+  });
+  const recipes = getAiPlanEvidenceGapRecipes({
+    support,
+    supportGaps,
+    confirmationLabel: confirmation.confirmationLabel,
+  });
   const evidenceScore =
     record.value == null ? "未填写" : `${record.value}${record.unit ?? ""}`;
   const existingVerification = support.verificationMethod || "缺失";
@@ -921,12 +1101,18 @@ export function buildAiPlanEvidenceGapAiHelpHref(
       `缺少字段：${supportGapText}`,
       `已有验证方式：${existingVerification}`,
       `已有证据产物：${existingArtifact}`,
+      `确认等级：${confirmation.confirmationLabel}`,
+      `确认原因：${confirmation.confirmationReason}`,
+      `验证配方：${recipes.verificationRecipe}`,
+      `产物配方：${recipes.artifactRecipe}`,
+      `最小完成标准：${recipes.minimumDoneText}`,
       "",
       "请输出：",
       "1. 建议补充的验证方式，例如测试、运行日志、人工验收、截图复盘或对照记录。",
       "2. 建议补充的证据产物，例如附件、commit、文件路径、记录 ID、截图说明或外部链接。",
-      "3. 如果现在无法补齐，请给出最小下一步动作，并标明需要用户确认的信息。",
-      "4. 保留原记录标题和日期，不要凭空编造不存在的产物。",
+      "3. 按确认等级区分：可直接补的给草稿，需要复核或必须确认的列出待确认问题。",
+      "4. 如果现在无法补齐，请给出最小下一步动作，并标明需要用户确认的信息。",
+      "5. 保留原记录标题和日期，不要凭空编造不存在的产物。",
     ].join("\n"),
   });
 }
@@ -939,6 +1125,9 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
   missingArtifact: number;
   staleTotal: number;
   highRiskTotal: number;
+  needsConfirmationTotal?: number;
+  mustConfirmTotal?: number;
+  directFillTotal?: number;
   debtScore: number;
   debtLabel: string;
   oldestItem: AiPlanEvidenceGapItem | null;
@@ -949,6 +1138,15 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
 }) {
   if (input.items.length === 0) return null;
 
+  const needsConfirmationTotal =
+    input.needsConfirmationTotal ??
+    input.items.filter(item => item.confirmationLevel !== "low").length;
+  const mustConfirmTotal =
+    input.mustConfirmTotal ??
+    input.items.filter(item => item.confirmationLevel === "high").length;
+  const directFillTotal =
+    input.directFillTotal ??
+    input.items.filter(item => item.confirmationLevel === "low").length;
   const scopeLine =
     input.scopeLine ??
     (input.isFiltered
@@ -966,10 +1164,14 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
       `SLA：${item.slaLabel}`,
       `预计：${item.effortMinutes} 分钟`,
       `下一步：${item.nextActionLabel}`,
+      `确认：${item.confirmationLabel}`,
       `优先级：${item.priorityLabel}`,
       `风险：${item.riskLabel}（${item.riskScore} 分）`,
       `排序理由：${item.rankReason}`,
       `缺少：${item.supportGapText}`,
+      `验证配方：${item.verificationRecipe}`,
+      `产物配方：${item.artifactRecipe}`,
+      `最小完成：${item.minimumDoneText}`,
       scoreText,
     ].join("；");
   });
@@ -987,6 +1189,9 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
       `缺产物：${input.missingArtifact} 条`,
       `高风险：${input.highRiskTotal} 条`,
       `长期积压：${input.staleTotal} 条`,
+      `待确认：${needsConfirmationTotal} 条`,
+      `必须确认：${mustConfirmTotal} 条`,
+      `可直接补：${directFillTotal} 条`,
       `证据债务：${input.debtLabel}（${input.debtScore}/100）`,
       `最久缺口：${input.oldestItem?.title ?? "无"}${input.oldestItem ? `（${input.oldestItem.ageLabel}）` : ""}`,
       "",
@@ -1078,6 +1283,9 @@ export function buildAiPlanEvidenceGapQueuePlanHref(input: {
     missingArtifact: metrics.missingArtifact,
     staleTotal: metrics.staleTotal,
     highRiskTotal: metrics.highRiskTotal,
+    needsConfirmationTotal: metrics.needsConfirmationTotal,
+    mustConfirmTotal: metrics.mustConfirmTotal,
+    directFillTotal: metrics.directFillTotal,
     debtScore: metrics.debtScore,
     debtLabel: metrics.debtLabel,
     oldestItem: metrics.oldestItem,
@@ -1104,6 +1312,8 @@ export function buildAiPlanEvidenceGapDailyWorklistHref(
       `积压：${item.ageLabel}`,
       `风险：${item.riskLabel}（${item.riskScore} 分）`,
       `缺少：${item.supportGapText}`,
+      `确认：${item.confirmationLabel}`,
+      `最小完成：${item.minimumDoneText}`,
       scoreText,
       `建议入口：${item.fillHref}`,
     ].join("；");
@@ -1126,9 +1336,10 @@ export function buildAiPlanEvidenceGapDailyWorklistHref(
       "请输出：",
       "1. 今天建议实际完成的顺序，不要超过当前清单范围。",
       "2. 每条控制在 15 分钟内的最小补齐动作。",
-      "3. 哪些信息可以直接从现有记录推断，哪些必须向用户确认。",
-      "4. 如果无法确认产物，请写明保守占位和后续追踪动作。",
-      "5. 不要凭空编造不存在的文件、commit、截图、附件或运行结果。",
+      "3. 按确认等级分组：可直接补、需要复核、必须确认。",
+      "4. 哪些信息可以直接从现有记录推断，哪些必须向用户确认。",
+      "5. 如果无法确认产物，请写明保守占位和后续追踪动作。",
+      "6. 不要凭空编造不存在的文件、commit、截图、附件或运行结果。",
     ].join("\n"),
   });
 }
@@ -1150,8 +1361,12 @@ export function buildAiPlanEvidenceGapSprintHref(
       `SLA：${item.slaLabel}`,
       `预计：${item.effortMinutes} 分钟`,
       `下一步：${item.nextActionLabel}`,
+      `确认：${item.confirmationLabel}`,
       `风险：${item.riskLabel}（${item.riskScore} 分）`,
       `缺少：${item.supportGapText}`,
+      `验证配方：${item.verificationRecipe}`,
+      `产物配方：${item.artifactRecipe}`,
+      `最小完成：${item.minimumDoneText}`,
       scoreText,
       `说明：${item.nextActionText}`,
     ].join("；");
@@ -1175,8 +1390,9 @@ export function buildAiPlanEvidenceGapSprintHref(
       "请输出：",
       "1. 优先顺序和原因，只保留 15 分钟内能做完的项目。",
       "2. 每条给出最小完成动作和可回溯证据要求。",
-      "3. 如果条目超出预算，说明为什么被排除。",
-      "4. 不要凭空编造不存在的文件、commit、截图、附件或运行结果。",
+      "3. 对需要复核或必须确认的条目，先列待确认问题，不要直接生成虚构证据。",
+      "4. 如果条目超出预算，说明为什么被排除。",
+      "5. 不要凭空编造不存在的文件、commit、截图、附件或运行结果。",
     ].join("\n"),
   });
 }
@@ -1275,6 +1491,17 @@ export function getAiPlanEvidenceGapHealthAdvice(
     });
   }
 
+  if (queue.needsConfirmationTotal > 0) {
+    advice.push({
+      id: "confirmation",
+      severity: queue.mustConfirmTotal > 0 ? "warning" : "info",
+      title: queue.mustConfirmTotal > 0 ? "存在必须确认项" : "存在需要复核项",
+      body: `当前有 ${queue.needsConfirmationTotal} 条补证据前需要复核或确认，其中必须确认 ${queue.mustConfirmTotal} 条；处理时先问清真实产物，避免生成不可追溯证据。`,
+      actionLabel: "只看待确认",
+      actionHref: `/search?q=${encodeURIComponent("待确认")}`,
+    });
+  }
+
   if (advice.length === 0) {
     advice.push({
       id: "manageable",
@@ -1332,6 +1559,9 @@ export function formatAiPlanEvidenceGapQueueMarkdown(
     `- 缺产物：${metrics.missingArtifact} 条`,
     `- 高风险：${metrics.highRiskTotal} 条`,
     `- 长期积压：${metrics.staleTotal} 条`,
+    `- 待确认：${metrics.needsConfirmationTotal} 条`,
+    `- 必须确认：${metrics.mustConfirmTotal} 条`,
+    `- 可直接补：${metrics.directFillTotal} 条`,
     `- ${getAiPlanEvidenceGapSlaSummary({
       total: items.length,
       todayTotal: metrics.todayTotal,
@@ -1356,9 +1586,13 @@ export function formatAiPlanEvidenceGapQueueMarkdown(
           `   - SLA：${item.slaLabel}，${item.slaDescription}`,
           `   - 预计：${item.effortMinutes} 分钟，${item.effortLabel}`,
           `   - 下一步：${item.nextActionLabel}，${item.nextActionText}`,
+          `   - 确认等级：${item.confirmationLabel}，${item.confirmationReason}`,
           `   - 风险：${item.riskLabel}（${item.riskScore} 分）`,
           `   - 优先级：${item.priorityLabel}`,
           `   - 缺少：${item.supportGapText}`,
+          `   - 验证配方：${sanitizeMarkdownText(item.verificationRecipe)}`,
+          `   - 产物配方：${sanitizeMarkdownText(item.artifactRecipe)}`,
+          `   - 最小完成标准：${sanitizeMarkdownText(item.minimumDoneText)}`,
           `   - ${formatAiPlanEvidenceGapItemValue(item)}`,
           `   - 排序理由：${sanitizeMarkdownText(item.rankReason)}`,
           ...(options.includeLinks
@@ -1403,7 +1637,9 @@ export function formatAiPlanEvidenceGapDailyChecklistMarkdown(
           `   - 预计：${item.effortMinutes} 分钟，${item.effortLabel}`,
           `   - 风险：${item.riskLabel}（${item.riskScore} 分）`,
           `   - 缺少：${item.supportGapText}`,
+          `   - 确认等级：${item.confirmationLabel}，${item.confirmationReason}`,
           `   - 最小动作：${item.nextActionText}`,
+          `   - 最小完成标准：${item.minimumDoneText}`,
           ...(options.includeLinks
             ? [
                 `   - 补齐入口：${item.fillHref}`,
@@ -1445,6 +1681,10 @@ export function formatAiPlanEvidenceGapSprintMarkdown(
           `   - 下一步：${item.nextActionLabel}`,
           `   - 操作说明：${item.nextActionText}`,
           `   - 缺少：${item.supportGapText}`,
+          `   - 确认等级：${item.confirmationLabel}`,
+          `   - 验证配方：${sanitizeMarkdownText(item.verificationRecipe)}`,
+          `   - 产物配方：${sanitizeMarkdownText(item.artifactRecipe)}`,
+          `   - 最小完成标准：${sanitizeMarkdownText(item.minimumDoneText)}`,
           ...(options.includeLinks
             ? [
                 `   - 补齐入口：${item.fillHref}`,
@@ -1502,6 +1742,16 @@ export function buildAiPlanEvidenceGapQueue(
         riskLevel: risk.riskLevel,
         slaLevel: sla.slaLevel,
       });
+      const confirmation = getAiPlanEvidenceGapConfirmation({
+        support,
+        supportGaps,
+        slaLevel: sla.slaLevel,
+      });
+      const recipes = getAiPlanEvidenceGapRecipes({
+        support,
+        supportGaps,
+        confirmationLabel: confirmation.confirmationLabel,
+      });
 
       return [
         {
@@ -1519,6 +1769,8 @@ export function buildAiPlanEvidenceGapQueue(
           ...rank,
           ...nextAction,
           ...effort,
+          ...confirmation,
+          ...recipes,
           supportGaps,
           supportGapText,
           supportBadges: getAiPlanEvidenceSupportBadges(support),
@@ -1551,6 +1803,9 @@ export function buildAiPlanEvidenceGapQueue(
     missingArtifact: metrics.missingArtifact,
     staleTotal: metrics.staleTotal,
     highRiskTotal: metrics.highRiskTotal,
+    needsConfirmationTotal: metrics.needsConfirmationTotal,
+    mustConfirmTotal: metrics.mustConfirmTotal,
+    directFillTotal: metrics.directFillTotal,
     debtScore: metrics.debtScore,
     debtLabel: metrics.debtLabel,
     oldestItem: metrics.oldestItem,
@@ -1567,6 +1822,9 @@ export function buildAiPlanEvidenceGapQueue(
     overdueTotal: metrics.overdueTotal,
     criticalOverdueTotal: metrics.criticalOverdueTotal,
     highRiskTotal: metrics.highRiskTotal,
+    needsConfirmationTotal: metrics.needsConfirmationTotal,
+    mustConfirmTotal: metrics.mustConfirmTotal,
+    directFillTotal: metrics.directFillTotal,
     debtScore: metrics.debtScore,
     debtLevel: metrics.debtLevel,
     debtLabel: metrics.debtLabel,

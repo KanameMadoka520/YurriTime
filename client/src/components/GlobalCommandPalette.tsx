@@ -329,6 +329,8 @@ export default function GlobalCommandPalette({
                 "缺口",
                 "缺验证",
                 "缺产物",
+                "待确认",
+                "补齐配方",
                 aiPlanEvidenceGapQueue.nextItem.title,
                 ...aiPlanEvidenceGapQueue.nextItem.supportBadges,
               ],
@@ -355,6 +357,9 @@ export default function GlobalCommandPalette({
                 "补齐",
                 "计划",
                 "证据缺口",
+                "待确认",
+                "确认成本",
+                "补齐配方",
               ],
             },
           ]
@@ -381,6 +386,8 @@ export default function GlobalCommandPalette({
                 "补证据",
                 "SLA",
                 "超期",
+                "待确认",
+                "最小完成标准",
               ],
             },
           ]
@@ -405,6 +412,8 @@ export default function GlobalCommandPalette({
                 "补证据",
                 "SLA",
                 "超期",
+                "配方",
+                "可回溯",
               ],
             },
           ]
@@ -429,6 +438,7 @@ export default function GlobalCommandPalette({
                 "证据缺口",
                 "批量",
                 "计划",
+                "待确认",
               ],
             },
           ]
@@ -455,6 +465,60 @@ export default function GlobalCommandPalette({
                 "证据缺口",
                 "批量",
                 "计划",
+                "待确认",
+              ],
+            },
+          ]
+        : []),
+      ...(aiPlanEvidenceGapQueue.needsConfirmationTotal > 0
+        ? [
+            {
+              id: "quick-ai-plan-evidence-needs-confirmation",
+              label: "查看待确认证据",
+              description: `待确认 ${aiPlanEvidenceGapQueue.needsConfirmationTotal} 条，其中必须确认 ${aiPlanEvidenceGapQueue.mustConfirmTotal} 条，先核对真实产物再补齐`,
+              href: buildSearchCenterHref({
+                query: "待确认",
+              }),
+              icon: ShieldCheck,
+              modeLabel: "待确认",
+              keywords: [
+                "ai",
+                "evidence",
+                "gap",
+                "confirm",
+                "review",
+                "待确认",
+                "需要确认",
+                "必须确认",
+                "需要复核",
+                "确认成本",
+                "证据缺口",
+              ],
+            },
+          ]
+        : []),
+      ...(aiPlanEvidenceGapQueue.directFillTotal > 0
+        ? [
+            {
+              id: "quick-ai-plan-evidence-direct-fill",
+              label: "查看可直接补证据",
+              description: `可直接补 ${aiPlanEvidenceGapQueue.directFillTotal} 条，优先处理已有产物但缺验证方式的低确认成本缺口`,
+              href: buildSearchCenterHref({
+                query: "可直接补",
+              }),
+              icon: ShieldCheck,
+              modeLabel: "可直接补",
+              keywords: [
+                "ai",
+                "evidence",
+                "gap",
+                "direct",
+                "quick",
+                "可直接补",
+                "直接补",
+                "快补",
+                "低确认成本",
+                "证据缺口",
               ],
             },
           ]

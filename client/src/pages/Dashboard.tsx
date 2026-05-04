@@ -1546,6 +1546,14 @@ export default function Dashboard() {
                                 {aiPlanEvidenceGapQueue.slaSummary}
                               </p>
                               <p className="mt-1 text-xs text-muted-foreground">
+                                确认成本：待确认{" "}
+                                {aiPlanEvidenceGapQueue.needsConfirmationTotal}{" "}
+                                条，必须确认{" "}
+                                {aiPlanEvidenceGapQueue.mustConfirmTotal}{" "}
+                                条，可直接补{" "}
+                                {aiPlanEvidenceGapQueue.directFillTotal} 条。
+                              </p>
+                              <p className="mt-1 text-xs text-muted-foreground">
                                 15 分钟冲刺：
                                 {aiPlanEvidenceGapQueue.items
                                   .slice(0, 3)
@@ -1559,11 +1567,25 @@ export default function Dashboard() {
                                 · {aiPlanEvidenceGapQueue.nextItem.ageLabel} ·
                                 {aiPlanEvidenceGapQueue.nextItem.riskLabel} ·
                                 缺少
-                                {aiPlanEvidenceGapQueue.nextItem.supportGapText}
+                                {
+                                  aiPlanEvidenceGapQueue.nextItem.supportGapText
+                                }{" "}
+                                ·{" "}
+                                {
+                                  aiPlanEvidenceGapQueue.nextItem
+                                    .confirmationLabel
+                                }
                               </p>
                               <p className="mt-1 text-xs text-muted-foreground">
                                 排序原因：
                                 {aiPlanEvidenceGapQueue.nextItem.rankReason}
+                              </p>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                最小完成：
+                                {
+                                  aiPlanEvidenceGapQueue.nextItem
+                                    .minimumDoneText
+                                }
                               </p>
                               {aiPlanEvidenceGapQueue.staleTotal > 0 ? (
                                 <p className="mt-1 text-xs text-muted-foreground">

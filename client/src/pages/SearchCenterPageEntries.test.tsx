@@ -345,6 +345,7 @@ describe("SearchCenter primary page entries", () => {
     expect(queue.textContent).toContain("严重证据债务 90/100");
     expect(queue.textContent).toContain("缺验证 1 条");
     expect(queue.textContent).toContain("缺产物 2 条");
+    expect(queue.textContent).toContain("待确认 2 条");
     expect(queue.textContent).toContain("已超期 2 条");
     expect(queue.textContent).toContain("严重超期 2 条");
     expect(queue.textContent).toContain("高风险 2 条");
@@ -370,6 +371,10 @@ describe("SearchCenter primary page entries", () => {
     expect(queue.textContent).toContain("SLA 严重超期");
     expect(queue.textContent).toContain("预计 15 分钟");
     expect(queue.textContent).toContain("下一步：补验证和产物");
+    expect(queue.textContent).toContain("确认：必须确认");
+    expect(queue.textContent).toContain("最小完成：完成标准：必须确认");
+    expect(queue.textContent).toContain("验证配方：补一条可复核的验证方式");
+    expect(queue.textContent).toContain("产物配方：补一个真实可回溯产物");
     expect(
       within(queue).getByRole("button", { name: "AI 生成今日清单" })
     ).toBeTruthy();
@@ -387,6 +392,15 @@ describe("SearchCenter primary page entries", () => {
     ).toBeTruthy();
     expect(
       within(queue).getByRole("button", { name: "下载摘要" })
+    ).toBeTruthy();
+    expect(
+      within(queue).getByRole("button", { name: "只看待确认" })
+    ).toBeTruthy();
+    expect(
+      within(queue).getByRole("button", { name: "只看可直接补" })
+    ).toBeTruthy();
+    expect(
+      within(queue).getByRole("button", { name: "看补齐配方" })
     ).toBeTruthy();
 
     fireEvent.click(within(queue).getByRole("button", { name: "处理下一条" }));
@@ -470,6 +484,10 @@ describe("SearchCenter primary page entries", () => {
     expect(triageHref.searchParams.get("draftText")).toContain(
       "长期积压：2 条"
     );
+    expect(triageHref.searchParams.get("draftText")).toContain("待确认：2 条");
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "确认：必须确认"
+    );
     expect(triageHref.searchParams.get("draftText")).toContain("排序理由：");
 
     fireEvent.click(
@@ -487,6 +505,7 @@ describe("SearchCenter primary page entries", () => {
       "SLA：今日新增 0 条"
     );
     expect(dailyHref.searchParams.get("draftText")).toContain("严重超期");
+    expect(dailyHref.searchParams.get("draftText")).toContain("最小完成：");
 
     fireEvent.click(
       within(queue).getByRole("button", { name: "AI 生成15分钟冲刺" })
@@ -502,6 +521,7 @@ describe("SearchCenter primary page entries", () => {
     expect(sprintHref.searchParams.get("draftText")).toContain(
       "预计总计 15 分钟"
     );
+    expect(sprintHref.searchParams.get("draftText")).toContain("产物配方：");
 
     fireEvent.click(
       within(queue).getByRole("button", { name: "AI 生成高风险计划" })
@@ -558,6 +578,23 @@ describe("SearchCenter primary page entries", () => {
     );
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
       "/search?q=%E9%95%BF%E6%9C%9F%E7%A7%AF%E5%8E%8B"
+    );
+
+    fireEvent.click(within(queue).getByRole("button", { name: "只看待确认" }));
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      "/search?q=%E5%BE%85%E7%A1%AE%E8%AE%A4"
+    );
+
+    fireEvent.click(
+      within(queue).getByRole("button", { name: "只看可直接补" })
+    );
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      "/search?q=%E5%8F%AF%E7%9B%B4%E6%8E%A5%E8%A1%A5"
+    );
+
+    fireEvent.click(within(queue).getByRole("button", { name: "看补齐配方" }));
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      "/search?q=%E8%A1%A5%E9%BD%90%E9%85%8D%E6%96%B9"
     );
 
     fireEvent.click(

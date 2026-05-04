@@ -338,6 +338,12 @@ export default function SearchCenter() {
                     {aiPlanEvidenceGapQueue.debtScore}/100，缺验证{" "}
                     {aiPlanEvidenceGapQueue.missingVerification} 条，缺产物{" "}
                     {aiPlanEvidenceGapQueue.missingArtifact} 条。
+                    {aiPlanEvidenceGapQueue.needsConfirmationTotal > 0
+                      ? ` 待确认 ${aiPlanEvidenceGapQueue.needsConfirmationTotal} 条。`
+                      : ""}
+                    {aiPlanEvidenceGapQueue.directFillTotal > 0
+                      ? ` 可直接补 ${aiPlanEvidenceGapQueue.directFillTotal} 条。`
+                      : ""}
                     {aiPlanEvidenceGapQueue.overdueTotal > 0
                       ? ` 已超期 ${aiPlanEvidenceGapQueue.overdueTotal} 条。`
                       : ""}
@@ -588,6 +594,48 @@ export default function SearchCenter() {
                   <Button
                     type="button"
                     size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setLocation(
+                        buildSearchCenterHref({
+                          query: "待确认",
+                        })
+                      )
+                    }
+                  >
+                    只看待确认
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setLocation(
+                        buildSearchCenterHref({
+                          query: "可直接补",
+                        })
+                      )
+                    }
+                  >
+                    只看可直接补
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setLocation(
+                        buildSearchCenterHref({
+                          query: "补齐配方",
+                        })
+                      )
+                    }
+                  >
+                    看补齐配方
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
                     variant="secondary"
                     onClick={() =>
                       setLocation(
@@ -654,6 +702,19 @@ export default function SearchCenter() {
                         <p className="text-xs text-muted-foreground">
                           下一步：{item.nextActionLabel}，{item.nextActionText}
                         </p>
+                        <p className="text-xs text-muted-foreground">
+                          确认：{item.confirmationLabel}，
+                          {item.confirmationReason}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          最小完成：{item.minimumDoneText}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          验证配方：{item.verificationRecipe}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          产物配方：{item.artifactRecipe}
+                        </p>
                         <div className="flex flex-wrap gap-1">
                           <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">
                             {item.priorityLabel}
@@ -666,6 +727,9 @@ export default function SearchCenter() {
                           </span>
                           <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-700 dark:text-emerald-300">
                             {item.effortLabel}
+                          </span>
+                          <span className="rounded-full bg-indigo-500/10 px-2 py-0.5 text-[11px] text-indigo-700 dark:text-indigo-300">
+                            {item.confirmationLabel}
                           </span>
                           {item.isStale ? (
                             <span className="rounded-full bg-rose-500/10 px-2 py-0.5 text-[11px] text-rose-700 dark:text-rose-300">

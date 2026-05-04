@@ -102,10 +102,14 @@ describe("aiPlanEvidenceGaps", () => {
     expect(queue.overdueTotal).toBe(2);
     expect(queue.criticalOverdueTotal).toBe(0);
     expect(queue.highRiskTotal).toBe(2);
+    expect(queue.needsConfirmationTotal).toBe(2);
+    expect(queue.mustConfirmTotal).toBe(1);
+    expect(queue.directFillTotal).toBe(0);
     expect(queue.debtScore).toBe(80);
     expect(queue.debtLevel).toBe("critical");
     expect(queue.debtLabel).toBe("严重证据债务");
     expect(queue.debtSummary).toContain("高风险 2 条");
+    expect(queue.debtSummary).toContain("待确认 2 条");
     expect(queue.slaSummary).toContain("已超期 2 条");
     expect(queue.oldestAgeDays).toBe(9);
     expect(queue.oldestItem?.id).toBe(2);
@@ -140,8 +144,16 @@ describe("aiPlanEvidenceGaps", () => {
       nextActionLabel: "补验证和产物",
       effortMinutes: 15,
       effortLabel: "15分钟冲刺",
+      confirmationLevel: "high",
+      confirmationLabel: "必须确认",
       recordHref: "/records?recordId=3",
     });
+    expect(queue.items[0].confirmationReason).toContain("不能从描述中安全推断");
+    expect(queue.items[0].verificationRecipe).toContain(
+      "补一条可复核的验证方式"
+    );
+    expect(queue.items[0].artifactRecipe).toContain("补一个真实可回溯产物");
+    expect(queue.items[0].minimumDoneText).toContain("不得编造不存在");
     expect(queue.items[0].fillHref).toContain(
       "templateId=starter_ai_plan_evidence"
     );
@@ -166,10 +178,19 @@ describe("aiPlanEvidenceGaps", () => {
     expect(triageHref.searchParams.get("draftText")).toContain(
       "证据债务：严重证据债务（80/100）"
     );
+    expect(triageHref.searchParams.get("draftText")).toContain("待确认：2 条");
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "必须确认：1 条"
+    );
     expect(triageHref.searchParams.get("draftText")).toContain("1. 双缺口证据");
     expect(triageHref.searchParams.get("draftText")).toContain(
       "风险：极高风险（45 分）"
     );
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "确认：必须确认"
+    );
+    expect(triageHref.searchParams.get("draftText")).toContain("验证配方：");
+    expect(triageHref.searchParams.get("draftText")).toContain("最小完成：");
     expect(triageHref.searchParams.get("draftText")).toContain(
       "排序理由：最高优先级：缺少验证方式和证据产物"
     );
@@ -247,6 +268,8 @@ describe("aiPlanEvidenceGaps", () => {
       "SLA：今日新增 0 条"
     );
     expect(dailyHref.searchParams.get("draftText")).toContain("SLA：已超期");
+    expect(dailyHref.searchParams.get("draftText")).toContain("确认：必须确认");
+    expect(dailyHref.searchParams.get("draftText")).toContain("最小完成：");
 
     const sprintHref = new URL(
       queue.sprintHref ?? buildAiPlanEvidenceGapSprintHref(queue) ?? "/",
@@ -262,6 +285,10 @@ describe("aiPlanEvidenceGaps", () => {
     expect(sprintHref.searchParams.get("draftText")).toContain(
       "下一步：补验证和产物"
     );
+    expect(sprintHref.searchParams.get("draftText")).toContain(
+      "确认：必须确认"
+    );
+    expect(sprintHref.searchParams.get("draftText")).toContain("产物配方：");
 
     const healthAdvice = getAiPlanEvidenceGapHealthAdvice(queue);
     expect(healthAdvice.map(item => item.id)).toContain("debt");
@@ -272,6 +299,11 @@ describe("aiPlanEvidenceGaps", () => {
       severity: "critical",
       title: "证据债务严重",
     });
+    expect(
+      getAiPlanEvidenceGapHealthAdvice(queue, { maxItems: 6 }).map(
+        item => item.id
+      )
+    ).toContain("confirmation");
 
     const markdown = formatAiPlanEvidenceGapQueueMarkdown(queue, {
       includeLinks: true,
@@ -279,9 +311,14 @@ describe("aiPlanEvidenceGaps", () => {
     expect(markdown).toContain("# YurriTime AI 证据缺口摘要");
     expect(markdown).toContain("- 队列范围：全部 2 条");
     expect(markdown).toContain("- 证据债务：严重证据债务（80/100）");
+    expect(markdown).toContain("- 待确认：2 条");
+    expect(markdown).toContain("- 必须确认：1 条");
     expect(markdown).toContain("- SLA：今日新增 0 条");
     expect(markdown).toContain("SLA：已超期");
     expect(markdown).toContain("1. 双缺口证据");
+    expect(markdown).toContain("确认等级：必须确认");
+    expect(markdown).toContain("验证配方：补一条可复核的验证方式");
+    expect(markdown).toContain("最小完成标准：完成标准：必须确认");
     expect(markdown).toContain("补齐证据：/records?");
 
     const dailyMarkdown = formatAiPlanEvidenceGapDailyChecklistMarkdown(queue, {
@@ -289,6 +326,7 @@ describe("aiPlanEvidenceGaps", () => {
     });
     expect(dailyMarkdown).toContain("# YurriTime 今日 AI 补证据清单");
     expect(dailyMarkdown).toContain("- 今日优先处理：2/2 条");
+    expect(dailyMarkdown).toContain("确认等级：必须确认");
     expect(dailyMarkdown).toContain("补齐入口：/records?");
 
     const sprintMarkdown = formatAiPlanEvidenceGapSprintMarkdown(queue, {
@@ -297,6 +335,7 @@ describe("aiPlanEvidenceGaps", () => {
     expect(sprintMarkdown).toContain("# YurriTime 15 分钟 AI 补证据冲刺");
     expect(sprintMarkdown).toContain("- 预计用时：15 分钟");
     expect(sprintMarkdown).toContain("操作说明：先写明这条证据如何验证");
+    expect(sprintMarkdown).toContain("最小完成标准：完成标准：必须确认");
   });
 
   it("orders equal-priority gaps by oldest first", () => {
@@ -471,6 +510,23 @@ describe("aiPlanEvidenceGaps", () => {
         now: "2026-04-30T12:00:00.000Z",
       }).items.map(item => item.id)
     ).toEqual([21, 20]);
+    expect(
+      buildAiPlanEvidenceGapQueue(records, {
+        query: "待确认",
+        now: "2026-04-30T12:00:00.000Z",
+      }).items.map(item => item.id)
+    ).toEqual([21, 20]);
+    expect(
+      buildAiPlanEvidenceGapQueue(records, {
+        query: "可直接补",
+        now: "2026-04-20T12:00:00.000Z",
+      }).items.map(item => item.id)
+    ).toEqual([20]);
+    expect(
+      buildAiPlanEvidenceGapQueue(records, {
+        query: "补齐配方",
+      }).items.map(item => item.id)
+    ).toEqual([21, 20]);
   });
 
   it("returns null fill hrefs for complete or non-evidence records", () => {
@@ -538,6 +594,9 @@ describe("aiPlanEvidenceGaps", () => {
     expect(href.searchParams.get("draftText")).toContain(
       "缺少字段：验证方式和证据产物"
     );
+    expect(href.searchParams.get("draftText")).toContain("确认等级：必须确认");
+    expect(href.searchParams.get("draftText")).toContain("验证配方：");
+    expect(href.searchParams.get("draftText")).toContain("最小完成标准：");
     expect(href.searchParams.get("draftText")).toContain("不要凭空编造");
 
     expect(
