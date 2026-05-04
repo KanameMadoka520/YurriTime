@@ -25,6 +25,11 @@ export type AiPlanEvidenceGapRiskLevel = "critical" | "high" | "medium" | "low";
 
 export type AiPlanEvidenceGapSlaLevel = "ok" | "watch" | "overdue" | "critical";
 
+export type AiPlanEvidenceGapNextActionKind =
+  | "fill-both"
+  | "fill-artifact"
+  | "fill-verification";
+
 export type AiPlanEvidenceGapAgeBucket =
   | "today"
   | "recent"
@@ -60,6 +65,7 @@ export type AiPlanEvidenceGapSearchAliasKey =
   | "stale"
   | "overdue"
   | "dailyWorklist"
+  | "sprint"
   | "critical"
   | "mediumRisk"
   | "lowRisk";
@@ -103,6 +109,12 @@ export type AiPlanEvidenceGapItem = {
   supportGaps: AiPlanEvidenceSupportGap[];
   supportGapText: string;
   supportBadges: string[];
+  nextActionKind: AiPlanEvidenceGapNextActionKind;
+  nextActionLabel: string;
+  nextActionText: string;
+  effortMinutes: number;
+  effortLabel: string;
+  effortReason: string;
   recordHref: string;
   fillHref: string;
   aiHelpHref: string;
@@ -131,6 +143,7 @@ export type AiPlanEvidenceGapQueue = {
   oldestItem: AiPlanEvidenceGapItem | null;
   aiTriageHref: string | null;
   dailyWorklistHref: string | null;
+  sprintHref: string | null;
   items: AiPlanEvidenceGapItem[];
 };
 
@@ -139,6 +152,7 @@ const STALE_GAP_DAYS = 7;
 const CRITICAL_STALE_GAP_DAYS = 14;
 const TRIAGE_ITEM_LIMIT = 6;
 const DAILY_WORKLIST_LIMIT = 5;
+const SPRINT_BUDGET_MINUTES = 15;
 const MAX_DEBT_SCORE = 100;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -211,6 +225,18 @@ const AI_PLAN_EVIDENCE_GAP_SEARCH_ALIASES: readonly AiPlanEvidenceGapSearchAlias
         "工作清单",
         "worklist",
         "daily",
+      ],
+    },
+    {
+      key: "sprint",
+      canonicalQuery: "15分钟冲刺",
+      aliases: [
+        "15分钟冲刺",
+        "15 分钟冲刺",
+        "冲刺",
+        "快速补证据",
+        "短时处理",
+        "sprint",
       ],
     },
     {
@@ -404,6 +430,71 @@ function getAiPlanEvidenceGapRankReason(input: {
   return {
     rankReason: parts.join("；"),
     rankReasonParts: parts,
+  };
+}
+
+function getAiPlanEvidenceGapNextAction(
+  gaps: readonly AiPlanEvidenceSupportGap[]
+) {
+  const missingVerification = gaps.includes("验证方式");
+  const missingArtifact = gaps.includes("证据产物");
+
+  if (missingVerification && missingArtifact) {
+    return {
+      nextActionKind: "fill-both" as const,
+      nextActionLabel: "补验证和产物",
+      nextActionText:
+        "先写明这条证据如何验证，再补一个可回溯的产物引用或保守占位。",
+    };
+  }
+
+  if (missingArtifact) {
+    return {
+      nextActionKind: "fill-artifact" as const,
+      nextActionLabel: "补证据产物",
+      nextActionText:
+        "补充文件、commit、附件、截图说明、记录 ID 或外部链接等可回溯产物。",
+    };
+  }
+
+  return {
+    nextActionKind: "fill-verification" as const,
+    nextActionLabel: "补验证方式",
+    nextActionText:
+      "补充测试通过、运行日志、人工验收、截图复盘或对照记录等验证方式。",
+  };
+}
+
+function getAiPlanEvidenceGapEffort(input: {
+  supportGaps: readonly AiPlanEvidenceSupportGap[];
+  riskLevel: AiPlanEvidenceGapRiskLevel;
+  slaLevel: AiPlanEvidenceGapSlaLevel;
+}) {
+  const missingVerification = input.supportGaps.includes("验证方式");
+  const missingArtifact = input.supportGaps.includes("证据产物");
+  const gapMinutes =
+    (missingVerification ? 5 : 0) +
+    (missingArtifact ? 7 : 0) +
+    (missingVerification && missingArtifact ? 2 : 0);
+  const riskMinutes =
+    input.riskLevel === "critical" || input.riskLevel === "high" ? 2 : 0;
+  const slaMinutes =
+    input.slaLevel === "critical" ? 3 : input.slaLevel === "overdue" ? 2 : 0;
+  const effortMinutes = Math.min(
+    SPRINT_BUDGET_MINUTES,
+    Math.max(5, gapMinutes + riskMinutes + slaMinutes)
+  );
+  const effortLabel =
+    effortMinutes <= 7
+      ? "5分钟快补"
+      : effortMinutes <= 12
+        ? "10分钟标准"
+        : "15分钟冲刺";
+
+  return {
+    effortMinutes,
+    effortLabel,
+    effortReason: `预计 ${effortMinutes} 分钟：缺少${formatAiPlanEvidenceSupportGaps(input.supportGaps)}，${input.riskLevel === "critical" || input.riskLevel === "high" ? "风险较高，" : ""}${input.slaLevel === "critical" || input.slaLevel === "overdue" ? "已进入超期队列。" : "按正常队列处理。"}`,
   };
 }
 
@@ -608,6 +699,37 @@ export function getAiPlanEvidenceGapDailyWorklistItems(
   return worklist.slice(0, limit);
 }
 
+export function getAiPlanEvidenceGapSprintItems(
+  queue: AiPlanEvidenceGapQueue,
+  options: { budgetMinutes?: number } = {}
+) {
+  const budgetMinutes = options.budgetMinutes ?? SPRINT_BUDGET_MINUTES;
+  const candidates = getAiPlanEvidenceGapDailyWorklistItems(queue);
+  const sprintItems: AiPlanEvidenceGapItem[] = [];
+  let usedMinutes = 0;
+
+  for (const item of candidates) {
+    if (
+      sprintItems.length > 0 &&
+      usedMinutes + item.effortMinutes > budgetMinutes
+    ) {
+      continue;
+    }
+
+    sprintItems.push(item);
+    usedMinutes += item.effortMinutes;
+    if (usedMinutes >= budgetMinutes) break;
+  }
+
+  return sprintItems;
+}
+
+export function sumAiPlanEvidenceGapEffortMinutes(
+  items: readonly AiPlanEvidenceGapItem[]
+) {
+  return items.reduce((sum, item) => sum + item.effortMinutes, 0);
+}
+
 function normalizeGapQuery(query: string | null | undefined) {
   return (query ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 }
@@ -682,6 +804,8 @@ function gapItemMatchesAliasKey(
       return item.slaLevel === "overdue" || item.slaLevel === "critical";
     case "dailyWorklist":
       return true;
+    case "sprint":
+      return true;
     case "critical":
       return item.priority === "critical";
     case "mediumRisk":
@@ -708,6 +832,10 @@ export function getAiPlanEvidenceGapItemSearchText(
     item.riskLevel,
     item.rankReason,
     item.supportGapText,
+    item.nextActionLabel,
+    item.nextActionText,
+    item.effortLabel,
+    item.effortReason,
     ...item.supportBadges,
     item.priorityLabel,
   ]
@@ -836,6 +964,8 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
       `日期：${item.date}`,
       `积压：${item.ageLabel}`,
       `SLA：${item.slaLabel}`,
+      `预计：${item.effortMinutes} 分钟`,
+      `下一步：${item.nextActionLabel}`,
       `优先级：${item.priorityLabel}`,
       `风险：${item.riskLabel}（${item.riskScore} 分）`,
       `排序理由：${item.rankReason}`,
@@ -999,6 +1129,54 @@ export function buildAiPlanEvidenceGapDailyWorklistHref(
       "3. 哪些信息可以直接从现有记录推断，哪些必须向用户确认。",
       "4. 如果无法确认产物，请写明保守占位和后续追踪动作。",
       "5. 不要凭空编造不存在的文件、commit、截图、附件或运行结果。",
+    ].join("\n"),
+  });
+}
+
+export function buildAiPlanEvidenceGapSprintHref(
+  queue: AiPlanEvidenceGapQueue,
+  options: { budgetMinutes?: number } = {}
+) {
+  const items = getAiPlanEvidenceGapSprintItems(queue, options);
+  if (items.length === 0) return null;
+
+  const usedMinutes = sumAiPlanEvidenceGapEffortMinutes(items);
+  const itemLines = items.map((item, index) => {
+    const scoreText =
+      item.value == null ? "完成度未填" : `完成度 ${item.value}${item.unit}`;
+
+    return [
+      `${index + 1}. ${item.title}`,
+      `SLA：${item.slaLabel}`,
+      `预计：${item.effortMinutes} 分钟`,
+      `下一步：${item.nextActionLabel}`,
+      `风险：${item.riskLabel}（${item.riskScore} 分）`,
+      `缺少：${item.supportGapText}`,
+      scoreText,
+      `说明：${item.nextActionText}`,
+    ].join("；");
+  });
+
+  return buildAiAssistantHref({
+    action: "inbox-preview",
+    autoRun: true,
+    draftText: [
+      "请把 YurriTime 当前 AI 计划执行证据缺口整理成一个 15 分钟内可完成的冲刺计划。",
+      "",
+      `冲刺预算：${options.budgetMinutes ?? SPRINT_BUDGET_MINUTES} 分钟`,
+      `已选条目：${items.length} 条，预计总计 ${usedMinutes} 分钟`,
+      queue.debtSummary,
+      queue.slaSummary,
+      `最久缺口：${queue.oldestItem?.title ?? "无"}${queue.oldestItem ? `（${queue.oldestItem.ageLabel}，${queue.oldestItem.slaLabel}）` : ""}`,
+      "",
+      "冲刺清单：",
+      ...itemLines,
+      "",
+      "请输出：",
+      "1. 优先顺序和原因，只保留 15 分钟内能做完的项目。",
+      "2. 每条给出最小完成动作和可回溯证据要求。",
+      "3. 如果条目超出预算，说明为什么被排除。",
+      "4. 不要凭空编造不存在的文件、commit、截图、附件或运行结果。",
     ].join("\n"),
   });
 }
@@ -1176,6 +1354,8 @@ export function formatAiPlanEvidenceGapQueueMarkdown(
           `   - 日期：${item.date}`,
           `   - 积压：${item.ageLabel}`,
           `   - SLA：${item.slaLabel}，${item.slaDescription}`,
+          `   - 预计：${item.effortMinutes} 分钟，${item.effortLabel}`,
+          `   - 下一步：${item.nextActionLabel}，${item.nextActionText}`,
           `   - 风险：${item.riskLabel}（${item.riskScore} 分）`,
           `   - 优先级：${item.priorityLabel}`,
           `   - 缺少：${item.supportGapText}`,
@@ -1220,9 +1400,10 @@ export function formatAiPlanEvidenceGapDailyChecklistMarkdown(
       ? items.flatMap((item, index) => [
           `${index + 1}. ${sanitizeMarkdownText(item.title)}`,
           `   - SLA：${item.slaLabel}，${item.slaDescription}`,
+          `   - 预计：${item.effortMinutes} 分钟，${item.effortLabel}`,
           `   - 风险：${item.riskLabel}（${item.riskScore} 分）`,
           `   - 缺少：${item.supportGapText}`,
-          `   - 最小动作：补齐${item.supportGapText}，并注明可回溯来源。`,
+          `   - 最小动作：${item.nextActionText}`,
           ...(options.includeLinks
             ? [
                 `   - 补齐入口：${item.fillHref}`,
@@ -1231,6 +1412,47 @@ export function formatAiPlanEvidenceGapDailyChecklistMarkdown(
             : []),
         ])
       : ["- 当前没有需要处理的证据缺口。"]),
+  ].join("\n");
+}
+
+export function formatAiPlanEvidenceGapSprintMarkdown(
+  queue: AiPlanEvidenceGapQueue,
+  options: {
+    title?: string;
+    budgetMinutes?: number;
+    includeLinks?: boolean;
+  } = {}
+) {
+  const items = getAiPlanEvidenceGapSprintItems(queue, {
+    budgetMinutes: options.budgetMinutes,
+  });
+  const usedMinutes = sumAiPlanEvidenceGapEffortMinutes(items);
+
+  return [
+    `# ${sanitizeMarkdownText(options.title ?? "YurriTime 15 分钟 AI 补证据冲刺")}`,
+    "",
+    "## 冲刺目标",
+    `- 时间预算：${options.budgetMinutes ?? SPRINT_BUDGET_MINUTES} 分钟`,
+    `- 已选条目：${items.length} 条`,
+    `- 预计用时：${usedMinutes} 分钟`,
+    `- ${queue.slaSummary}`,
+    "",
+    "## 冲刺清单",
+    ...(items.length > 0
+      ? items.flatMap((item, index) => [
+          `${index + 1}. ${sanitizeMarkdownText(item.title)}`,
+          `   - 预计：${item.effortMinutes} 分钟，${item.effortLabel}`,
+          `   - 下一步：${item.nextActionLabel}`,
+          `   - 操作说明：${item.nextActionText}`,
+          `   - 缺少：${item.supportGapText}`,
+          ...(options.includeLinks
+            ? [
+                `   - 补齐入口：${item.fillHref}`,
+                `   - AI 帮补：${item.aiHelpHref}`,
+              ]
+            : []),
+        ])
+      : ["- 当前没有需要冲刺处理的证据缺口。"]),
   ].join("\n");
 }
 
@@ -1274,6 +1496,12 @@ export function buildAiPlanEvidenceGapQueue(
         riskScore: risk.riskScore,
         isStale,
       });
+      const nextAction = getAiPlanEvidenceGapNextAction(supportGaps);
+      const effort = getAiPlanEvidenceGapEffort({
+        supportGaps,
+        riskLevel: risk.riskLevel,
+        slaLevel: sla.slaLevel,
+      });
 
       return [
         {
@@ -1289,6 +1517,8 @@ export function buildAiPlanEvidenceGapQueue(
           ...risk,
           ...priority,
           ...rank,
+          ...nextAction,
+          ...effort,
           supportGaps,
           supportGapText,
           supportBadges: getAiPlanEvidenceSupportBadges(support),
@@ -1326,7 +1556,7 @@ export function buildAiPlanEvidenceGapQueue(
     oldestItem: metrics.oldestItem,
     isFiltered,
   });
-  const dailyWorklistHref = buildAiPlanEvidenceGapDailyWorklistHref({
+  const baseQueue: AiPlanEvidenceGapQueue = {
     total: items.length,
     allTotal: allItems.length,
     missingVerification: metrics.missingVerification,
@@ -1349,32 +1579,15 @@ export function buildAiPlanEvidenceGapQueue(
     oldestItem: metrics.oldestItem,
     aiTriageHref,
     dailyWorklistHref: null,
+    sprintHref: null,
     items,
-  });
+  };
+  const dailyWorklistHref = buildAiPlanEvidenceGapDailyWorklistHref(baseQueue);
+  const sprintHref = buildAiPlanEvidenceGapSprintHref(baseQueue);
 
   return {
-    total: items.length,
-    allTotal: allItems.length,
-    missingVerification: metrics.missingVerification,
-    missingArtifact: metrics.missingArtifact,
-    todayTotal: metrics.todayTotal,
-    recentTotal: metrics.recentTotal,
-    staleTotal: metrics.staleTotal,
-    overdueTotal: metrics.overdueTotal,
-    criticalOverdueTotal: metrics.criticalOverdueTotal,
-    highRiskTotal: metrics.highRiskTotal,
-    debtScore: metrics.debtScore,
-    debtLevel: metrics.debtLevel,
-    debtLabel: metrics.debtLabel,
-    debtSummary: metrics.debtSummary,
-    slaSummary: metrics.slaSummary,
-    oldestAgeDays: metrics.oldestItem?.ageDays ?? 0,
-    query: expandedQuery.canonicalQuery || normalizedQuery,
-    isFiltered,
-    nextItem: items[0] ?? null,
-    oldestItem: metrics.oldestItem,
-    aiTriageHref,
+    ...baseQueue,
     dailyWorklistHref,
-    items,
+    sprintHref,
   };
 }

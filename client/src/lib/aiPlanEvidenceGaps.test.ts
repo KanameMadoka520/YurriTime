@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
 import {
   buildAiPlanEvidenceGapDailyWorklistHref,
+  buildAiPlanEvidenceGapSprintHref,
   buildAiPlanEvidenceGapQueuePlanHref,
   buildAiPlanEvidenceGapAiHelpHref,
   buildAiPlanEvidenceGapFillHref,
@@ -9,11 +10,14 @@ import {
   expandAiPlanEvidenceGapQuery,
   formatAiPlanEvidenceGapDailyChecklistMarkdown,
   formatAiPlanEvidenceGapQueueMarkdown,
+  formatAiPlanEvidenceGapSprintMarkdown,
   getAiPlanEvidenceGapHealthAdvice,
   getAiPlanEvidenceGapHighRiskItems,
   getAiPlanEvidenceGapOverdueItems,
   getAiPlanEvidenceGapStaleItems,
   getAiPlanEvidenceGapDailyWorklistItems,
+  getAiPlanEvidenceGapSprintItems,
+  sumAiPlanEvidenceGapEffortMinutes,
 } from "./aiPlanEvidenceGaps";
 
 const template = {
@@ -132,6 +136,10 @@ describe("aiPlanEvidenceGaps", () => {
       ],
       supportGapText: "验证方式和证据产物",
       supportBadges: ["缺验证", "缺产物"],
+      nextActionKind: "fill-both",
+      nextActionLabel: "补验证和产物",
+      effortMinutes: 15,
+      effortLabel: "15分钟冲刺",
       recordHref: "/records?recordId=3",
     });
     expect(queue.items[0].fillHref).toContain(
@@ -184,6 +192,12 @@ describe("aiPlanEvidenceGaps", () => {
     expect(
       getAiPlanEvidenceGapDailyWorklistItems(queue).map(item => item.id)
     ).toEqual([3, 2]);
+    expect(getAiPlanEvidenceGapSprintItems(queue).map(item => item.id)).toEqual(
+      [3]
+    );
+    expect(
+      sumAiPlanEvidenceGapEffortMinutes(getAiPlanEvidenceGapSprintItems(queue))
+    ).toBe(15);
 
     const highRiskHref = new URL(
       buildAiPlanEvidenceGapQueuePlanHref({
@@ -234,6 +248,21 @@ describe("aiPlanEvidenceGaps", () => {
     );
     expect(dailyHref.searchParams.get("draftText")).toContain("SLA：已超期");
 
+    const sprintHref = new URL(
+      queue.sprintHref ?? buildAiPlanEvidenceGapSprintHref(queue) ?? "/",
+      "https://example.test"
+    );
+    expect(sprintHref.pathname).toBe("/ai");
+    expect(sprintHref.searchParams.get("draftText")).toContain(
+      "15 分钟内可完成的冲刺计划"
+    );
+    expect(sprintHref.searchParams.get("draftText")).toContain(
+      "预计总计 15 分钟"
+    );
+    expect(sprintHref.searchParams.get("draftText")).toContain(
+      "下一步：补验证和产物"
+    );
+
     const healthAdvice = getAiPlanEvidenceGapHealthAdvice(queue);
     expect(healthAdvice.map(item => item.id)).toContain("debt");
     expect(healthAdvice.map(item => item.id)).toContain("sla");
@@ -261,6 +290,13 @@ describe("aiPlanEvidenceGaps", () => {
     expect(dailyMarkdown).toContain("# YurriTime 今日 AI 补证据清单");
     expect(dailyMarkdown).toContain("- 今日优先处理：2/2 条");
     expect(dailyMarkdown).toContain("补齐入口：/records?");
+
+    const sprintMarkdown = formatAiPlanEvidenceGapSprintMarkdown(queue, {
+      includeLinks: true,
+    });
+    expect(sprintMarkdown).toContain("# YurriTime 15 分钟 AI 补证据冲刺");
+    expect(sprintMarkdown).toContain("- 预计用时：15 分钟");
+    expect(sprintMarkdown).toContain("操作说明：先写明这条证据如何验证");
   });
 
   it("orders equal-priority gaps by oldest first", () => {
@@ -420,6 +456,12 @@ describe("aiPlanEvidenceGaps", () => {
     expect(
       buildAiPlanEvidenceGapQueue(records, {
         query: "今日清单",
+        now: "2026-04-30T12:00:00.000Z",
+      }).items.map(item => item.id)
+    ).toEqual([21, 20]);
+    expect(
+      buildAiPlanEvidenceGapQueue(records, {
+        query: "冲刺",
         now: "2026-04-30T12:00:00.000Z",
       }).items.map(item => item.id)
     ).toEqual([21, 20]);
