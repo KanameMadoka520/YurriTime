@@ -591,6 +591,7 @@ describe("Dashboard", () => {
     expect(alert.textContent).toContain("最高优先级");
     expect(alert.textContent).toContain("积压 1 天");
     expect(alert.textContent).toContain("高风险");
+    expect(alert.textContent).toContain("排序原因：最高优先级");
     expect(alert.textContent).toContain("缺少验证方式和证据产物");
     expect(screen.getAllByText("缺验证").length).toBeGreaterThan(0);
     expect(screen.getAllByText("缺产物").length).toBeGreaterThan(0);

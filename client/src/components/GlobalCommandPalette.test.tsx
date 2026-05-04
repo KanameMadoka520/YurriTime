@@ -637,6 +637,7 @@ describe("GlobalCommandPalette AI route flows", () => {
     expect(nextGapAction.textContent).toContain("AI 执行证据：双缺口");
     expect(nextGapAction.textContent).toContain("最高优先级");
     expect(nextGapAction.textContent).toContain("极高风险");
+    expect(nextGapAction.textContent).toContain("长期积压");
     expect(nextGapAction.textContent).toContain("缺少验证方式和证据产物");
     expect(nextGapAction.getAttribute("data-value")).toContain("缺产物");
 

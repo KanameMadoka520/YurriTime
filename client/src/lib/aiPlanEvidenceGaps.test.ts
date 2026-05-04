@@ -103,6 +103,14 @@ describe("aiPlanEvidenceGaps", () => {
       riskScore: 45,
       riskLevel: "critical",
       riskLabel: "极高风险",
+      rankReason:
+        "最高优先级：缺少验证方式和证据产物；极高风险 45 分；积压 8 天；长期积压",
+      rankReasonParts: [
+        "最高优先级：缺少验证方式和证据产物",
+        "极高风险 45 分",
+        "积压 8 天",
+        "长期积压",
+      ],
       supportGapText: "验证方式和证据产物",
       supportBadges: ["缺验证", "缺产物"],
       recordHref: "/records?recordId=3",
@@ -134,6 +142,9 @@ describe("aiPlanEvidenceGaps", () => {
     expect(triageHref.searchParams.get("draftText")).toContain("1. 双缺口证据");
     expect(triageHref.searchParams.get("draftText")).toContain(
       "风险：极高风险（45 分）"
+    );
+    expect(triageHref.searchParams.get("draftText")).toContain(
+      "排序理由：最高优先级：缺少验证方式和证据产物"
     );
     expect(triageHref.searchParams.get("draftText")).toContain("2. 缺产物证据");
     expect(triageHref.searchParams.get("draftText")).toContain("不要凭空编造");

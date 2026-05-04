@@ -445,6 +445,9 @@ export default function ReviewTrends() {
                   {nextAiPlanEvidenceGap.riskLabel} · 缺少
                   {nextAiPlanEvidenceGap.supportGapText}
                 </p>
+                <p className="text-xs text-muted-foreground">
+                  排序原因：{nextAiPlanEvidenceGap.rankReason}
+                </p>
                 {currentAiPlanEvidenceGapQueue.staleTotal > 0 ? (
                   <p className="text-xs text-muted-foreground">
                     长期积压 {currentAiPlanEvidenceGapQueue.staleTotal} 条，最久

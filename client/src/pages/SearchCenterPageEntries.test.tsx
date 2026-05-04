@@ -349,8 +349,12 @@ describe("SearchCenter primary page entries", () => {
     expect(queue.textContent).toContain("长期积压 2 条");
     expect(queue.textContent).toContain("最久：积压 17 天");
     expect(queue.textContent).toContain("下一条：AI 执行证据：双缺口");
+    expect(queue.textContent).toContain(
+      "因为最高优先级：缺少验证方式和证据产物"
+    );
     expect(queue.textContent).toContain("最高优先级");
     expect(queue.textContent).toContain("极高风险 50");
+    expect(queue.textContent).toContain("排序原因：最高优先级");
     expect(queue.textContent).toContain("积压 16 天");
     expect(queue.textContent).toContain("优先补产物");
     expect(queue.textContent).toContain("高风险 40");
@@ -409,6 +413,7 @@ describe("SearchCenter primary page entries", () => {
     expect(triageHref.searchParams.get("draftText")).toContain(
       "长期积压：2 条"
     );
+    expect(triageHref.searchParams.get("draftText")).toContain("排序理由：");
 
     fireEvent.click(within(queue).getByRole("button", { name: "只看缺验证" }));
     expect(mocks.setLocation).toHaveBeenLastCalledWith(

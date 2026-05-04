@@ -36,6 +36,8 @@ export type AiPlanEvidenceGapItem = {
   priority: "critical" | "artifact" | "verification";
   priorityLabel: string;
   priorityScore: number;
+  rankReason: string;
+  rankReasonParts: string[];
   supportGaps: AiPlanEvidenceSupportGap[];
   supportGapText: string;
   supportBadges: string[];
@@ -177,6 +179,27 @@ function getAiPlanEvidenceGapRisk(input: {
   };
 }
 
+function getAiPlanEvidenceGapRankReason(input: {
+  priorityLabel: string;
+  supportGapText: string;
+  ageLabel: string;
+  riskLabel: string;
+  riskScore: number;
+  isStale: boolean;
+}) {
+  const parts = [
+    `${input.priorityLabel}：缺少${input.supportGapText}`,
+    `${input.riskLabel} ${input.riskScore} 分`,
+    input.ageLabel,
+    ...(input.isStale ? ["长期积压"] : []),
+  ];
+
+  return {
+    rankReason: parts.join("；"),
+    rankReasonParts: parts,
+  };
+}
+
 function getAiPlanEvidenceDebt(input: {
   total: number;
   missingVerification: number;
@@ -238,6 +261,7 @@ function gapItemMatchesQuery(item: AiPlanEvidenceGapItem, query: string) {
     item.isStale ? "长期积压" : "",
     item.riskLabel,
     item.riskLevel,
+    item.rankReason,
     item.supportGapText,
     ...item.supportBadges,
     item.priorityLabel,
@@ -347,6 +371,7 @@ export function buildAiPlanEvidenceGapQueueTriageHref(input: {
       `积压：${item.ageLabel}`,
       `优先级：${item.priorityLabel}`,
       `风险：${item.riskLabel}（${item.riskScore} 分）`,
+      `排序理由：${item.rankReason}`,
       `缺少：${item.supportGapText}`,
       scoreText,
     ].join("；");
@@ -405,6 +430,15 @@ export function buildAiPlanEvidenceGapQueue(
         ageDays,
         isStale,
       });
+      const supportGapText = formatAiPlanEvidenceSupportGaps(supportGaps);
+      const rank = getAiPlanEvidenceGapRankReason({
+        priorityLabel: priority.priorityLabel,
+        supportGapText,
+        ageLabel: formatGapAgeLabel(ageDays),
+        riskLabel: risk.riskLabel,
+        riskScore: risk.riskScore,
+        isStale,
+      });
 
       return [
         {
@@ -418,8 +452,9 @@ export function buildAiPlanEvidenceGapQueue(
           isStale,
           ...risk,
           ...priority,
+          ...rank,
           supportGaps,
-          supportGapText: formatAiPlanEvidenceSupportGaps(supportGaps),
+          supportGapText,
           supportBadges: getAiPlanEvidenceSupportBadges(support),
           recordHref: buildCustomRecordsHref({
             recordId: record.id,

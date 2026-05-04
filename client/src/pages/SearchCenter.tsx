@@ -215,7 +215,7 @@ export default function SearchCenter() {
                       ? ` 最久：${aiPlanEvidenceGapQueue.oldestItem.ageLabel}。`
                       : ""}
                     {aiPlanEvidenceGapQueue.nextItem
-                      ? ` 下一条：${aiPlanEvidenceGapQueue.nextItem.title}。`
+                      ? ` 下一条：${aiPlanEvidenceGapQueue.nextItem.title}，因为${aiPlanEvidenceGapQueue.nextItem.rankReason}。`
                       : ""}
                   </p>
                 </div>
@@ -347,6 +347,9 @@ export default function SearchCenter() {
                           {item.value != null
                             ? ` · ${item.value}${item.unit ? ` ${item.unit}` : ""}`
                             : ""}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          排序原因：{item.rankReason}
                         </p>
                         <div className="flex flex-wrap gap-1">
                           <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-700 dark:text-amber-300">

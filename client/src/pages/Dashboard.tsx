@@ -1508,6 +1508,10 @@ export default function Dashboard() {
                                 缺少
                                 {aiPlanEvidenceGapQueue.nextItem.supportGapText}
                               </p>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                排序原因：
+                                {aiPlanEvidenceGapQueue.nextItem.rankReason}
+                              </p>
                               {aiPlanEvidenceGapQueue.staleTotal > 0 ? (
                                 <p className="mt-1 text-xs text-muted-foreground">
                                   长期积压 {aiPlanEvidenceGapQueue.staleTotal}{" "}

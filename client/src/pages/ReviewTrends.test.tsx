@@ -874,6 +874,7 @@ describe("ReviewTrends", () => {
     expect(card.textContent).toContain("最高优先级");
     expect(card.textContent).toContain("今天记录");
     expect(card.textContent).toContain("高风险");
+    expect(card.textContent).toContain("排序原因：最高优先级");
     expect(card.textContent).toContain("缺少验证方式和证据产物");
 
     const gapHref = new URL(
