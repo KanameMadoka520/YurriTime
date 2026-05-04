@@ -5,6 +5,7 @@ import {
   extractAiPlanEvidenceSupportFromNotes,
   hasCompleteAiPlanEvidenceSupport,
 } from "./aiPlanEvidenceSupport";
+import { buildAiAssistantHref } from "./aiAssistantRoute";
 
 type CustomReviewRecord = {
   date: string;
@@ -33,6 +34,23 @@ export type CustomRecordReviewRow = {
   freeformEntries: number;
 };
 
+export type CustomRecordReviewMomentumLevel =
+  | "empty"
+  | "rising"
+  | "steady"
+  | "falling";
+
+export type CustomRecordReviewMomentum = {
+  level: CustomRecordReviewMomentumLevel;
+  label: string;
+  summary: string;
+  entryDelta: number;
+  activeDayDelta: number;
+  activeDayCoverage: number;
+  numericCoverage: number;
+  suggestedAction: string;
+};
+
 export type CustomRecordReviewInsight = {
   currentTemplateCoverage: number;
   previousTemplateCoverage: number;
@@ -42,6 +60,7 @@ export type CustomRecordReviewInsight = {
   topRecordType: { recordType: string; count: number } | null;
   topTag: { tag: string; count: number } | null;
   topTemplate: { templateName: string; count: number } | null;
+  momentum: CustomRecordReviewMomentum;
   aiPlanEvidenceSupportGap: AiPlanEvidenceSupportGap;
   suggestedFocuses: string[];
 };
@@ -212,6 +231,98 @@ function calculateTemplateCoverage(
   return row.entries === 0 ? 0 : (row.templateEntries / row.entries) * 100;
 }
 
+function calculateBucketDays(bucket: TimeBucket | undefined) {
+  if (!bucket) return 0;
+  const days = Math.round(
+    (bucket.end.getTime() - bucket.start.getTime()) / (24 * 60 * 60 * 1000)
+  );
+  return Number.isFinite(days) ? Math.max(0, days) : 0;
+}
+
+function formatPercent(value: number) {
+  return `${value.toFixed(0)}%`;
+}
+
+function formatSignedInteger(value: number) {
+  return `${value >= 0 ? "+" : ""}${value}`;
+}
+
+export function buildCustomRecordReviewMomentum(input: {
+  current: Pick<
+    CustomRecordReviewRow,
+    "entries" | "activeDays" | "numericCount"
+  >;
+  previous: Pick<
+    CustomRecordReviewRow,
+    "entries" | "activeDays" | "numericCount"
+  >;
+  currentBucket?: TimeBucket;
+}): CustomRecordReviewMomentum {
+  const entryDelta = input.current.entries - input.previous.entries;
+  const activeDayDelta = input.current.activeDays - input.previous.activeDays;
+  const bucketDays = calculateBucketDays(input.currentBucket);
+  const activeDayCoverage =
+    bucketDays === 0 ? 0 : (input.current.activeDays / bucketDays) * 100;
+  const numericCoverage =
+    input.current.entries === 0
+      ? 0
+      : (input.current.numericCount / input.current.entries) * 100;
+
+  if (input.current.entries === 0) {
+    return {
+      level: "empty",
+      label: "记录中断",
+      summary: "当前周期没有自定义记录，复盘应先降低记录入口摩擦。",
+      entryDelta,
+      activeDayDelta,
+      activeDayCoverage,
+      numericCoverage,
+      suggestedAction:
+        "先补 1 条最小记录，再把最常用的自由记录场景固定成快捷模板。",
+    };
+  }
+
+  if (entryDelta <= -2 || activeDayDelta <= -2) {
+    return {
+      level: "falling",
+      label: "记录下滑",
+      summary: `当前周期 ${input.current.entries} 条记录，较上一周期 ${entryDelta} 条；活跃天数较上一周期 ${activeDayDelta} 天。`,
+      entryDelta,
+      activeDayDelta,
+      activeDayCoverage,
+      numericCoverage,
+      suggestedAction:
+        "优先找出哪类记录变少，并把它改成 30 秒内能完成的模板或固定入口。",
+    };
+  }
+
+  if (entryDelta >= 2 || activeDayDelta >= 2) {
+    return {
+      level: "rising",
+      label: "记录升温",
+      summary: `当前周期 ${input.current.entries} 条记录，较上一周期 ${formatSignedInteger(entryDelta)} 条；活跃天数 ${formatSignedInteger(activeDayDelta)} 天；活跃覆盖 ${formatPercent(activeDayCoverage)}。`,
+      entryDelta,
+      activeDayDelta,
+      activeDayCoverage,
+      numericCoverage,
+      suggestedAction:
+        "趁记录量上升，沉淀高频标签和模板，避免复盘时只看到零散文本。",
+    };
+  }
+
+  return {
+    level: "steady",
+    label: "记录稳定",
+    summary: `当前周期 ${input.current.entries} 条记录，活跃覆盖 ${formatPercent(activeDayCoverage)}，数值化覆盖 ${formatPercent(numericCoverage)}。`,
+    entryDelta,
+    activeDayDelta,
+    activeDayCoverage,
+    numericCoverage,
+    suggestedAction:
+      "保持当前记录节奏，下一步重点提升模板覆盖率和可比较的数值字段。",
+  };
+}
+
 export function buildCurrentAiPlanEvidenceSupportGap(
   records: CustomReviewRecord[],
   buckets: TimeBucket[],
@@ -303,6 +414,11 @@ export function buildCustomRecordReviewInsights(
     buckets,
     selectedRecordType
   );
+  const momentum = buildCustomRecordReviewMomentum({
+    current,
+    previous,
+    currentBucket: buckets[buckets.length - 1],
+  });
   const suggestedFocuses: string[] = [];
 
   if (current.entries === 0) {
@@ -325,6 +441,10 @@ export function buildCustomRecordReviewInsights(
     suggestedFocuses.push(
       `模板覆盖率 ${currentTemplateCoverage.toFixed(0)}%，AI 复盘应优先识别哪些记录类型需要结构化。`
     );
+  }
+
+  if (momentum.level === "falling" || momentum.level === "empty") {
+    suggestedFocuses.push(`${momentum.label}：${momentum.suggestedAction}`);
   }
 
   if (aiPlanEvidenceSupportGap.incompleteRecords > 0) {
@@ -358,7 +478,77 @@ export function buildCustomRecordReviewInsights(
     topRecordType,
     topTag,
     topTemplate,
+    momentum,
     aiPlanEvidenceSupportGap,
     suggestedFocuses: suggestedFocuses.slice(0, 5),
   };
+}
+
+export function formatCustomRecordReviewInsightMarkdown(input: {
+  insights: CustomRecordReviewInsight;
+  selectedRecordType?: string;
+  periodLabel?: string;
+}) {
+  const recordTypeLabel =
+    input.selectedRecordType && input.selectedRecordType !== "all"
+      ? input.selectedRecordType
+      : "全部自定义记录";
+  const periodLabel = input.periodLabel ?? "当前周期";
+  const insights = input.insights;
+
+  return [
+    "# YurriTime 自定义记录复盘摘要",
+    "",
+    `- 范围：${periodLabel} / ${recordTypeLabel}`,
+    `- 记录势能：${insights.momentum.label}`,
+    `- 势能说明：${insights.momentum.summary}`,
+    `- 建议动作：${insights.momentum.suggestedAction}`,
+    `- 模板覆盖率：${insights.currentTemplateCoverage.toFixed(0)}%（较上一周期 ${insights.templateCoverageDelta >= 0 ? "+" : ""}${insights.templateCoverageDelta.toFixed(0)}%）`,
+    `- 自由记录：${insights.freeformEntries} 条`,
+    `- 模板记录：${insights.templateEntries} 条`,
+    insights.topRecordType
+      ? `- 高频类型：${insights.topRecordType.recordType}（${insights.topRecordType.count} 条）`
+      : "- 高频类型：暂无",
+    insights.topTag
+      ? `- 热门标签：${insights.topTag.tag}（${insights.topTag.count} 次）`
+      : "- 热门标签：暂无",
+    insights.topTemplate
+      ? `- 常用模板：${insights.topTemplate.templateName}（${insights.topTemplate.count} 条）`
+      : "- 常用模板：暂无",
+    `- AI 计划证据缺口：${insights.aiPlanEvidenceSupportGap.incompleteRecords}/${insights.aiPlanEvidenceSupportGap.currentRecords} 条不完整，缺验证 ${insights.aiPlanEvidenceSupportGap.missingVerification} 条，缺产物 ${insights.aiPlanEvidenceSupportGap.missingArtifact} 条`,
+    "",
+    "## AI 复盘关注点",
+    ...insights.suggestedFocuses.map(focus => `- ${focus}`),
+  ].join("\n");
+}
+
+export function buildCustomRecordReviewAiReviewQuestion(input: {
+  insights: CustomRecordReviewInsight;
+  selectedRecordType?: string;
+  periodLabel?: string;
+}) {
+  return [
+    "请基于 YurriTime 自定义记录复盘摘要，帮我做一次面向行动的记录系统复盘。",
+    "",
+    formatCustomRecordReviewInsightMarkdown(input),
+    "",
+    "请输出：",
+    "1. 当前记录系统最明显的趋势变化。",
+    "2. 哪些记录类型、标签或模板最值得保留或优化。",
+    "3. 哪些自由记录应该沉淀为模板，哪些模板可能需要简化。",
+    "4. 如果记录下滑或中断，给出 3 个降低摩擦的具体动作。",
+    "5. 不要臆造不存在的记录，只基于摘要中的数字和关注点给建议。",
+  ].join("\n");
+}
+
+export function buildCustomRecordReviewAiReviewHref(input: {
+  insights: CustomRecordReviewInsight;
+  selectedRecordType?: string;
+  periodLabel?: string;
+}) {
+  return buildAiAssistantHref({
+    action: "memory-query",
+    autoRun: true,
+    memoryQuestion: buildCustomRecordReviewAiReviewQuestion(input),
+  });
 }

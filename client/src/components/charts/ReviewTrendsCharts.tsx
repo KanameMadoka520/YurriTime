@@ -49,6 +49,7 @@ import {
   buildAiPlanFollowThroughReviewFocus,
   buildAiPlanRefinementGoal,
 } from "@/lib/aiInsightReview";
+import { buildCustomRecordReviewAiReviewHref } from "@/lib/customRecordReview";
 import { Link } from "wouter";
 
 type NumberSummary = {
@@ -213,6 +214,22 @@ type ReviewTrendsChartsProps = {
     topRecordType: { recordType: string; count: number } | null;
     topTag: { tag: string; count: number } | null;
     topTemplate: { templateName: string; count: number } | null;
+    momentum: {
+      level: "empty" | "rising" | "steady" | "falling";
+      label: string;
+      summary: string;
+      entryDelta: number;
+      activeDayDelta: number;
+      activeDayCoverage: number;
+      numericCoverage: number;
+      suggestedAction: string;
+    };
+    aiPlanEvidenceSupportGap: {
+      currentRecords: number;
+      incompleteRecords: number;
+      missingVerification: number;
+      missingArtifact: number;
+    };
     suggestedFocuses: string[];
   };
   currentAiFocusDistribution: Array<{ tag: string; count: number }>;
@@ -490,6 +507,11 @@ export default function ReviewTrendsCharts({
   const currentTopTag = currentCustomTagDistribution[0] ?? null;
   const currentTopTemplate = currentCustomTemplateDistribution[0] ?? null;
   const currentAiFocus = currentAiFocusDistribution[0] ?? null;
+  const customRecordAiReviewHref = buildCustomRecordReviewAiReviewHref({
+    insights: customReviewInsights,
+    selectedRecordType,
+    periodLabel: period === "week" ? "当前周" : "当前月",
+  });
   const aiFollowThroughQuestion = buildAiPlanFollowThroughQuestion(
     aiInsightLoopInsights
   );
@@ -1627,19 +1649,36 @@ export default function ReviewTrendsCharts({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-medium">AI 复盘提示</p>
-                <span className="rounded-full bg-background/70 px-2 py-1 text-[11px] text-muted-foreground">
-                  覆盖率{" "}
-                  {customReviewInsights.currentTemplateCoverage.toFixed(0)}% （
-                  {formatDelta(customReviewInsights.templateCoverageDelta, 0)}
-                  %）
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-background/70 px-2 py-1 text-[11px] text-muted-foreground">
+                    {customReviewInsights.momentum.label}
+                  </span>
+                  <span className="rounded-full bg-background/70 px-2 py-1 text-[11px] text-muted-foreground">
+                    覆盖率{" "}
+                    {customReviewInsights.currentTemplateCoverage.toFixed(0)}%
+                    （
+                    {formatDelta(customReviewInsights.templateCoverageDelta, 0)}
+                    %）
+                  </span>
+                </div>
               </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                {customReviewInsights.momentum.summary}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                建议动作：{customReviewInsights.momentum.suggestedAction}
+              </p>
               <div className="mt-3 space-y-2">
                 {customReviewInsights.suggestedFocuses.map(focus => (
                   <p key={focus} className="text-xs text-muted-foreground">
                     {focus}
                   </p>
                 ))}
+              </div>
+              <div className="mt-3">
+                <Button asChild size="sm" variant="outline">
+                  <Link href={customRecordAiReviewHref}>AI 生成记录复盘</Link>
+                </Button>
               </div>
             </div>
 

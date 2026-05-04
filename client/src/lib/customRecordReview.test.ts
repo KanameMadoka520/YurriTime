@@ -9,8 +9,12 @@ import {
   buildCurrentCustomTagDistribution,
   buildCurrentCustomTemplateDistribution,
   buildCurrentCustomTypeDistribution,
+  buildCustomRecordReviewAiReviewHref,
+  buildCustomRecordReviewAiReviewQuestion,
   buildCustomRecordReviewInsights,
+  buildCustomRecordReviewMomentum,
   buildCustomRecordReviewSeries,
+  formatCustomRecordReviewInsightMarkdown,
 } from "./customRecordReview";
 
 const buckets = [
@@ -182,8 +186,131 @@ describe("custom record review analytics", () => {
       templateName: "心情签到",
       count: 1,
     });
+    expect(insights.momentum).toMatchObject({
+      level: "rising",
+      label: "记录升温",
+      entryDelta: 3,
+      activeDayDelta: 3,
+    });
     expect(insights.suggestedFocuses.join("\n")).toContain("模板覆盖率");
     expect(insights.suggestedFocuses.join("\n")).toContain("热门标签");
+  });
+
+  it("builds custom record momentum and AI review draft helpers", () => {
+    const momentum = buildCustomRecordReviewMomentum({
+      current: {
+        entries: 1,
+        activeDays: 1,
+        numericCount: 0,
+      },
+      previous: {
+        entries: 5,
+        activeDays: 4,
+        numericCount: 3,
+      },
+      currentBucket: buckets[1],
+    });
+
+    expect(momentum).toMatchObject({
+      level: "falling",
+      label: "记录下滑",
+      entryDelta: -4,
+      activeDayDelta: -3,
+      numericCoverage: 0,
+    });
+    expect(momentum.summary).toContain("较上一周期 -4 条");
+    expect(momentum.suggestedAction).toContain("30 秒内");
+
+    expect(
+      buildCustomRecordReviewMomentum({
+        current: {
+          entries: 4,
+          activeDays: 5,
+          numericCount: 1,
+        },
+        previous: {
+          entries: 5,
+          activeDays: 3,
+          numericCount: 2,
+        },
+        currentBucket: buckets[1],
+      }).summary
+    ).toContain("较上一周期 -1 条；活跃天数 +2 天");
+
+    const insights = buildCustomRecordReviewInsights(
+      [
+        {
+          date: "2026-04-09",
+          recordType: "mood",
+          value: null,
+          tags: ["journal"],
+          notes: "自由记录",
+        },
+        {
+          date: "2026-04-02",
+          recordType: "mood",
+          value: 5,
+          tags: ["journal"],
+          notes: buildStructuredCustomRecordNotes(
+            moodTemplate,
+            { mood: "good" },
+            ""
+          ),
+        },
+        {
+          date: "2026-04-03",
+          recordType: "mood",
+          value: 4,
+          tags: ["journal"],
+          notes: "上一周期自由记录",
+        },
+        {
+          date: "2026-04-04",
+          recordType: "mood",
+          value: 3,
+          tags: ["journal"],
+          notes: "上一周期第三条",
+        },
+        {
+          date: "2026-04-05",
+          recordType: "mood",
+          value: 2,
+          tags: ["journal"],
+          notes: "上一周期第四条",
+        },
+      ],
+      buckets,
+      "mood"
+    );
+    const markdown = formatCustomRecordReviewInsightMarkdown({
+      insights,
+      selectedRecordType: "mood",
+      periodLabel: "当前周",
+    });
+    const question = buildCustomRecordReviewAiReviewQuestion({
+      insights,
+      selectedRecordType: "mood",
+      periodLabel: "当前周",
+    });
+    const href = new URL(
+      buildCustomRecordReviewAiReviewHref({
+        insights,
+        selectedRecordType: "mood",
+        periodLabel: "当前周",
+      }),
+      "https://example.test"
+    );
+
+    expect(insights.momentum.level).toBe("falling");
+    expect(insights.suggestedFocuses.join("\n")).toContain("记录下滑");
+    expect(markdown).toContain("# YurriTime 自定义记录复盘摘要");
+    expect(markdown).toContain("- 范围：当前周 / mood");
+    expect(question).toContain("不要臆造不存在的记录");
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("memory-query");
+    expect(href.searchParams.get("memoryQuestion")).toContain(
+      "自定义记录复盘摘要"
+    );
   });
 
   it("flags current AI plan evidence records without verification support", () => {

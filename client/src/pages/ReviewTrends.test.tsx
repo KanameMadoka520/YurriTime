@@ -121,6 +121,22 @@ type ReviewTrendsChartProps = {
     topRecordType: { recordType: string; count: number } | null;
     topTag: { tag: string; count: number } | null;
     topTemplate: { templateName: string; count: number } | null;
+    momentum: {
+      level: "empty" | "rising" | "steady" | "falling";
+      label: string;
+      summary: string;
+      entryDelta: number;
+      activeDayDelta: number;
+      activeDayCoverage: number;
+      numericCoverage: number;
+      suggestedAction: string;
+    };
+    aiPlanEvidenceSupportGap: {
+      currentRecords: number;
+      incompleteRecords: number;
+      missingVerification: number;
+      missingArtifact: number;
+    };
     suggestedFocuses: string[];
   };
   currentAiFocusDistribution: Array<{ tag: string; count: number }>;

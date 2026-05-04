@@ -107,6 +107,22 @@ const baseProps: React.ComponentProps<typeof ReviewTrendsCharts> = {
     topRecordType: null,
     topTag: null,
     topTemplate: null,
+    momentum: {
+      level: "steady",
+      label: "记录稳定",
+      summary: "当前周期记录稳定。",
+      entryDelta: 0,
+      activeDayDelta: 0,
+      activeDayCoverage: 0,
+      numericCoverage: 0,
+      suggestedAction: "继续提升模板覆盖率。",
+    },
+    aiPlanEvidenceSupportGap: {
+      currentRecords: 0,
+      incompleteRecords: 0,
+      missingVerification: 0,
+      missingArtifact: 0,
+    },
     suggestedFocuses: [],
   },
   currentAiFocusDistribution: [],
@@ -243,5 +259,51 @@ describe("ReviewTrendsCharts", () => {
 
     expect(screen.getByText("带验证")).toBeTruthy();
     expect(screen.getByText("缺产物")).toBeTruthy();
+  });
+
+  it("surfaces custom record momentum and links to an AI review draft", () => {
+    render(
+      <ReviewTrendsCharts
+        {...baseProps}
+        customReviewInsights={{
+          ...baseProps.customReviewInsights,
+          currentTemplateCoverage: 45,
+          templateCoverageDelta: -12,
+          momentum: {
+            level: "falling",
+            label: "记录下滑",
+            summary: "当前周期 1 条记录，较上一周期 -4 条。",
+            entryDelta: -4,
+            activeDayDelta: -3,
+            activeDayCoverage: 14,
+            numericCoverage: 0,
+            suggestedAction: "把它改成 30 秒内能完成的模板。",
+          },
+          suggestedFocuses: ["记录下滑：把入口前置到首页。"],
+        }}
+        selectedRecordType="mood"
+      />
+    );
+
+    const hints = screen.getByTestId("custom-record-ai-review-hints");
+    expect(within(hints).getByText("记录下滑")).toBeTruthy();
+    expect(within(hints).getByText(/当前周期 1 条记录/)).toBeTruthy();
+    expect(within(hints).getByText(/30 秒内/)).toBeTruthy();
+
+    const href = new URL(
+      within(hints)
+        .getByRole("link", { name: "AI 生成记录复盘" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("section")).toBe("ai-memory-file");
+    expect(href.searchParams.get("action")).toBe("memory-query");
+    expect(href.searchParams.get("autoRun")).toBe("1");
+    expect(href.searchParams.get("memoryQuestion")).toContain(
+      "YurriTime 自定义记录复盘摘要"
+    );
+    expect(href.searchParams.get("memoryQuestion")).toContain("当前周 / mood");
   });
 });
