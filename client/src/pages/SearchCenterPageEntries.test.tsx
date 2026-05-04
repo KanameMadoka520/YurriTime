@@ -361,6 +361,15 @@ describe("SearchCenter primary page entries", () => {
     expect(queue.textContent).toContain("AI 执行证据：双缺口");
     expect(queue.textContent).toContain("AI 执行证据：缺产物");
     expect(queue.textContent).toContain("最久积压");
+    expect(queue.textContent).toContain("证据债务严重");
+    expect(queue.textContent).toContain("优先压低高风险缺口");
+    expect(queue.textContent).toContain("清理长期积压");
+    expect(
+      within(queue).getByRole("button", { name: "复制摘要" })
+    ).toBeTruthy();
+    expect(
+      within(queue).getByRole("button", { name: "下载摘要" })
+    ).toBeTruthy();
 
     fireEvent.click(within(queue).getByRole("button", { name: "处理下一条" }));
     const nextHref = new URL(
@@ -444,6 +453,36 @@ describe("SearchCenter primary page entries", () => {
       "长期积压：2 条"
     );
     expect(triageHref.searchParams.get("draftText")).toContain("排序理由：");
+
+    fireEvent.click(
+      within(queue).getByRole("button", { name: "AI 生成高风险计划" })
+    );
+    const highRiskHref = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(highRiskHref.pathname).toBe("/ai");
+    expect(highRiskHref.searchParams.get("draftText")).toContain(
+      "高风险优先补证据计划"
+    );
+    expect(highRiskHref.searchParams.get("draftText")).toContain(
+      "队列范围：高风险 2/2 条"
+    );
+
+    fireEvent.click(
+      within(queue).getByRole("button", { name: "AI 生成积压清理计划" })
+    );
+    const staleHref = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(staleHref.pathname).toBe("/ai");
+    expect(staleHref.searchParams.get("draftText")).toContain(
+      "长期积压清理计划"
+    );
+    expect(staleHref.searchParams.get("draftText")).toContain(
+      "队列范围：长期积压 2/2 条"
+    );
 
     fireEvent.click(within(queue).getByRole("button", { name: "只看缺验证" }));
     expect(mocks.setLocation).toHaveBeenLastCalledWith(

@@ -8,7 +8,12 @@ import {
   pickLatestAiActionFile,
   pickNextPendingAiActionRun,
 } from "@/lib/aiActionRegistry";
-import { buildAiPlanEvidenceGapQueue } from "@/lib/aiPlanEvidenceGaps";
+import {
+  buildAiPlanEvidenceGapQueue,
+  buildAiPlanEvidenceGapQueuePlanHref,
+  formatAiPlanEvidenceGapQueueMarkdown,
+  getAiPlanEvidenceGapHealthAdvice,
+} from "@/lib/aiPlanEvidenceGaps";
 import { buildGlobalSearchSections } from "@/lib/globalSearch";
 import {
   AI_PLAYBOOK_ROUTINES_KEY,
@@ -24,7 +29,56 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
+import { toast } from "sonner";
 import { useLocation, useSearch } from "wouter";
+
+function getAiPlanEvidenceAdviceClassName(severity: string) {
+  switch (severity) {
+    case "critical":
+      return "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300";
+    case "warning":
+      return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+    case "success":
+      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+    default:
+      return "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300";
+  }
+}
+
+async function copyTextToClipboard(value: string) {
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+
+  const textarea = document.createElement("textarea");
+  textarea.value = value;
+  textarea.setAttribute("readonly", "true");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+
+  const copied = document.execCommand("copy");
+  document.body.removeChild(textarea);
+  if (!copied) {
+    throw new Error("copy failed");
+  }
+}
+
+function downloadMarkdownFile(filename: string, content: string) {
+  const blob = new Blob([content], {
+    type: "text/markdown;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  URL.revokeObjectURL(url);
+}
 
 export default function SearchCenter() {
   const { loading } = useAuth({ redirectOnUnauthenticated: true });
@@ -93,6 +147,33 @@ export default function SearchCenter() {
       }),
     [customRecords, deferredQuery]
   );
+  const aiPlanEvidenceHighRiskTriageHref = useMemo(
+    () =>
+      buildAiPlanEvidenceGapQueuePlanHref({
+        queue: aiPlanEvidenceGapQueue,
+        scope: "high-risk",
+      }),
+    [aiPlanEvidenceGapQueue]
+  );
+  const aiPlanEvidenceStaleTriageHref = useMemo(
+    () =>
+      buildAiPlanEvidenceGapQueuePlanHref({
+        queue: aiPlanEvidenceGapQueue,
+        scope: "stale",
+      }),
+    [aiPlanEvidenceGapQueue]
+  );
+  const aiPlanEvidenceGapHealthAdvice = useMemo(
+    () => getAiPlanEvidenceGapHealthAdvice(aiPlanEvidenceGapQueue),
+    [aiPlanEvidenceGapQueue]
+  );
+  const aiPlanEvidenceGapMarkdown = useMemo(
+    () =>
+      formatAiPlanEvidenceGapQueueMarkdown(aiPlanEvidenceGapQueue, {
+        includeLinks: true,
+      }),
+    [aiPlanEvidenceGapQueue]
+  );
 
   useEffect(() => {
     setQuery(routeIntent.query);
@@ -136,6 +217,26 @@ export default function SearchCenter() {
     (sum, section) => sum + section.items.length,
     0
   );
+  const handleCopyAiPlanEvidenceSummary = async () => {
+    try {
+      await copyTextToClipboard(aiPlanEvidenceGapMarkdown);
+      toast.success("已复制 AI 证据缺口摘要");
+    } catch {
+      toast.error("复制 AI 证据缺口摘要失败");
+    }
+  };
+  const handleDownloadAiPlanEvidenceSummary = () => {
+    try {
+      const datePart = new Date().toISOString().slice(0, 10);
+      downloadMarkdownFile(
+        `yurritime-ai-evidence-gaps-${datePart}.md`,
+        aiPlanEvidenceGapMarkdown
+      );
+      toast.success("已下载 AI 证据缺口摘要");
+    } catch {
+      toast.error("下载 AI 证据缺口摘要失败");
+    }
+  };
 
   if (loading) {
     return (
@@ -256,6 +357,30 @@ export default function SearchCenter() {
                           AI 生成补齐计划
                         </Button>
                       ) : null}
+                      {aiPlanEvidenceHighRiskTriageHref ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setLocation(aiPlanEvidenceHighRiskTriageHref)
+                          }
+                        >
+                          AI 生成高风险计划
+                        </Button>
+                      ) : null}
+                      {aiPlanEvidenceStaleTriageHref ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setLocation(aiPlanEvidenceStaleTriageHref)
+                          }
+                        >
+                          AI 生成积压清理计划
+                        </Button>
+                      ) : null}
                       {aiPlanEvidenceGapQueue.oldestItem &&
                       aiPlanEvidenceGapQueue.oldestItem.id !==
                         aiPlanEvidenceGapQueue.nextItem.id ? (
@@ -288,6 +413,24 @@ export default function SearchCenter() {
                       ) : null}
                     </>
                   ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      void handleCopyAiPlanEvidenceSummary();
+                    }}
+                  >
+                    复制摘要
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleDownloadAiPlanEvidenceSummary}
+                  >
+                    下载摘要
+                  </Button>
                   <Button
                     type="button"
                     size="sm"
@@ -362,6 +505,34 @@ export default function SearchCenter() {
               </div>
             </CardHeader>
             <CardContent className="space-y-2 pb-5">
+              {aiPlanEvidenceGapHealthAdvice.length > 0 ? (
+                <div
+                  className="grid gap-2 lg:grid-cols-3"
+                  data-testid="search-ai-plan-evidence-health-advice"
+                >
+                  {aiPlanEvidenceGapHealthAdvice.map(advice => (
+                    <div
+                      key={advice.id}
+                      className={`rounded-xl border p-3 ${getAiPlanEvidenceAdviceClassName(advice.severity)}`}
+                    >
+                      <p className="text-xs font-semibold">{advice.title}</p>
+                      <p className="mt-1 text-xs opacity-90">{advice.body}</p>
+                      {advice.actionHref && advice.actionLabel ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          className="mt-2 h-7 text-xs"
+                          onClick={() => setLocation(advice.actionHref!)}
+                        >
+                          建议：{advice.actionLabel}
+                        </Button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+
               {aiPlanEvidenceGapQueue.items.length > 0 ? (
                 aiPlanEvidenceGapQueue.items.slice(0, 4).map(item => (
                   <div

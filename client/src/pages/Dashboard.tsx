@@ -64,7 +64,11 @@ import {
   parseAiPlaybookCustomRecommendationRules,
 } from "@/lib/aiRecommendationCustomRules";
 import { buildAiPlaybookRecommendationDiagnostics } from "@/lib/aiRecommendationDiagnostics";
-import { buildAiPlanEvidenceGapQueue } from "@/lib/aiPlanEvidenceGaps";
+import {
+  buildAiPlanEvidenceGapQueue,
+  buildAiPlanEvidenceGapQueuePlanHref,
+  getAiPlanEvidenceGapHealthAdvice,
+} from "@/lib/aiPlanEvidenceGaps";
 import {
   AI_ASSISTANT_ASSETS_KEY,
   parseAiWorkspaceAssets,
@@ -140,6 +144,19 @@ function getDashboardAiPlanEvidenceBadgeClassName(label: string) {
   return label.startsWith("缺")
     ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
     : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+}
+
+function getDashboardAiPlanEvidenceAdviceClassName(severity: string) {
+  switch (severity) {
+    case "critical":
+      return "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300";
+    case "warning":
+      return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+    case "success":
+      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+    default:
+      return "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300";
+  }
 }
 
 function AiPlanEvidenceSupportBadges(props: {
@@ -635,6 +652,27 @@ export default function Dashboard() {
   const aiPlanEvidenceGapQueue = useMemo(
     () => buildAiPlanEvidenceGapQueue(customRecords),
     [customRecords]
+  );
+  const aiPlanEvidenceHighRiskTriageHref = useMemo(
+    () =>
+      buildAiPlanEvidenceGapQueuePlanHref({
+        queue: aiPlanEvidenceGapQueue,
+        scope: "high-risk",
+      }),
+    [aiPlanEvidenceGapQueue]
+  );
+  const aiPlanEvidenceStaleTriageHref = useMemo(
+    () =>
+      buildAiPlanEvidenceGapQueuePlanHref({
+        queue: aiPlanEvidenceGapQueue,
+        scope: "stale",
+      }),
+    [aiPlanEvidenceGapQueue]
+  );
+  const aiPlanEvidenceGapHealthAdvice = useMemo(
+    () =>
+      getAiPlanEvidenceGapHealthAdvice(aiPlanEvidenceGapQueue, { maxItems: 2 }),
+    [aiPlanEvidenceGapQueue]
   );
   const hiddenAiRecommendationCount =
     rawRecommendedAiActions.length - recommendedAiActions.length;
@@ -1520,6 +1558,18 @@ export default function Dashboard() {
                                   。
                                 </p>
                               ) : null}
+                              {aiPlanEvidenceGapHealthAdvice.length > 0 ? (
+                                <div className="mt-2 flex flex-col gap-1">
+                                  {aiPlanEvidenceGapHealthAdvice.map(advice => (
+                                    <p
+                                      key={advice.id}
+                                      className={`rounded-lg border px-2 py-1 text-xs ${getDashboardAiPlanEvidenceAdviceClassName(advice.severity)}`}
+                                    >
+                                      {advice.title}：{advice.body}
+                                    </p>
+                                  ))}
+                                </div>
+                              ) : null}
                             </div>
                           </div>
 
@@ -1551,6 +1601,20 @@ export default function Dashboard() {
                                   href={aiPlanEvidenceGapQueue.aiTriageHref}
                                 >
                                   AI 生成补齐计划
+                                </Link>
+                              </Button>
+                            ) : null}
+                            {aiPlanEvidenceHighRiskTriageHref ? (
+                              <Button asChild size="sm" variant="outline">
+                                <Link href={aiPlanEvidenceHighRiskTriageHref}>
+                                  AI 生成高风险计划
+                                </Link>
+                              </Button>
+                            ) : null}
+                            {aiPlanEvidenceStaleTriageHref ? (
+                              <Button asChild size="sm" variant="outline">
+                                <Link href={aiPlanEvidenceStaleTriageHref}>
+                                  AI 生成积压清理计划
                                 </Link>
                               </Button>
                             ) : null}

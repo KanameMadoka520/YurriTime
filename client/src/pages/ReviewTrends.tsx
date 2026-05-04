@@ -5,7 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import DeferredSection from "@/components/DeferredSection";
 import { trpc } from "@/lib/trpc";
-import { buildAiPlanEvidenceGapQueue } from "@/lib/aiPlanEvidenceGaps";
+import {
+  buildAiPlanEvidenceGapQueue,
+  buildAiPlanEvidenceGapQueuePlanHref,
+  getAiPlanEvidenceGapHealthAdvice,
+} from "@/lib/aiPlanEvidenceGaps";
 import { buildSearchCenterHref } from "@/lib/searchRoute";
 import {
   buildAiInsightLoopInsights,
@@ -57,6 +61,19 @@ function formatBlockHours(block: {
   const start = block.startHour * 60 + block.startMinute;
   const end = block.endHour * 60 + block.endMinute;
   return Math.max(0, end - start) / 60;
+}
+
+function getReviewAiPlanEvidenceAdviceClassName(severity: string) {
+  switch (severity) {
+    case "critical":
+      return "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300";
+    case "warning":
+      return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+    case "success":
+      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+    default:
+      return "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300";
+  }
 }
 
 export default function ReviewTrends() {
@@ -375,6 +392,29 @@ export default function ReviewTrends() {
     );
   }, [buckets, customRecords, selectedRecordType]);
   const nextAiPlanEvidenceGap = currentAiPlanEvidenceGapQueue.nextItem;
+  const currentAiPlanEvidenceHighRiskTriageHref = useMemo(
+    () =>
+      buildAiPlanEvidenceGapQueuePlanHref({
+        queue: currentAiPlanEvidenceGapQueue,
+        scope: "high-risk",
+      }),
+    [currentAiPlanEvidenceGapQueue]
+  );
+  const currentAiPlanEvidenceStaleTriageHref = useMemo(
+    () =>
+      buildAiPlanEvidenceGapQueuePlanHref({
+        queue: currentAiPlanEvidenceGapQueue,
+        scope: "stale",
+      }),
+    [currentAiPlanEvidenceGapQueue]
+  );
+  const currentAiPlanEvidenceGapHealthAdvice = useMemo(
+    () =>
+      getAiPlanEvidenceGapHealthAdvice(currentAiPlanEvidenceGapQueue, {
+        maxItems: 2,
+      }),
+    [currentAiPlanEvidenceGapQueue]
+  );
 
   return (
     <div className="pb-24 lg:pb-8">
@@ -454,6 +494,18 @@ export default function ReviewTrends() {
                     {currentAiPlanEvidenceGapQueue.oldestItem?.ageLabel}。
                   </p>
                 ) : null}
+                {currentAiPlanEvidenceGapHealthAdvice.length > 0 ? (
+                  <div className="mt-2 flex flex-col gap-1">
+                    {currentAiPlanEvidenceGapHealthAdvice.map(advice => (
+                      <p
+                        key={advice.id}
+                        className={`rounded-lg border px-2 py-1 text-xs ${getReviewAiPlanEvidenceAdviceClassName(advice.severity)}`}
+                      >
+                        {advice.title}：{advice.body}
+                      </p>
+                    ))}
+                  </div>
+                ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button asChild size="sm" variant="outline">
@@ -471,6 +523,20 @@ export default function ReviewTrends() {
                   <Button asChild size="sm" variant="outline">
                     <Link href={currentAiPlanEvidenceGapQueue.aiTriageHref}>
                       AI 生成补齐计划
+                    </Link>
+                  </Button>
+                ) : null}
+                {currentAiPlanEvidenceHighRiskTriageHref ? (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={currentAiPlanEvidenceHighRiskTriageHref}>
+                      AI 生成高风险计划
+                    </Link>
+                  </Button>
+                ) : null}
+                {currentAiPlanEvidenceStaleTriageHref ? (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={currentAiPlanEvidenceStaleTriageHref}>
+                      AI 生成积压清理计划
                     </Link>
                   </Button>
                 ) : null}

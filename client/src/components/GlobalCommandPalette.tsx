@@ -30,7 +30,10 @@ import {
   type AiPlaybookAction,
   type AiPlaybookIconKey,
 } from "@/lib/aiActionRegistry";
-import { buildAiPlanEvidenceGapQueue } from "@/lib/aiPlanEvidenceGaps";
+import {
+  buildAiPlanEvidenceGapQueue,
+  buildAiPlanEvidenceGapQueuePlanHref,
+} from "@/lib/aiPlanEvidenceGaps";
 import {
   AI_PLAYBOOK_FAVORITES_KEY,
   listFavoriteAiPlaybookActions,
@@ -284,6 +287,22 @@ export default function GlobalCommandPalette({
     () => buildAiPlanEvidenceGapQueue(customRecords),
     [customRecords]
   );
+  const aiPlanEvidenceHighRiskTriageHref = useMemo(
+    () =>
+      buildAiPlanEvidenceGapQueuePlanHref({
+        queue: aiPlanEvidenceGapQueue,
+        scope: "high-risk",
+      }),
+    [aiPlanEvidenceGapQueue]
+  );
+  const aiPlanEvidenceStaleTriageHref = useMemo(
+    () =>
+      buildAiPlanEvidenceGapQueuePlanHref({
+        queue: aiPlanEvidenceGapQueue,
+        scope: "stale",
+      }),
+    [aiPlanEvidenceGapQueue]
+  );
   const quickActions = useMemo<QuickAction[]>(
     () => [
       ...(aiPlanEvidenceGapQueue.nextItem
@@ -331,6 +350,56 @@ export default function GlobalCommandPalette({
                 "补齐",
                 "计划",
                 "证据缺口",
+              ],
+            },
+          ]
+        : []),
+      ...(aiPlanEvidenceHighRiskTriageHref
+        ? [
+            {
+              id: "quick-ai-plan-evidence-high-risk-triage",
+              label: "生成高风险证据计划",
+              description: `高风险 ${aiPlanEvidenceGapQueue.highRiskTotal} 条，优先降低最影响复盘可信度的证据债务`,
+              href: aiPlanEvidenceHighRiskTriageHref,
+              icon: ShieldCheck,
+              modeLabel: "高风险",
+              keywords: [
+                "ai",
+                "evidence",
+                "gap",
+                "high risk",
+                "critical",
+                "高风险",
+                "极高风险",
+                "证据缺口",
+                "批量",
+                "计划",
+              ],
+            },
+          ]
+        : []),
+      ...(aiPlanEvidenceStaleTriageHref
+        ? [
+            {
+              id: "quick-ai-plan-evidence-stale-triage",
+              label: "生成长期积压清理计划",
+              description: `长期积压 ${aiPlanEvidenceGapQueue.staleTotal} 条，按最久缺口优先生成保守补齐动作`,
+              href: aiPlanEvidenceStaleTriageHref,
+              icon: ShieldCheck,
+              modeLabel: "长期积压",
+              keywords: [
+                "ai",
+                "evidence",
+                "gap",
+                "stale",
+                "oldest",
+                "长期",
+                "积压",
+                "最久",
+                "清理",
+                "证据缺口",
+                "批量",
+                "计划",
               ],
             },
           ]
@@ -496,7 +565,13 @@ export default function GlobalCommandPalette({
         shortcut: "Enter",
       },
     ],
-    [aiPlanEvidenceGapQueue.nextItem, aiPlaybookQuickActions, query]
+    [
+      aiPlanEvidenceGapQueue,
+      aiPlanEvidenceHighRiskTriageHref,
+      aiPlanEvidenceStaleTriageHref,
+      aiPlaybookQuickActions,
+      query,
+    ]
   );
 
   const sections = useMemo(

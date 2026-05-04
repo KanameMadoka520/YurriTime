@@ -876,6 +876,8 @@ describe("ReviewTrends", () => {
     expect(card.textContent).toContain("高风险");
     expect(card.textContent).toContain("排序原因：最高优先级");
     expect(card.textContent).toContain("缺少验证方式和证据产物");
+    expect(card.textContent).toContain("优先压低高风险缺口");
+    expect(card.textContent).toContain("优先补双字段支撑");
 
     const gapHref = new URL(
       within(card)
@@ -930,6 +932,26 @@ describe("ReviewTrends", () => {
       "AI 执行证据：双缺口"
     );
     expect(triageHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：缺少产物"
+    );
+
+    const highRiskHref = new URL(
+      within(card)
+        .getByRole("link", { name: "AI 生成高风险计划" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(highRiskHref.pathname).toBe("/ai");
+    expect(highRiskHref.searchParams.get("draftText")).toContain(
+      "高风险优先补证据计划"
+    );
+    expect(highRiskHref.searchParams.get("draftText")).toContain(
+      "队列范围：高风险 1/2 条"
+    );
+    expect(highRiskHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：双缺口"
+    );
+    expect(highRiskHref.searchParams.get("draftText")).not.toContain(
       "AI 执行证据：缺少产物"
     );
   });

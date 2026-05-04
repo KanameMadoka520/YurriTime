@@ -593,6 +593,8 @@ describe("Dashboard", () => {
     expect(alert.textContent).toContain("高风险");
     expect(alert.textContent).toContain("排序原因：最高优先级");
     expect(alert.textContent).toContain("缺少验证方式和证据产物");
+    expect(alert.textContent).toContain("优先压低高风险缺口");
+    expect(alert.textContent).toContain("优先补双字段支撑");
     expect(screen.getAllByText("缺验证").length).toBeGreaterThan(0);
     expect(screen.getAllByText("缺产物").length).toBeGreaterThan(0);
 
@@ -654,6 +656,26 @@ describe("Dashboard", () => {
       "AI 执行证据：完成算法训练"
     );
     expect(triageHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：补齐产物"
+    );
+
+    const highRiskHref = new URL(
+      within(alert)
+        .getByRole("link", { name: "AI 生成高风险计划" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(highRiskHref.pathname).toBe("/ai");
+    expect(highRiskHref.searchParams.get("draftText")).toContain(
+      "高风险优先补证据计划"
+    );
+    expect(highRiskHref.searchParams.get("draftText")).toContain(
+      "队列范围：高风险 1/2 条"
+    );
+    expect(highRiskHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：完成算法训练"
+    );
+    expect(highRiskHref.searchParams.get("draftText")).not.toContain(
       "AI 执行证据：补齐产物"
     );
   });

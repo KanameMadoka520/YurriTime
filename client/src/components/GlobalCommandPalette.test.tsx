@@ -648,6 +648,20 @@ describe("GlobalCommandPalette AI route flows", () => {
     expect(triageAction.textContent).toContain("汇总 2 条证据缺口");
     expect(triageAction.textContent).toContain("AI 补证据");
 
+    const highRiskTriageAction = within(quickGroup).getByRole("button", {
+      name: /生成高风险证据计划/,
+    });
+    expect(highRiskTriageAction.textContent).toContain("高风险");
+    expect(highRiskTriageAction.getAttribute("data-value")).toContain(
+      "极高风险"
+    );
+
+    const staleTriageAction = within(quickGroup).getByRole("button", {
+      name: /生成长期积压清理计划/,
+    });
+    expect(staleTriageAction.textContent).toContain("长期积压");
+    expect(staleTriageAction.getAttribute("data-value")).toContain("最久");
+
     const oldestGapAction = within(quickGroup).getByRole("button", {
       name: /处理最久积压证据/,
     });
@@ -671,6 +685,36 @@ describe("GlobalCommandPalette AI route flows", () => {
     );
     expect(triageHref.searchParams.get("draftText")).toContain(
       "AI 执行证据：双缺口"
+    );
+    expectClosedBeforeNavigation();
+
+    mocks.setLocation.mockClear();
+    mocks.onOpenChange.mockClear();
+
+    fireEvent.click(highRiskTriageAction);
+
+    const highRiskHref = getLastNavigatedUrl();
+    expect(highRiskHref.pathname).toBe("/ai");
+    expect(highRiskHref.searchParams.get("draftText")).toContain(
+      "高风险优先补证据计划"
+    );
+    expect(highRiskHref.searchParams.get("draftText")).toContain(
+      "队列范围：高风险 2/2 条"
+    );
+    expectClosedBeforeNavigation();
+
+    mocks.setLocation.mockClear();
+    mocks.onOpenChange.mockClear();
+
+    fireEvent.click(staleTriageAction);
+
+    const staleHref = getLastNavigatedUrl();
+    expect(staleHref.pathname).toBe("/ai");
+    expect(staleHref.searchParams.get("draftText")).toContain(
+      "长期积压清理计划"
+    );
+    expect(staleHref.searchParams.get("draftText")).toContain(
+      "队列范围：长期积压 2/2 条"
     );
     expectClosedBeforeNavigation();
 
