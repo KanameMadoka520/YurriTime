@@ -1,14 +1,26 @@
 import type { AiProviderType } from "@shared/ai";
 
+export type AiProviderNetworkScope = "local" | "hosted" | "gateway";
+
 export type AiProviderSetupHint = {
   providerType: AiProviderType;
   label: string;
   endpointPreview: string;
   apiKeyRequirement: "required" | "optional" | "not-needed";
+  networkScope: AiProviderNetworkScope;
+  networkScopeLabel: string;
+  privacyNote: string;
+  setupChecklist: AiProviderSetupChecklistItem[];
   validationStatus: "ready" | "warning" | "action";
   validationChecks: AiProviderSetupValidationCheck[];
   strengths: string[];
   cautions: string[];
+};
+
+export type AiProviderSetupChecklistItem = {
+  key: string;
+  label: string;
+  detail: string;
 };
 
 export type AiProviderSetupValidationCheck = {
@@ -49,6 +61,118 @@ function buildEndpointPreview(providerType: AiProviderType, baseUrl: string) {
   }
 }
 
+function isLocalHostname(hostname: string) {
+  const normalized = hostname.toLocaleLowerCase();
+  return (
+    normalized === "localhost" ||
+    normalized === "0.0.0.0" ||
+    normalized === "::1" ||
+    normalized.startsWith("127.") ||
+    normalized.endsWith(".localhost") ||
+    normalized.endsWith(".local")
+  );
+}
+
+function isLocalBaseUrl(baseUrl: string) {
+  try {
+    const parsed = new URL(baseUrl);
+    return isLocalHostname(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function inferNetworkScope(
+  providerType: AiProviderType,
+  baseUrl: string
+): AiProviderNetworkScope {
+  if (providerType === "ollama-chat" || providerType === "ollama-openai-chat") {
+    return isLocalBaseUrl(baseUrl) || !baseUrl ? "local" : "gateway";
+  }
+
+  if (providerType === "openai-compatible-chat") {
+    return isLocalBaseUrl(baseUrl) ? "local" : "gateway";
+  }
+
+  return "hosted";
+}
+
+function formatNetworkScopeLabel(scope: AiProviderNetworkScope) {
+  switch (scope) {
+    case "local":
+      return "本地推理";
+    case "hosted":
+      return "托管云服务";
+    case "gateway":
+      return "兼容网关";
+  }
+}
+
+function buildPrivacyNote(scope: AiProviderNetworkScope) {
+  switch (scope) {
+    case "local":
+      return "请求通常只发往本机或局域网模型服务，更适合隐私敏感资料；仍需确认 Base URL 没有指向外部代理。";
+    case "hosted":
+      return "请求会发送到模型厂商云端，敏感记录、附件摘要和个人数据应先脱敏再调用。";
+    case "gateway":
+      return "请求会发送到兼容网关或自托管服务，隐私边界取决于网关部署方、日志策略和转发目标。";
+  }
+}
+
+function buildSetupChecklist(input: {
+  providerType: AiProviderType;
+  baseUrl: string;
+  endpointPreview: string;
+  apiKeyRequirement: AiProviderSetupHint["apiKeyRequirement"];
+  networkScope: AiProviderNetworkScope;
+}) {
+  const checklist: AiProviderSetupChecklistItem[] = [
+    {
+      key: "endpoint",
+      label: "确认端点",
+      detail: input.endpointPreview
+        ? `实际请求会命中 ${input.endpointPreview}。`
+        : "先填写 Base URL，系统会预览最终请求端点。",
+    },
+    {
+      key: "model",
+      label: "确认模型",
+      detail:
+        "模型名必须与服务端暴露的模型列表一致，本地模型尤其注意 tag 后缀。",
+    },
+    {
+      key: "secret",
+      label: "保护密钥",
+      detail:
+        input.apiKeyRequirement === "required"
+          ? "API Key 只保存在本地配置中，避免写入截图、导出说明或公开仓库。"
+          : "如网关不需要 API Key，可以留空；如需要，也不要把密钥写入备注或记录。",
+    },
+  ];
+
+  if (input.networkScope === "local") {
+    checklist.push({
+      key: "local-service",
+      label: "确认本地服务",
+      detail:
+        input.providerType === "ollama-chat"
+          ? "Ollama 原生协议通常需要本机 11434 端口可访问。"
+          : "确认本地兼容服务已启动，并且只监听可信地址。",
+    });
+  }
+
+  if (input.networkScope !== "local") {
+    checklist.push({
+      key: "privacy",
+      label: "确认隐私边界",
+      detail:
+        "外部服务调用前先评估附件内容、记录正文和自动化上下文是否需要脱敏。",
+    });
+  }
+
+  return checklist;
+}
+
 export function buildAiProviderSetupHint(input: {
   providerType: AiProviderType;
   baseUrl: string;
@@ -64,9 +188,18 @@ export function buildAiProviderSetupHint(input: {
   const apiKey = input.apiKey?.trim() ?? "";
   const model = input.model?.trim() ?? "";
   const anthropicVersion = input.anthropicVersion?.trim() ?? "";
+  const networkScope = inferNetworkScope(input.providerType, baseUrl);
 
   const withValidation = (
-    hint: Omit<AiProviderSetupHint, "validationStatus" | "validationChecks">
+    hint: Omit<
+      AiProviderSetupHint,
+      | "validationStatus"
+      | "validationChecks"
+      | "networkScope"
+      | "networkScopeLabel"
+      | "privacyNote"
+      | "setupChecklist"
+    >
   ): AiProviderSetupHint => {
     const validationChecks = buildAiProviderValidationChecks({
       providerType: input.providerType,
@@ -75,6 +208,7 @@ export function buildAiProviderSetupHint(input: {
       model,
       anthropicVersion,
       apiKeyRequirement: hint.apiKeyRequirement,
+      networkScope,
     });
     const validationStatus = validationChecks.some(
       check => check.status === "action"
@@ -86,6 +220,16 @@ export function buildAiProviderSetupHint(input: {
 
     return {
       ...hint,
+      networkScope,
+      networkScopeLabel: formatNetworkScopeLabel(networkScope),
+      privacyNote: buildPrivacyNote(networkScope),
+      setupChecklist: buildSetupChecklist({
+        providerType: input.providerType,
+        baseUrl,
+        endpointPreview,
+        apiKeyRequirement: hint.apiKeyRequirement,
+        networkScope,
+      }),
       validationStatus,
       validationChecks,
     };
@@ -165,6 +309,7 @@ function buildAiProviderValidationChecks(input: {
   model: string;
   anthropicVersion: string;
   apiKeyRequirement: AiProviderSetupHint["apiKeyRequirement"];
+  networkScope: AiProviderNetworkScope;
 }): AiProviderSetupValidationCheck[] {
   const checks: AiProviderSetupValidationCheck[] = [
     {
@@ -246,6 +391,30 @@ function buildAiProviderValidationChecks(input: {
       label: "Ollama 兼容端点",
       status: "warning",
       detail: "Ollama OpenAI 兼容协议通常使用 /v1 结尾的 Base URL。",
+    });
+  }
+
+  if (
+    (input.providerType === "ollama-chat" ||
+      input.providerType === "ollama-openai-chat") &&
+    input.baseUrl &&
+    input.networkScope !== "local"
+  ) {
+    checks.push({
+      key: "ollama-network-scope",
+      label: "Ollama 地址边界",
+      status: "warning",
+      detail:
+        "当前 Ollama 协议指向非本地地址，请确认这是可信局域网服务或自有网关。",
+    });
+  }
+
+  if (input.networkScope === "hosted" && input.baseUrl.startsWith("http://")) {
+    checks.push({
+      key: "hosted-https",
+      label: "HTTPS",
+      status: "warning",
+      detail: "托管云服务建议使用 https://，避免请求内容在链路中明文传输。",
     });
   }
 

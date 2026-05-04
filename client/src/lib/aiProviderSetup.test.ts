@@ -45,6 +45,8 @@ describe("aiProviderSetup", () => {
     ).toMatchObject({
       endpointPreview: "http://127.0.0.1:11434/api/chat",
       apiKeyRequirement: "not-needed",
+      networkScope: "local",
+      networkScopeLabel: "本地推理",
       cautions: ["Base URL 通常填写 http://127.0.0.1:11434，不要额外加 /v1"],
     });
     expect(
@@ -55,6 +57,39 @@ describe("aiProviderSetup", () => {
     ).toMatchObject({
       endpointPreview: "http://127.0.0.1:11434/v1/chat/completions",
       apiKeyRequirement: "not-needed",
+      networkScope: "local",
+    });
+  });
+
+  it("classifies provider privacy scope and builds safe setup checklist", () => {
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "openai-responses",
+        baseUrl: "https://api.openai.com/v1",
+      })
+    ).toMatchObject({
+      networkScope: "hosted",
+      networkScopeLabel: "托管云服务",
+      privacyNote: expect.stringContaining("云端"),
+    });
+
+    const gatewayHint = buildAiProviderSetupHint({
+      providerType: "openai-compatible-chat",
+      baseUrl: "https://gateway.example.com/v1",
+    });
+    expect(gatewayHint.networkScope).toBe("gateway");
+    expect(gatewayHint.setupChecklist.map(item => item.key)).toContain(
+      "privacy"
+    );
+
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "openai-compatible-chat",
+        baseUrl: "http://localhost:1234/v1",
+      })
+    ).toMatchObject({
+      networkScope: "local",
+      privacyNote: expect.stringContaining("本机"),
     });
   });
 
@@ -120,6 +155,43 @@ describe("aiProviderSetup", () => {
     ).toContainEqual(
       expect.objectContaining({
         key: "ollama-native-base-url",
+        status: "warning",
+      })
+    );
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "ollama-openai-chat",
+        baseUrl: "http://127.0.0.1:11434",
+        model: "qwen2.5:14b-instruct",
+      }).validationChecks
+    ).toContainEqual(
+      expect.objectContaining({
+        key: "ollama-openai-base-url",
+        status: "warning",
+      })
+    );
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "ollama-chat",
+        baseUrl: "http://gateway.example.com",
+        model: "qwen2.5:14b-instruct",
+      }).validationChecks
+    ).toContainEqual(
+      expect.objectContaining({
+        key: "ollama-network-scope",
+        status: "warning",
+      })
+    );
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "openai-responses",
+        baseUrl: "http://api.openai.com/v1",
+        model: "gpt-4o-mini",
+        apiKey: "sk-test",
+      }).validationChecks
+    ).toContainEqual(
+      expect.objectContaining({
+        key: "hosted-https",
         status: "warning",
       })
     );

@@ -3880,18 +3880,33 @@ export default function AIAssistant() {
                       ? "通常不需要"
                       : "按网关要求"}
                 </Badge>
+                <Badge variant="outline">
+                  {providerSetupHint.networkScopeLabel}
+                </Badge>
               </div>
               {providerSetupHint.endpointPreview ? (
                 <p className="mt-2 break-all">
                   实际请求端点预览：{providerSetupHint.endpointPreview}
                 </p>
               ) : null}
+              <p className="mt-2">{providerSetupHint.privacyNote}</p>
               <p className="mt-2">
                 适用：{providerSetupHint.strengths.join("；")}
               </p>
               <p className="mt-1">
                 注意：{providerSetupHint.cautions.join("；")}
               </p>
+              <div className="mt-3 grid gap-2 md:grid-cols-2">
+                {providerSetupHint.setupChecklist.map(item => (
+                  <div
+                    key={item.key}
+                    className="rounded-lg border border-border/50 bg-background/30 p-2"
+                  >
+                    <p className="font-medium text-foreground">{item.label}</p>
+                    <p className="mt-1">{item.detail}</p>
+                  </div>
+                ))}
+              </div>
               <div className="mt-3 grid gap-2 md:grid-cols-2">
                 {providerSetupHint.validationChecks.map(check => (
                   <div
