@@ -654,6 +654,12 @@ describe("GlobalCommandPalette AI route flows", () => {
     expect(oldestGapAction.textContent).toContain("AI 执行证据：只缺产物");
     expect(oldestGapAction.textContent).toContain("长期积压");
 
+    const oldestAiHelpAction = within(quickGroup).getByRole("button", {
+      name: /AI 帮补最久积压证据/,
+    });
+    expect(oldestAiHelpAction.textContent).toContain("AI 执行证据：只缺产物");
+    expect(oldestAiHelpAction.textContent).toContain("AI 补证据");
+
     fireEvent.click(triageAction);
 
     const triageHref = getLastNavigatedUrl();
@@ -679,6 +685,20 @@ describe("GlobalCommandPalette AI route flows", () => {
       "starter_ai_plan_evidence"
     );
     expect(oldestHref.searchParams.get("field.evidence_result")).toContain(
+      "AI 执行证据：只缺产物"
+    );
+    expectClosedBeforeNavigation();
+
+    mocks.setLocation.mockClear();
+    mocks.onOpenChange.mockClear();
+
+    fireEvent.click(oldestAiHelpAction);
+
+    const oldestAiHelpHref = getLastNavigatedUrl();
+    expect(oldestAiHelpHref.pathname).toBe("/ai");
+    expect(oldestAiHelpHref.searchParams.get("action")).toBe("inbox-preview");
+    expect(oldestAiHelpHref.searchParams.get("autoRun")).toBe("1");
+    expect(oldestAiHelpHref.searchParams.get("draftText")).toContain(
       "AI 执行证据：只缺产物"
     );
     expectClosedBeforeNavigation();

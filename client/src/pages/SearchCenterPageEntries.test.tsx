@@ -391,6 +391,20 @@ describe("SearchCenter primary page entries", () => {
     );
 
     fireEvent.click(
+      within(queue).getByRole("button", { name: "AI 帮补最久积压" })
+    );
+    const oldestAiHelpHref = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(oldestAiHelpHref.pathname).toBe("/ai");
+    expect(oldestAiHelpHref.searchParams.get("action")).toBe("inbox-preview");
+    expect(oldestAiHelpHref.searchParams.get("autoRun")).toBe("1");
+    expect(oldestAiHelpHref.searchParams.get("draftText")).toContain(
+      "AI 执行证据：缺产物"
+    );
+
+    fireEvent.click(
       within(queue).getByRole("button", { name: "AI 帮补下一条" })
     );
     const nextAiHelpHref = new URL(

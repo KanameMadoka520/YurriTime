@@ -259,18 +259,32 @@ export default function SearchCenter() {
                       {aiPlanEvidenceGapQueue.oldestItem &&
                       aiPlanEvidenceGapQueue.oldestItem.id !==
                         aiPlanEvidenceGapQueue.nextItem.id ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            setLocation(
-                              aiPlanEvidenceGapQueue.oldestItem!.fillHref
-                            )
-                          }
-                        >
-                          处理最久积压
-                        </Button>
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              setLocation(
+                                aiPlanEvidenceGapQueue.oldestItem!.fillHref
+                              )
+                            }
+                          >
+                            处理最久积压
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              setLocation(
+                                aiPlanEvidenceGapQueue.oldestItem!.aiHelpHref
+                              )
+                            }
+                          >
+                            AI 帮补最久积压
+                          </Button>
+                        </>
                       ) : null}
                     </>
                   ) : null}
