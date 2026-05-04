@@ -1395,8 +1395,17 @@ export default function AIAssistant() {
       buildAiProviderSetupHint({
         providerType: form.providerType,
         baseUrl: form.baseUrl,
+        apiKey: form.apiKey,
+        model: form.model,
+        anthropicVersion: form.anthropicVersion,
       }),
-    [form.baseUrl, form.providerType]
+    [
+      form.anthropicVersion,
+      form.apiKey,
+      form.baseUrl,
+      form.model,
+      form.providerType,
+    ]
   );
   const latestAiActionFile = useMemo(
     () => pickLatestAiActionFile(files),
@@ -3883,6 +3892,32 @@ export default function AIAssistant() {
               <p className="mt-1">
                 注意：{providerSetupHint.cautions.join("；")}
               </p>
+              <div className="mt-3 grid gap-2 md:grid-cols-2">
+                {providerSetupHint.validationChecks.map(check => (
+                  <div
+                    key={check.key}
+                    className="rounded-lg border border-border/50 bg-background/40 p-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-medium text-foreground">
+                        {check.label}
+                      </span>
+                      <Badge
+                        variant={
+                          check.status === "ok" ? "outline" : "secondary"
+                        }
+                      >
+                        {check.status === "ok"
+                          ? "通过"
+                          : check.status === "warning"
+                            ? "提醒"
+                            : "需处理"}
+                      </Badge>
+                    </div>
+                    <p className="mt-1">{check.detail}</p>
+                  </div>
+                ))}
+              </div>
             </div>
 
             <div className="grid gap-4 lg:grid-cols-[1fr_220px]">

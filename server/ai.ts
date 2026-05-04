@@ -672,6 +672,29 @@ function ensureAiConfigUsable(
   ) {
     throw new Error("Anthropic 接口需要 anthropic-version");
   }
+  if (
+    (config.providerType === "openai-responses" ||
+      config.providerType === "openai-chat-completions" ||
+      config.providerType === "openai-completions" ||
+      config.providerType === "anthropic-messages") &&
+    !config.apiKey.trim()
+  ) {
+    throw new Error("当前接口协议需要 API Key，请先填写并保存");
+  }
+  if (
+    config.providerType === "ollama-chat" &&
+    config.baseUrl.trim().replace(/\/+$/, "").endsWith("/v1")
+  ) {
+    throw new Error("Ollama Chat 原生协议的 Base URL 通常不应以 /v1 结尾");
+  }
+  if (
+    config.providerType === "ollama-openai-chat" &&
+    !config.baseUrl.trim().replace(/\/+$/, "").endsWith("/v1")
+  ) {
+    throw new Error(
+      "Ollama OpenAI-Compatible Chat 的 Base URL 通常应以 /v1 结尾"
+    );
+  }
 }
 
 function compareIsoDescending(

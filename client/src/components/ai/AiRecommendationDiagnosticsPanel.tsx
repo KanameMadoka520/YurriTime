@@ -1,5 +1,8 @@
 import * as React from "react";
-import type { AiPlaybookRecommendationDiagnosticRow } from "@/lib/aiRecommendationDiagnostics";
+import {
+  summarizeAiPlaybookRecommendationDiagnostics,
+  type AiPlaybookRecommendationDiagnosticRow,
+} from "@/lib/aiRecommendationDiagnostics";
 import { getAiPlaybookRecommendationSignalTypeLabel } from "@/lib/aiRecommendationSignals";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -115,6 +118,7 @@ export function AiRecommendationDiagnosticsPanel({
       not_selected: 0,
     }
   );
+  const diagnosticSummary = summarizeAiPlaybookRecommendationDiagnostics(rows);
   const normalizedQuery = normalizeFilterText(query);
   const filteredRows = rows.filter(row => {
     if (statusFilter !== "all" && row.status !== statusFilter) return false;
@@ -148,6 +152,38 @@ export function AiRecommendationDiagnosticsPanel({
         </span>
       </summary>
       <div className="mt-3 space-y-3">
+        <div
+          className="grid gap-2 rounded-lg border border-border/50 bg-background/30 p-2 md:grid-cols-4"
+          data-testid={`${testId}-diagnostic-summary`}
+        >
+          <div className="md:col-span-4 text-[11px] text-muted-foreground">
+            {diagnosticSummary.headline}
+          </div>
+          <div>
+            <span className="font-medium text-foreground">
+              {diagnosticSummary.averageVisibleScore.toFixed(0)}
+            </span>
+            <span className="ml-1 text-muted-foreground">展示均分</span>
+          </div>
+          <div>
+            <span className="font-medium text-foreground">
+              {diagnosticSummary.feedbackAdjustedCount}
+            </span>
+            <span className="ml-1 text-muted-foreground">反馈降权</span>
+          </div>
+          <div>
+            <span className="font-medium text-foreground">
+              {diagnosticSummary.dismissedCount}
+            </span>
+            <span className="ml-1 text-muted-foreground">临时隐藏</span>
+          </div>
+          <div>
+            <span className="font-medium text-foreground">
+              {diagnosticSummary.topVisibleLabel ?? "暂无"}
+            </span>
+            <span className="ml-1 text-muted-foreground">首位展示</span>
+          </div>
+        </div>
         <div className="grid gap-2 rounded-lg border border-border/50 bg-background/30 p-2 md:grid-cols-[minmax(0,1fr)_12rem]">
           <label className="grid gap-1">
             <span className="text-[11px] font-medium text-muted-foreground">

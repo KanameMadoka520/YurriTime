@@ -5,6 +5,7 @@ import {
 } from "./aiActionRegistry";
 import { filterAiPlaybookRecommendationsByDismissals } from "./aiRecommendationDismissals";
 import { buildAiPlaybookRecommendationDiagnostics } from "./aiRecommendationDiagnostics";
+import { summarizeAiPlaybookRecommendationDiagnostics } from "./aiRecommendationDiagnostics";
 import { listAiPlaybookCustomRecommendationRuleEvaluations } from "./aiRecommendationCustomRules";
 import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
 
@@ -121,6 +122,16 @@ describe("aiRecommendationDiagnostics", () => {
       visibleRank: null,
       reason: "未入选：当前提醒或工作流信号弱于已展示的推荐。",
       selectionNote: "未入选：当前提醒或工作流信号弱于已展示的推荐。",
+    });
+    expect(summarizeAiPlaybookRecommendationDiagnostics(rows)).toMatchObject({
+      totalCount: actions.length,
+      visibleCount: visibleRecommendations.length,
+      hiddenCount: 1,
+      feedbackAdjustedCount: 1,
+      dismissedCount: 1,
+      topVisibleLabel: "询问最新文件",
+      strongestHiddenLabel: "打开待审批",
+      headline: "有 1 个推荐被临时隐藏，可在诊断中查看恢复时间。",
     });
   });
 

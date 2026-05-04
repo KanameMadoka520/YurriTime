@@ -1,11 +1,22 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import type { AiProviderType } from "../shared/ai";
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yurri-ai-protocols-"));
-process.env.LOCAL_SERVER_DATA_FILE = path.join(tempDir, "local-server-data.json");
+process.env.LOCAL_SERVER_DATA_FILE = path.join(
+  tempDir,
+  "local-server-data.json"
+);
 
 const aiPromise = import("./ai");
 const localDbPromise = import("./localDb");
@@ -21,7 +32,7 @@ describe("ai provider adapters", () => {
       password: "secret123",
     });
     userId = user.id;
-  });
+  }, 30000);
 
   afterEach(() => {
     vi.restoreAllMocks();
@@ -90,7 +101,9 @@ describe("ai provider adapters", () => {
         expect(body.model).toBe("gpt-4o-mini");
         expect(body.input).toContain("USER:");
         expect(body.instructions).toContain("Reply with a short confirmation");
-        expect((headers as Record<string, string>).Authorization).toBe("Bearer test-key");
+        expect((headers as Record<string, string>).Authorization).toBe(
+          "Bearer test-key"
+        );
       },
     });
   }, 30000);
@@ -109,7 +122,9 @@ describe("ai provider adapters", () => {
         expect(body.messages).toHaveLength(2);
         expect(body.messages[0].role).toBe("system");
         expect(body.messages[1].role).toBe("user");
-        expect((headers as Record<string, string>).Authorization).toBe("Bearer test-key");
+        expect((headers as Record<string, string>).Authorization).toBe(
+          "Bearer test-key"
+        );
       },
     });
   }, 30000);
@@ -127,7 +142,9 @@ describe("ai provider adapters", () => {
       assertRequest(body, headers) {
         expect(body.prompt).toContain("SYSTEM:");
         expect(body.prompt).toContain("USER:");
-        expect((headers as Record<string, string>).Authorization).toBe("Bearer test-key");
+        expect((headers as Record<string, string>).Authorization).toBe(
+          "Bearer test-key"
+        );
       },
     });
   }, 30000);
@@ -181,8 +198,74 @@ describe("ai provider adapters", () => {
       },
       assertRequest(body, headers) {
         expect(body.messages).toHaveLength(2);
-        expect((headers as Record<string, string>).Authorization).toBe("Bearer ollama");
+        expect((headers as Record<string, string>).Authorization).toBe(
+          "Bearer ollama"
+        );
       },
     });
+  }, 30000);
+
+  it("rejects mainstream hosted protocols without API keys before fetch", async () => {
+    const ai = await aiPromise;
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await ai.testAiConnection(userId, {
+      enabled: true,
+      providerType: "openai-responses",
+      providerLabel: "OpenAI",
+      baseUrl: "https://api.openai.com/v1",
+      apiKey: "",
+      model: "gpt-4o-mini",
+      anthropicVersion: "2023-06-01",
+      temperature: 0.2,
+      systemPrompt: "",
+      extraHeadersJson: "",
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("当前接口协议需要 API Key"),
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  }, 30000);
+
+  it("rejects mismatched Ollama protocol base URLs before fetch", async () => {
+    const ai = await aiPromise;
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const nativeResult = await ai.testAiConnection(userId, {
+      enabled: true,
+      providerType: "ollama-chat",
+      providerLabel: "Ollama",
+      baseUrl: "http://127.0.0.1:11434/v1",
+      apiKey: "",
+      model: "qwen2.5:14b-instruct",
+      anthropicVersion: "2023-06-01",
+      temperature: 0.2,
+      systemPrompt: "",
+      extraHeadersJson: "",
+    });
+    const compatibleResult = await ai.testAiConnection(userId, {
+      enabled: true,
+      providerType: "ollama-openai-chat",
+      providerLabel: "Ollama",
+      baseUrl: "http://127.0.0.1:11434",
+      apiKey: "",
+      model: "qwen2.5:14b-instruct",
+      anthropicVersion: "2023-06-01",
+      temperature: 0.2,
+      systemPrompt: "",
+      extraHeadersJson: "",
+    });
+    expect(nativeResult).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("Ollama Chat 原生协议"),
+    });
+    expect(compatibleResult).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("Ollama OpenAI-Compatible Chat"),
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   }, 30000);
 });

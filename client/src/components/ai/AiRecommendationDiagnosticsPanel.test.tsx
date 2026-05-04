@@ -89,6 +89,16 @@ describe("AiRecommendationDiagnosticsPanel", () => {
       within(panel).getByTestId("ai-recommendation-diagnostics-filter-summary")
         .textContent
     ).toContain("当前显示 3 / 共 3");
+    expect(
+      within(panel).getByTestId(
+        "ai-recommendation-diagnostics-diagnostic-summary"
+      ).textContent
+    ).toContain("有 1 个推荐被临时隐藏");
+    expect(
+      within(panel).getByTestId(
+        "ai-recommendation-diagnostics-diagnostic-summary"
+      ).textContent
+    ).toContain("展示均分");
     const visibleSection = within(panel).getByTestId(
       "ai-recommendation-diagnostics-section-visible"
     );

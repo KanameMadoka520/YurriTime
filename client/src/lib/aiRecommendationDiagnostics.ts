@@ -36,6 +36,19 @@ export type AiPlaybookRecommendationDiagnosticRow = {
   dismissedUntil?: string;
 };
 
+export type AiPlaybookRecommendationDiagnosticSummary = {
+  totalCount: number;
+  visibleCount: number;
+  hiddenCount: number;
+  notSelectedCount: number;
+  feedbackAdjustedCount: number;
+  dismissedCount: number;
+  averageVisibleScore: number;
+  topVisibleLabel: string | null;
+  strongestHiddenLabel: string | null;
+  headline: string;
+};
+
 function toTime(value: string | Date | null | undefined) {
   if (!value) return 0;
   const date = value instanceof Date ? value : new Date(value);
@@ -238,4 +251,55 @@ export function buildAiPlaybookRecommendationDiagnostics(input: {
     });
 
   return [...recommendationRows, ...notSelectedRows, ...inactiveCustomRuleRows];
+}
+
+export function summarizeAiPlaybookRecommendationDiagnostics(
+  rows: readonly AiPlaybookRecommendationDiagnosticRow[]
+): AiPlaybookRecommendationDiagnosticSummary {
+  const visibleRows = rows.filter(row => row.status === "visible");
+  const hiddenRows = rows.filter(row => row.status === "hidden");
+  const notSelectedRows = rows.filter(row => row.status === "not_selected");
+  const feedbackAdjustedCount = rows.filter(
+    row => row.feedbackPenalty > 0
+  ).length;
+  const dismissedCount = rows.filter(row => row.dismissedUntil).length;
+  const topVisible =
+    [...visibleRows].sort(
+      (left, right) =>
+        (left.visibleRank ?? Number.POSITIVE_INFINITY) -
+        (right.visibleRank ?? Number.POSITIVE_INFINITY)
+    )[0] ?? null;
+  const strongestHidden =
+    [...hiddenRows].sort(
+      (left, right) => right.finalScore - left.finalScore
+    )[0] ?? null;
+  const averageVisibleScore =
+    visibleRows.length === 0
+      ? 0
+      : visibleRows.reduce((sum, row) => sum + row.finalScore, 0) /
+        visibleRows.length;
+
+  let headline = "当前推荐列表可正常解释。";
+  if (visibleRows.length === 0 && rows.length > 0) {
+    headline = "当前没有展示中的推荐，建议检查隐藏、反馈或上下文信号。";
+  } else if (dismissedCount > 0) {
+    headline = `有 ${dismissedCount} 个推荐被临时隐藏，可在诊断中查看恢复时间。`;
+  } else if (feedbackAdjustedCount > 0) {
+    headline = `有 ${feedbackAdjustedCount} 个推荐受到反馈降权影响。`;
+  } else if (notSelectedRows.length > visibleRows.length) {
+    headline = "未入选动作较多，可通过搜索诊断查看缺少哪些上下文信号。";
+  }
+
+  return {
+    totalCount: rows.length,
+    visibleCount: visibleRows.length,
+    hiddenCount: hiddenRows.length,
+    notSelectedCount: notSelectedRows.length,
+    feedbackAdjustedCount,
+    dismissedCount,
+    averageVisibleScore,
+    topVisibleLabel: topVisible?.label ?? null,
+    strongestHiddenLabel: strongestHidden?.label ?? null,
+    headline,
+  };
 }
