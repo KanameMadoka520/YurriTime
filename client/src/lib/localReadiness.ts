@@ -351,6 +351,55 @@ function buildPwaItem(
   };
 }
 
+function buildFrpExposureItem(
+  localAccess: SystemLocalAccessInfo | null
+): LocalReadinessItem {
+  if (!localAccess) {
+    return {
+      id: "frp-exposure",
+      title: "frp / 外部访问准备",
+      description:
+        "正在检测访问上下文；后期穿透前需要确认公网域名、HTTPS、反向代理和登录保护。",
+      status: "unknown",
+      priority: "optional",
+    };
+  }
+
+  if (localAccess.protocol === "https" && localAccess.secureContext) {
+    return {
+      id: "frp-exposure",
+      title: "frp / 外部访问准备",
+      description:
+        "当前已经在安全上下文访问；后期通过 frp 暴露时仍应保留 HTTPS、登录鉴权和备份策略。",
+      status: "ok",
+      priority: "optional",
+    };
+  }
+
+  if (
+    localAccess.currentHost === "localhost" ||
+    localAccess.currentHost === "127.0.0.1"
+  ) {
+    return {
+      id: "frp-exposure",
+      title: "frp / 外部访问准备",
+      description:
+        "当前适合本机使用；若后续通过 frp 暴露到外部，应在 frp 或反向代理层启用 HTTPS，并确认登录、备份和附件目录权限。",
+      status: "warning",
+      priority: "optional",
+    };
+  }
+
+  return {
+    id: "frp-exposure",
+    title: "frp / 外部访问准备",
+    description:
+      "当前不是 HTTPS 安全上下文；外部穿透前建议先准备域名、TLS 证书、访问控制和恢复演练，避免把普通 HTTP 直接暴露到公网。",
+    status: "action",
+    priority: "optional",
+  };
+}
+
 function buildAiItem(ai: SystemAiHealth | null): LocalReadinessItem {
   if (!ai) {
     return {
@@ -488,6 +537,7 @@ export function buildLocalReadinessReport(
     buildLoopbackAccessItem(input.localAccess),
     buildLanAccessItem(input.localAccess),
     buildPwaItem(input.localAccess),
+    buildFrpExposureItem(input.localAccess),
     buildAiItem(input.services?.ai ?? null),
   ];
 

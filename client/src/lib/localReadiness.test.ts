@@ -187,6 +187,7 @@ describe("buildLocalReadinessReport", () => {
     expect(itemStatus(report, "loopback-access")).toBe("ok");
     expect(itemStatus(report, "lan-access")).toBe("warning");
     expect(itemStatus(report, "pwa-install")).toBe("warning");
+    expect(itemStatus(report, "frp-exposure")).toBe("action");
   });
 
   it("returns unknown required items while health and access probes are loading", () => {
@@ -204,6 +205,41 @@ describe("buildLocalReadinessReport", () => {
     expect(report.summary.unknownCount).toBeGreaterThan(0);
     expect(itemStatus(report, "database-health")).toBe("unknown");
     expect(itemStatus(report, "loopback-access")).toBe("unknown");
+    expect(itemStatus(report, "frp-exposure")).toBe("unknown");
+  });
+
+  it("tracks frp exposure readiness separately from local loopback use", () => {
+    const loopbackReport = buildLocalReadinessReport({
+      localServerMode: true,
+      isAdmin: true,
+      services: healthyServices,
+      localAccess: healthyLocalAccess,
+      backupCount: 1,
+      attachmentCount: 0,
+      attachmentBytes: 0,
+    });
+    const httpsReport = buildLocalReadinessReport({
+      localServerMode: true,
+      isAdmin: true,
+      services: healthyServices,
+      localAccess: {
+        ...healthyLocalAccess,
+        currentOrigin: "https://yurri.example.com",
+        currentHost: "yurri.example.com",
+        protocol: "https",
+        secureContext: true,
+        serviceWorkerLikelyAvailable: true,
+      },
+      backupCount: 1,
+      attachmentCount: 0,
+      attachmentBytes: 0,
+    });
+
+    expect(itemStatus(loopbackReport, "frp-exposure")).toBe("warning");
+    expect(
+      loopbackReport.items.find(item => item.id === "frp-exposure")?.description
+    ).toContain("frp");
+    expect(itemStatus(httpsReport, "frp-exposure")).toBe("ok");
   });
 
   it("makes configured but degraded AI actionable while keeping it optional", () => {
