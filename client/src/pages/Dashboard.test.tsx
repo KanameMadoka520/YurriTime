@@ -599,6 +599,7 @@ describe("Dashboard", () => {
     expect(alert.textContent).toContain("排序原因：最高优先级");
     expect(alert.textContent).toContain("缺少验证方式和证据产物");
     expect(alert.textContent).toContain("必须确认");
+    expect(alert.textContent).toContain("AI 生成待确认问题");
     expect(alert.textContent).toContain("最小完成：完成标准：必须确认");
     expect(alert.textContent).toContain("优先压低高风险缺口");
     expect(alert.textContent).toContain("优先补双字段支撑");
@@ -638,6 +639,17 @@ describe("Dashboard", () => {
       "https://example.test"
     );
     expect(aiHelpHref.pathname).toBe("/ai");
+
+    const confirmationHref = new URL(
+      within(alert)
+        .getByRole("link", { name: "AI 生成待确认问题" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(confirmationHref.pathname).toBe("/ai");
+    expect(confirmationHref.searchParams.get("draftText")).toContain(
+      "待确认问题包"
+    );
     expect(aiHelpHref.searchParams.get("action")).toBe("inbox-preview");
     expect(aiHelpHref.searchParams.get("autoRun")).toBe("1");
     expect(aiHelpHref.searchParams.get("draftText")).toContain(

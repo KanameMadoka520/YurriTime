@@ -11,6 +11,7 @@ import {
 import {
   buildAiPlanEvidenceGapQueue,
   buildAiPlanEvidenceGapQueuePlanHref,
+  formatAiPlanEvidenceGapConfirmationQuestionsMarkdown,
   formatAiPlanEvidenceGapDailyChecklistMarkdown,
   formatAiPlanEvidenceGapQueueMarkdown,
   formatAiPlanEvidenceGapSprintMarkdown,
@@ -190,6 +191,16 @@ export default function SearchCenter() {
       }),
     [aiPlanEvidenceGapQueue]
   );
+  const aiPlanEvidenceConfirmationQuestionsMarkdown = useMemo(
+    () =>
+      formatAiPlanEvidenceGapConfirmationQuestionsMarkdown(
+        aiPlanEvidenceGapQueue,
+        {
+          includeLinks: true,
+        }
+      ),
+    [aiPlanEvidenceGapQueue]
+  );
 
   useEffect(() => {
     setQuery(routeIntent.query);
@@ -255,6 +266,14 @@ export default function SearchCenter() {
       toast.success("已复制 15 分钟 AI 补证据冲刺");
     } catch {
       toast.error("复制 15 分钟 AI 补证据冲刺失败");
+    }
+  };
+  const handleCopyAiPlanEvidenceConfirmationQuestions = async () => {
+    try {
+      await copyTextToClipboard(aiPlanEvidenceConfirmationQuestionsMarkdown);
+      toast.success("已复制 AI 证据待确认问题包");
+    } catch {
+      toast.error("复制 AI 证据待确认问题包失败");
     }
   };
   const handleDownloadAiPlanEvidenceSummary = () => {
@@ -427,6 +446,20 @@ export default function SearchCenter() {
                           AI 生成15分钟冲刺
                         </Button>
                       ) : null}
+                      {aiPlanEvidenceGapQueue.confirmationQuestionsHref ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setLocation(
+                              aiPlanEvidenceGapQueue.confirmationQuestionsHref!
+                            )
+                          }
+                        >
+                          AI 生成待确认问题
+                        </Button>
+                      ) : null}
                       {aiPlanEvidenceHighRiskTriageHref ? (
                         <Button
                           type="button"
@@ -512,6 +545,16 @@ export default function SearchCenter() {
                     }}
                   >
                     复制15分钟冲刺
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      void handleCopyAiPlanEvidenceConfirmationQuestions();
+                    }}
+                  >
+                    复制待确认问题
                   </Button>
                   <Button
                     type="button"
@@ -705,6 +748,9 @@ export default function SearchCenter() {
                         <p className="text-xs text-muted-foreground">
                           确认：{item.confirmationLabel}，
                           {item.confirmationReason}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          待确认问题：{item.confirmationQuestionText}
                         </p>
                         <p className="text-xs text-muted-foreground">
                           最小完成：{item.minimumDoneText}

@@ -1659,6 +1659,17 @@ export default function Dashboard() {
                                 </Link>
                               </Button>
                             ) : null}
+                            {aiPlanEvidenceGapQueue.confirmationQuestionsHref ? (
+                              <Button asChild size="sm" variant="outline">
+                                <Link
+                                  href={
+                                    aiPlanEvidenceGapQueue.confirmationQuestionsHref
+                                  }
+                                >
+                                  AI 生成待确认问题
+                                </Link>
+                              </Button>
+                            ) : null}
                             {aiPlanEvidenceHighRiskTriageHref ? (
                               <Button asChild size="sm" variant="outline">
                                 <Link href={aiPlanEvidenceHighRiskTriageHref}>

@@ -685,6 +685,14 @@ describe("GlobalCommandPalette AI route flows", () => {
       "需要确认"
     );
 
+    const confirmationQuestionsAction = within(quickGroup).getByRole("button", {
+      name: /生成待确认问题包/,
+    });
+    expect(confirmationQuestionsAction.textContent).toContain("问题包");
+    expect(confirmationQuestionsAction.getAttribute("data-value")).toContain(
+      "确认问题"
+    );
+
     const oldestGapAction = within(quickGroup).getByRole("button", {
       name: /处理最久积压证据/,
     });
@@ -777,6 +785,18 @@ describe("GlobalCommandPalette AI route flows", () => {
     const needsConfirmationHref = getLastNavigatedUrl();
     expect(needsConfirmationHref.pathname).toBe("/search");
     expect(needsConfirmationHref.searchParams.get("q")).toBe("待确认");
+    expectClosedBeforeNavigation();
+
+    mocks.setLocation.mockClear();
+    mocks.onOpenChange.mockClear();
+
+    fireEvent.click(confirmationQuestionsAction);
+
+    const confirmationQuestionsHref = getLastNavigatedUrl();
+    expect(confirmationQuestionsHref.pathname).toBe("/ai");
+    expect(confirmationQuestionsHref.searchParams.get("draftText")).toContain(
+      "待确认问题包"
+    );
     expectClosedBeforeNavigation();
 
     mocks.setLocation.mockClear();

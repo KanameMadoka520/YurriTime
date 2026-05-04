@@ -568,6 +568,17 @@ export default function ReviewTrends() {
                     </Link>
                   </Button>
                 ) : null}
+                {currentAiPlanEvidenceGapQueue.confirmationQuestionsHref ? (
+                  <Button asChild size="sm" variant="outline">
+                    <Link
+                      href={
+                        currentAiPlanEvidenceGapQueue.confirmationQuestionsHref
+                      }
+                    >
+                      AI 生成待确认问题
+                    </Link>
+                  </Button>
+                ) : null}
                 {currentAiPlanEvidenceHighRiskTriageHref ? (
                   <Button asChild size="sm" variant="outline">
                     <Link href={currentAiPlanEvidenceHighRiskTriageHref}>

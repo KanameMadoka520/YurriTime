@@ -472,6 +472,31 @@ export default function GlobalCommandPalette({
         : []),
       ...(aiPlanEvidenceGapQueue.needsConfirmationTotal > 0
         ? [
+            ...(aiPlanEvidenceGapQueue.confirmationQuestionsHref
+              ? [
+                  {
+                    id: "quick-ai-plan-evidence-confirmation-questions",
+                    label: "生成待确认问题包",
+                    description: `整理 ${aiPlanEvidenceGapQueue.needsConfirmationTotal} 条待确认缺口的问题清单，先问清真实验证方式和产物`,
+                    href: aiPlanEvidenceGapQueue.confirmationQuestionsHref,
+                    icon: ShieldCheck,
+                    modeLabel: "问题包",
+                    keywords: [
+                      "ai",
+                      "evidence",
+                      "gap",
+                      "questions",
+                      "confirm",
+                      "待确认",
+                      "确认问题",
+                      "问题包",
+                      "必须确认",
+                      "需要复核",
+                      "证据缺口",
+                    ],
+                  },
+                ]
+              : []),
             {
               id: "quick-ai-plan-evidence-needs-confirmation",
               label: "查看待确认证据",

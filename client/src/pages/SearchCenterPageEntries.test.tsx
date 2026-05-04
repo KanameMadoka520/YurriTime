@@ -372,6 +372,9 @@ describe("SearchCenter primary page entries", () => {
     expect(queue.textContent).toContain("预计 15 分钟");
     expect(queue.textContent).toContain("下一步：补验证和产物");
     expect(queue.textContent).toContain("确认：必须确认");
+    expect(queue.textContent).toContain(
+      "待确认问题：这条执行证据实际使用了哪种验证方式？"
+    );
     expect(queue.textContent).toContain("最小完成：完成标准：必须确认");
     expect(queue.textContent).toContain("验证配方：补一条可复核的验证方式");
     expect(queue.textContent).toContain("产物配方：补一个真实可回溯产物");
@@ -382,6 +385,9 @@ describe("SearchCenter primary page entries", () => {
       within(queue).getByRole("button", { name: "AI 生成15分钟冲刺" })
     ).toBeTruthy();
     expect(
+      within(queue).getByRole("button", { name: "AI 生成待确认问题" })
+    ).toBeTruthy();
+    expect(
       within(queue).getByRole("button", { name: "复制摘要" })
     ).toBeTruthy();
     expect(
@@ -389,6 +395,9 @@ describe("SearchCenter primary page entries", () => {
     ).toBeTruthy();
     expect(
       within(queue).getByRole("button", { name: "复制15分钟冲刺" })
+    ).toBeTruthy();
+    expect(
+      within(queue).getByRole("button", { name: "复制待确认问题" })
     ).toBeTruthy();
     expect(
       within(queue).getByRole("button", { name: "下载摘要" })
@@ -522,6 +531,21 @@ describe("SearchCenter primary page entries", () => {
       "预计总计 15 分钟"
     );
     expect(sprintHref.searchParams.get("draftText")).toContain("产物配方：");
+
+    fireEvent.click(
+      within(queue).getByRole("button", { name: "AI 生成待确认问题" })
+    );
+    const confirmationHref = new URL(
+      String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(confirmationHref.pathname).toBe("/ai");
+    expect(confirmationHref.searchParams.get("draftText")).toContain(
+      "待确认问题包"
+    );
+    expect(confirmationHref.searchParams.get("draftText")).toContain(
+      "待确认条目：2/2 条"
+    );
 
     fireEvent.click(
       within(queue).getByRole("button", { name: "AI 生成高风险计划" })

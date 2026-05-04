@@ -882,6 +882,7 @@ describe("ReviewTrends", () => {
     expect(card.textContent).toContain("排序原因：最高优先级");
     expect(card.textContent).toContain("缺少验证方式和证据产物");
     expect(card.textContent).toContain("必须确认");
+    expect(card.textContent).toContain("AI 生成待确认问题");
     expect(card.textContent).toContain("最小完成：完成标准：必须确认");
     expect(card.textContent).toContain("优先压低高风险缺口");
     expect(card.textContent).toContain("优先补双字段支撑");
@@ -905,6 +906,17 @@ describe("ReviewTrends", () => {
     expect(sprintHref.pathname).toBe("/ai");
     expect(sprintHref.searchParams.get("draftText")).toContain(
       "15 分钟内可完成的冲刺计划"
+    );
+
+    const confirmationHref = new URL(
+      within(card)
+        .getByRole("link", { name: "AI 生成待确认问题" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(confirmationHref.pathname).toBe("/ai");
+    expect(confirmationHref.searchParams.get("draftText")).toContain(
+      "待确认问题包"
     );
 
     const gapHref = new URL(

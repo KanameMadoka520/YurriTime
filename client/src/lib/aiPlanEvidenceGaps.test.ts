@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildStructuredCustomRecordNotes } from "./customRecordTemplates";
 import {
   buildAiPlanEvidenceGapDailyWorklistHref,
+  buildAiPlanEvidenceGapConfirmationQuestionsHref,
   buildAiPlanEvidenceGapSprintHref,
   buildAiPlanEvidenceGapQueuePlanHref,
   buildAiPlanEvidenceGapAiHelpHref,
@@ -9,6 +10,7 @@ import {
   buildAiPlanEvidenceGapQueue,
   expandAiPlanEvidenceGapQuery,
   formatAiPlanEvidenceGapDailyChecklistMarkdown,
+  formatAiPlanEvidenceGapConfirmationQuestionsMarkdown,
   formatAiPlanEvidenceGapQueueMarkdown,
   formatAiPlanEvidenceGapSprintMarkdown,
   getAiPlanEvidenceGapHealthAdvice,
@@ -16,6 +18,7 @@ import {
   getAiPlanEvidenceGapOverdueItems,
   getAiPlanEvidenceGapStaleItems,
   getAiPlanEvidenceGapDailyWorklistItems,
+  getAiPlanEvidenceGapConfirmationQuestionItems,
   getAiPlanEvidenceGapSprintItems,
   sumAiPlanEvidenceGapEffortMinutes,
 } from "./aiPlanEvidenceGaps";
@@ -149,6 +152,12 @@ describe("aiPlanEvidenceGaps", () => {
       recordHref: "/records?recordId=3",
     });
     expect(queue.items[0].confirmationReason).toContain("不能从描述中安全推断");
+    expect(queue.items[0].confirmationQuestions).toContain(
+      "这条执行证据实际使用了哪种验证方式？"
+    );
+    expect(queue.items[0].confirmationQuestionText).toContain(
+      "是否存在可回溯产物"
+    );
     expect(queue.items[0].verificationRecipe).toContain(
       "补一条可复核的验证方式"
     );
@@ -212,6 +221,9 @@ describe("aiPlanEvidenceGaps", () => {
     ).toEqual([2, 3]);
     expect(
       getAiPlanEvidenceGapDailyWorklistItems(queue).map(item => item.id)
+    ).toEqual([3, 2]);
+    expect(
+      getAiPlanEvidenceGapConfirmationQuestionItems(queue).map(item => item.id)
     ).toEqual([3, 2]);
     expect(getAiPlanEvidenceGapSprintItems(queue).map(item => item.id)).toEqual(
       [3]
@@ -290,6 +302,26 @@ describe("aiPlanEvidenceGaps", () => {
     );
     expect(sprintHref.searchParams.get("draftText")).toContain("产物配方：");
 
+    const confirmationHref = new URL(
+      queue.confirmationQuestionsHref ??
+        buildAiPlanEvidenceGapConfirmationQuestionsHref(queue) ??
+        "/",
+      "https://example.test"
+    );
+    expect(confirmationHref.pathname).toBe("/ai");
+    expect(confirmationHref.searchParams.get("draftText")).toContain(
+      "待确认问题包"
+    );
+    expect(confirmationHref.searchParams.get("draftText")).toContain(
+      "待确认条目：2/2 条"
+    );
+    expect(confirmationHref.searchParams.get("draftText")).toContain(
+      "问题：这条执行证据实际使用了哪种验证方式？"
+    );
+    expect(confirmationHref.searchParams.get("draftText")).toContain(
+      "不要凭空编造"
+    );
+
     const healthAdvice = getAiPlanEvidenceGapHealthAdvice(queue);
     expect(healthAdvice.map(item => item.id)).toContain("debt");
     expect(healthAdvice.map(item => item.id)).toContain("sla");
@@ -336,6 +368,17 @@ describe("aiPlanEvidenceGaps", () => {
     expect(sprintMarkdown).toContain("- 预计用时：15 分钟");
     expect(sprintMarkdown).toContain("操作说明：先写明这条证据如何验证");
     expect(sprintMarkdown).toContain("最小完成标准：完成标准：必须确认");
+
+    const confirmationMarkdown =
+      formatAiPlanEvidenceGapConfirmationQuestionsMarkdown(queue, {
+        includeLinks: true,
+      });
+    expect(confirmationMarkdown).toContain("# YurriTime AI 证据待确认问题包");
+    expect(confirmationMarkdown).toContain("- 待确认条目：2/2 条");
+    expect(confirmationMarkdown).toContain(
+      "待确认问题：这条执行证据实际使用了哪种验证方式？"
+    );
+    expect(confirmationMarkdown).toContain("补齐入口：/records?");
   });
 
   it("orders equal-priority gaps by oldest first", () => {
