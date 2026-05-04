@@ -12,6 +12,7 @@ import {
   planUserFilePackageImport,
   serializeUserFilePackage,
   serializeUserFilesPackage,
+  summarizeUserFileImportPlan,
 } from "./filePackages";
 
 describe("filePackages", () => {
@@ -151,6 +152,92 @@ describe("filePackages", () => {
     expect(plan.items[0]?.selectionKey).toContain("a.txt");
     expect(plan.items[0]?.duplicate).toBe(true);
     expect(plan.items[1]?.duplicate).toBe(false);
+  });
+
+  it("summarizes attachment import plan risk before restore", () => {
+    const plan = planUserFilePackageImport({
+      existingFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+        },
+      ],
+      importedFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+          createdAt: null,
+          contentBase64: "YQ==",
+        },
+        {
+          filename: "big.bin",
+          mimeType: "application/octet-stream",
+          size: 30 * 1024 * 1024,
+          category: null,
+          notes: null,
+          createdAt: null,
+          contentBase64: "Yg==",
+        },
+      ],
+    });
+
+    expect(summarizeUserFileImportPlan(plan)).toMatchObject({
+      status: "warning",
+      statusLabel: "建议复核",
+      totalBytes: 30 * 1024 * 1024 + 1,
+      importBytes: 30 * 1024 * 1024,
+      duplicateBytes: 1,
+      categoryCount: 2,
+      uncategorizedCount: 1,
+      duplicateRatio: 50,
+      largestFile: {
+        filename: "big.bin",
+        size: 30 * 1024 * 1024,
+      },
+    });
+    expect(summarizeUserFileImportPlan(plan).advice.join("\n")).toContain(
+      "检测到 1 个重复附件"
+    );
+    expect(summarizeUserFileImportPlan(plan).advice.join("\n")).toContain(
+      "没有分类"
+    );
+    expect(summarizeUserFileImportPlan(plan).advice.join("\n")).toContain(
+      "本地附件目录空间"
+    );
+
+    const duplicatedPlan = planUserFilePackageImport({
+      existingFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+        },
+      ],
+      importedFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+          createdAt: null,
+          contentBase64: "YQ==",
+        },
+      ],
+    });
+
+    expect(summarizeUserFileImportPlan(duplicatedPlan)).toMatchObject({
+      status: "action",
+      statusLabel: "无可恢复项",
+    });
   });
 
   it("builds a safe multi-file package filename", () => {

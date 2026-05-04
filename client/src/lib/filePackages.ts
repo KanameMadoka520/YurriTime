@@ -60,6 +60,22 @@ export type UserFileImportPlan = {
     }
   >;
 };
+export type UserFileImportPlanSummary = {
+  status: "ok" | "warning" | "action";
+  statusLabel: string;
+  statusDescription: string;
+  totalBytes: number;
+  importBytes: number;
+  duplicateBytes: number;
+  categoryCount: number;
+  uncategorizedCount: number;
+  duplicateRatio: number;
+  largestFile: {
+    filename: string;
+    size: number;
+  } | null;
+  advice: string[];
+};
 
 export const USER_FILE_IMPORT_UNCATEGORIZED_KEY = "__uncategorized__";
 
@@ -233,7 +249,10 @@ export function listUserFileImportCategories(
       label: formatUserFileImportCategoryLabel(key),
       count,
     }))
-    .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label));
+    .sort(
+      (left, right) =>
+        right.count - left.count || left.label.localeCompare(right.label)
+    );
 }
 
 export function filterUserFilePackageEntriesByCategories(
@@ -290,6 +309,92 @@ export function planUserFilePackageImport(input: {
     duplicateCount: items.filter(item => item.duplicate).length,
     importCount: items.filter(item => !item.duplicate).length,
     items,
+  };
+}
+
+export function summarizeUserFileImportPlan(
+  plan: Pick<
+    UserFileImportPlan,
+    "total" | "duplicateCount" | "importCount" | "items"
+  >
+): UserFileImportPlanSummary {
+  const totalBytes = plan.items.reduce((sum, item) => sum + item.size, 0);
+  const importBytes = plan.items
+    .filter(item => !item.duplicate)
+    .reduce((sum, item) => sum + item.size, 0);
+  const duplicateBytes = totalBytes - importBytes;
+  const categoryKeys = new Set(
+    plan.items.map(item => getUserFileImportCategoryKey(item.category))
+  );
+  const uncategorizedCount = plan.items.filter(
+    item =>
+      getUserFileImportCategoryKey(item.category) ===
+      USER_FILE_IMPORT_UNCATEGORIZED_KEY
+  ).length;
+  const duplicateRatio =
+    plan.total === 0 ? 0 : (plan.duplicateCount / plan.total) * 100;
+  const largestFile =
+    [...plan.items].sort(
+      (left, right) =>
+        right.size - left.size || left.filename.localeCompare(right.filename)
+    )[0] ?? null;
+  const status =
+    plan.importCount === 0
+      ? "action"
+      : plan.duplicateCount > 0 || uncategorizedCount > 0
+        ? "warning"
+        : "ok";
+  const advice: string[] = [];
+
+  if (plan.importCount === 0) {
+    advice.push("当前备份包没有可恢复附件，建议保持跳过重复或重新选择备份包。");
+  } else if (plan.duplicateCount > 0) {
+    advice.push(
+      `检测到 ${plan.duplicateCount} 个重复附件，默认跳过可以避免重复导入。`
+    );
+  } else {
+    advice.push("未发现重复附件，可以直接恢复当前可导入项。");
+  }
+
+  if (uncategorizedCount > 0) {
+    advice.push(
+      `${uncategorizedCount} 个附件没有分类，恢复后建议在文件页补充分类，方便后续筛选和备份回放。`
+    );
+  }
+
+  if (largestFile && largestFile.size >= 25 * 1024 * 1024) {
+    advice.push(
+      `最大附件 ${largestFile.filename} 约 ${Math.round(largestFile.size / 1024 / 1024)} MB，恢复前建议确认本地附件目录空间。`
+    );
+  }
+
+  return {
+    status,
+    statusLabel:
+      status === "action"
+        ? "无可恢复项"
+        : status === "warning"
+          ? "建议复核"
+          : "可安全恢复",
+    statusDescription:
+      status === "action"
+        ? "备份包内容与现有附件重复或没有可导入文件。"
+        : status === "warning"
+          ? "备份包可以恢复，但存在重复、未分类或大文件等需要复核的情况。"
+          : "备份包可恢复项清晰，未发现重复或分类风险。",
+    totalBytes,
+    importBytes,
+    duplicateBytes,
+    categoryCount: categoryKeys.size,
+    uncategorizedCount,
+    duplicateRatio,
+    largestFile: largestFile
+      ? {
+          filename: largestFile.filename,
+          size: largestFile.size,
+        }
+      : null,
+    advice,
   };
 }
 
@@ -361,7 +466,7 @@ export function buildUserFilePackageDownloadName(
   const iso =
     exportedAt instanceof Date
       ? exportedAt.toISOString()
-      : exportedAt ?? new Date().toISOString();
+      : (exportedAt ?? new Date().toISOString());
   const datePart = iso.slice(0, 10);
   const dotIndex = filename.lastIndexOf(".");
   const basename =
@@ -382,7 +487,7 @@ export function buildUserFilesPackageDownloadName(
   const iso =
     exportedAt instanceof Date
       ? exportedAt.toISOString()
-      : exportedAt ?? new Date().toISOString();
+      : (exportedAt ?? new Date().toISOString());
   const datePart = iso.slice(0, 10);
   return `yurritime-files-${datePart}-${count}.json`;
 }

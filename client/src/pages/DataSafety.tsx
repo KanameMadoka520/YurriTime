@@ -27,6 +27,7 @@ import {
   listUserFileImportCategories,
   parseUserFileImportPackage,
   planUserFilePackageImport,
+  summarizeUserFileImportPlan,
 } from "@/lib/filePackages";
 import {
   ShieldCheck,
@@ -486,6 +487,13 @@ export default function DataSafety() {
       selectedAttachmentCategoryKeys,
       skipDuplicateAttachmentImports,
     ]
+  );
+  const attachmentImportPlanSummary = useMemo(
+    () =>
+      attachmentImportPlan
+        ? summarizeUserFileImportPlan(attachmentImportPlan)
+        : null,
+    [attachmentImportPlan]
   );
   const selectedAttachmentImportItems = useMemo(
     () =>
@@ -1465,11 +1473,24 @@ export default function DataSafety() {
 
             {attachmentImportPackage && attachmentImportPlan ? (
               <div className="rounded-xl border border-border/60 bg-background/40 p-4 text-sm">
-                <p className="font-medium">
-                  {attachmentImportPackage.source === "bundle"
-                    ? `多文件备份包 · ${attachmentImportPlan.total} 个附件`
-                    : attachmentImportPlan.items[0]?.filename}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-medium">
+                    {attachmentImportPackage.source === "bundle"
+                      ? `多文件备份包 · ${attachmentImportPlan.total} 个附件`
+                      : attachmentImportPlan.items[0]?.filename}
+                  </p>
+                  {attachmentImportPlanSummary ? (
+                    <Badge
+                      variant={
+                        attachmentImportPlanSummary.status === "ok"
+                          ? "default"
+                          : "outline"
+                      }
+                    >
+                      {attachmentImportPlanSummary.statusLabel}
+                    </Badge>
+                  ) : null}
+                </div>
                 <div className="mt-2 space-y-1 text-xs text-muted-foreground">
                   <p>
                     包类型：
@@ -1485,7 +1506,52 @@ export default function DataSafety() {
                   </p>
                   <p>计划恢复：{attachmentImportPlan.importCount} 个</p>
                   <p>重复跳过：{attachmentImportPlan.duplicateCount} 个</p>
+                  {attachmentImportPlanSummary ? (
+                    <>
+                      <p>
+                        恢复大小：
+                        {formatBytes(attachmentImportPlanSummary.importBytes)} /
+                        总计{" "}
+                        {formatBytes(attachmentImportPlanSummary.totalBytes)}
+                      </p>
+                      <p>
+                        分类覆盖：
+                        {
+                          attachmentImportPlanSummary.categoryCount
+                        } 类，未分类{" "}
+                        {attachmentImportPlanSummary.uncategorizedCount} 个
+                      </p>
+                      <p>
+                        重复率：
+                        {attachmentImportPlanSummary.duplicateRatio.toFixed(0)}
+                        %，重复大小{" "}
+                        {formatBytes(
+                          attachmentImportPlanSummary.duplicateBytes
+                        )}
+                      </p>
+                      <p>
+                        最大文件：
+                        {attachmentImportPlanSummary.largestFile
+                          ? `${attachmentImportPlanSummary.largestFile.filename} · ${formatBytes(
+                              attachmentImportPlanSummary.largestFile.size
+                            )}`
+                          : "无"}
+                      </p>
+                    </>
+                  ) : null}
                 </div>
+                {attachmentImportPlanSummary ? (
+                  <div className="mt-3 rounded-lg border border-border/50 bg-background/40 p-3 text-xs text-muted-foreground">
+                    <p className="font-medium text-foreground">
+                      {attachmentImportPlanSummary.statusDescription}
+                    </p>
+                    <div className="mt-2 space-y-1">
+                      {attachmentImportPlanSummary.advice.map(item => (
+                        <p key={item}>- {item}</p>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ) : null}
 
@@ -1698,14 +1764,10 @@ export default function DataSafety() {
                 }
                 inspectionError={backupInspectionQuery.error}
                 isCreatingBackup={createBackupMutation.isPending}
-                isImportingBackupPackage={
-                  importBackupPackageMutation.isPending
-                }
+                isImportingBackupPackage={importBackupPackageMutation.isPending}
                 isInspectingBackup={backupInspectionQuery.isFetching}
                 isRestoringBackup={restoreBackupMutation.isPending}
-                isExportingBackupPackage={
-                  exportBackupPackageMutation.isPending
-                }
+                isExportingBackupPackage={exportBackupPackageMutation.isPending}
                 isDeletingBackup={deleteBackupMutation.isPending}
                 onImportBackupPackage={event =>
                   void handleImportBackupPackage(event)
