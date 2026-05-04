@@ -360,11 +360,11 @@ export default function CustomRecords() {
   const { registerScrollTarget, scrollToTarget } =
     useScrollTargetRegistry<string>();
   const utils = trpc.useUtils();
-  const records =
-    trpc.customRecord.list.useQuery(undefined, {
-      retry: false,
-      refetchOnWindowFocus: false,
-    }).data ?? [];
+  const recordsQuery = trpc.customRecord.list.useQuery(undefined, {
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const records = recordsQuery.data ?? [];
   const templatesQuery = trpc.settings.get.useQuery(
     { key: CUSTOM_RECORD_TEMPLATES_KEY },
     {
@@ -408,6 +408,8 @@ export default function CustomRecords() {
   const [highlightRecordId, setHighlightRecordId] = useState<number | null>(
     null
   );
+  const [highlightTemplateFieldKey, setHighlightTemplateFieldKey] =
+    useState("");
   const [templateEntryForm, setTemplateEntryForm] =
     useState<TemplateEntryFormState>({
       date: new Date().toISOString().split("T")[0],
@@ -635,11 +637,13 @@ export default function CustomRecords() {
       unit: string;
       tags: string[];
       notes: string;
-    }
+    },
+    focusFieldKey = ""
   ) => {
     setActiveTemplateId(template.id);
     setTemplateEntryEditingId(record?.id ?? null);
     setTemplateEntryForm(createTemplateEntryFormState(template, record));
+    setHighlightTemplateFieldKey(focusFieldKey.trim());
     setTemplateEntryOpen(true);
   };
 
@@ -776,6 +780,7 @@ export default function CustomRecords() {
     setTemplateEntryOpen(false);
     setTemplateEntryEditingId(null);
     setActiveTemplateId(null);
+    setHighlightTemplateFieldKey("");
   };
 
   const handleTemplateSave = async () => {
@@ -1018,11 +1023,37 @@ export default function CustomRecords() {
       if (routeIntent.recordId != null) {
         setFilterType("all");
         setHighlightRecordId(routeIntent.recordId);
+        setHighlightTemplateFieldKey(routeIntent.highlightField);
+
+        if (routeIntent.highlightField) {
+          const record = enrichedRecords.find(
+            item => item.id === routeIntent.recordId
+          );
+          const fieldExists = record?.template?.fields.some(
+            field => field.key === routeIntent.highlightField
+          );
+          if (record?.template && fieldExists) {
+            beginTemplateCreate(
+              record.template,
+              {
+                id: record.id,
+                date: record.date,
+                title: record.title,
+                value: record.value,
+                unit: record.unit,
+                tags: record.tags,
+                notes: record.notes,
+              },
+              routeIntent.highlightField
+            );
+          }
+        }
         consumed = true;
       }
 
       return consumed ? buildCustomRecordsHref() : null;
     },
+    enabled: hasHydratedTemplates && recordsQuery.isFetched,
   });
 
   useDelayedHighlightScroll({
@@ -1611,7 +1642,15 @@ export default function CustomRecords() {
             </DialogContent>
           </Dialog>
 
-          <Dialog open={templateEntryOpen} onOpenChange={setTemplateEntryOpen}>
+          <Dialog
+            open={templateEntryOpen}
+            onOpenChange={open => {
+              setTemplateEntryOpen(open);
+              if (!open) {
+                setHighlightTemplateFieldKey("");
+              }
+            }}
+          >
             <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>
@@ -1621,6 +1660,9 @@ export default function CustomRecords() {
                 </DialogTitle>
                 <DialogDescription>
                   按模板填写结构化字段，保存后会生成普通自定义记录并保留字段元数据。
+                  {highlightTemplateFieldKey
+                    ? " 当前已从复盘分析定位到一个待补字段。"
+                    : ""}
                 </DialogDescription>
               </DialogHeader>
               {activeTemplate ? (
@@ -1659,16 +1701,32 @@ export default function CustomRecords() {
                     {activeTemplate.fields.map(field => (
                       <div
                         key={field.id}
-                        className={
+                        className={`${
                           field.type === "textarea"
                             ? "space-y-2 lg:col-span-2"
                             : "space-y-2"
+                        } ${
+                          highlightTemplateFieldKey === field.key
+                            ? "rounded-xl border border-amber-300/70 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/20"
+                            : ""
+                        }`}
+                        data-highlighted-field={
+                          highlightTemplateFieldKey === field.key
+                            ? "true"
+                            : "false"
                         }
                       >
-                        <Label>
-                          {field.label}
-                          {field.required ? " *" : ""}
-                        </Label>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Label>
+                            {field.label}
+                            {field.required ? " *" : ""}
+                          </Label>
+                          {highlightTemplateFieldKey === field.key ? (
+                            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-200">
+                              待补录
+                            </span>
+                          ) : null}
+                        </div>
                         {renderTemplateValueInput(
                           field,
                           templateEntryForm.values[field.key] ??

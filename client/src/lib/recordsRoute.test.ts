@@ -15,6 +15,12 @@ describe("recordsRoute", () => {
     ).toBe("/records?recordId=21");
     expect(
       buildCustomRecordsHref({
+        recordId: 21,
+        highlightField: "next_step",
+      })
+    ).toBe("/records?recordId=21&highlightField=next_step");
+    expect(
+      buildCustomRecordsHref({
         createNew: true,
         type: "project",
         title: "项目目标页",
@@ -47,7 +53,7 @@ describe("recordsRoute", () => {
     expect(parseCustomRecordRouteId("0")).toBeNull();
     expect(
       parseCustomRecordsRoute(
-        "?new=1&type=project&title=%E9%A1%B9%E7%9B%AE&value=88&unit=score&tags=ai%2Cplan-evidence&notes=%E8%AF%81%E6%8D%AE&recordId=21"
+        "?new=1&type=project&title=%E9%A1%B9%E7%9B%AE&value=88&unit=score&tags=ai%2Cplan-evidence&notes=%E8%AF%81%E6%8D%AE&recordId=21&highlightField=next_step"
       )
     ).toMatchObject({
       createNew: true,
@@ -59,6 +65,7 @@ describe("recordsRoute", () => {
       notes: "证据",
       templateValues: {},
       recordId: 21,
+      highlightField: "next_step",
     });
     expect(
       parseCustomRecordsRoute(
@@ -72,6 +79,12 @@ describe("recordsRoute", () => {
         evidence_score: "80",
         plan_signals: "ai,project",
       },
+    });
+    expect(
+      parseCustomRecordsRoute("?recordId=21&fieldKey=impact")
+    ).toMatchObject({
+      recordId: 21,
+      highlightField: "impact",
     });
   });
 });

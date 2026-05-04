@@ -11,6 +11,7 @@ export type CustomRecordsRouteIntent = {
   notes: string;
   templateValues: CustomRecordsTemplateValues;
   recordId: number | null;
+  highlightField: string;
 };
 
 export function parseCustomRecordRouteId(value: string | null | undefined) {
@@ -37,6 +38,10 @@ export function parseCustomRecordsRoute(
     notes: params.get("notes")?.trim() ?? "",
     templateValues: parseCustomRecordsTemplateValues(params),
     recordId: parseCustomRecordRouteId(params.get("recordId")),
+    highlightField:
+      params.get("highlightField")?.trim() ||
+      params.get("fieldKey")?.trim() ||
+      "",
   };
 }
 
@@ -68,6 +73,7 @@ export function buildCustomRecordsHref(input?: {
     string | number | boolean | readonly string[] | null | undefined
   > | null;
   recordId?: number | null;
+  highlightField?: string | null;
 }) {
   const params = new URLSearchParams();
   if (input?.templateId?.trim()) {
@@ -117,6 +123,9 @@ export function buildCustomRecordsHref(input?: {
   }
   if (Number.isInteger(input?.recordId) && (input?.recordId ?? 0) > 0) {
     params.set("recordId", String(input!.recordId));
+  }
+  if (input?.highlightField?.trim()) {
+    params.set("highlightField", input.highlightField.trim());
   }
   const search = params.toString();
   return search ? `/records?${search}` : "/records";

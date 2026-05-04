@@ -5,6 +5,7 @@ import {
   countStructuredTemplateRecords,
   type CustomRecordFieldAnalyticsRecord,
 } from "@/lib/customRecordFieldAnalytics";
+import { buildCustomRecordsHref } from "@/lib/recordsRoute";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
@@ -409,9 +410,20 @@ export default function CustomRecordFieldAnalytics({
                       key={`missing-${entry.id}`}
                       className="rounded-lg border border-amber-200/70 bg-background/60 p-2 dark:border-amber-900/50"
                     >
-                      <p className="font-medium">{entry.title}</p>
+                      <a
+                        className="font-medium underline-offset-4 hover:underline"
+                        href={buildCustomRecordsHref({
+                          recordId: entry.id,
+                          highlightField: analytics.field.key,
+                        })}
+                      >
+                        {entry.title}
+                      </a>
                       <p className="mt-1 text-amber-900/80 dark:text-amber-100/80">
                         {entry.date} · 缺少 {analytics.field.label}
+                      </p>
+                      <p className="mt-1 text-[11px] text-amber-900/70 dark:text-amber-100/70">
+                        点击可打开记录并定位到待补字段。
                       </p>
                     </div>
                   ))}
