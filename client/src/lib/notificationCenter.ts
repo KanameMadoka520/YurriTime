@@ -48,6 +48,21 @@ export type NotificationCenterAction = {
   href: string;
 };
 
+export type NotificationCenterTriageSummary = {
+  status: "clear" | "review" | "action";
+  headline: string;
+  totalCount: number;
+  unreadCount: number;
+  approvalCount: number;
+  failedCount: number;
+  completedCount: number;
+  skippedCount: number;
+  projectLinkedCount: number;
+  failedRuleCount: number;
+  recommendedActionLabel: string;
+  recommendedNotificationIds: string[];
+};
+
 const DEFAULT_NOTIFICATION_CENTER_STATE = notificationCenterStateSchema.parse(
   {}
 );
@@ -104,7 +119,8 @@ export function buildNotificationCenterItems(input: {
         id: `approval:${run.id}`,
         kind: "approval",
         title: `${formatFeatureLabel(run.feature)} 待审批`,
-        body: run.summary || `${run.operations.length} 条结构化操作等待确认写入`,
+        body:
+          run.summary || `${run.operations.length} 条结构化操作等待确认写入`,
         href: openHref,
         actions: [
           {
@@ -275,6 +291,114 @@ export function computeUnreadNotificationCount(
   items: NotificationCenterItem[]
 ) {
   return items.filter(item => item.unread).length;
+}
+
+function listLatestNotificationIdsByRule(items: NotificationCenterItem[]) {
+  const latestByRule = new Map<string, { id: string; time: number }>();
+
+  for (const item of items) {
+    if (!item.ruleId) continue;
+    const nextTime = toTime(item.createdAt);
+    const current = latestByRule.get(item.ruleId);
+    if (!current || nextTime >= current.time) {
+      latestByRule.set(item.ruleId, { id: item.id, time: nextTime });
+    }
+  }
+
+  return Array.from(latestByRule.values()).map(item => item.id);
+}
+
+export function buildNotificationCenterTriageSummary(
+  items: NotificationCenterItem[]
+): NotificationCenterTriageSummary {
+  const unreadItems = items.filter(item => item.unread);
+  const approvalItems = items.filter(item => item.kind === "approval");
+  const failedItems = items.filter(item => item.kind === "automation-failed");
+  const completedItems = items.filter(
+    item => item.kind === "automation-completed"
+  );
+  const skippedItems = items.filter(item => item.kind === "automation-skipped");
+  const projectLinkedCount = new Set(
+    items
+      .map(item => item.sourceRecordId)
+      .filter(
+        (projectId): projectId is number =>
+          typeof projectId === "number" &&
+          Number.isInteger(projectId) &&
+          projectId > 0
+      )
+  ).size;
+  const failedRuleCount = new Set(
+    failedItems
+      .map(item => item.ruleId)
+      .filter((ruleId): ruleId is string => Boolean(ruleId))
+  ).size;
+  const unreadFailedItems = failedItems.filter(item => item.unread);
+  const unreadApprovalItems = approvalItems.filter(item => item.unread);
+  const unreadSkippedItems = skippedItems.filter(item => item.unread);
+
+  if (unreadFailedItems.length > 0) {
+    const recommendedNotificationIds =
+      listLatestNotificationIdsByRule(unreadFailedItems);
+    return {
+      status: "action",
+      headline: `优先处理 ${failedRuleCount} 条失败规则，避免自动化持续堆积。`,
+      totalCount: items.length,
+      unreadCount: unreadItems.length,
+      approvalCount: approvalItems.length,
+      failedCount: failedItems.length,
+      completedCount: completedItems.length,
+      skippedCount: skippedItems.length,
+      projectLinkedCount,
+      failedRuleCount,
+      recommendedActionLabel: `重试并标记 ${recommendedNotificationIds.length} 条最新失败通知`,
+      recommendedNotificationIds,
+    };
+  }
+
+  if (unreadApprovalItems.length > 0 || unreadSkippedItems.length > 0) {
+    const recommendedNotificationIds =
+      unreadApprovalItems.length > 0
+        ? unreadApprovalItems.map(item => item.id)
+        : unreadSkippedItems.map(item => item.id);
+    return {
+      status: "review",
+      headline:
+        unreadApprovalItems.length > 0
+          ? `有 ${unreadApprovalItems.length} 份 AI 草稿等待审批。`
+          : `有 ${unreadSkippedItems.length} 条自动化跳过记录需要复核。`,
+      totalCount: items.length,
+      unreadCount: unreadItems.length,
+      approvalCount: approvalItems.length,
+      failedCount: failedItems.length,
+      completedCount: completedItems.length,
+      skippedCount: skippedItems.length,
+      projectLinkedCount,
+      failedRuleCount,
+      recommendedActionLabel:
+        unreadApprovalItems.length > 0 ? "先处理待审批草稿" : "复核跳过评估",
+      recommendedNotificationIds,
+    };
+  }
+
+  return {
+    status: unreadItems.length > 0 ? "review" : "clear",
+    headline:
+      unreadItems.length > 0
+        ? "当前仍有未读通知，建议按范围快速清理。"
+        : "当前筛选范围内没有未读通知。",
+    totalCount: items.length,
+    unreadCount: unreadItems.length,
+    approvalCount: approvalItems.length,
+    failedCount: failedItems.length,
+    completedCount: completedItems.length,
+    skippedCount: skippedItems.length,
+    projectLinkedCount,
+    failedRuleCount,
+    recommendedActionLabel:
+      unreadItems.length > 0 ? "标记当前未读为已读" : "无需操作",
+    recommendedNotificationIds: unreadItems.map(item => item.id),
+  };
 }
 
 export function formatNotificationCenterDocumentTitle(input: {

@@ -5,7 +5,10 @@ import type {
   AutomationRule,
   AutomationRules,
 } from "@shared/automation";
-import { applyAutomationRouteOverrides, createStarterAutomationRule } from "./aiAutomationRecipes";
+import {
+  applyAutomationRouteOverrides,
+  createStarterAutomationRule,
+} from "./aiAutomationRecipes";
 import {
   buildAutomationRuleHealthSummaries,
   formatAutomationEvaluationConditionConfig,
@@ -260,6 +263,18 @@ export type ProjectRecentFileItem = {
   time: number;
 };
 
+export type ProjectAgingInsight = {
+  id: number;
+  title: string;
+  status: ProjectStatus;
+  statusLabel: string;
+  ageDays: number;
+  severity: "warning" | "action";
+  reason: string;
+  nextStep: string;
+  recoveryHref: string;
+};
+
 const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
   todo: "待办",
   doing: "进行中",
@@ -274,32 +289,32 @@ const PROJECT_STATUS_ALIASES: Record<string, ProjectStatus> = {
   pending: "todo",
   "to-do": "todo",
   "to do": "todo",
-  "待办": "todo",
-  "待开始": "todo",
-  "计划中": "todo",
+  待办: "todo",
+  待开始: "todo",
+  计划中: "todo",
   doing: "doing",
   active: "doing",
   progress: "doing",
   "in-progress": "doing",
   "in progress": "doing",
-  "进行中": "doing",
-  "推进中": "doing",
+  进行中: "doing",
+  推进中: "doing",
   blocked: "blocked",
   pause: "blocked",
   paused: "blocked",
   "on-hold": "blocked",
   "on hold": "blocked",
-  "阻塞": "blocked",
-  "已阻塞": "blocked",
-  "暂停": "blocked",
+  阻塞: "blocked",
+  已阻塞: "blocked",
+  暂停: "blocked",
   done: "done",
   completed: "done",
   complete: "done",
   finished: "done",
   closed: "done",
-  "已完成": "done",
-  "完成": "done",
-  "关闭": "done",
+  已完成: "done",
+  完成: "done",
+  关闭: "done",
 };
 
 const PROJECT_BOARD_ORDER: ProjectStatus[] = [
@@ -621,9 +636,7 @@ function buildProjectObjectiveText(
 ) {
   const parts = [
     record.title.trim(),
-    record.nextStep.trim()
-      ? `下一步：${record.nextStep.trim()}`
-      : "",
+    record.nextStep.trim() ? `下一步：${record.nextStep.trim()}` : "",
     record.impact.trim() ? `影响：${record.impact.trim()}` : "",
   ].filter(Boolean);
 
@@ -693,7 +706,9 @@ function readProjectAutomationSource(
   if (rule.sourceKind === "project" && rule.sourceRecordId != null) {
     return {
       sourceRecordId: rule.sourceRecordId,
-      kind: rule.sourceRuleKind ?? (rule.feature === "planning" ? "planning" : "workflow"),
+      kind:
+        rule.sourceRuleKind ??
+        (rule.feature === "planning" ? "planning" : "workflow"),
     } satisfies {
       sourceRecordId: number;
       kind: ProjectAutomationRuleKind;
@@ -751,7 +766,10 @@ export function buildProjectHubRecords(records: ProjectHubSourceRecord[]) {
         time: toTime(record.createdAt ?? null, record.date),
       };
     })
-    .sort((left, right) => right.time - left.time || right.date.localeCompare(left.date));
+    .sort(
+      (left, right) =>
+        right.time - left.time || right.date.localeCompare(left.date)
+    );
 }
 
 export function buildProjectBoard(records: ProjectHubRecord[]) {
@@ -815,6 +833,82 @@ export function listProjectNextActions(
       plainNotes: record.plainNotes,
       tags: record.displayTags,
     }));
+}
+
+export function buildProjectAgingInsights(input: {
+  records: ProjectHubRecord[];
+  today: string;
+  staleDays?: number;
+  blockedDays?: number;
+  limit?: number;
+}): ProjectAgingInsight[] {
+  const todayTime = parseDateKey(input.today);
+  const staleDays = input.staleDays ?? 7;
+  const blockedDays = input.blockedDays ?? 3;
+  const limit = input.limit ?? 6;
+
+  return input.records
+    .filter(record => record.status !== "done")
+    .map(record => {
+      const recordTime = record.time || parseDateKey(record.date);
+      const ageDays =
+        todayTime > 0 && recordTime > 0
+          ? Math.max(
+              0,
+              Math.floor((todayTime - recordTime) / (24 * 60 * 60 * 1000))
+            )
+          : 0;
+      const isBlockedAging =
+        record.status === "blocked" && ageDays >= blockedDays;
+      const isStaleAging = record.status !== "blocked" && ageDays >= staleDays;
+
+      if (!isBlockedAging && !isStaleAging) return null;
+
+      const severity: ProjectAgingInsight["severity"] =
+        record.status === "blocked" || ageDays >= staleDays * 2
+          ? "action"
+          : "warning";
+      const reason =
+        record.status === "blocked"
+          ? `已阻塞 ${ageDays} 天，建议先拆掉卡点或改写下一步。`
+          : `已 ${ageDays} 天没有新的项目节点更新，建议确认是否仍要推进。`;
+      const objective = [
+        `恢复项目「${record.title.trim() || "项目节点"}」`,
+        record.statusLabel ? `当前状态：${record.statusLabel}` : "",
+        record.nextStep ? `下一步：${record.nextStep}` : "",
+        record.impact ? `影响：${record.impact}` : "",
+        reason,
+      ]
+        .filter(Boolean)
+        .join("；");
+
+      return {
+        id: record.id,
+        title: record.title,
+        status: record.status,
+        statusLabel: record.statusLabel,
+        ageDays,
+        severity,
+        reason,
+        nextStep: record.nextStep,
+        recoveryHref: buildAiAssistantHref({
+          action: "workflow",
+          autoRun: true,
+          workflowPeriod: "week",
+          workflowHorizon: "day",
+          workflowObjective: clampText(objective, 500),
+        }),
+      } satisfies ProjectAgingInsight;
+    })
+    .filter((item): item is ProjectAgingInsight => Boolean(item))
+    .sort((left, right) => {
+      if (left.severity !== right.severity) {
+        return left.severity === "action" ? -1 : 1;
+      }
+      if (right.ageDays !== left.ageDays) return right.ageDays - left.ageDays;
+      return left.title.localeCompare(right.title);
+    })
+    .slice(0, limit);
 }
 
 export function buildProjectPlanArchive(
@@ -953,8 +1047,7 @@ function buildProjectAutomationRuleDetailHref(
   >
 ) {
   const projectFilter =
-    summary.rule.sourceKind === "project" &&
-    summary.rule.sourceRecordId != null
+    summary.rule.sourceKind === "project" && summary.rule.sourceRecordId != null
       ? {
           automationSourceKind: "project" as const,
           automationSourceRecordId: summary.rule.sourceRecordId,
@@ -1038,7 +1131,9 @@ export function buildProjectAutomationRule(
     planGoal:
       kind === "planning" ? buildProjectPlanningGoalText(record) : undefined,
     workflowObjective:
-      kind === "workflow" ? buildProjectWorkflowObjectiveText(record) : undefined,
+      kind === "workflow"
+        ? buildProjectWorkflowObjectiveText(record)
+        : undefined,
   });
 
   return {
@@ -1144,11 +1239,11 @@ export function buildProjectAutomationHealthSummaries(input: {
     const primaryHealthSummary = linkedHealthSummaries[0] ?? null;
     const latestHealthSummary =
       linkedHealthSummaries.length > 0
-        ? [...linkedHealthSummaries].sort((left, right) =>
-            (getProjectAutomationRuleLatestUpdatedAt(right) ?? "").localeCompare(
-              getProjectAutomationRuleLatestUpdatedAt(left) ?? ""
-            )
-          )[0] ?? null
+        ? ([...linkedHealthSummaries].sort((left, right) =>
+            (
+              getProjectAutomationRuleLatestUpdatedAt(right) ?? ""
+            ).localeCompare(getProjectAutomationRuleLatestUpdatedAt(left) ?? "")
+          )[0] ?? null)
         : null;
     const latestUpdatedAt = latestHealthSummary
       ? getProjectAutomationRuleLatestUpdatedAt(latestHealthSummary)
@@ -1173,8 +1268,7 @@ export function buildProjectAutomationHealthSummaries(input: {
     ).length;
     const activeRuleCount = linkedHealthSummaries.filter(
       summary =>
-        summary.state === "active-running" ||
-        summary.state === "active-pending"
+        summary.state === "active-running" || summary.state === "active-pending"
     ).length;
     const healthyRuleCount = linkedHealthSummaries.filter(
       summary =>
@@ -1186,8 +1280,8 @@ export function buildProjectAutomationHealthSummaries(input: {
     const idleRuleCount = linkedHealthSummaries.filter(
       summary => summary.state === "idle"
     ).length;
-    const ruleSummaries = linkedHealthSummaries.map<ProjectAutomationRuleHealthItem>(
-      summary => {
+    const ruleSummaries =
+      linkedHealthSummaries.map<ProjectAutomationRuleHealthItem>(summary => {
         const source = readProjectAutomationSource(summary.rule);
         const configuredConditionSummary =
           formatConfiguredProjectAutomationCondition(summary.rule);
@@ -1220,8 +1314,7 @@ export function buildProjectAutomationHealthSummaries(input: {
           recentSkippedCount: summary.recentSkippedCount,
           recentFailedCount: summary.recentFailedCount,
         };
-      }
-    );
+      });
     const featureLabels = Array.from(
       new Set(ruleSummaries.map(summary => summary.featureLabel))
     );
@@ -1252,7 +1345,8 @@ export function buildProjectAutomationHealthSummaries(input: {
       status = "idle";
       statusLabel = "等待首次运行";
     }
-    const { note, noteSource } = buildProjectAutomationNote(primaryHealthSummary);
+    const { note, noteSource } =
+      buildProjectAutomationNote(primaryHealthSummary);
     const { conditionSummary, conditionSummarySource } = primaryHealthSummary
       ? buildProjectAutomationConditionSummary(primaryHealthSummary)
       : ({
@@ -1337,8 +1431,9 @@ export function buildProjectAutomationHealthSummaries(input: {
       }
 
       return (
-        (right.latestUpdatedAt ?? "").localeCompare(left.latestUpdatedAt ?? "") ||
-        left.title.localeCompare(right.title)
+        (right.latestUpdatedAt ?? "").localeCompare(
+          left.latestUpdatedAt ?? ""
+        ) || left.title.localeCompare(right.title)
       );
     })
     .slice(0, limit);
@@ -1369,7 +1464,10 @@ export function mergeProjectAutomationRules(
   });
 
   const generatedIds = new Set(mergedGenerated.map(rule => rule.id));
-  return [...existingRules.filter(rule => !generatedIds.has(rule.id)), ...mergedGenerated];
+  return [
+    ...existingRules.filter(rule => !generatedIds.has(rule.id)),
+    ...mergedGenerated,
+  ];
 }
 
 export function listRecentProjectFiles(
@@ -1431,7 +1529,8 @@ export function buildDailyGoalSeries(
     const goal = goalMap.get(date);
     const target = goal?.targetProblems ?? 0;
     const completed = goal?.completedProblems ?? 0;
-    const cappedCompleted = target > 0 ? Math.min(completed, target) : completed;
+    const cappedCompleted =
+      target > 0 ? Math.min(completed, target) : completed;
 
     return {
       date,
@@ -1439,7 +1538,11 @@ export function buildDailyGoalSeries(
       target,
       completed,
       completionRate:
-        target <= 0 ? (completed > 0 ? 100 : 0) : (cappedCompleted / target) * 100,
+        target <= 0
+          ? completed > 0
+            ? 100
+            : 0
+          : (cappedCompleted / target) * 100,
       isToday: date === today,
     };
   });
@@ -1485,7 +1588,8 @@ export function buildProjectHubSummary(input: {
     blocked: input.projectRecords.filter(record => record.status === "blocked")
       .length,
     completedLast7Days: input.projectRecords.filter(
-      record => record.status === "done" && isRecentDate(record.date, input.today, 7)
+      record =>
+        record.status === "done" && isRecentDate(record.date, input.today, 7)
     ).length,
     plansLast7Days: input.customRecords.filter(
       record =>

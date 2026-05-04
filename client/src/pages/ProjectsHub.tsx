@@ -7,9 +7,7 @@ import { useScrollTargetRegistry } from "@/hooks/useScrollTargetRegistry";
 import { trpc } from "@/lib/trpc";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { buildCustomRecordsHref } from "@/lib/recordsRoute";
-import {
-  type AutomationRuleHealthState,
-} from "@/lib/aiAutomationDisplay";
+import { type AutomationRuleHealthState } from "@/lib/aiAutomationDisplay";
 import { buildOperationsHealthHref } from "@/lib/operationsRoute";
 import {
   buildProjectAutomationHealthSummaries,
@@ -17,6 +15,7 @@ import {
   buildProjectAutomationRulePreview,
   buildProjectAutomationRules,
   buildProjectActionLinks,
+  buildProjectAgingInsights,
   buildDailyGoalOverview,
   buildDailyGoalSeries,
   buildProjectBoard,
@@ -132,7 +131,11 @@ function getProjectAutomationNote(
 function formatProjectAutomationRuleKindLabel(
   kind: ProjectAutomationHealthSummary["primaryRuleKind"]
 ) {
-  return kind === "planning" ? "规划" : kind === "workflow" ? "工作流" : "项目规则";
+  return kind === "planning"
+    ? "规划"
+    : kind === "workflow"
+      ? "工作流"
+      : "项目规则";
 }
 
 function getProjectAutomationActivitySummary(
@@ -173,8 +176,7 @@ export default function ProjectsHub() {
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const customRecords =
     trpc.customRecord.list.useQuery(undefined, queryOptions).data ?? [];
-  const files =
-    trpc.file.list.useQuery(undefined, queryOptions).data ?? [];
+  const files = trpc.file.list.useQuery(undefined, queryOptions).data ?? [];
   const dailyGoals =
     trpc.dailyGoal.list.useQuery(undefined, queryOptions).data ?? [];
   const automationRules =
@@ -182,7 +184,8 @@ export default function ProjectsHub() {
   const automationJobs =
     trpc.automation.listJobs.useQuery(undefined, queryOptions).data ?? [];
   const automationEvaluations =
-    trpc.automation.listEvaluations.useQuery(undefined, queryOptions).data ?? [];
+    trpc.automation.listEvaluations.useQuery(undefined, queryOptions).data ??
+    [];
   const setDailyGoalMutation = trpc.dailyGoal.set.useMutation({
     onSuccess: async () => {
       await utils.dailyGoal.list.invalidate();
@@ -288,7 +291,9 @@ export default function ProjectsHub() {
       });
     },
     onClear: projectId => {
-      setHighlightProjectId(current => (current === projectId ? null : current));
+      setHighlightProjectId(current =>
+        current === projectId ? null : current
+      );
     },
   });
 
@@ -309,6 +314,14 @@ export default function ProjectsHub() {
   const projectNextActions = useMemo(
     () => listProjectNextActions(filteredProjectRecords),
     [filteredProjectRecords]
+  );
+  const projectAgingInsights = useMemo(
+    () =>
+      buildProjectAgingInsights({
+        records: filteredProjectRecords,
+        today,
+      }),
+    [filteredProjectRecords, today]
   );
   const planArchive = useMemo(
     () => buildProjectPlanArchive(customRecords),
@@ -342,12 +355,7 @@ export default function ProjectsHub() {
         evaluationEvents: automationEvaluations,
         limit: projectRecords.length,
       }),
-    [
-      automationEvaluations,
-      automationJobs,
-      automationRules,
-      projectRecords,
-    ]
+    [automationEvaluations, automationJobs, automationRules, projectRecords]
   );
   const projectAutomationByRecordId = useMemo(() => {
     return new Map(
@@ -387,8 +395,7 @@ export default function ProjectsHub() {
     [filteredProjectIds]
   );
   const selectedProjectRecords = useMemo(
-    () =>
-      projectRecords.filter(record => selectedProjectIdSet.has(record.id)),
+    () => projectRecords.filter(record => selectedProjectIdSet.has(record.id)),
     [projectRecords, selectedProjectIdSet]
   );
   const selectedProjectAutomationHref = useMemo(() => {
@@ -449,14 +456,14 @@ export default function ProjectsHub() {
     [automationRules, generatedBulkRules]
   );
   const selectedVisibleProjectCount = useMemo(
-    () =>
-      selectedProjectIds.filter(id => filteredProjectIdSet.has(id)).length,
+    () => selectedProjectIds.filter(id => filteredProjectIdSet.has(id)).length,
     [filteredProjectIdSet, selectedProjectIds]
   );
   const bulkRuleUpdatedCount = useMemo(
     () =>
-      generatedBulkRules.filter(rule => existingAutomationRuleIdSet.has(rule.id))
-        .length,
+      generatedBulkRules.filter(rule =>
+        existingAutomationRuleIdSet.has(rule.id)
+      ).length,
     [existingAutomationRuleIdSet, generatedBulkRules]
   );
   const bulkRuleNewCount = generatedBulkRules.length - bulkRuleUpdatedCount;
@@ -474,7 +481,9 @@ export default function ProjectsHub() {
     [selectedProjectRecords]
   );
   const [todayTargetDraft, setTodayTargetDraft] = useState(
-    dailyGoalOverview.todayTarget > 0 ? String(dailyGoalOverview.todayTarget) : "3"
+    dailyGoalOverview.todayTarget > 0
+      ? String(dailyGoalOverview.todayTarget)
+      : "3"
   );
 
   useEffect(() => {
@@ -599,7 +608,8 @@ export default function ProjectsHub() {
                 项目目标
               </h1>
               <p className="text-muted-foreground mt-1 text-sm lg:text-base max-w-3xl">
-                把项目节点、下一步动作、AI 计划和目标节奏放到一个地方。这里不只是看记录，而是持续推进。
+                把项目节点、下一步动作、AI
+                计划和目标节奏放到一个地方。这里不只是看记录，而是持续推进。
               </p>
             </div>
 
@@ -620,7 +630,8 @@ export default function ProjectsHub() {
                     action: "planning",
                     autoRun: true,
                     planHorizon: "week",
-                    planGoal: "梳理当前项目优先级，并给出接下来一周最值得推进的动作。",
+                    planGoal:
+                      "梳理当前项目优先级，并给出接下来一周最值得推进的动作。",
                   })}
                 >
                   <Bot size={16} />
@@ -672,13 +683,64 @@ export default function ProjectsHub() {
           <Card className="glass-card border-0">
             <CardContent className="pt-6">
               <p className="text-sm text-muted-foreground">近 7 天 AI 计划</p>
-              <p className="mt-2 text-3xl font-semibold">{summary.plansLast7Days}</p>
+              <p className="mt-2 text-3xl font-semibold">
+                {summary.plansLast7Days}
+              </p>
               <p className="mt-2 text-xs text-muted-foreground">
                 已沉淀的 AI 日 / 周计划条目。
               </p>
             </CardContent>
           </Card>
         </div>
+
+        {projectAgingInsights.length > 0 ? (
+          <Card className="glass-card border-0">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <Bot size={18} className="text-amber-500" />
+                项目停滞恢复建议
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {projectAgingInsights.map(item => (
+                <div
+                  key={`project-aging-${item.id}`}
+                  className="rounded-xl border border-border/60 bg-background/40 p-4"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-medium">{item.title}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {item.statusLabel} · 已停留 {item.ageDays} 天
+                      </p>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className={
+                        item.severity === "action"
+                          ? "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200"
+                          : ""
+                      }
+                    >
+                      {item.severity === "action" ? "优先恢复" : "建议复核"}
+                    </Badge>
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                    {item.reason}
+                  </p>
+                  {item.nextStep ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      下一步：{item.nextStep}
+                    </p>
+                  ) : null}
+                  <Button asChild size="sm" variant="outline" className="mt-3">
+                    <Link href={item.recoveryHref}>让 AI 生成恢复动作</Link>
+                  </Button>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        ) : null}
 
         <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
           <Card className="glass-card border-0">
@@ -719,7 +781,9 @@ export default function ProjectsHub() {
                       min={0}
                       max={100}
                       value={todayTargetDraft}
-                      onChange={event => setTodayTargetDraft(event.target.value)}
+                      onChange={event =>
+                        setTodayTargetDraft(event.target.value)
+                      }
                     />
                   </div>
                   <Button
@@ -742,13 +806,15 @@ export default function ProjectsHub() {
                 <div className="rounded-xl border border-border/60 bg-background/40 px-4 py-3">
                   <p className="text-xs text-muted-foreground">近 7 天总进度</p>
                   <p className="mt-2 text-xl font-semibold">
-                    {dailyGoalOverview.weekCompleted} / {dailyGoalOverview.weekTarget}
+                    {dailyGoalOverview.weekCompleted} /{" "}
+                    {dailyGoalOverview.weekTarget}
                   </p>
                 </div>
                 <div className="rounded-xl border border-border/60 bg-background/40 px-4 py-3">
                   <p className="text-xs text-muted-foreground">达标天数</p>
                   <p className="mt-2 text-xl font-semibold">
-                    {dailyGoalOverview.completedGoalDays} / {dailyGoalSeries.length}
+                    {dailyGoalOverview.completedGoalDays} /{" "}
+                    {dailyGoalSeries.length}
                   </p>
                 </div>
               </div>
@@ -765,7 +831,9 @@ export default function ProjectsHub() {
                     <div className="h-2 rounded-full bg-muted overflow-hidden">
                       <div
                         className="h-full rounded-full bg-indigo-500 transition-all"
-                        style={{ width: `${clampPercent(item.completionRate)}%` }}
+                        style={{
+                          width: `${clampPercent(item.completionRate)}%`,
+                        }}
                       />
                     </div>
                     <div className="text-xs text-muted-foreground">
@@ -790,13 +858,16 @@ export default function ProjectsHub() {
                   const automationSummary = projectAutomationByRecordId.get(
                     item.id
                   );
-                  const actionLinks = buildProjectActionLinks({
-                    id: item.id,
-                    title: item.title,
-                    nextStep: item.nextStep,
-                    impact: item.impact,
-                    plainNotes: item.plainNotes,
-                  }, automationSummary);
+                  const actionLinks = buildProjectActionLinks(
+                    {
+                      id: item.id,
+                      title: item.title,
+                      nextStep: item.nextStep,
+                      impact: item.impact,
+                      plainNotes: item.plainNotes,
+                    },
+                    automationSummary
+                  );
 
                   return (
                     <div
@@ -875,7 +946,8 @@ export default function ProjectsHub() {
                 })
               ) : (
                 <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground">
-                  当前筛选下还没有明确的“下一步动作”。可以先给项目节点补上 `next_step` 字段，或者让 AI 先生成一份计划草稿。
+                  当前筛选下还没有明确的“下一步动作”。可以先给项目节点补上
+                  `next_step` 字段，或者让 AI 先生成一份计划草稿。
                 </div>
               )}
             </CardContent>
@@ -899,7 +971,9 @@ export default function ProjectsHub() {
                   >
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="outline">
-                        {item.recordType === "ai-weekly-plan" ? "AI 周计划" : "AI 日计划"}
+                        {item.recordType === "ai-weekly-plan"
+                          ? "AI 周计划"
+                          : "AI 日计划"}
                       </Badge>
                       <span className="text-xs text-muted-foreground">
                         {item.date}
@@ -925,7 +999,9 @@ export default function ProjectsHub() {
                             action: "planning",
                             autoRun: true,
                             planHorizon:
-                              item.recordType === "ai-weekly-plan" ? "week" : "day",
+                              item.recordType === "ai-weekly-plan"
+                                ? "week"
+                                : "day",
                             planGoal: item.goal || item.title,
                           })}
                         >
@@ -947,7 +1023,8 @@ export default function ProjectsHub() {
               </div>
             ) : (
               <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground">
-                还没有 AI 计划记录。可以直接从这里发起一份日/周计划，再把结果沉淀成可检索的记录。
+                还没有 AI
+                计划记录。可以直接从这里发起一份日/周计划，再把结果沉淀成可检索的记录。
               </div>
             )}
           </CardContent>
@@ -998,9 +1075,7 @@ export default function ProjectsHub() {
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <Button asChild size="sm" variant="outline">
-                          <Link href={actionLinks.analysisHref}>
-                            项目分析
-                          </Link>
+                          <Link href={actionLinks.analysisHref}>项目分析</Link>
                         </Button>
                         <Button asChild size="sm" variant="outline">
                           <Link href={actionLinks.recordPreviewHref}>
@@ -1057,7 +1132,9 @@ export default function ProjectsHub() {
               ref={registerScrollTarget("project-automation-overview")}
               data-testid="project-automation-overview"
               data-focus-section="automation"
-              data-focus-target={isAutomationOverviewHighlighted ? "true" : "false"}
+              data-focus-target={
+                isAutomationOverviewHighlighted ? "true" : "false"
+              }
               className={
                 isAutomationOverviewHighlighted
                   ? "rounded-2xl border border-amber-300 bg-amber-50/80 px-4 py-3 dark:border-amber-700 dark:bg-amber-950/20"
@@ -1075,28 +1152,34 @@ export default function ProjectsHub() {
                     </p>
                   ) : null}
                   <p className="text-xs text-muted-foreground">
-                    当前筛选命中 {filteredProjectRecords.length} 个项目，本筛选内已选{" "}
-                    {selectedVisibleProjectCount} 个。批量生成的规则默认关闭；若命中已有同 ID 规则，会保留你调过的时间、条件和启用状态。
+                    当前筛选命中 {filteredProjectRecords.length}{" "}
+                    个项目，本筛选内已选 {selectedVisibleProjectCount}{" "}
+                    个。批量生成的规则默认关闭；若命中已有同 ID
+                    规则，会保留你调过的时间、条件和启用状态。
                   </p>
                   <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
                     {projectAutomationOverview.linkedProjects > 0 ? (
                       <>
                         <span className="rounded-full bg-muted px-2.5 py-1">
-                          已关联自动化 {projectAutomationOverview.linkedProjects} 个项目
+                          已关联自动化{" "}
+                          {projectAutomationOverview.linkedProjects} 个项目
                         </span>
                         <span className="rounded-full bg-muted px-2.5 py-1">
-                          需关注 {projectAutomationOverview.attentionProjects} 个
+                          需关注 {projectAutomationOverview.attentionProjects}{" "}
+                          个
                         </span>
                         <span className="rounded-full bg-muted px-2.5 py-1">
                           队列活跃 {projectAutomationOverview.activeProjects} 个
                         </span>
                         <span className="rounded-full bg-muted px-2.5 py-1">
-                          近期顺畅 {projectAutomationOverview.healthyProjects} 个
+                          近期顺畅 {projectAutomationOverview.healthyProjects}{" "}
+                          个
                         </span>
                       </>
                     ) : (
                       <span className="rounded-full bg-muted px-2.5 py-1">
-                        当前还没有项目来源自动化规则；本地批量生成后可继续在 AI 自动化面板里诊断和启用。
+                        当前还没有项目来源自动化规则；本地批量生成后可继续在 AI
+                        自动化面板里诊断和启用。
                       </span>
                     )}
                   </div>
@@ -1172,7 +1255,12 @@ export default function ProjectsHub() {
               {selectedProjectAutomationTriages.length > 1 ? (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {selectedProjectAutomationTriages.map(item => (
-                    <Button key={`selected-project-automation-${item.id}`} asChild size="sm" variant="ghost">
+                    <Button
+                      key={`selected-project-automation-${item.id}`}
+                      asChild
+                      size="sm"
+                      variant="ghost"
+                    >
                       <Link href={item.href}>诊断 {item.title}</Link>
                     </Button>
                   ))}
@@ -1199,9 +1287,8 @@ export default function ProjectsHub() {
 
                     {column.records.length > 0 ? (
                       column.records.map(record => {
-                        const automationSummary = projectAutomationByRecordId.get(
-                          record.id
-                        );
+                        const automationSummary =
+                          projectAutomationByRecordId.get(record.id);
                         const actionLinks = buildProjectActionLinks(
                           record,
                           automationSummary
@@ -1212,7 +1299,9 @@ export default function ProjectsHub() {
                             )
                           : null;
                         const automationActivitySummary = automationSummary
-                          ? getProjectAutomationActivitySummary(automationSummary)
+                          ? getProjectAutomationActivitySummary(
+                              automationSummary
+                            )
                           : "";
 
                         return (
@@ -1224,7 +1313,9 @@ export default function ProjectsHub() {
                             )}
                             data-focus-project-id={record.id}
                             data-focus-target={
-                              highlightProjectId === record.id ? "true" : "false"
+                              highlightProjectId === record.id
+                                ? "true"
+                                : "false"
                             }
                             className={
                               highlightProjectId === record.id
@@ -1234,7 +1325,9 @@ export default function ProjectsHub() {
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="flex flex-wrap items-center gap-2">
-                                <Badge variant="outline">{record.statusLabel}</Badge>
+                                <Badge variant="outline">
+                                  {record.statusLabel}
+                                </Badge>
                                 <span className="text-[11px] text-muted-foreground">
                                   {record.date}
                                 </span>
@@ -1259,7 +1352,9 @@ export default function ProjectsHub() {
                               </label>
                             </div>
                             <div>
-                              <p className="text-sm font-medium">{record.title}</p>
+                              <p className="text-sm font-medium">
+                                {record.title}
+                              </p>
                               {record.impact ? (
                                 <p className="mt-1 text-xs text-muted-foreground line-clamp-3">
                                   影响：{record.impact}
@@ -1306,7 +1401,9 @@ export default function ProjectsHub() {
                                 {automationSummary.primaryRuleDetailHref ? (
                                   <div className="mt-2">
                                     <Link
-                                      href={automationSummary.primaryRuleDetailHref}
+                                      href={
+                                        automationSummary.primaryRuleDetailHref
+                                      }
                                       className="text-[11px] text-sky-600 hover:underline dark:text-sky-300"
                                     >
                                       查看主规则诊断
@@ -1349,7 +1446,8 @@ export default function ProjectsHub() {
                                           ruleSummary.conditionSummary !==
                                             ruleSummary.note ? (
                                             <p className="mt-1 text-muted-foreground line-clamp-2">
-                                              条件：{ruleSummary.conditionSummary}
+                                              条件：
+                                              {ruleSummary.conditionSummary}
                                             </p>
                                           ) : null}
                                           <div className="mt-2">
@@ -1427,7 +1525,8 @@ export default function ProjectsHub() {
               </div>
             ) : (
               <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-10 text-sm text-muted-foreground">
-                还没有项目节点。先创建一条 `project` 记录，或者直接使用系统自带的“项目节点”模板。
+                还没有项目节点。先创建一条 `project`
+                记录，或者直接使用系统自带的“项目节点”模板。
               </div>
             )}
           </CardContent>
@@ -1452,7 +1551,9 @@ export default function ProjectsHub() {
                 {generatedBulkRules.length} 条自动化规则草稿
               </p>
               <p className="text-sm text-muted-foreground">
-                这份预览基于你打开窗口时选中的项目快照，不会随着后续切换筛选或勾选变化而漂移。新规则默认关闭，不会立即执行；若命中已有同 ID 规则，会保留你已经调过的启用状态、时间、周期和条件，只刷新项目相关文案。
+                这份预览基于你打开窗口时选中的项目快照，不会随着后续切换筛选或勾选变化而漂移。新规则默认关闭，不会立即执行；若命中已有同
+                ID
+                规则，会保留你已经调过的启用状态、时间、周期和条件，只刷新项目相关文案。
               </p>
               <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                 <span className="rounded-full bg-muted px-2.5 py-1">
@@ -1467,7 +1568,8 @@ export default function ProjectsHub() {
               </div>
               {bulkRuleWillOverflow ? (
                 <div className="rounded-xl border border-amber-300/70 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/20 dark:text-amber-200">
-                  当前保存会超过 32 条规则上限，请减少选择范围或先删除一些旧规则。
+                  当前保存会超过 32
+                  条规则上限，请减少选择范围或先删除一些旧规则。
                 </div>
               ) : null}
             </div>

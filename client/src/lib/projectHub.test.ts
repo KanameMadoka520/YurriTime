@@ -8,6 +8,7 @@ import {
   buildProjectAutomationRules,
   buildProjectFileActionLinks,
   buildProjectActionLinks,
+  buildProjectAgingInsights,
   buildDailyGoalOverview,
   buildDailyGoalSeries,
   mergeProjectAutomationRules,
@@ -159,6 +160,84 @@ describe("projectHub", () => {
     ]);
   });
 
+  it("builds stale and blocked project recovery insights with AI workflow links", () => {
+    const records = buildProjectHubRecords([
+      {
+        id: 1,
+        date: "2026-04-20",
+        title: "新项目",
+        recordType: "project",
+        value: null,
+        unit: "",
+        tags: ["project", "doing"],
+        notes: buildStructuredCustomRecordNotes(
+          projectTemplate,
+          { status: "doing", next_step: "继续推进" },
+          ""
+        ),
+        createdAt: "2026-04-20T08:00:00.000Z",
+      },
+      {
+        id: 2,
+        date: "2026-04-10",
+        title: "旧阻塞",
+        recordType: "project",
+        value: null,
+        unit: "",
+        tags: ["project", "blocked"],
+        notes: buildStructuredCustomRecordNotes(
+          projectTemplate,
+          {
+            status: "blocked",
+            next_step: "拆掉环境卡点",
+            impact: "恢复交付节奏",
+          },
+          ""
+        ),
+        createdAt: "2026-04-10T08:00:00.000Z",
+      },
+      {
+        id: 3,
+        date: "2026-04-11",
+        title: "旧待办",
+        recordType: "project",
+        value: null,
+        unit: "",
+        tags: ["project", "todo"],
+        notes: buildStructuredCustomRecordNotes(
+          projectTemplate,
+          { status: "todo", next_step: "确认是否保留" },
+          ""
+        ),
+        createdAt: "2026-04-11T08:00:00.000Z",
+      },
+    ]);
+
+    const insights = buildProjectAgingInsights({
+      records,
+      today: "2026-04-20",
+    });
+
+    expect(insights.map(item => item.id)).toEqual([2, 3]);
+    expect(insights[0]).toMatchObject({
+      title: "旧阻塞",
+      ageDays: 10,
+      severity: "action",
+      reason: "已阻塞 10 天，建议先拆掉卡点或改写下一步。",
+      nextStep: "拆掉环境卡点",
+    });
+    expect(insights[0]?.recoveryHref).toContain("action=workflow");
+    expect(insights[0]?.recoveryHref).toContain("autoRun=1");
+    expect(decodeURIComponent(insights[0]?.recoveryHref ?? "")).toContain(
+      "恢复项目「旧阻塞」"
+    );
+    expect(insights[1]).toMatchObject({
+      title: "旧待办",
+      ageDays: 9,
+      severity: "warning",
+    });
+  });
+
   it("builds project action links for planning, workflow, and automation seeds", () => {
     const links = buildProjectActionLinks({
       id: 21,
@@ -174,7 +253,9 @@ describe("projectHub", () => {
     );
     expect(links.workflowHref).toContain("action=workflow");
     expect(links.workflowHref).toContain(
-      encodeURIComponent("项目目标页；下一步：补自动化规则入口；影响：统一推进动作入口")
+      encodeURIComponent(
+        "项目目标页；下一步：补自动化规则入口；影响：统一推进动作入口"
+      )
     );
     expect(links.planningRuleHref).toContain("section=ai-automation-panel");
     expect(links.planningRuleHref).toContain("automationStarter=planning");
@@ -721,8 +802,12 @@ describe("projectHub", () => {
     expect(workflowRuleHref.get("automationSourceRecordId")).toBe("21");
     expect(workflowRuleHref.get("automationSourceRuleKind")).toBe("workflow");
     expect(workflowRuleHref.get("automationRuleView")).toBe("failures");
-    expect(workflowRuleHref.get("automationRuleId")).toBe("project-workflow-21");
-    expect(workflowRuleHref.get("automationJobId")).toBe("job_project_21_failed");
+    expect(workflowRuleHref.get("automationRuleId")).toBe(
+      "project-workflow-21"
+    );
+    expect(workflowRuleHref.get("automationJobId")).toBe(
+      "job_project_21_failed"
+    );
 
     const planningRuleHref = getParams(
       summaryByProjectId.get(21)!.ruleSummaries[1]!.detailHref
@@ -732,7 +817,9 @@ describe("projectHub", () => {
     expect(planningRuleHref.get("automationSourceRecordId")).toBe("21");
     expect(planningRuleHref.get("automationSourceRuleKind")).toBe("planning");
     expect(planningRuleHref.get("automationRuleView")).toBe("health");
-    expect(planningRuleHref.get("automationRuleId")).toBe("project-planning-21");
+    expect(planningRuleHref.get("automationRuleId")).toBe(
+      "project-planning-21"
+    );
     const primaryRuleHref = getParams(
       summaryByProjectId.get(21)!.primaryRuleDetailHref!
     );
@@ -799,7 +886,9 @@ describe("projectHub", () => {
     expect(skippedRuleHref.get("automationSourceRuleKind")).toBe("workflow");
     expect(skippedRuleHref.get("automationRuleView")).toBe("list");
     expect(skippedRuleHref.get("automationRuleId")).toBe("project-workflow-24");
-    expect(skippedRuleHref.get("automationEvaluationId")).toBe("eval_project_24");
+    expect(skippedRuleHref.get("automationEvaluationId")).toBe(
+      "eval_project_24"
+    );
     expect(skippedRuleHref.get("automationEvaluationScope")).toBe("skipped");
   });
 
@@ -960,7 +1049,9 @@ describe("projectHub", () => {
     const summaryByProjectId = new Map(
       summaries.map(summary => [summary.projectId, summary])
     );
-    const runningHref = getParams(summaryByProjectId.get(31)!.primaryRuleDetailHref!);
+    const runningHref = getParams(
+      summaryByProjectId.get(31)!.primaryRuleDetailHref!
+    );
     expect(runningHref.get("section")).toBe("ai-automation-jobs");
     expect(runningHref.get("automationSourceKind")).toBe("project");
     expect(runningHref.get("automationSourceRecordId")).toBe("31");
@@ -970,7 +1061,9 @@ describe("projectHub", () => {
     expect(runningHref.get("automationJobStatus")).toBe("running");
     expect(runningHref.get("runId")).toBe("run-project-31");
 
-    const pendingHref = getParams(summaryByProjectId.get(32)!.primaryRuleDetailHref!);
+    const pendingHref = getParams(
+      summaryByProjectId.get(32)!.primaryRuleDetailHref!
+    );
     expect(pendingHref.get("section")).toBe("ai-automation-jobs");
     expect(pendingHref.get("automationSourceKind")).toBe("project");
     expect(pendingHref.get("automationSourceRecordId")).toBe("32");
@@ -1031,9 +1124,7 @@ describe("projectHub", () => {
       encodeURIComponent("recordType=project")
     );
     expect(links.workflowHref).toContain("action=file-workflow");
-    expect(links.workflowHref).toContain(
-      encodeURIComponent("项目推进工作流")
-    );
+    expect(links.workflowHref).toContain(encodeURIComponent("项目推进工作流"));
   });
 
   it("truncates long file metadata before building project file prompts", () => {

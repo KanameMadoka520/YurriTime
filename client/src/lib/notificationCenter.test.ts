@@ -6,6 +6,7 @@ import type {
 import type { AiRunRecord } from "@shared/ai";
 import {
   buildNotificationCenterItems,
+  buildNotificationCenterTriageSummary,
   computeUnreadNotificationCount,
   formatNotificationCenterDocumentTitle,
   listNewUnreadNotificationCenterItems,
@@ -139,7 +140,9 @@ describe("notificationCenter", () => {
       },
     ]);
     expect(getParams(items[0]!.href).get("section")).toBe("ai-automation-jobs");
-    expect(getParams(items[0]!.href).get("automationRuleView")).toBe("failures");
+    expect(getParams(items[0]!.href).get("automationRuleView")).toBe(
+      "failures"
+    );
     expect(getParams(items[0]!.href).get("automationRuleId")).toBe("rule_1");
     expect(getParams(items[0]!.href).get("automationJobId")).toBe("job_failed");
     expect(getParams(items[0]!.href).get("automationJobStatus")).toBe("failed");
@@ -380,5 +383,99 @@ describe("notificationCenter", () => {
         seenIds: ["approval:run_preview"],
       }).map(item => item.id)
     ).toEqual(["automation-failed:job_failed"]);
+  });
+
+  it("summarizes notification triage priority and latest failed rules", () => {
+    const items = buildNotificationCenterItems({
+      runs: [
+        createRun({
+          id: "run_preview",
+          status: "preview_ready",
+          updatedAt: "2026-04-12T12:00:00.000Z",
+        }),
+      ],
+      jobs: [
+        createJob({
+          id: "job_failed_old",
+          status: "failed",
+          ruleId: "rule_failed",
+          updatedAt: "2026-04-12T11:00:00.000Z",
+          runId: null,
+        }),
+        createJob({
+          id: "job_failed_new",
+          status: "failed",
+          ruleId: "rule_failed",
+          updatedAt: "2026-04-12T13:00:00.000Z",
+          runId: null,
+          sourceKind: "project",
+          sourceRecordId: 21,
+        }),
+        createJob({
+          id: "job_completed",
+          status: "completed",
+          updatedAt: "2026-04-12T14:00:00.000Z",
+        }),
+      ],
+      evaluations: [
+        createEvaluation({
+          id: "evaluation_skipped",
+          updatedAt: "2026-04-12T15:00:00.000Z",
+        }),
+      ],
+      readIds: ["approval:run_preview"],
+    });
+
+    expect(buildNotificationCenterTriageSummary(items)).toMatchObject({
+      status: "action",
+      totalCount: 5,
+      unreadCount: 4,
+      approvalCount: 1,
+      failedCount: 2,
+      completedCount: 1,
+      skippedCount: 1,
+      projectLinkedCount: 1,
+      failedRuleCount: 1,
+      recommendedActionLabel: "重试并标记 1 条最新失败通知",
+      recommendedNotificationIds: ["automation-failed:job_failed_new"],
+    });
+  });
+
+  it("falls back to approval and clear triage states", () => {
+    const approvalItems = buildNotificationCenterItems({
+      runs: [
+        createRun({
+          id: "run_preview",
+          status: "preview_ready",
+        }),
+      ],
+      jobs: [],
+      evaluations: [],
+      readIds: [],
+    });
+    const completedItems = buildNotificationCenterItems({
+      runs: [],
+      jobs: [
+        createJob({
+          id: "job_completed",
+          status: "completed",
+        }),
+      ],
+      evaluations: [],
+      readIds: ["automation-completed:job_completed"],
+    });
+
+    expect(buildNotificationCenterTriageSummary(approvalItems)).toMatchObject({
+      status: "review",
+      headline: "有 1 份 AI 草稿等待审批。",
+      recommendedActionLabel: "先处理待审批草稿",
+      recommendedNotificationIds: ["approval:run_preview"],
+    });
+    expect(buildNotificationCenterTriageSummary(completedItems)).toMatchObject({
+      status: "clear",
+      headline: "当前筛选范围内没有未读通知。",
+      recommendedActionLabel: "无需操作",
+      recommendedNotificationIds: [],
+    });
   });
 });

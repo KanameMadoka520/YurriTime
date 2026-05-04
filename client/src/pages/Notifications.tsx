@@ -11,6 +11,7 @@ import { useNotificationCenter } from "@/hooks/useNotificationCenter";
 import { formatRunTime } from "@/lib/aiDisplay";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { buildProjectsHubHref } from "@/lib/projectsRoute";
+import { buildNotificationCenterTriageSummary } from "@/lib/notificationCenter";
 import { trpc } from "@/lib/trpc";
 import {
   BellRing,
@@ -171,7 +172,9 @@ export default function Notifications() {
                     ? item.kind === "automation-skipped"
                     : true;
         if (!matchesScope) return false;
-        return projectFilterId == null || item.sourceRecordId === projectFilterId;
+        return (
+          projectFilterId == null || item.sourceRecordId === projectFilterId
+        );
       }),
     [items, projectFilterId, scope]
   );
@@ -184,6 +187,10 @@ export default function Notifications() {
   );
   const filteredUnreadItemIds = useMemo(
     () => filteredItems.filter(item => item.unread).map(item => item.id),
+    [filteredItems]
+  );
+  const triageSummary = useMemo(
+    () => buildNotificationCenterTriageSummary(filteredItems),
     [filteredItems]
   );
   const filteredUnreadCount = filteredUnreadItemIds.length;
@@ -211,19 +218,18 @@ export default function Notifications() {
       ),
     [selectedItems]
   );
-  const projectTitlesById = useMemo(
-    () => {
-      const records = Array.isArray(customRecordsQuery.data)
-        ? customRecordsQuery.data
-        : [];
-      return new Map(
-        records
-          .filter(item => item.recordType === "project")
-          .map(item => [item.id, item.title.trim() || `项目 #${item.id}`] as const)
-      );
-    },
-    [customRecordsQuery.data]
-  );
+  const projectTitlesById = useMemo(() => {
+    const records = Array.isArray(customRecordsQuery.data)
+      ? customRecordsQuery.data
+      : [];
+    return new Map(
+      records
+        .filter(item => item.recordType === "project")
+        .map(
+          item => [item.id, item.title.trim() || `项目 #${item.id}`] as const
+        )
+    );
+  }, [customRecordsQuery.data]);
   const selectedFailedItems = useMemo(
     () =>
       selectedItems.filter(
@@ -237,12 +243,7 @@ export default function Notifications() {
     [selectedItems]
   );
   const selectedFailedRuleIds = useMemo(
-    () =>
-      Array.from(
-        new Set(
-          selectedFailedItems.map(item => item.ruleId)
-        )
-      ),
+    () => Array.from(new Set(selectedFailedItems.map(item => item.ruleId))),
     [selectedFailedItems]
   );
   const visibleFailedItemsForSelectedRules = useMemo(
@@ -289,7 +290,9 @@ export default function Notifications() {
     [filteredItems]
   );
   const selectedFailedNotificationIdsToMarkRead = useMemo(() => {
-    return getLatestVisibleFailureNotificationIdsForRules(selectedFailedRuleIds);
+    return getLatestVisibleFailureNotificationIdsForRules(
+      selectedFailedRuleIds
+    );
   }, [getLatestVisibleFailureNotificationIdsForRules, selectedFailedRuleIds]);
   const duplicateFailedNotificationCount = Math.max(
     0,
@@ -499,7 +502,9 @@ export default function Notifications() {
             href: baseAction.href,
           };
         })
-        .sort((left, right) => left.projectLabel.localeCompare(right.projectLabel)),
+        .sort((left, right) =>
+          left.projectLabel.localeCompare(right.projectLabel)
+        ),
     [resolveProjectLabel, scope, selectedProjectIds]
   );
 
@@ -605,7 +610,7 @@ export default function Notifications() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4 pb-5">
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-3 md:grid-cols-3">
               <div className="rounded-xl border border-border/60 bg-background/40 p-4">
                 <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
                   全局未读
@@ -635,6 +640,23 @@ export default function Notifications() {
                   </p>
                 ) : null}
               </div>
+              <div className="rounded-xl border border-border/60 bg-background/40 p-4">
+                <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                  分诊建议
+                </p>
+                <p className="mt-2 text-sm font-medium">
+                  {triageSummary.recommendedActionLabel}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {triageSummary.headline}
+                </p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  失败 {triageSummary.failedCount} · 待审批{" "}
+                  {triageSummary.approvalCount} · 跳过{" "}
+                  {triageSummary.skippedCount} · 关联项目{" "}
+                  {triageSummary.projectLinkedCount}
+                </p>
+              </div>
             </div>
 
             {projectFilterId != null ? (
@@ -650,7 +672,8 @@ export default function Notifications() {
                       过滤通知
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      你可以继续切换失败 / 完成 / 已跳过等范围，也可以一键恢复全部项目。
+                      你可以继续切换失败 / 完成 /
+                      已跳过等范围，也可以一键恢复全部项目。
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -658,7 +681,9 @@ export default function Notifications() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => setLocation(projectAutomationTriage.href)}
+                        onClick={() =>
+                          setLocation(projectAutomationTriage.href)
+                        }
                       >
                         {projectAutomationTriage.label}
                       </Button>
@@ -702,7 +727,8 @@ export default function Notifications() {
                   </p>
                   {selectedProjectAutomationTriages.length > 0 ? (
                     <p className="mt-2 text-xs text-muted-foreground">
-                      当前选择涉及 {selectedProjectAutomationTriages.length} 个项目，可直接进入 AI 逐个分诊。
+                      当前选择涉及 {selectedProjectAutomationTriages.length}{" "}
+                      个项目，可直接进入 AI 逐个分诊。
                     </p>
                   ) : null}
                 </div>
@@ -799,10 +825,16 @@ export default function Notifications() {
                           />
                           <div className="space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <p className="text-sm font-medium">{item.title}</p>
-                              <Badge variant="outline">{item.sourceLabel}</Badge>
+                              <p className="text-sm font-medium">
+                                {item.title}
+                              </p>
+                              <Badge variant="outline">
+                                {item.sourceLabel}
+                              </Badge>
                               {projectLabel ? (
-                                <Badge variant="outline">项目：{projectLabel}</Badge>
+                                <Badge variant="outline">
+                                  项目：{projectLabel}
+                                </Badge>
                               ) : null}
                               {item.unread ? <Badge>未读</Badge> : null}
                             </div>
@@ -856,18 +888,18 @@ export default function Notifications() {
                             </Button>
                           ) : null}
                           {item.kind === "automation-failed" && item.ruleId ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() =>
-                              void handleRetryAutomationRule({
-                                notificationId: item.id,
-                                ruleId: item.ruleId!,
-                              })
-                            }
-                            aria-label={`重试通知 ${item.title}`}
-                            disabled={retryAutomationRuleMutation.isPending}
-                          >
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                void handleRetryAutomationRule({
+                                  notificationId: item.id,
+                                  ruleId: item.ruleId!,
+                                })
+                              }
+                              aria-label={`重试通知 ${item.title}`}
+                              disabled={retryAutomationRuleMutation.isPending}
+                            >
                               <RefreshCw />
                               重试
                             </Button>
