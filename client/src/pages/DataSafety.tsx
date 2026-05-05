@@ -558,6 +558,15 @@ export default function DataSafety() {
     !importPayload ||
     !currentImportPreview?.valid ||
     currentImportPreview.riskLevel === "danger";
+  const importBlockReason = !importFile
+    ? "请先选择 YurriTime 用户导出 JSON 文件。"
+    : !importPayload
+      ? "导入文件还没有成功解析。"
+      : !currentImportPreview?.valid
+        ? "当前文件不是受支持的 YurriTime 用户导出格式。"
+        : currentImportPreview.riskLevel === "danger"
+          ? "预检判定为高风险，请按导入建议重新导出完整包或先创建快照。"
+          : null;
 
   const handleCopyAccessUrl = async (url: string) => {
     try {
@@ -1684,6 +1693,7 @@ export default function DataSafety() {
           isExporting={exportMutation.isPending}
           isImporting={importMutation.isPending}
           isImportBlocked={importBlocked}
+          importBlockReason={importBlockReason}
           onExport={() => void handleExport()}
           onImportFileChange={file => void handleImportFileChange(file)}
           onImportModeChange={setImportMode}

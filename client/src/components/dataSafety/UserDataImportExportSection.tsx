@@ -20,6 +20,7 @@ export type UserDataImportExportSectionProps = {
   isExporting: boolean;
   isImporting: boolean;
   isImportBlocked: boolean;
+  importBlockReason?: string | null;
   onExport: () => void;
   onImportFileChange: (file: File | null) => void;
   onImportModeChange: (mode: UserImportMode) => void;
@@ -92,6 +93,7 @@ export function UserDataImportExportSection({
   isExporting,
   isImporting,
   isImportBlocked,
+  importBlockReason,
   onExport,
   onImportFileChange,
   onImportModeChange,
@@ -344,6 +346,11 @@ export function UserDataImportExportSection({
             <Upload />
             {isImporting ? "导入中..." : "开始导入"}
           </Button>
+          {isImportBlocked && importBlockReason ? (
+            <p className="text-xs text-muted-foreground">
+              暂不能导入：{importBlockReason}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
     </>

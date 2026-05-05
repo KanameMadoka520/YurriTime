@@ -160,6 +160,7 @@ function renderSection(
       isExporting={false}
       isImporting={false}
       isImportBlocked={true}
+      importBlockReason="请先选择 YurriTime 用户导出 JSON 文件。"
       {...callbacks}
       {...overrides}
     />
@@ -288,6 +289,7 @@ describe("UserDataImportExportSection", () => {
       "文件结构不符合 YurriTime 用户导出格式。"
     );
     expect(container.textContent).toContain("导入建议：无法导入");
+    expect(container.textContent).toContain("暂不能导入");
     expect(
       screen.getByRole("button", { name: "开始导入" }).hasAttribute("disabled")
     ).toBe(true);
@@ -317,6 +319,7 @@ describe("UserDataImportExportSection", () => {
     expect(container.textContent).toContain(
       "导出包包含文件记录，但没有嵌入附件二进制。"
     );
+    expect(container.textContent).toContain("暂不能导入");
     expect(
       screen.getByRole("button", { name: "开始导入" }).hasAttribute("disabled")
     ).toBe(true);
