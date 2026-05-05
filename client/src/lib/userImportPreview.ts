@@ -645,6 +645,57 @@ export function formatUserImportPreviewMarkdown(
   ].join("\n");
 }
 
+export function formatUserImportPreviewJson(
+  preview: UserImportPreview,
+  options: UserImportPreviewMarkdownOptions = {}
+) {
+  const generatedAt =
+    options.generatedAt instanceof Date
+      ? options.generatedAt.toISOString()
+      : (options.generatedAt ?? new Date().toISOString());
+  const restorableFiles = preview.attachments.embeddedFiles;
+  const skippedFiles = Math.max(0, preview.counts.userFiles - restorableFiles);
+
+  return JSON.stringify(
+    {
+      schema: "yurritime.userImportPreview.v1",
+      file: {
+        filename: options.filename ?? null,
+        generatedAt,
+        importMode: options.mode ?? null,
+      },
+      source: {
+        version: preview.version,
+        exportedAt: preview.exportedAt,
+        openId: preview.sourceUser.openId,
+        name: preview.sourceUser.name,
+        role: preview.sourceUser.role,
+        hasEmail: Boolean(preview.sourceUser.email),
+      },
+      result: {
+        valid: preview.valid,
+        riskLevel: preview.riskLevel,
+        error: preview.error,
+      },
+      counts: preview.counts,
+      attachments: {
+        ...preview.attachments,
+        coveragePercent: preview.attachmentCoveragePercent,
+        restorableFiles,
+        skippedFiles,
+      },
+      recommendation: {
+        decisionHint: preview.decisionHint,
+        modeWarning: preview.modeWarning,
+        shouldImportDirectly: preview.valid && preview.riskLevel !== "danger",
+      },
+      warnings: preview.warnings,
+    },
+    null,
+    2
+  );
+}
+
 export function formatUserImportPreviewAiPrompt(
   preview: UserImportPreview,
   options: UserImportPreviewMarkdownOptions = {}

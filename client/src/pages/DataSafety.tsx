@@ -65,6 +65,7 @@ import {
 import {
   buildUserImportPreview,
   formatUserImportPreviewAiPrompt,
+  formatUserImportPreviewJson,
   formatUserImportPreviewMarkdown,
   parseUserImportPreviewPayload,
   type UserImportMode,
@@ -739,6 +740,25 @@ export default function DataSafety() {
       toast.success("已复制导入预检报告");
     } catch {
       toast.error("复制导入预检报告失败");
+    }
+  };
+
+  const handleCopyImportPreviewJson = async () => {
+    if (!currentImportPreview) {
+      toast.error("请先选择导入文件并生成预检");
+      return;
+    }
+
+    try {
+      await copyTextToClipboard(
+        formatUserImportPreviewJson(currentImportPreview, {
+          filename: importFile?.name ?? null,
+          mode: importMode,
+        })
+      );
+      toast.success("已复制导入预检 JSON 摘要");
+    } catch {
+      toast.error("复制导入预检 JSON 摘要失败");
     }
   };
 
@@ -1652,6 +1672,7 @@ export default function DataSafety() {
           onCopyImportPreviewAiPrompt={() =>
             void handleCopyImportPreviewAiPrompt()
           }
+          onCopyImportPreviewJson={() => void handleCopyImportPreviewJson()}
           onCopyImportPreview={() => void handleCopyImportPreviewMarkdown()}
           onExportImportPreview={handleExportImportPreviewMarkdown}
           onImport={() => void handleImport()}

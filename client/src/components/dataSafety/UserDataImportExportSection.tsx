@@ -24,6 +24,7 @@ export type UserDataImportExportSectionProps = {
   onImportFileChange: (file: File | null) => void;
   onImportModeChange: (mode: UserImportMode) => void;
   onCopyImportPreviewAiPrompt?: () => void;
+  onCopyImportPreviewJson?: () => void;
   onCopyImportPreview?: () => void;
   onExportImportPreview?: () => void;
   onImport: () => void;
@@ -94,6 +95,7 @@ export function UserDataImportExportSection({
   onImportFileChange,
   onImportModeChange,
   onCopyImportPreviewAiPrompt,
+  onCopyImportPreviewJson,
   onCopyImportPreview,
   onExportImportPreview,
   onImport,
@@ -235,6 +237,7 @@ export function UserDataImportExportSection({
                 {importPreview.modeWarning}
               </p>
               {onCopyImportPreview ||
+              onCopyImportPreviewJson ||
               onCopyImportPreviewAiPrompt ||
               onExportImportPreview ? (
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -247,6 +250,17 @@ export function UserDataImportExportSection({
                     >
                       <FileSearch />
                       复制预检报告
+                    </Button>
+                  ) : null}
+                  {onCopyImportPreviewJson ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onCopyImportPreviewJson}
+                    >
+                      <FileSearch />
+                      复制 JSON 摘要
                     </Button>
                   ) : null}
                   {onCopyImportPreviewAiPrompt ? (

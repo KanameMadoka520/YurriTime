@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildUserImportPreview,
   formatUserImportPreviewAiPrompt,
+  formatUserImportPreviewJson,
   formatUserImportPreviewMarkdown,
   parseUserImportPreviewPayload,
 } from "./userImportPreview";
@@ -583,6 +584,46 @@ describe("user import preview", () => {
     expect(markdown).toContain("- 可恢复文件：0");
     expect(markdown).toContain("- 可能跳过文件：1");
     expect(markdown).toContain("## 预检提醒");
+  });
+
+  it("formats a machine-readable JSON preview summary", () => {
+    const preview = buildUserImportPreview(baseExport, "merge");
+    const parsed = JSON.parse(
+      formatUserImportPreviewJson(preview, {
+        filename: "import.json",
+        mode: "merge",
+        generatedAt: "2026-04-26T12:00:00.000Z",
+      })
+    );
+
+    expect(parsed).toMatchObject({
+      schema: "yurritime.userImportPreview.v1",
+      file: {
+        filename: "import.json",
+        generatedAt: "2026-04-26T12:00:00.000Z",
+        importMode: "merge",
+      },
+      source: {
+        openId: "local:alice",
+        name: "Alice",
+        hasEmail: true,
+      },
+      result: {
+        valid: true,
+        riskLevel: "safe",
+      },
+      attachments: {
+        coveragePercent: 100,
+        restorableFiles: 1,
+        skippedFiles: 0,
+      },
+      recommendation: {
+        shouldImportDirectly: true,
+      },
+    });
+    expect(formatUserImportPreviewJson(preview)).not.toContain(
+      "alice@example.test"
+    );
   });
 
   it("formats an AI troubleshooting prompt around the preview report", () => {
