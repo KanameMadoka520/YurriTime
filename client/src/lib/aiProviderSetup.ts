@@ -556,6 +556,26 @@ export function formatAiProviderSetupHintMarkdown(hint: AiProviderSetupHint) {
   ].join("\n");
 }
 
+export function formatAiProviderTroubleshootingPrompt(
+  hint: AiProviderSetupHint
+) {
+  return [
+    "你是 YurriTime 本地 AI Provider 配置排查助手。请基于下面的配置诊断报告，给出最小风险、可执行的排查步骤。",
+    "",
+    "要求：",
+    "- 先判断当前配置是否可以直接测试连接。",
+    "- 按 Base URL、接口协议、模型名、API Key、额外 Headers、网络边界分别排查。",
+    "- 不要要求用户暴露 API Key、Cookie 或 Authorization header 的原文。",
+    "- 如果是本地 Ollama / LM Studio / vLLM，优先检查本机端口、协议路径和模型 tag。",
+    "- 如果是云端 OpenAI / Anthropic，优先检查 HTTPS、版本 header、模型名和密钥是否配置。",
+    "- 输出用中文，分为“结论、最高优先级修复、逐项检查、仍需确认”。",
+    "",
+    "配置诊断报告：",
+    "",
+    formatAiProviderSetupHintMarkdown(hint),
+  ].join("\n");
+}
+
 function getProviderEndpointFamily(providerType: AiProviderType) {
   switch (providerType) {
     case "openai-responses":

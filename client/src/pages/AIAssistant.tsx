@@ -192,6 +192,7 @@ import {
   buildAiProviderPresetFormPatch,
   buildAiProviderSetupHint,
   formatAiProviderSetupHintMarkdown,
+  formatAiProviderTroubleshootingPrompt,
   parseAiExtraHeadersInput,
   parseAiTemperatureInput,
   validateAiConfigTextLimits,
@@ -1982,6 +1983,17 @@ export default function AIAssistant() {
       toast.success("已复制 Provider 配置诊断");
     } catch {
       toast.error("复制 Provider 配置诊断失败");
+    }
+  };
+
+  const handleCopyProviderTroubleshootingPrompt = async () => {
+    try {
+      await copyTextToClipboard(
+        formatAiProviderTroubleshootingPrompt(providerSetupHint)
+      );
+      toast.success("已复制 Provider 排查提示");
+    } catch {
+      toast.error("复制 Provider 排查提示失败");
     }
   };
 
@@ -3907,6 +3919,15 @@ export default function AIAssistant() {
                 >
                   <Copy size={14} />
                   复制诊断
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void handleCopyProviderTroubleshootingPrompt()}
+                >
+                  <Copy size={14} />
+                  复制排查提示
                 </Button>
               </div>
               {providerSetupHint.endpointPreview ? (

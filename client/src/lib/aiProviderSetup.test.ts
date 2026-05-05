@@ -4,6 +4,7 @@ import {
   buildAiProviderPresetFormPatch,
   buildAiProviderSetupHint,
   formatAiProviderSetupHintMarkdown,
+  formatAiProviderTroubleshootingPrompt,
   parseAiExtraHeadersInput,
   parseAiTemperatureInput,
   validateAiConfigTextLimits,
@@ -277,6 +278,21 @@ describe("aiProviderSetup", () => {
     expect(markdown).toContain("- API Key：必填");
     expect(markdown).toContain("## 校验项");
     expect(markdown).not.toContain("sk-secret-should-not-appear");
+  });
+
+  it("formats an AI troubleshooting prompt for provider setup", () => {
+    const hint = buildAiProviderSetupHint({
+      providerType: "ollama-openai-chat",
+      baseUrl: "http://127.0.0.1:11434",
+      model: "qwen2.5:14b-instruct",
+    });
+    const prompt = formatAiProviderTroubleshootingPrompt(hint);
+
+    expect(prompt).toContain("YurriTime 本地 AI Provider 配置排查助手");
+    expect(prompt).toContain("不要要求用户暴露 API Key");
+    expect(prompt).toContain("本地 Ollama / LM Studio / vLLM");
+    expect(prompt).toContain("# YurriTime AI Provider 配置诊断");
+    expect(prompt).toContain("Ollama OpenAI-Compatible Chat");
   });
 
   it("warns about legacy and protocol-specific base URL mismatches", () => {
