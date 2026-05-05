@@ -238,6 +238,9 @@ describe("UserDataImportExportSection", () => {
     expect(container.textContent).toContain("日程/番茄/睡眠：5 / 6 / 7");
     expect(container.textContent).toContain("文件：8 个记录 / 8 个二进制");
     expect(container.textContent).toContain("导入建议：可合并导入");
+    expect(container.textContent).toContain(
+      "预计文件导入：可恢复 8 个，可能跳过 0 个。"
+    );
     expect(container.textContent).toContain("导出包包含 1 条提醒。");
 
     fireEvent.click(screen.getByRole("button", { name: "开始导入" }));
@@ -280,6 +283,12 @@ describe("UserDataImportExportSection", () => {
     expect(container.textContent).toContain("附件覆盖：0%");
     expect(container.textContent).toContain("附件二进制未嵌入");
     expect(container.textContent).toContain("导入建议：不要直接导入");
+    expect(container.textContent).toContain(
+      "预计文件导入：可恢复 0 个，可能跳过 8 个。"
+    );
+    expect(container.textContent).toContain(
+      "未匹配或缺失的文件不会写入本地附件目录。"
+    );
     expect(container.textContent).toContain(
       "导出包包含文件记录，但没有嵌入附件二进制。"
     );

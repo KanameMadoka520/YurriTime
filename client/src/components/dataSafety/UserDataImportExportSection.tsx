@@ -68,6 +68,16 @@ function formatAttachmentCoverage(value: number | null) {
   return value == null ? "无文件记录" : `${value.toFixed(0)}%`;
 }
 
+function formatImportFileRestoreSummary(preview: UserImportPreview) {
+  if (!preview.valid || preview.counts.userFiles === 0) {
+    return null;
+  }
+
+  const restorableFiles = preview.attachments.embeddedFiles;
+  const skippedFiles = Math.max(0, preview.counts.userFiles - restorableFiles);
+  return `预计文件导入：可恢复 ${restorableFiles} 个，可能跳过 ${skippedFiles} 个。`;
+}
+
 export function UserDataImportExportSection({
   attachmentCount,
   attachmentTotalBytes,
@@ -206,6 +216,15 @@ export function UserDataImportExportSection({
               <p className="mt-3 text-xs leading-relaxed">
                 导入建议：{importPreview.decisionHint}
               </p>
+              {formatImportFileRestoreSummary(importPreview) ? (
+                <p className="mt-2 text-xs leading-relaxed">
+                  {formatImportFileRestoreSummary(importPreview)}
+                  {importPreview.counts.userFiles >
+                  importPreview.attachments.embeddedFiles
+                    ? " 未匹配或缺失的文件不会写入本地附件目录。"
+                    : ""}
+                </p>
+              ) : null}
               <p className="mt-2 text-xs leading-relaxed">
                 {importPreview.modeWarning}
               </p>
