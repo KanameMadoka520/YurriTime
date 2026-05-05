@@ -55,6 +55,7 @@ describe("BackupInspectionSummaryPanel", () => {
     expect(screen.getByText("完整快照包")).toBeTruthy();
     expect(screen.getByText("store v2")).toBeTruthy();
     expect(screen.getByText("已嵌入附件")).toBeTruthy();
+    expect(screen.getByText("附件未完整嵌入")).toBeTruthy();
     expect(
       screen.getByText("保留建议：手动快照仍在建议保留周期内。")
     ).toBeTruthy();
@@ -95,6 +96,7 @@ describe("BackupInspectionSummaryPanel", () => {
 
     expect(screen.getByText("旧版 JSON 快照")).toBeTruthy();
     expect(screen.getByText("旧版无附件包")).toBeTruthy();
+    expect(screen.getByText("附件完整性不可验证")).toBeTruthy();
     expect(
       screen.getByText("有 2 个附件在创建快照时缺失二进制内容。")
     ).toBeTruthy();
@@ -118,5 +120,40 @@ describe("BackupInspectionSummaryPanel", () => {
     );
 
     expect(screen.getByText("未嵌入附件")).toBeTruthy();
+  });
+
+  it("renders attachment integrity labels for complete and empty backups", () => {
+    const { rerender } = render(
+      React.createElement(BackupInspectionSummaryPanel, {
+        archiveType: "archive",
+        storeVersion: 2,
+        counts: counts(),
+        attachments: attachments({
+          totalFiles: 2,
+          embeddedFiles: 2,
+          missingFiles: 0,
+        }),
+        warnings: [],
+      })
+    );
+
+    expect(screen.getByText("附件完整")).toBeTruthy();
+
+    rerender(
+      React.createElement(BackupInspectionSummaryPanel, {
+        archiveType: "archive",
+        storeVersion: 2,
+        counts: counts(),
+        attachments: attachments({
+          totalFiles: 0,
+          embeddedFiles: 0,
+          missingFiles: 0,
+          totalBytes: 0,
+        }),
+        warnings: [],
+      })
+    );
+
+    expect(screen.getByText("无附件")).toBeTruthy();
   });
 });

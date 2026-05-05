@@ -48,6 +48,20 @@ function formatBackupAttachmentModeLabel(value: string) {
   }
 }
 
+function formatBackupAttachmentIntegrityLabel(
+  attachments: BackupInspectionSummaryAttachments
+) {
+  if (attachments.mode === "legacy") return "附件完整性不可验证";
+  if (attachments.totalFiles === 0) return "无附件";
+  if (attachments.missingFiles > 0) {
+    return `附件缺失 ${attachments.missingFiles} 个`;
+  }
+  if (attachments.embeddedFiles >= attachments.totalFiles) {
+    return "附件完整";
+  }
+  return "附件未完整嵌入";
+}
+
 export function BackupInspectionSummaryPanel({
   archiveType,
   storeVersion,
@@ -70,6 +84,9 @@ export function BackupInspectionSummaryPanel({
         <Badge variant="outline">store v{storeVersion}</Badge>
         <Badge variant="outline">
           {formatBackupAttachmentModeLabel(attachments.mode)}
+        </Badge>
+        <Badge variant="outline">
+          {formatBackupAttachmentIntegrityLabel(attachments)}
         </Badge>
       </div>
       <div className="grid gap-2 text-xs text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
