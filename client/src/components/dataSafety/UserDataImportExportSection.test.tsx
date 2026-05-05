@@ -137,6 +137,7 @@ function handlers() {
     onExport: vi.fn(),
     onImportFileChange: vi.fn(),
     onImportModeChange: vi.fn(),
+    onCopyImportPreview: vi.fn(),
     onExportImportPreview: vi.fn(),
     onImport: vi.fn(),
   };
@@ -249,15 +250,17 @@ describe("UserDataImportExportSection", () => {
     expect(callbacks.onImport).toHaveBeenCalledTimes(1);
   });
 
-  it("wires import preview report export", () => {
+  it("wires import preview report copy and export", () => {
     const { callbacks } = renderSection({
       importFilename: "safe-export.json",
       importPreview: safePreview,
       isImportBlocked: false,
     });
 
+    fireEvent.click(screen.getByRole("button", { name: "复制预检报告" }));
     fireEvent.click(screen.getByRole("button", { name: "导出预检报告" }));
 
+    expect(callbacks.onCopyImportPreview).toHaveBeenCalledTimes(1);
     expect(callbacks.onExportImportPreview).toHaveBeenCalledTimes(1);
   });
 

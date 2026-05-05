@@ -722,6 +722,25 @@ export default function DataSafety() {
     toast.success("已导出导入预检报告");
   };
 
+  const handleCopyImportPreviewMarkdown = async () => {
+    if (!currentImportPreview) {
+      toast.error("请先选择导入文件并生成预检");
+      return;
+    }
+
+    try {
+      await copyTextToClipboard(
+        formatUserImportPreviewMarkdown(currentImportPreview, {
+          filename: importFile?.name ?? null,
+          mode: importMode,
+        })
+      );
+      toast.success("已复制导入预检报告");
+    } catch {
+      toast.error("复制导入预检报告失败");
+    }
+  };
+
   const handleImport = async () => {
     if (!importFile || !importPayload) {
       toast.error("请先选择一个 JSON 文件");
@@ -1610,6 +1629,7 @@ export default function DataSafety() {
           onExport={() => void handleExport()}
           onImportFileChange={file => void handleImportFileChange(file)}
           onImportModeChange={setImportMode}
+          onCopyImportPreview={() => void handleCopyImportPreviewMarkdown()}
           onExportImportPreview={handleExportImportPreviewMarkdown}
           onImport={() => void handleImport()}
         />

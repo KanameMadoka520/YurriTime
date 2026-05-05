@@ -23,6 +23,7 @@ export type UserDataImportExportSectionProps = {
   onExport: () => void;
   onImportFileChange: (file: File | null) => void;
   onImportModeChange: (mode: UserImportMode) => void;
+  onCopyImportPreview?: () => void;
   onExportImportPreview?: () => void;
   onImport: () => void;
 };
@@ -91,6 +92,7 @@ export function UserDataImportExportSection({
   onExport,
   onImportFileChange,
   onImportModeChange,
+  onCopyImportPreview,
   onExportImportPreview,
   onImport,
 }: UserDataImportExportSectionProps) {
@@ -230,17 +232,30 @@ export function UserDataImportExportSection({
               <p className="mt-2 text-xs leading-relaxed">
                 {importPreview.modeWarning}
               </p>
-              {onExportImportPreview ? (
-                <div className="mt-3">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={onExportImportPreview}
-                  >
-                    <FileSearch />
-                    导出预检报告
-                  </Button>
+              {onCopyImportPreview || onExportImportPreview ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {onCopyImportPreview ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onCopyImportPreview}
+                    >
+                      <FileSearch />
+                      复制预检报告
+                    </Button>
+                  ) : null}
+                  {onExportImportPreview ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onExportImportPreview}
+                    >
+                      <FileSearch />
+                      导出预检报告
+                    </Button>
+                  ) : null}
                 </div>
               ) : null}
               {importPreview.warnings.length > 0 ? (
