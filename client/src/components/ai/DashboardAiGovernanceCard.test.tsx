@@ -215,6 +215,9 @@ describe("DashboardAiGovernanceCard", () => {
     );
     expect(snapshotHref.pathname).toBe("/records");
     expect(snapshotHref.searchParams.get("new")).toBe("1");
+    expect(snapshotHref.searchParams.get("templateId")).toBe(
+      "starter_ai_governance_snapshot"
+    );
     expect(snapshotHref.searchParams.get("type")).toBe(
       "ai-governance-snapshot"
     );
@@ -229,6 +232,9 @@ describe("DashboardAiGovernanceCard", () => {
     );
     expect(actionPlanHref.pathname).toBe("/records");
     expect(actionPlanHref.searchParams.get("new")).toBe("1");
+    expect(actionPlanHref.searchParams.get("templateId")).toBe(
+      "starter_ai_governance_action_plan"
+    );
     expect(actionPlanHref.searchParams.get("type")).toBe(
       "ai-governance-action-plan"
     );
@@ -243,6 +249,9 @@ describe("DashboardAiGovernanceCard", () => {
     );
     expect(providerHealthHref.pathname).toBe("/records");
     expect(providerHealthHref.searchParams.get("new")).toBe("1");
+    expect(providerHealthHref.searchParams.get("templateId")).toBe(
+      "starter_ai_provider_health_report"
+    );
     expect(providerHealthHref.searchParams.get("type")).toBe(
       "ai-provider-health-report"
     );

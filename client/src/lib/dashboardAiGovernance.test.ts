@@ -354,13 +354,25 @@ describe("dashboardAiGovernance", () => {
     expect(href.searchParams.get("draftText")).toContain("失败：1");
     expect(recordHref.pathname).toBe("/records");
     expect(recordHref.searchParams.get("new")).toBe("1");
+    expect(recordHref.searchParams.get("templateId")).toBe(
+      "starter_ai_governance_snapshot"
+    );
     expect(recordHref.searchParams.get("type")).toBe("ai-governance-snapshot");
     expect(recordHref.searchParams.get("value")).toBe(String(summary.score));
     expect(recordHref.searchParams.get("unit")).toBe("score");
     expect(recordHref.searchParams.get("tags")).toContain("governance");
     expect(recordHref.searchParams.get("notes")).toContain("失败运行：1");
+    expect(recordHref.searchParams.get("field.snapshot_title")).toContain(
+      "AI 治理快照"
+    );
+    expect(recordHref.searchParams.get("field.governance_score")).toBe(
+      String(summary.score)
+    );
     expect(actionPlanHref.pathname).toBe("/records");
     expect(actionPlanHref.searchParams.get("new")).toBe("1");
+    expect(actionPlanHref.searchParams.get("templateId")).toBe(
+      "starter_ai_governance_action_plan"
+    );
     expect(actionPlanHref.searchParams.get("type")).toBe(
       "ai-governance-action-plan"
     );
@@ -369,14 +381,23 @@ describe("dashboardAiGovernance", () => {
     );
     expect(actionPlanHref.searchParams.get("unit")).toBe("items");
     expect(actionPlanHref.searchParams.get("notes")).toContain("处置队列");
+    expect(actionPlanHref.searchParams.get("field.plan_title")).toContain(
+      "AI 治理处置计划"
+    );
     expect(providerHealthHref.pathname).toBe("/records");
     expect(providerHealthHref.searchParams.get("new")).toBe("1");
+    expect(providerHealthHref.searchParams.get("templateId")).toBe(
+      "starter_ai_provider_health_report"
+    );
     expect(providerHealthHref.searchParams.get("type")).toBe(
       "ai-provider-health-report"
     );
     expect(providerHealthHref.searchParams.get("unit")).toBe("providers");
     expect(providerHealthHref.searchParams.get("notes")).toContain(
       "Provider 健康"
+    );
+    expect(providerHealthHref.searchParams.get("field.report_title")).toContain(
+      "AI Provider 健康报告"
     );
   });
 });

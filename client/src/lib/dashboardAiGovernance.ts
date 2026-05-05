@@ -1006,6 +1006,7 @@ export function buildDashboardAiGovernanceSnapshotRecordHref(
   ].join("\n");
 
   return buildCustomRecordsHref({
+    templateId: "starter_ai_governance_snapshot",
     createNew: true,
     type: "ai-governance-snapshot",
     title: `AI 治理快照 ${date}`,
@@ -1013,6 +1014,13 @@ export function buildDashboardAiGovernanceSnapshotRecordHref(
     unit: "score",
     tags: ["ai", "governance", summary.level],
     notes,
+    templateValues: {
+      snapshot_title: `AI 治理快照 ${date}`,
+      governance_score: summary.score,
+      governance_level: summary.level,
+      risk_summary: summary.headline,
+      issue_count: summary.issueQueue.length,
+    },
   });
 }
 
@@ -1045,6 +1053,7 @@ export function buildDashboardAiGovernanceActionPlanRecordHref(
   ].join("\n");
 
   return buildCustomRecordsHref({
+    templateId: "starter_ai_governance_action_plan",
     createNew: true,
     type: "ai-governance-action-plan",
     title: `AI 治理处置计划 ${date}`,
@@ -1052,6 +1061,14 @@ export function buildDashboardAiGovernanceActionPlanRecordHref(
     unit: "items",
     tags: ["ai", "governance", "action-plan", summary.level],
     notes,
+    templateValues: {
+      plan_title: `AI 治理处置计划 ${date}`,
+      issue_count: summary.issueQueue.length,
+      priority: summary.level === "critical" ? "critical" : "watch",
+      action_items: issueLines.join("\n"),
+      acceptance_criteria:
+        "高风险审批已确认或放弃；失败运行已定位；资产问题已处理；可复用结论已沉淀。",
+    },
   });
 }
 
@@ -1062,6 +1079,13 @@ export function buildDashboardAiProviderHealthRecordHref(
   const unstableProviders = summary.providerHealth.filter(
     provider => provider.healthLevel !== "stable"
   );
+  const providerStatus = unstableProviders.some(
+    provider => provider.healthLevel === "critical"
+  )
+    ? "critical"
+    : unstableProviders.length > 0
+      ? "watch"
+      : "stable";
   const providerLines =
     summary.providerHealth.length > 0
       ? summary.providerHealth.map(
@@ -1094,6 +1118,7 @@ export function buildDashboardAiProviderHealthRecordHref(
   ].join("\n");
 
   return buildCustomRecordsHref({
+    templateId: "starter_ai_provider_health_report",
     createNew: true,
     type: "ai-provider-health-report",
     title: `AI Provider 健康报告 ${date}`,
@@ -1101,5 +1126,12 @@ export function buildDashboardAiProviderHealthRecordHref(
     unit: "providers",
     tags: ["ai", "provider", "governance", "health"],
     notes,
+    templateValues: {
+      report_title: `AI Provider 健康报告 ${date}`,
+      unstable_providers: unstableProviders.length,
+      provider_status: providerStatus,
+      health_summary: providerLines.join("\n"),
+      baseline_context: "用于模型、baseUrl 或参数变更前后的健康对比。",
+    },
   });
 }
