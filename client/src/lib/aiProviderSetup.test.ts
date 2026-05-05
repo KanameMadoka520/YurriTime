@@ -261,6 +261,36 @@ describe("aiProviderSetup", () => {
     ).toBe("ready");
   });
 
+  it("warns when local or no-key providers retain API keys", () => {
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "ollama-chat",
+        baseUrl: "http://127.0.0.1:11434",
+        model: "qwen2.5:14b-instruct",
+        apiKey: "sk-old",
+      }).validationChecks
+    ).toContainEqual(
+      expect.objectContaining({
+        key: "unused-api-key",
+        status: "warning",
+      })
+    );
+
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "openai-compatible-chat",
+        baseUrl: "http://localhost:1234/v1",
+        model: "local-model",
+        apiKey: "sk-local",
+      }).validationChecks
+    ).toContainEqual(
+      expect.objectContaining({
+        key: "local-optional-api-key",
+        status: "warning",
+      })
+    );
+  });
+
   it("formats a provider setup diagnostic report without secrets", () => {
     const hint = buildAiProviderSetupHint({
       providerType: "openai-responses",

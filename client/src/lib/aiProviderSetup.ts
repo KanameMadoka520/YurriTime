@@ -653,6 +653,30 @@ function buildAiProviderValidationChecks(input: {
     });
   }
 
+  if (input.apiKey && input.apiKeyRequirement === "not-needed") {
+    checks.push({
+      key: "unused-api-key",
+      label: "多余密钥",
+      status: "warning",
+      detail:
+        "当前协议通常不需要 API Key。建议清空该字段，避免把旧密钥长期保存在本地配置中。",
+    });
+  }
+
+  if (
+    input.apiKey &&
+    input.apiKeyRequirement === "optional" &&
+    input.networkScope === "local"
+  ) {
+    checks.push({
+      key: "local-optional-api-key",
+      label: "本地密钥",
+      status: "warning",
+      detail:
+        "当前兼容服务看起来在本机运行。如果本地服务没有启用鉴权，建议清空 API Key。",
+    });
+  }
+
   if (input.providerType === "anthropic-messages") {
     checks.push({
       key: "anthropic-version",
