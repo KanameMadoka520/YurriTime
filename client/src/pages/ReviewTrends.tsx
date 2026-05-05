@@ -121,9 +121,13 @@ async function copyTextToClipboard(value: string) {
   document.body.removeChild(textarea);
 }
 
-function downloadMarkdownFile(filename: string, content: string) {
+function downloadTextFile(
+  filename: string,
+  content: string,
+  type = "text/markdown;charset=utf-8"
+) {
   const blob = new Blob([content], {
-    type: "text/markdown;charset=utf-8",
+    type,
   });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -133,6 +137,10 @@ function downloadMarkdownFile(filename: string, content: string) {
   anchor.click();
   document.body.removeChild(anchor);
   URL.revokeObjectURL(url);
+}
+
+function downloadMarkdownFile(filename: string, content: string) {
+  downloadTextFile(filename, content);
 }
 
 export default function ReviewTrends() {
@@ -598,6 +606,19 @@ export default function ReviewTrends() {
       toast.error("复制记录复盘 JSON 失败");
     }
   };
+  const handleDownloadCustomReviewJson = () => {
+    try {
+      const datePart = new Date().toISOString().slice(0, 10);
+      downloadTextFile(
+        `yurritime-custom-record-review-${datePart}.json`,
+        customRecordReviewJson,
+        "application/json;charset=utf-8"
+      );
+      toast.success("已下载记录复盘 JSON");
+    } catch {
+      toast.error("下载记录复盘 JSON 失败");
+    }
+  };
   const handleCopyAiGovernanceTrendSummary = async () => {
     try {
       await copyTextToClipboard(aiGovernanceTrendReviewMarkdown);
@@ -624,6 +645,19 @@ export default function ReviewTrends() {
       toast.success("已复制 AI 治理趋势 JSON");
     } catch {
       toast.error("复制 AI 治理趋势 JSON 失败");
+    }
+  };
+  const handleDownloadAiGovernanceTrendJson = () => {
+    try {
+      const datePart = new Date().toISOString().slice(0, 10);
+      downloadTextFile(
+        `yurritime-ai-governance-trend-${datePart}.json`,
+        aiGovernanceTrendReviewJson,
+        "application/json;charset=utf-8"
+      );
+      toast.success("已下载 AI 治理趋势 JSON");
+    } catch {
+      toast.error("下载 AI 治理趋势 JSON 失败");
     }
   };
 
@@ -716,6 +750,14 @@ export default function ReviewTrends() {
                 }}
               >
                 复制复盘 JSON
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleDownloadCustomReviewJson}
+              >
+                下载复盘 JSON
               </Button>
               <Button
                 type="button"
@@ -845,6 +887,14 @@ export default function ReviewTrends() {
                   }}
                 >
                   复制治理趋势 JSON
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDownloadAiGovernanceTrendJson}
+                >
+                  下载治理趋势 JSON
                 </Button>
                 <Button
                   type="button"

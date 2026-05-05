@@ -524,6 +524,7 @@ describe("ReviewTrends", () => {
     const actionCard = screen.getByTestId("review-export-actions");
     expect(actionCard.textContent).toContain("复制复盘摘要");
     expect(actionCard.textContent).toContain("复制复盘 JSON");
+    expect(actionCard.textContent).toContain("下载复盘 JSON");
     expect(actionCard.textContent).toContain("下载复盘 Markdown");
     expect(actionCard.textContent).toContain("AI 生成记录复盘");
     expect(actionCard.textContent).toContain("模板质量均分");
@@ -662,6 +663,7 @@ describe("ReviewTrends", () => {
     expect(card.textContent).toContain("只看 Provider");
     expect(card.textContent).toContain("复制治理趋势摘要");
     expect(card.textContent).toContain("复制治理趋势 JSON");
+    expect(card.textContent).toContain("下载治理趋势 JSON");
     expect(card.textContent).toContain("下载治理趋势 Markdown");
 
     const searchHref = new URL(
