@@ -325,6 +325,13 @@ function assertImportedUserData(
   }
 }
 
+function validateImportedUserData(payload: unknown) {
+  assertImportedUserData(payload);
+  const normalized = normalizeImportedUserData(payload);
+  assertSafeImportedUserDataFileKeys(normalized);
+  return normalized;
+}
+
 function isEmbeddedAttachmentBundle(
   value: unknown
 ): value is EmbeddedAttachmentBundle {
@@ -2473,15 +2480,16 @@ export async function exportUserData(userId: number): Promise<UserDataExport> {
   });
 }
 
+export function validateUserDataImportPayload(payload: unknown) {
+  validateImportedUserData(payload);
+}
+
 export async function importUserData(
   userId: number,
   payload: UserDataExport,
   mode: "merge" | "replace"
 ) {
-  assertImportedUserData(payload);
-
-  const normalized = normalizeImportedUserData(payload);
-  assertSafeImportedUserDataFileKeys(normalized);
+  const normalized = validateImportedUserData(payload);
   const store = readStore();
   const warnings: string[] = [];
   const attachmentByKey = new Map(

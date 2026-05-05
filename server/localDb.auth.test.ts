@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { COOKIE_NAME } from "../shared/const";
+import type { TrpcContext } from "./_core/context";
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yurri-local-auth-"));
 process.env.LOCAL_SERVER_DATA_FILE = path.join(
@@ -13,6 +14,20 @@ process.env.LOCAL_SERVER_DATA_FILE = path.join(
 process.env.LOCAL_UPLOAD_DIR = path.join(tempDir, "uploads");
 
 const localDbPromise = import("./localDb");
+const appRouterPromise = import("./routers").then(module => module.appRouter);
+
+function createProtectedContext(
+  user: NonNullable<TrpcContext["user"]>
+): TrpcContext {
+  return {
+    user,
+    req: {
+      protocol: "http",
+      headers: {},
+    } as TrpcContext["req"],
+    res: {} as TrpcContext["res"],
+  };
+}
 
 function writeUpload(fileKey: string, content: string) {
   const absolutePath = path.join(process.env.LOCAL_UPLOAD_DIR!, fileKey);
@@ -579,6 +594,78 @@ describe("local multi-user auth", () => {
     await expect(
       localDb.importUserData(bob!.id, mismatchedShaPayload, "merge")
     ).rejects.toThrow("Mismatched backup attachment fingerprint");
+  }, 20000);
+
+  it("validates user imports before creating a pre-import backup", async () => {
+    const localDb = await localDbPromise;
+    const appRouter = await appRouterPromise;
+    const bob = await localDb.getUserByOpenId("local:bob");
+
+    expect(bob).toBeTruthy();
+
+    const caller = appRouter.createCaller(
+      createProtectedContext(bob as NonNullable<TrpcContext["user"]>)
+    );
+    const beforeBackups = await localDb.listLocalBackups();
+    const invalidPayload = {
+      version: 2,
+      exportedAt: "2026-04-09T00:00:00.000Z",
+      user: {
+        openId: "local:malicious",
+        name: "Malicious",
+        email: null,
+        role: "user",
+      },
+      data: {
+        contests: [],
+        problems: [],
+        customRecords: [],
+        dailyGoals: [],
+        scheduleBlocks: [],
+        pomodoroSessions: [],
+        sleepRecords: [],
+        userSettings: [],
+        userFiles: [
+          {
+            filename: "evil.txt",
+            fileKey: "safe-files/evil.txt",
+            url: "/uploads/safe-files/evil.txt",
+            mimeType: "text/plain",
+            size: 4,
+            category: null,
+            notes: null,
+            createdAt: "2026-04-09T00:00:00.000Z",
+          },
+        ],
+      },
+      attachments: {
+        mode: "embedded",
+        totalFiles: 1,
+        totalBytes: 4,
+        files: [
+          {
+            fileKey: "../evil.txt",
+            filename: "evil.txt",
+            size: 4,
+            contentBase64: Buffer.from("evil").toString("base64"),
+            missing: false,
+          },
+        ],
+      },
+      warnings: [],
+    };
+
+    await expect(
+      caller.dataSafety.importMine({
+        payload: invalidPayload,
+        mode: "merge",
+      })
+    ).rejects.toThrow("Unsafe backup file key");
+
+    const afterBackups = await localDb.listLocalBackups();
+    expect(afterBackups.map(item => item.filename)).toEqual(
+      beforeBackups.map(item => item.filename)
+    );
   }, 20000);
 
   it("inspects attachment binary fingerprint diffs for archive backups", async () => {

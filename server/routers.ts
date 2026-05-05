@@ -75,6 +75,7 @@ export const appRouter = router({
           });
         }
 
+        db.validateUserDataImportPayload(input.payload);
         await db.createLocalBackup("pre-import");
         return db.importUserData(ctx.user.id, input.payload, input.mode);
       }),

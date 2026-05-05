@@ -220,6 +220,10 @@ export async function exportUserData(userId: number) {
   return localDb.exportUserData(userId);
 }
 
+export function validateUserDataImportPayload(payload: unknown) {
+  return localDb.validateUserDataImportPayload(payload);
+}
+
 export async function importUserData(
   userId: number,
   payload: Parameters<typeof localDb.importUserData>[1],
