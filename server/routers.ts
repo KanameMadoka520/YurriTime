@@ -18,6 +18,60 @@ import { ENV } from "./_core/env";
 import { aiConfigInputSchema, aiPreviewSchema } from "../shared/ai";
 import { automationRulesInputSchema } from "../shared/automation";
 
+const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
+const MAX_UPLOAD_BASE64_CHARS = Math.ceil(MAX_UPLOAD_BYTES / 3) * 4;
+const STRICT_BASE64_RE =
+  /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+function getSafeUploadExtension(filename: string) {
+  const basename = filename.replace(/\\/g, "/").split("/").pop() ?? "";
+  const dotIndex = basename.lastIndexOf(".");
+  if (dotIndex === -1 || dotIndex === basename.length - 1) {
+    return "bin";
+  }
+
+  const ext = basename.slice(dotIndex + 1).toLowerCase();
+  return /^[a-z0-9_-]{1,24}$/.test(ext) ? ext : "bin";
+}
+
+function normalizeUploadMimeType(mimeType: string) {
+  const normalized = mimeType.trim();
+  return normalized.length > 0 ? normalized : "application/octet-stream";
+}
+
+function decodeStrictUploadBase64(input: { base64Data: string; size: number }) {
+  if (input.base64Data.length > MAX_UPLOAD_BASE64_CHARS) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "文件过大：请上传 30MB 以内的文件",
+    });
+  }
+
+  if (input.base64Data.length > 0 && !STRICT_BASE64_RE.test(input.base64Data)) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "上传文件内容不是合法的 base64",
+    });
+  }
+
+  const buffer = Buffer.from(input.base64Data, "base64");
+  if (buffer.length !== input.size) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "上传文件大小与内容不一致",
+    });
+  }
+
+  if (buffer.toString("base64") !== input.base64Data) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "上传文件内容不是规范 base64",
+    });
+  }
+
+  return buffer;
+}
+
 function parseProblemTags(value: string | null) {
   if (!value) return [] as string[];
 
@@ -722,25 +776,26 @@ export const appRouter = router({
     upload: protectedProcedure
       .input(
         z.object({
-          filename: z.string(),
-          base64Data: z.string(),
-          mimeType: z.string(),
-          size: z.number(),
+          filename: z.string().min(1).max(255),
+          base64Data: z.string().max(MAX_UPLOAD_BASE64_CHARS),
+          mimeType: z.string().max(120),
+          size: z.number().int().min(0).max(MAX_UPLOAD_BYTES),
           category: z.string().optional(),
           notes: z.string().optional(),
         })
       )
       .mutation(async ({ ctx, input }) => {
-        const buffer = Buffer.from(input.base64Data, "base64");
-        const ext = input.filename.split(".").pop() || "bin";
+        const buffer = decodeStrictUploadBase64(input);
+        const ext = getSafeUploadExtension(input.filename);
         const fileKey = `${ctx.user.id}-files/${nanoid()}.${ext}`;
-        const { url } = await storagePut(fileKey, buffer, input.mimeType);
+        const mimeType = normalizeUploadMimeType(input.mimeType);
+        const { url } = await storagePut(fileKey, buffer, mimeType);
         const result = await db.addUserFile({
           userId: ctx.user.id,
           filename: input.filename,
           fileKey,
           url,
-          mimeType: input.mimeType ?? null,
+          mimeType,
           size: input.size,
           category: input.category ?? null,
           notes: input.notes ?? null,
