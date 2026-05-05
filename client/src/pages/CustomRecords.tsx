@@ -105,6 +105,7 @@ import {
   Hash,
   Sparkles,
   Search as SearchIcon,
+  TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useSearch } from "wouter";
@@ -115,6 +116,19 @@ const CustomRecordsCharts = lazy(
 const CustomRecordFieldAnalytics = lazy(
   () => import("@/components/charts/CustomRecordFieldAnalytics")
 );
+
+function buildCustomRecordsReviewTrendHref(input: {
+  type: string;
+  period: CustomRecordPeriodFilter;
+}) {
+  const params = new URLSearchParams({
+    period: input.period === "7d" ? "week" : "month",
+  });
+  if (input.type !== "all") {
+    params.set("recordType", input.type);
+  }
+  return `/review?${params.toString()}`;
+}
 
 type CustomRecordFormState = {
   date: string;
@@ -2352,6 +2366,18 @@ export default function CustomRecords() {
                   >
                     <Brain size={14} />
                     AI 复盘当前结果
+                  </a>
+                </Button>
+                <Button type="button" size="sm" variant="outline" asChild>
+                  <a
+                    data-testid="custom-record-filtered-review-link"
+                    href={buildCustomRecordsReviewTrendHref({
+                      type: filterType,
+                      period: recordPeriodFilter,
+                    })}
+                  >
+                    <TrendingUp size={14} />
+                    查看复盘趋势
                   </a>
                 </Button>
                 <Button

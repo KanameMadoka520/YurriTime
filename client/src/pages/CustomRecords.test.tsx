@@ -373,6 +373,23 @@ describe("CustomRecords", () => {
     expect(href.searchParams.get("action")).toBe("inbox-preview");
     expect(href.searchParams.get("draftText")).toContain("睡眠守护项目");
     expect(href.searchParams.get("draftText")).toContain("关键词：睡眠");
+
+    const reviewLink = screen.getByTestId(
+      "custom-record-filtered-review-link"
+    ) as HTMLAnchorElement;
+    const reviewHref = new URL(reviewLink.href);
+    expect(reviewHref.pathname).toBe("/review");
+    expect(reviewHref.searchParams.get("period")).toBe("month");
+    expect(reviewHref.searchParams.get("recordType")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "project" }));
+    const projectReviewLink = screen.getByTestId(
+      "custom-record-filtered-review-link"
+    ) as HTMLAnchorElement;
+    const projectReviewHref = new URL(projectReviewLink.href);
+    expect(projectReviewHref.pathname).toBe("/review");
+    expect(projectReviewHref.searchParams.get("period")).toBe("month");
+    expect(projectReviewHref.searchParams.get("recordType")).toBe("project");
   });
 
   it("hydrates template route field params into a template-backed record", async () => {
