@@ -162,6 +162,9 @@ function handlers() {
     onCopyRetentionReport: vi.fn(),
     onDownloadRetentionJson: vi.fn(),
     onAuditBackups: vi.fn(),
+    onCopyBackupAuditReport: vi.fn(),
+    onDownloadBackupAuditMarkdown: vi.fn(),
+    onDownloadBackupAuditJson: vi.fn(),
   };
 }
 
@@ -287,6 +290,13 @@ describe("LocalBackupManagementSection", () => {
     expect(screen.getByText("批量审计结果")).toBeTruthy();
     expect(screen.getByText("总计 2")).toBeTruthy();
     expect(screen.getByText("失败 1")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "复制审计报告" }));
+    fireEvent.click(screen.getByRole("button", { name: "下载审计 Markdown" }));
+    fireEvent.click(screen.getByRole("button", { name: "下载审计 JSON" }));
+
+    expect(callbacks.onCopyBackupAuditReport).toHaveBeenCalledTimes(1);
+    expect(callbacks.onDownloadBackupAuditMarkdown).toHaveBeenCalledTimes(1);
+    expect(callbacks.onDownloadBackupAuditJson).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain("Unexpected token");
     expect(container.textContent).toContain("archive · 30 条结构化记录");
   });

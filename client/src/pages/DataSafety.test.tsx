@@ -147,6 +147,7 @@ const mocks = vi.hoisted(() => {
     },
     createObjectURL: vi.fn(() => "blob:yurritime-backup"),
     revokeObjectURL: vi.fn(),
+    clipboardWriteText: vi.fn(async () => undefined),
     backupInspection: {
       filename: backupFilename,
       archiveType: "archive",
@@ -450,6 +451,12 @@ Object.defineProperty(URL, "revokeObjectURL", {
   configurable: true,
   value: mocks.revokeObjectURL,
 });
+Object.defineProperty(navigator, "clipboard", {
+  configurable: true,
+  value: {
+    writeText: mocks.clipboardWriteText,
+  },
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -582,6 +589,7 @@ function resetBackupMocks() {
     ],
   });
   mocks.createObjectURL.mockReturnValue("blob:yurritime-backup");
+  mocks.clipboardWriteText.mockResolvedValue(undefined);
 }
 
 function expectNoBackupActionMutation() {
@@ -925,6 +933,44 @@ describe("DataSafety backup preview integration", () => {
     expect(mocks.createObjectURL).toHaveBeenCalledTimes(1);
     expect(mocks.revokeObjectURL).toHaveBeenCalledWith("blob:yurritime-backup");
     expect(mocks.toast.success).toHaveBeenCalledWith("已下载备份包");
+  });
+
+  it("exports batch backup audit reports without unlocking backup actions", async () => {
+    render(<DataSafety />);
+
+    fireEvent.click(screen.getByRole("button", { name: "批量审计快照" }));
+
+    await waitFor(() => {
+      expect(mocks.auditBackupsMutateAsync).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText("批量审计结果")).toBeTruthy();
+    expect(screen.getByText("总计 1")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "复制审计报告" }));
+
+    await waitFor(() => {
+      expect(mocks.clipboardWriteText).toHaveBeenCalledWith(
+        expect.stringContaining("YurriTime 本地快照批量审计报告")
+      );
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "下载审计 Markdown" }));
+    fireEvent.click(screen.getByRole("button", { name: "下载审计 JSON" }));
+
+    expect(mocks.createObjectURL).toHaveBeenCalledTimes(2);
+    const createObjectURLCalls = mocks.createObjectURL.mock
+      .calls as unknown as Array<[Blob]>;
+    const markdownBlob = createObjectURLCalls[0][0];
+    const jsonBlob = createObjectURLCalls[1][0];
+    await expect(markdownBlob.text()).resolves.toContain("批量审计是只读摘要");
+    await expect(jsonBlob.text()).resolves.toContain(
+      "yurritime.localBackupAudit.v1"
+    );
+    expectNoBackupActionMutation();
+    expectNoBackupRestoreInvalidation();
+    expect(mocks.toast.success).toHaveBeenCalledWith("已复制批量审计报告");
+    expect(mocks.toast.success).toHaveBeenCalledWith("已下载批量审计 Markdown");
+    expect(mocks.toast.success).toHaveBeenCalledWith("已下载批量审计 JSON");
   });
 
   it("does not restore when the previewed backup confirmation is cancelled", async () => {

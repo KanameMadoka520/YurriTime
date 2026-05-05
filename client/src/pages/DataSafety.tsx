@@ -106,6 +106,11 @@ import {
   type LocalBackupInspectionReportInspection,
 } from "@/lib/localBackupInspectionReport";
 import {
+  formatLocalBackupAuditReportJson,
+  formatLocalBackupAuditReportMarkdown,
+  type LocalBackupAuditReport,
+} from "@/lib/localBackupAuditReport";
+import {
   buildUserFileInventoryAiBackupPlanHref,
   formatUserFileInventoryCsv,
   formatUserFileInventoryJson,
@@ -296,23 +301,8 @@ export default function DataSafety() {
   const [backupLabel, setBackupLabel] = useState("");
   const [selectedBackupPreviewFilename, setSelectedBackupPreviewFilename] =
     useState<string | null>(null);
-  const [backupAuditReport, setBackupAuditReport] = useState<{
-    generatedAt: string;
-    total: number;
-    okCount: number;
-    warningCount: number;
-    failedCount: number;
-    items: Array<{
-      filename: string;
-      status: "ok" | "warning" | "failed";
-      statusLabel: string;
-      archiveType: string | null;
-      structuredRecords: number | null;
-      userFiles: number | null;
-      warningCount: number;
-      error: string | null;
-    }>;
-  } | null>(null);
+  const [backupAuditReport, setBackupAuditReport] =
+    useState<LocalBackupAuditReport | null>(null);
   const backupsQuery = trpc.dataSafety.listBackups.useQuery(undefined, {
     enabled: localMode && user?.role === "admin",
     retry: false,
@@ -816,6 +806,60 @@ export default function DataSafety() {
       toast.success("已下载快照保留 JSON");
     } catch {
       toast.error("下载快照保留 JSON 失败");
+    }
+  };
+
+  const handleCopyBackupAuditReport = async () => {
+    if (!backupAuditReport) {
+      toast.error("还没有可复制的批量审计报告");
+      return;
+    }
+
+    try {
+      await copyTextToClipboard(
+        formatLocalBackupAuditReportMarkdown(backupAuditReport)
+      );
+      toast.success("已复制批量审计报告");
+    } catch {
+      toast.error("复制批量审计报告失败");
+    }
+  };
+
+  const handleDownloadBackupAuditMarkdown = () => {
+    if (!backupAuditReport) {
+      toast.error("还没有可下载的批量审计报告");
+      return;
+    }
+
+    try {
+      const datePart = backupAuditReport.generatedAt.slice(0, 10);
+      downloadTextFile(
+        `yurritime-backup-audit-${datePart}.md`,
+        formatLocalBackupAuditReportMarkdown(backupAuditReport),
+        "text/markdown;charset=utf-8"
+      );
+      toast.success("已下载批量审计 Markdown");
+    } catch {
+      toast.error("下载批量审计 Markdown 失败");
+    }
+  };
+
+  const handleDownloadBackupAuditJson = () => {
+    if (!backupAuditReport) {
+      toast.error("还没有可下载的批量审计报告");
+      return;
+    }
+
+    try {
+      const datePart = backupAuditReport.generatedAt.slice(0, 10);
+      downloadTextFile(
+        `yurritime-backup-audit-${datePart}.json`,
+        formatLocalBackupAuditReportJson(backupAuditReport),
+        "application/json;charset=utf-8"
+      );
+      toast.success("已下载批量审计 JSON");
+    } catch {
+      toast.error("下载批量审计 JSON 失败");
     }
   };
 
@@ -2589,6 +2633,13 @@ export default function DataSafety() {
                 }
                 onDownloadRetentionJson={handleDownloadBackupRetentionJson}
                 onAuditBackups={() => void handleAuditBackups()}
+                onCopyBackupAuditReport={() =>
+                  void handleCopyBackupAuditReport()
+                }
+                onDownloadBackupAuditMarkdown={
+                  handleDownloadBackupAuditMarkdown
+                }
+                onDownloadBackupAuditJson={handleDownloadBackupAuditJson}
                 onImportBackupPackage={event =>
                   void handleImportBackupPackage(event)
                 }

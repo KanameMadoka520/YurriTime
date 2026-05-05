@@ -13,6 +13,7 @@ import {
   type LocalBackupRetentionReport,
   type LocalBackupRetentionStatus,
 } from "@/lib/localBackupRetention";
+import type { LocalBackupAuditReport } from "@/lib/localBackupAuditReport";
 import { formatBytes } from "@/lib/formatBytes";
 import { Archive, FileUp } from "lucide-react";
 import type { ChangeEvent } from "react";
@@ -35,25 +36,12 @@ export type LocalBackupManagementSectionProps = {
   isDeletingBackup: boolean;
   onCopyRetentionReport?: () => void;
   onDownloadRetentionJson?: () => void;
-  backupAuditReport?: {
-    generatedAt: string;
-    total: number;
-    okCount: number;
-    warningCount: number;
-    failedCount: number;
-    items: readonly {
-      filename: string;
-      status: "ok" | "warning" | "failed";
-      statusLabel: string;
-      archiveType: string | null;
-      structuredRecords: number | null;
-      userFiles: number | null;
-      warningCount: number;
-      error: string | null;
-    }[];
-  } | null;
+  backupAuditReport?: LocalBackupAuditReport | null;
   isAuditingBackups: boolean;
   onAuditBackups: () => void;
+  onCopyBackupAuditReport?: () => void;
+  onDownloadBackupAuditMarkdown?: () => void;
+  onDownloadBackupAuditJson?: () => void;
   onImportBackupPackage: (event: ChangeEvent<HTMLInputElement>) => void;
   onInspectBackup: (filename: string) => void;
   onCopyBackupInspectionReport?: (
@@ -106,6 +94,9 @@ export function LocalBackupManagementSection({
   backupAuditReport,
   isAuditingBackups,
   onAuditBackups,
+  onCopyBackupAuditReport,
+  onDownloadBackupAuditMarkdown,
+  onDownloadBackupAuditJson,
   onImportBackupPackage,
   onInspectBackup,
   onCopyBackupInspectionReport,
@@ -193,6 +184,36 @@ export function LocalBackupManagementSection({
               <Badge variant="outline">
                 失败 {backupAuditReport.failedCount}
               </Badge>
+              {onCopyBackupAuditReport ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={onCopyBackupAuditReport}
+                >
+                  复制审计报告
+                </Button>
+              ) : null}
+              {onDownloadBackupAuditMarkdown ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={onDownloadBackupAuditMarkdown}
+                >
+                  下载审计 Markdown
+                </Button>
+              ) : null}
+              {onDownloadBackupAuditJson ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={onDownloadBackupAuditJson}
+                >
+                  下载审计 JSON
+                </Button>
+              ) : null}
             </div>
           </div>
           <div className="mt-3 grid gap-2 lg:grid-cols-2">
