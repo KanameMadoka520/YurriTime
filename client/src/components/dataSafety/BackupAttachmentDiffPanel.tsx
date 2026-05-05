@@ -76,6 +76,31 @@ function formatAttachmentDiffExample(
   )}/${formatShortFingerprint(example.backupSha256)}`;
 }
 
+function summarizeAttachmentRestoreRisk(diff: BackupAttachmentDiff) {
+  if (!diff.supported) {
+    return diff.reason ?? "当前快照不支持附件二进制指纹对比。";
+  }
+
+  if (
+    diff.totals.missingInBackupBundle > 0 ||
+    diff.totals.missingOnCurrentDisk > 0
+  ) {
+    return `高风险：发现 ${
+      diff.totals.missingInBackupBundle + diff.totals.missingOnCurrentDisk
+    } 个附件二进制缺失，恢复前应先确认文件是否还能重新上传或从便携包找回。`;
+  }
+
+  if (diff.totals.missingFromBackup > 0 || diff.totals.changed > 0) {
+    return `需确认：恢复会移除 ${diff.totals.missingFromBackup} 个当前附件并覆盖 ${diff.totals.changed} 个附件，建议先下载便携备份包再恢复。`;
+  }
+
+  if (diff.totals.addedInBackup > 0) {
+    return `低风险：恢复会从快照带回 ${diff.totals.addedInBackup} 个附件，当前未发现会被移除或覆盖的附件。`;
+  }
+
+  return "低风险：附件二进制指纹未发现新增、丢失或覆盖风险。";
+}
+
 export function BackupAttachmentDiffPanel({
   diff,
 }: BackupAttachmentDiffPanelProps) {
@@ -93,8 +118,11 @@ export function BackupAttachmentDiffPanel({
         </div>
         <Badge variant="outline">{diff.supported ? "已计算" : "不可用"}</Badge>
       </div>
+      <p className="mt-3 text-xs text-muted-foreground">
+        恢复风险：{summarizeAttachmentRestoreRisk(diff)}
+      </p>
       {!diff.supported ? (
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="mt-2 text-xs text-muted-foreground">
           {diff.reason ?? "当前快照不支持附件二进制指纹对比。"}
         </p>
       ) : (

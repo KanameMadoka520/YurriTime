@@ -70,6 +70,9 @@ describe("BackupAttachmentDiffPanel", () => {
 
     expect(screen.getByText("附件二进制指纹差异")).toBeTruthy();
     expect(screen.getByText("不可用")).toBeTruthy();
+    expect(
+      screen.getByText(/恢复风险：旧版 JSON 快照不包含附件二进制。/)
+    ).toBeTruthy();
     expect(screen.getByText("旧版 JSON 快照不包含附件二进制。")).toBeTruthy();
   });
 
@@ -85,6 +88,11 @@ describe("BackupAttachmentDiffPanel", () => {
     );
 
     expect(screen.getByText("已计算")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "恢复风险：低风险：附件二进制指纹未发现新增、丢失或覆盖风险。"
+      )
+    ).toBeTruthy();
     expect(
       screen.getByText("附件二进制指纹未发现新增、丢失或覆盖风险。")
     ).toBeTruthy();
@@ -139,6 +147,9 @@ describe("BackupAttachmentDiffPanel", () => {
     );
 
     expect(screen.getByText("恢复会从快照带回：")).toBeTruthy();
+    expect(
+      screen.getByText(/恢复风险：高风险：发现 2 个附件二进制缺失/)
+    ).toBeTruthy();
     expect(screen.getByText("恢复会移除当前二进制：")).toBeTruthy();
     expect(screen.getByText("恢复会用快照内容覆盖：")).toBeTruthy();
     expect(screen.getByText("创建快照时二进制已缺失：")).toBeTruthy();
@@ -177,6 +188,41 @@ describe("BackupAttachmentDiffPanel", () => {
     expect(
       screen.getByText(
         "附件指纹差异示例已截断；如需完整核查，请下载便携备份包后离线对比。"
+      )
+    ).toBeTruthy();
+  });
+
+  it("summarizes overwrite and add-only attachment restore risks", () => {
+    const { rerender } = render(
+      React.createElement(BackupAttachmentDiffPanel, {
+        diff: createDiff({
+          totals: {
+            missingFromBackup: 1,
+            changed: 2,
+          },
+        }),
+      })
+    );
+
+    expect(
+      screen.getByText(
+        "恢复风险：需确认：恢复会移除 1 个当前附件并覆盖 2 个附件，建议先下载便携备份包再恢复。"
+      )
+    ).toBeTruthy();
+
+    rerender(
+      React.createElement(BackupAttachmentDiffPanel, {
+        diff: createDiff({
+          totals: {
+            addedInBackup: 3,
+          },
+        }),
+      })
+    );
+
+    expect(
+      screen.getByText(
+        "恢复风险：低风险：恢复会从快照带回 3 个附件，当前未发现会被移除或覆盖的附件。"
       )
     ).toBeTruthy();
   });
