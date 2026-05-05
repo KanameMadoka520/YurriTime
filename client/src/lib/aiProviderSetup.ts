@@ -325,6 +325,15 @@ function isLoopbackBaseUrl(baseUrl: string) {
   }
 }
 
+function isBindAllBaseUrl(baseUrl: string) {
+  try {
+    const parsed = new URL(baseUrl);
+    return parsed.hostname === "0.0.0.0";
+  } catch {
+    return false;
+  }
+}
+
 function isLocalBaseUrl(baseUrl: string) {
   try {
     const parsed = new URL(baseUrl);
@@ -882,6 +891,16 @@ function buildAiProviderValidationChecks(input: {
       status: "warning",
       detail:
         "当前 Ollama 协议指向非本地地址，请确认这是可信局域网服务或自有网关。",
+    });
+  }
+
+  if (isBindAllBaseUrl(input.baseUrl)) {
+    checks.push({
+      key: "bind-all-base-url",
+      label: "Base URL 地址",
+      status: "warning",
+      detail:
+        "0.0.0.0 通常用于服务监听绑定，不建议作为客户端访问地址；请改用 127.0.0.1、localhost、host.docker.internal 或实际局域网 IP。",
     });
   }
 

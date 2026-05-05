@@ -385,6 +385,21 @@ describe("aiProviderSetup", () => {
     );
   });
 
+  it("warns when Base URL uses a bind-all host address", () => {
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "ollama-chat",
+        baseUrl: "http://0.0.0.0:11434",
+        model: "qwen2.5:14b-instruct",
+      }).validationChecks
+    ).toContainEqual(
+      expect.objectContaining({
+        key: "bind-all-base-url",
+        status: "warning",
+      })
+    );
+  });
+
   it("formats a provider setup diagnostic report without secrets", () => {
     const hint = buildAiProviderSetupHint({
       providerType: "openai-responses",
