@@ -1,4 +1,5 @@
 import { formatBytes } from "./formatBytes";
+import type { AttachmentPackageIntegrityReport } from "./attachmentPackageIntegrity";
 import {
   formatUserFileImportCategoryLabel,
   type UserFileImportDuplicateNameGroup,
@@ -16,6 +17,7 @@ export type AttachmentRestorePlanReportInput = {
   selectedCategoryKeys: readonly string[];
   skipDuplicateImports: boolean;
   duplicateNameGroups?: readonly UserFileImportDuplicateNameGroup[];
+  integrityReport?: AttachmentPackageIntegrityReport | null;
   generatedAt?: string | Date;
 };
 
@@ -102,6 +104,22 @@ export function formatAttachmentRestorePlanReportJson(
         largestFile: input.summary.largestFile,
         advice: input.summary.advice,
       },
+      integrity: input.integrityReport
+        ? {
+            schema: input.integrityReport.schema,
+            status: input.integrityReport.status,
+            statusLabel: input.integrityReport.statusLabel,
+            statusDescription: input.integrityReport.statusDescription,
+            totalFiles: input.integrityReport.totalFiles,
+            validFiles: input.integrityReport.validFiles,
+            invalidBase64Files: input.integrityReport.invalidBase64Files,
+            sizeMismatchFiles: input.integrityReport.sizeMismatchFiles,
+            declaredBytes: input.integrityReport.declaredBytes,
+            decodedBytes: input.integrityReport.decodedBytes,
+            largestDecodedFile: input.integrityReport.largestDecodedFile,
+            advice: input.integrityReport.advice,
+          }
+        : null,
       selection,
       duplicateNameGroups: (input.duplicateNameGroups ?? []).map(group => ({
         filename: group.filename,
@@ -133,6 +151,10 @@ export function formatAttachmentRestorePlanReportMarkdown(
             `- ${item.filename} · ${item.category ?? "未分类"} · ${formatBytes(item.size)}${item.duplicate ? " · 重复" : ""}${item.hasNotes ? " · 有备注" : ""}`
         )
       : ["- 当前没有勾选附件"];
+  const integrityAdvice =
+    input.integrityReport && input.integrityReport.advice.length > 0
+      ? input.integrityReport.advice.map(item => `- ${item}`)
+      : ["- 无"];
 
   return [
     "# YurriTime 附件恢复计划",
@@ -154,6 +176,32 @@ export function formatAttachmentRestorePlanReportMarkdown(
     `- 过滤模式：${categoryFilters.mode === "all" ? "全部分类" : categoryFilters.selectedCategories.join("、")}`,
     `- 跳过重复：${input.skipDuplicateImports ? "是" : "否"}`,
     `- 预计耗时：${input.summary.estimatedRestoreLabel}`,
+    "",
+    "## 内容自检",
+    input.integrityReport
+      ? `- 自检状态：${input.integrityReport.statusLabel}`
+      : "- 自检状态：未生成",
+    input.integrityReport
+      ? `- ${input.integrityReport.statusDescription}`
+      : "- 该计划未附带附件内容自检结果。",
+    input.integrityReport
+      ? `- 有效附件：${input.integrityReport.validFiles} / ${input.integrityReport.totalFiles}`
+      : "- 有效附件：未知",
+    input.integrityReport
+      ? `- 解码失败：${input.integrityReport.invalidBase64Files}`
+      : "- 解码失败：未知",
+    input.integrityReport
+      ? `- 大小不符：${input.integrityReport.sizeMismatchFiles}`
+      : "- 大小不符：未知",
+    input.integrityReport
+      ? `- 声明体积：${formatBytes(input.integrityReport.declaredBytes)}`
+      : "- 声明体积：未知",
+    input.integrityReport
+      ? `- 解码体积：${formatBytes(input.integrityReport.decodedBytes)}`
+      : "- 解码体积：未知",
+    "",
+    "## 自检建议",
+    ...integrityAdvice,
     "",
     "## 风险建议",
     ...advice,

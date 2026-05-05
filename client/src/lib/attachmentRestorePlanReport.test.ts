@@ -76,6 +76,35 @@ const input: AttachmentRestorePlanReportInput = {
       selectionKeys: ["note::0", "note::1"],
     },
   ],
+  integrityReport: {
+    schema: "yurritime.attachmentPackageIntegrity.v1",
+    status: "warning",
+    statusLabel: "大文件复核",
+    statusDescription:
+      "附件包内容可解码，但存在较大文件，恢复前建议确认磁盘空间。",
+    totalFiles: 2,
+    validFiles: 2,
+    invalidBase64Files: 0,
+    sizeMismatchFiles: 0,
+    declaredBytes: 2048,
+    decodedBytes: 2048,
+    largestDecodedFile: {
+      filename: "note.md",
+      size: 1024,
+    },
+    files: [
+      {
+        filename: "note.md",
+        mimeType: "text/markdown",
+        category: "notes",
+        declaredSize: 1024,
+        decodedSize: 1024,
+        status: "ok",
+        hasNotes: true,
+      },
+    ],
+    advice: ["内容自检通过，可以继续按恢复计划执行。"],
+  },
   generatedAt: "2026-05-05T11:00:00.000Z",
 };
 
@@ -94,6 +123,14 @@ describe("attachmentRestorePlanReport", () => {
         importCount: 1,
         duplicateCount: 1,
       },
+      integrity: {
+        status: "warning",
+        statusLabel: "大文件复核",
+        validFiles: 2,
+        totalFiles: 2,
+        invalidBase64Files: 0,
+        sizeMismatchFiles: 0,
+      },
       selection: {
         selectedCount: 1,
         selectedBytes: 1024,
@@ -111,6 +148,9 @@ describe("attachmentRestorePlanReport", () => {
     expect(markdown).toContain("包类型：多文件备份包");
     expect(markdown).toContain("当前勾选：1");
     expect(markdown).toContain("跳过重复：是");
+    expect(markdown).toContain("## 内容自检");
+    expect(markdown).toContain("自检状态：大文件复核");
+    expect(markdown).toContain("有效附件：2 / 2");
     expect(markdown).toContain("note.md · notes · 1.0 KB · 有备注");
     expect(markdown).not.toContain("private restore note");
   });

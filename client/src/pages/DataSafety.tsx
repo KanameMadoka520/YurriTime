@@ -814,6 +814,7 @@ export default function DataSafety() {
           selectedCategoryKeys: selectedAttachmentCategoryKeys,
           skipDuplicateImports: skipDuplicateAttachmentImports,
           duplicateNameGroups: attachmentImportDuplicateNameGroups,
+          integrityReport: attachmentPackageIntegrityReport,
         })
       );
       toast.success("已复制附件恢复计划");
@@ -847,6 +848,7 @@ export default function DataSafety() {
           selectedCategoryKeys: selectedAttachmentCategoryKeys,
           skipDuplicateImports: skipDuplicateAttachmentImports,
           duplicateNameGroups: attachmentImportDuplicateNameGroups,
+          integrityReport: attachmentPackageIntegrityReport,
         }),
         "application/json;charset=utf-8"
       );
