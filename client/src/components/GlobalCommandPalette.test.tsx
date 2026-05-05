@@ -543,6 +543,34 @@ describe("GlobalCommandPalette AI route flows", () => {
     expectClosedBeforeNavigation();
   });
 
+  it("routes AI governance record template shortcuts to custom records", () => {
+    renderPalette();
+
+    const quickGroup = screen.getByLabelText("快速动作");
+    const snapshotAction = within(quickGroup).getByRole("button", {
+      name: /新建 AI 治理快照/,
+    });
+    const actionPlanAction = within(quickGroup).getByRole("button", {
+      name: /新建 AI 治理处置计划/,
+    });
+    const providerHealthAction = within(quickGroup).getByRole("button", {
+      name: /新建 Provider 健康报告/,
+    });
+
+    expect(snapshotAction.textContent).toContain("记录模板");
+    expect(actionPlanAction.textContent).toContain("记录模板");
+    expect(providerHealthAction.textContent).toContain("记录模板");
+
+    fireEvent.click(providerHealthAction);
+
+    const href = getLastNavigatedUrl();
+    expect(href.pathname).toBe("/records");
+    expect(href.searchParams.get("templateId")).toBe(
+      "starter_ai_provider_health_report"
+    );
+    expectClosedBeforeNavigation();
+  });
+
   it("routes the project planning shortcut to weekly planning auto-run", () => {
     const href = clickQuickAction(/项目 AI 规划/);
 
