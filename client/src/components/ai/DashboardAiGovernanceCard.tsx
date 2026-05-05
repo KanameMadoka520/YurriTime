@@ -291,6 +291,42 @@ export function DashboardAiGovernanceCard({
           </div>
         </div>
 
+        {summary.issueQueue.length > 0 ? (
+          <div
+            className="rounded-xl border border-border/60 bg-background/35 p-4"
+            data-testid="dashboard-ai-governance-issue-queue"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">治理处置队列</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  从高风险审批、失败运行、证据缺口和资产体检中抽取具体可点的处理项。
+                </p>
+              </div>
+              <Badge variant="outline">{summary.issueQueue.length} 项</Badge>
+            </div>
+            <div className="mt-3 grid gap-2 md:grid-cols-2">
+              {summary.issueQueue.map(item => (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  className={`rounded-lg border p-3 text-left transition hover:bg-background/60 ${getRecommendationTone(
+                    item.severity
+                  )}`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-medium">{item.title}</p>
+                    <Badge variant="secondary">{item.source}</Badge>
+                  </div>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {item.body}
+                  </p>
+                </a>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"

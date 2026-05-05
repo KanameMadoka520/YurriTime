@@ -229,6 +229,13 @@ describe("dashboardAiGovernance", () => {
     expect(summary.untaggedMemoryCards).toBe(1);
     expect(summary.planEvidenceDebtScore).toBe(70);
     expect(summary.snapshotTrend.latest?.score).toBe(55);
+    expect(summary.issueQueue.map(item => item.source)).toEqual(
+      expect.arrayContaining(["approval", "run", "asset", "memory"])
+    );
+    expect(summary.issueQueue[0]).toMatchObject({
+      source: "approval",
+      severity: "critical",
+    });
     expect(summary.recommendations.map(item => item.id)).toContain(
       "high-risk-approvals"
     );
@@ -263,8 +270,10 @@ describe("dashboardAiGovernance", () => {
 
     expect(markdown).toContain("# YurriTime Dashboard AI 治理概览");
     expect(markdown).toContain("失败运行：1");
+    expect(markdown).toContain("处置队列");
     expect(csv.split("\n")[0]).toBe("metric,value");
     expect(csv).toContain("failedRuns,1");
+    expect(csv).toContain("issueQueueCount,1");
     expect(href.pathname).toBe("/ai");
     expect(href.searchParams.get("action")).toBe("inbox-preview");
     expect(href.searchParams.get("autoRun")).toBe("1");

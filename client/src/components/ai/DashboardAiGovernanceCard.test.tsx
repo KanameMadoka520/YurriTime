@@ -85,6 +85,24 @@ const summary: DashboardAiGovernanceSummary = {
       },
     ],
   },
+  issueQueue: [
+    {
+      id: "approval-run_1",
+      severity: "critical",
+      title: "高风险审批：AI 工作流",
+      body: "3 条操作，风险分 80。",
+      href: "/ai?runId=run_1&section=ai-approval-inbox",
+      source: "approval",
+    },
+    {
+      id: "run-run_2",
+      severity: "warning",
+      title: "复盘运行：AI 复盘",
+      body: "失败 · 供应商超时",
+      href: "/ai?runId=run_2&section=ai-run-log",
+      source: "run",
+    },
+  ],
   criticalIssueCount: 4,
   recommendations: [
     {
@@ -143,6 +161,13 @@ describe("DashboardAiGovernanceCard", () => {
     expect(href.searchParams.get("action")).toBe("inbox-preview");
     expect(href.searchParams.get("autoRun")).toBe("1");
     expect(href.searchParams.get("draftText")).toContain("治理评分：42/100");
+
+    const issueQueue = screen.getByTestId(
+      "dashboard-ai-governance-issue-queue"
+    );
+    expect(issueQueue.textContent).toContain("治理处置队列");
+    expect(issueQueue.textContent).toContain("高风险审批：AI 工作流");
+    expect(issueQueue.textContent).toContain("复盘运行：AI 复盘");
 
     expect(screen.getByRole("button", { name: /复制治理摘要/ })).toBeTruthy();
     expect(
