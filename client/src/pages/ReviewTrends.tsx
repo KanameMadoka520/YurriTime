@@ -49,7 +49,7 @@ import {
 } from "@/lib/customRecordFieldAnalytics";
 import { summarizeCustomRecordTemplateQuality } from "@/lib/customRecordTemplateQuality";
 import { buildCustomRecordTemplateOptimizationHref } from "@/lib/customRecordTemplateOptimization";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { toast } from "sonner";
 
 const ReviewTrendsCharts = lazy(
@@ -166,14 +166,28 @@ function downloadMarkdownFile(filename: string, content: string) {
 }
 
 export default function ReviewTrends() {
+  const routeSearch = useSearch();
+  const routeParams = useMemo(
+    () => new URLSearchParams(routeSearch),
+    [routeSearch]
+  );
+  const requestedPeriod = routeParams.get("period");
+  const requestedRecordType =
+    routeParams.get("recordType") ?? routeParams.get("type");
+  const requestedCustomFieldTrendId =
+    routeParams.get("fieldTrend") ?? routeParams.get("templateField");
   const queryOptions = {
     retry: false,
     refetchOnWindowFocus: false,
   } as const;
-  const [period, setPeriod] = useState<ReviewPeriod>("week");
-  const [selectedRecordType, setSelectedRecordType] = useState<string>("all");
+  const [period, setPeriod] = useState<ReviewPeriod>(
+    requestedPeriod === "month" ? "month" : "week"
+  );
+  const [selectedRecordType, setSelectedRecordType] = useState<string>(
+    requestedRecordType || "all"
+  );
   const [selectedCustomFieldTrendId, setSelectedCustomFieldTrendId] =
-    useState<string>("");
+    useState<string>(requestedCustomFieldTrendId ?? "");
 
   const contests =
     trpc.contest.list.useQuery(undefined, queryOptions).data ?? [];
@@ -208,6 +222,24 @@ export default function ReviewTrends() {
         .sort((a, b) => a.localeCompare(b)),
     [customRecords]
   );
+
+  useEffect(() => {
+    if (requestedPeriod === "week" || requestedPeriod === "month") {
+      if (period !== requestedPeriod) setPeriod(requestedPeriod);
+    }
+  }, [period, requestedPeriod]);
+
+  useEffect(() => {
+    if (!requestedRecordType) return;
+    if (
+      requestedRecordType === "all" ||
+      recordTypes.includes(requestedRecordType)
+    ) {
+      if (selectedRecordType !== requestedRecordType) {
+        setSelectedRecordType(requestedRecordType);
+      }
+    }
+  }, [recordTypes, requestedRecordType, selectedRecordType]);
 
   useEffect(() => {
     if (selectedRecordType === "all") return;
@@ -256,6 +288,17 @@ export default function ReviewTrends() {
       return;
     }
     if (
+      requestedCustomFieldTrendId &&
+      customFieldTrendOptions.some(
+        option => option.id === requestedCustomFieldTrendId
+      )
+    ) {
+      if (selectedCustomFieldTrendId !== requestedCustomFieldTrendId) {
+        setSelectedCustomFieldTrendId(requestedCustomFieldTrendId);
+      }
+      return;
+    }
+    if (
       customFieldTrendOptions.some(
         option => option.id === selectedCustomFieldTrendId
       )
@@ -263,7 +306,11 @@ export default function ReviewTrends() {
       return;
     }
     setSelectedCustomFieldTrendId(customFieldTrendOptions[0].id);
-  }, [customFieldTrendOptions, selectedCustomFieldTrendId]);
+  }, [
+    customFieldTrendOptions,
+    requestedCustomFieldTrendId,
+    selectedCustomFieldTrendId,
+  ]);
 
   const algorithmSeries = useMemo(() => {
     const rows = buckets.map(bucket => ({

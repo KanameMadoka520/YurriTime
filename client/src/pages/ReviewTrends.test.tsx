@@ -63,6 +63,7 @@ vi.mock("framer-motion", () => ({
 }));
 
 vi.mock("wouter", () => ({
+  useSearch: () => window.location.search,
   Link: ({
     href,
     children,
@@ -434,6 +435,7 @@ describe("ReviewTrends", () => {
     vi.clearAllMocks();
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-04-27T12:00:00.000Z"));
+    window.history.pushState({}, "", "/review");
     resetReviewMocks();
   });
 
@@ -1205,6 +1207,30 @@ describe("ReviewTrends", () => {
         filledCount: 1,
         coverageRate: 100,
         latestValueText: "good",
+      },
+    });
+  });
+
+  it("opens review deep links from URL period, record type, and field trend params", async () => {
+    window.history.pushState(
+      {},
+      "",
+      "/review?period=month&recordType=mood&fieldTrend=template_mood%3A%3Amood"
+    );
+
+    render(<ReviewTrends />);
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    await waitFor(() => {
+      const props = latestChartProps();
+      expect(props.period).toBe("month");
+      expect(props.selectedRecordType).toBe("mood");
+      expect(props.selectedCustomFieldTrendId).toBe("template_mood::mood");
+    });
+
+    expect(latestChartProps().customFieldTrend).toMatchObject({
+      option: {
+        id: "template_mood::mood",
       },
     });
   });
