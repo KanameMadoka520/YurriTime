@@ -70,7 +70,7 @@ describe("buildDashboardReviewSignals", () => {
         { date: "2026-04-20" },
         { date: "2026-04-21" },
       ],
-      contests: [{ date: "2026-04-20" }],
+      contests: [],
       pomodoroSessions: Array.from({ length: 8 }, () => ({
         date: "2026-04-20",
         completed: true,
@@ -90,6 +90,26 @@ describe("buildDashboardReviewSignals", () => {
       severity: "good",
       signals: [],
     });
-    expect(result.metrics.weekContests).toBe(1);
+    expect(result.metrics.weekContests).toBe(0);
+  });
+
+  it("treats missing sleep records as unknown instead of zero stable hours", () => {
+    const result = buildDashboardReviewSignals({
+      now,
+      problems: [{ date: "2026-04-20" }],
+      contests: [{ date: "2026-04-20" }],
+      pomodoroSessions: Array.from({ length: 8 }, () => ({
+        date: "2026-04-20",
+        completed: true,
+      })),
+      sleepRecords: [],
+      dailyGoals: [
+        { date: "2026-04-20", targetProblems: 1, completedProblems: 1 },
+      ],
+    });
+
+    expect(result.severity).toBe("watch");
+    expect(result.signals.map(signal => signal.id)).toEqual(["sleep-missing"]);
+    expect(result.metrics.avgSleepHours).toBeNull();
   });
 });

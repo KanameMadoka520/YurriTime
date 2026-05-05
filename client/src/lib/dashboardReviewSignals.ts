@@ -21,7 +21,7 @@ export type DashboardReviewSignals = {
     todayCompletedProblems: number;
     todayTargetProblems: number;
     todayPomodoros: number;
-    avgSleepHours: number;
+    avgSleepHours: number | null;
     weekContests: number;
   };
 };
@@ -113,7 +113,7 @@ export function buildDashboardReviewSignals(input: {
   );
   const avgSleepHours =
     weekSleepRecords.length === 0
-      ? 0
+      ? null
       : weekSleepRecords.reduce(
           (sum, record) =>
             sum + calcSleepHours(record.bedTime, record.wakeTime),
@@ -122,7 +122,16 @@ export function buildDashboardReviewSignals(input: {
 
   const signals: DashboardReviewSignal[] = [];
 
-  if (avgSleepHours > 0 && avgSleepHours < sleepTargetHours) {
+  if (avgSleepHours == null) {
+    signals.push({
+      id: "sleep-missing",
+      label: "本周缺少睡眠记录",
+      detail:
+        "本周暂无睡眠记录，无法判断恢复状态，建议先补记睡眠再做节奏复盘。",
+      severity: "watch",
+      score: 85,
+    });
+  } else if (avgSleepHours < sleepTargetHours) {
     signals.push({
       id: "sleep-low",
       label: "睡眠偏低",
@@ -167,16 +176,6 @@ export function buildDashboardReviewSignals(input: {
       detail: `本周刷题 ${weekProblems} 题，较上周少 ${previousWeekProblems - weekProblems} 题。`,
       severity: "watch",
       score: 60,
-    });
-  }
-
-  if (weekContests === 0) {
-    signals.push({
-      id: "contest-empty",
-      label: "本周暂无比赛记录",
-      detail: "如果近期以训练为主，可以补记一次模拟赛或周复盘，避免只看题量。",
-      severity: "good",
-      score: 20,
     });
   }
 

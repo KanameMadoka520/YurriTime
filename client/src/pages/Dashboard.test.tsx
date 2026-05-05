@@ -398,6 +398,31 @@ describe("Dashboard", () => {
     expect(aiHref.searchParams.get("reviewFocus")).toContain("今日目标有缺口");
   });
 
+  it("shows missing sleep data without turning no contest week into a review warning", () => {
+    mocks.problems = [{ id: 1, date: "2026-04-20" }];
+    mocks.pomodoros = Array.from({ length: 8 }, (_, index) => ({
+      id: index + 1,
+      date: "2026-04-20",
+      completed: true,
+    }));
+    mocks.dailyGoals = [
+      {
+        id: 1,
+        date: "2026-04-20",
+        targetProblems: 1,
+        completedProblems: 1,
+      },
+    ];
+
+    render(<Dashboard />);
+
+    const trigger = screen.getByTestId("dashboard-weekly-review-trigger");
+    expect(trigger.textContent).toContain("本周建议复盘");
+    expect(trigger.textContent).toContain("本周缺少睡眠记录");
+    expect(trigger.textContent).toContain("周均睡眠 暂无");
+    expect(trigger.textContent).not.toContain("本周暂无比赛记录");
+  });
+
   it("uses the custom record deep-link for recent activity items", () => {
     mocks.customRecords = [
       {

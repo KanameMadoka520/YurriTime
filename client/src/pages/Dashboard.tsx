@@ -999,6 +999,10 @@ export default function Dashboard() {
           .map(signal => `${signal.label}：${signal.detail}`)
           .join("；")}`
       : "请复盘本周算法、目标、专注、睡眠和比赛节奏，提炼下一周期行动项。";
+  const dashboardReviewSleepText =
+    dashboardReviewSignals.metrics.avgSleepHours == null
+      ? "暂无"
+      : `${dashboardReviewSignals.metrics.avgSleepHours.toFixed(1)}h`;
 
   // Rating chart data
   const ratingData = [...contests]
@@ -1290,10 +1294,7 @@ export default function Dashboard() {
                       今日番茄 {dashboardReviewSignals.metrics.todayPomodoros}{" "}
                       轮
                     </span>
-                    <span>
-                      周均睡眠{" "}
-                      {dashboardReviewSignals.metrics.avgSleepHours.toFixed(1)}h
-                    </span>
+                    <span>周均睡眠 {dashboardReviewSleepText}</span>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {dashboardReviewSignals.signals.map(signal => (
