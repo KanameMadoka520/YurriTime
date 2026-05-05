@@ -268,7 +268,7 @@ describe("LocalBackupListItem", () => {
             ...inspection.attachmentDiff,
             totals: {
               ...inspection.attachmentDiff.totals,
-              missingOnCurrentDisk: 1,
+              missingInBackupBundle: 1,
             },
           },
         }}
@@ -281,6 +281,79 @@ describe("LocalBackupListItem", () => {
     );
 
     expect(screen.getByText("附件高风险")).toBeTruthy();
+
+    rerender(
+      <LocalBackupListItem
+        backup={backup}
+        isSelected={true}
+        inspection={{
+          ...inspection,
+          attachmentDiff: {
+            ...inspection.attachmentDiff,
+            totals: {
+              ...inspection.attachmentDiff.totals,
+              addedInBackup: 1,
+              missingOnCurrentDisk: 1,
+              unchanged: 0,
+            },
+          },
+        }}
+        isInspecting={false}
+        isRestoring={false}
+        isExportingPackage={false}
+        isDeleting={false}
+        {...handlers()}
+      />
+    );
+
+    expect(screen.getByText("可修复附件")).toBeTruthy();
+
+    rerender(
+      <LocalBackupListItem
+        backup={backup}
+        isSelected={true}
+        inspection={{
+          ...inspection,
+          attachmentDiff: {
+            ...inspection.attachmentDiff,
+            supported: false,
+            reason: "旧版快照无法校验附件。",
+          },
+        }}
+        isInspecting={false}
+        isRestoring={false}
+        isExportingPackage={false}
+        isDeleting={false}
+        {...handlers()}
+      />
+    );
+
+    expect(screen.getByText("附件不可验证")).toBeTruthy();
+
+    rerender(
+      <LocalBackupListItem
+        backup={backup}
+        isSelected={true}
+        inspection={{
+          ...inspection,
+          attachmentDiff: {
+            ...inspection.attachmentDiff,
+            totals: {
+              ...inspection.attachmentDiff.totals,
+              addedInBackup: 1,
+              unchanged: 0,
+            },
+          },
+        }}
+        isInspecting={false}
+        isRestoring={false}
+        isExportingPackage={false}
+        isDeleting={false}
+        {...handlers()}
+      />
+    );
+
+    expect(screen.getByText("会带回附件")).toBeTruthy();
   });
 
   it("does not render inspection errors for unselected rows", () => {

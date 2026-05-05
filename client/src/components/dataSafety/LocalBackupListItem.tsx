@@ -87,15 +87,16 @@ function formatBackupRecommendationTone(
 
 function formatAttachmentRestoreRiskBadge(diff: BackupAttachmentDiff) {
   if (!diff.supported) return "附件不可验证";
-  if (
-    diff.totals.missingInBackupBundle > 0 ||
-    diff.totals.missingOnCurrentDisk > 0
-  ) {
+  if (diff.totals.missingInBackupBundle > 0) {
     return "附件高风险";
+  }
+  if (diff.totals.missingOnCurrentDisk > 0 && diff.totals.addedInBackup > 0) {
+    return "可修复附件";
   }
   if (diff.totals.missingFromBackup > 0 || diff.totals.changed > 0) {
     return "附件需确认";
   }
+  if (diff.totals.missingOnCurrentDisk > 0) return "附件需确认";
   if (diff.totals.addedInBackup > 0) return "会带回附件";
   return "附件低风险";
 }

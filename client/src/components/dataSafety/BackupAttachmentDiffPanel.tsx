@@ -78,16 +78,19 @@ function formatAttachmentDiffExample(
 
 function summarizeAttachmentRestoreRisk(diff: BackupAttachmentDiff) {
   if (!diff.supported) {
-    return diff.reason ?? "当前快照不支持附件二进制指纹对比。";
+    return "附件不可验证，请查看下方原因后再决定是否恢复。";
   }
 
-  if (
-    diff.totals.missingInBackupBundle > 0 ||
-    diff.totals.missingOnCurrentDisk > 0
-  ) {
-    return `高风险：发现 ${
-      diff.totals.missingInBackupBundle + diff.totals.missingOnCurrentDisk
-    } 个附件二进制缺失，恢复前应先确认文件是否还能重新上传或从便携包找回。`;
+  if (diff.totals.missingInBackupBundle > 0) {
+    return `高风险：快照包内缺失 ${diff.totals.missingInBackupBundle} 个附件二进制，恢复前应先确认文件是否还能重新上传或从其他备份找回。`;
+  }
+
+  if (diff.totals.missingOnCurrentDisk > 0 && diff.totals.addedInBackup > 0) {
+    return `可修复：当前磁盘缺失 ${diff.totals.missingOnCurrentDisk} 个附件，快照会带回 ${diff.totals.addedInBackup} 个附件；恢复前仍建议下载便携备份包。`;
+  }
+
+  if (diff.totals.missingOnCurrentDisk > 0) {
+    return `需确认：当前磁盘缺失 ${diff.totals.missingOnCurrentDisk} 个附件，快照未显示可带回的同类附件。`;
   }
 
   if (diff.totals.missingFromBackup > 0 || diff.totals.changed > 0) {

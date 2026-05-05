@@ -56,7 +56,6 @@ function summarizeRestoreImpact(input: {
 }) {
   const rows = [
     { label: "用户", delta: input.countDeltas.users },
-    { label: "结构化记录", delta: input.countDeltas.totalStructuredRecords },
     { label: "自定义记录", delta: input.countDeltas.customRecords },
     { label: "文件记录", delta: input.countDeltas.userFiles },
     { label: "设置", delta: input.countDeltas.userSettings },

@@ -78,7 +78,7 @@ describe("BackupRestoreImpactPanel", () => {
     expect(container.textContent).toContain("自定义记录：5 -> 5 (0)");
     expect(container.textContent).toContain("文件记录：3 -> 1 (-2)");
     expect(container.textContent).toContain(
-      "恢复建议：需确认：恢复后 结构化记录 3、文件记录 2 会减少"
+      "恢复建议：需确认：恢复后 文件记录 2 会减少"
     );
     expect(screen.getByText("(+1)").className).toContain("text-emerald-700");
     expect(screen.getByText("(-3)").className).toContain("text-amber-700");

@@ -71,7 +71,9 @@ describe("BackupAttachmentDiffPanel", () => {
     expect(screen.getByText("附件二进制指纹差异")).toBeTruthy();
     expect(screen.getByText("不可用")).toBeTruthy();
     expect(
-      screen.getByText(/恢复风险：旧版 JSON 快照不包含附件二进制。/)
+      screen.getByText(
+        "恢复风险：附件不可验证，请查看下方原因后再决定是否恢复。"
+      )
     ).toBeTruthy();
     expect(screen.getByText("旧版 JSON 快照不包含附件二进制。")).toBeTruthy();
   });
@@ -148,7 +150,7 @@ describe("BackupAttachmentDiffPanel", () => {
 
     expect(screen.getByText("恢复会从快照带回：")).toBeTruthy();
     expect(
-      screen.getByText(/恢复风险：高风险：发现 2 个附件二进制缺失/)
+      screen.getByText(/恢复风险：高风险：快照包内缺失 1 个附件二进制/)
     ).toBeTruthy();
     expect(screen.getByText("恢复会移除当前二进制：")).toBeTruthy();
     expect(screen.getByText("恢复会用快照内容覆盖：")).toBeTruthy();
@@ -223,6 +225,41 @@ describe("BackupAttachmentDiffPanel", () => {
     expect(
       screen.getByText(
         "恢复风险：低风险：恢复会从快照带回 3 个附件，当前未发现会被移除或覆盖的附件。"
+      )
+    ).toBeTruthy();
+  });
+
+  it("distinguishes current missing files that can be restored from the backup", () => {
+    const { rerender } = render(
+      React.createElement(BackupAttachmentDiffPanel, {
+        diff: createDiff({
+          totals: {
+            addedInBackup: 1,
+            missingOnCurrentDisk: 1,
+          },
+        }),
+      })
+    );
+
+    expect(
+      screen.getByText(
+        "恢复风险：可修复：当前磁盘缺失 1 个附件，快照会带回 1 个附件；恢复前仍建议下载便携备份包。"
+      )
+    ).toBeTruthy();
+
+    rerender(
+      React.createElement(BackupAttachmentDiffPanel, {
+        diff: createDiff({
+          totals: {
+            missingOnCurrentDisk: 1,
+          },
+        }),
+      })
+    );
+
+    expect(
+      screen.getByText(
+        "恢复风险：需确认：当前磁盘缺失 1 个附件，快照未显示可带回的同类附件。"
       )
     ).toBeTruthy();
   });
