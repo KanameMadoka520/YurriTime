@@ -396,16 +396,23 @@ function parseExtraHeaders(raw: string) {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       throw new Error("额外 Headers JSON 必须是对象");
     }
-    return Object.fromEntries(
-      Object.entries(parsed)
-        .filter(
-          (entry): entry is [string, unknown] => typeof entry[0] === "string"
-        )
-        .map(([key, value]) => [
-          key,
-          typeof value === "string" ? value : JSON.stringify(value),
-        ])
-    );
+
+    const headers: Record<string, string> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (!/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(key)) {
+        throw new Error(`额外 Header 名称非法: ${key}`);
+      }
+
+      const normalizedValue =
+        typeof value === "string" ? value : JSON.stringify(value);
+      if (/[\r\n]/.test(normalizedValue)) {
+        throw new Error(`额外 Header 值不能包含换行: ${key}`);
+      }
+
+      headers[key] = normalizedValue;
+    }
+
+    return headers;
   } catch (error) {
     throw new Error(
       `额外 Headers JSON 解析失败: ${error instanceof Error ? error.message : String(error)}`

@@ -170,6 +170,14 @@ export function parseAiTemperatureInput(
   return { ok: true, value: temperature };
 }
 
+function validateExtraHeaderName(name: string) {
+  return /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(name);
+}
+
+function validateExtraHeaderValue(value: string) {
+  return !/[\r\n]/.test(value);
+}
+
 export function parseAiExtraHeadersInput(
   value: string
 ): AiExtraHeadersParseResult {
@@ -184,16 +192,32 @@ export function parseAiExtraHeadersInput(
       return { ok: false, error: "额外 Headers JSON 必须是对象" };
     }
 
+    const headers: Record<string, string> = {};
+    for (const [key, headerValue] of Object.entries(parsed)) {
+      if (!validateExtraHeaderName(key)) {
+        return {
+          ok: false,
+          error: `额外 Header 名称非法: ${key}`,
+        };
+      }
+
+      const normalizedValue =
+        typeof headerValue === "string"
+          ? headerValue
+          : JSON.stringify(headerValue);
+      if (!validateExtraHeaderValue(normalizedValue)) {
+        return {
+          ok: false,
+          error: `额外 Header 值不能包含换行: ${key}`,
+        };
+      }
+
+      headers[key] = normalizedValue;
+    }
+
     return {
       ok: true,
-      headers: Object.fromEntries(
-        Object.entries(parsed).map(([key, headerValue]) => [
-          key,
-          typeof headerValue === "string"
-            ? headerValue
-            : JSON.stringify(headerValue),
-        ])
-      ),
+      headers,
     };
   } catch (error) {
     return {

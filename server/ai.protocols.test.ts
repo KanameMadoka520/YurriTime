@@ -268,4 +268,45 @@ describe("ai provider adapters", () => {
     });
     expect(fetchMock).not.toHaveBeenCalled();
   }, 30000);
+
+  it("rejects unsafe extra headers before fetch", async () => {
+    const ai = await aiPromise;
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const badNameResult = await ai.testAiConnection(userId, {
+      enabled: true,
+      providerType: "ollama-chat",
+      providerLabel: "Ollama",
+      baseUrl: "http://127.0.0.1:11434",
+      apiKey: "",
+      model: "qwen2.5:14b-instruct",
+      anthropicVersion: "2023-06-01",
+      temperature: 0.2,
+      systemPrompt: "",
+      extraHeadersJson: '{"Bad Header":"x"}',
+    });
+    const badValueResult = await ai.testAiConnection(userId, {
+      enabled: true,
+      providerType: "ollama-chat",
+      providerLabel: "Ollama",
+      baseUrl: "http://127.0.0.1:11434",
+      apiKey: "",
+      model: "qwen2.5:14b-instruct",
+      anthropicVersion: "2023-06-01",
+      temperature: 0.2,
+      systemPrompt: "",
+      extraHeadersJson: '{"X-Test":"a\\nb"}',
+    });
+
+    expect(badNameResult).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("额外 Header 名称非法"),
+    });
+    expect(badValueResult).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("额外 Header 值不能包含换行"),
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  }, 30000);
 });

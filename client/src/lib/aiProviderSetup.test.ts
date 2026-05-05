@@ -103,6 +103,14 @@ describe("aiProviderSetup", () => {
       ok: false,
       error: expect.stringContaining("额外 Headers JSON 解析失败"),
     });
+    expect(parseAiExtraHeadersInput('{"Bad Header":"x"}')).toEqual({
+      ok: false,
+      error: "额外 Header 名称非法: Bad Header",
+    });
+    expect(parseAiExtraHeadersInput('{"X-Test":"a\\nb"}')).toEqual({
+      ok: false,
+      error: "额外 Header 值不能包含换行: X-Test",
+    });
   });
 
   it("validates AI config text limits before server submission", () => {
