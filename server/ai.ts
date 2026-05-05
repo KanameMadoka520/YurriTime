@@ -258,6 +258,7 @@ function buildCompletionsUrl(baseUrl: string) {
 function buildAnthropicMessagesUrl(baseUrl: string) {
   const trimmed = buildNormalizedBaseUrl(baseUrl);
   if (trimmed.endsWith("/messages")) return trimmed;
+  if (trimmed.endsWith("/v1")) return `${trimmed}/messages`;
   return `${trimmed}/v1/messages`;
 }
 
@@ -578,7 +579,7 @@ function extractProviderStreamDelta(
 
 async function readTextStream(
   stream: ReadableStream<Uint8Array>,
-  onChunk: (chunk: string) => void
+  onChunk: (chunk: string) => Promise<void> | void
 ) {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
@@ -587,12 +588,39 @@ async function readTextStream(
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      onChunk(decoder.decode(value, { stream: true }));
+      await onChunk(decoder.decode(value, { stream: true }));
     }
     const tail = decoder.decode();
-    if (tail) onChunk(tail);
+    if (tail) await onChunk(tail);
   } finally {
     reader.releaseLock();
+  }
+}
+
+async function consumeSseEvent(
+  rawEvent: string,
+  providerType: AiConfig["providerType"],
+  onDelta: (delta: string) => Promise<void> | void
+) {
+  const trimmed = rawEvent.trim();
+  if (!trimmed) return;
+
+  const dataLines = trimmed
+    .split(/\r?\n/)
+    .filter(line => line.startsWith("data:"))
+    .map(line => line.slice(5).trim());
+
+  for (const data of dataLines) {
+    if (!data || data === "[DONE]") continue;
+    try {
+      const payload = JSON.parse(data);
+      const delta = extractProviderStreamDelta(providerType, payload);
+      if (delta) {
+        await onDelta(delta);
+      }
+    } catch {
+      // ignore malformed event blocks
+    }
   }
 }
 
@@ -605,31 +633,36 @@ async function consumeSseStream(
 
   await readTextStream(stream, async chunk => {
     buffer += chunk;
-    const events = buffer.split("\n\n");
+    const events = buffer.split(/\r?\n\r?\n/);
     buffer = events.pop() ?? "";
 
     for (const rawEvent of events) {
-      const trimmed = rawEvent.trim();
-      if (!trimmed) continue;
-      const dataLines = trimmed
-        .split("\n")
-        .filter(line => line.startsWith("data:"))
-        .map(line => line.slice(5).trim());
-
-      for (const data of dataLines) {
-        if (!data || data === "[DONE]") continue;
-        try {
-          const payload = JSON.parse(data);
-          const delta = extractProviderStreamDelta(providerType, payload);
-          if (delta) {
-            await onDelta(delta);
-          }
-        } catch {
-          // ignore malformed event blocks
-        }
-      }
+      await consumeSseEvent(rawEvent, providerType, onDelta);
     }
   });
+
+  if (buffer.trim()) {
+    await consumeSseEvent(buffer, providerType, onDelta);
+  }
+}
+
+async function consumeJsonLine(
+  line: string,
+  providerType: AiConfig["providerType"],
+  onDelta: (delta: string) => Promise<void> | void
+) {
+  const trimmed = line.trim();
+  if (!trimmed) return;
+
+  try {
+    const payload = JSON.parse(trimmed);
+    const delta = extractProviderStreamDelta(providerType, payload);
+    if (delta) {
+      await onDelta(delta);
+    }
+  } catch {
+    // ignore malformed json lines
+  }
 }
 
 async function consumeJsonLineStream(
@@ -645,19 +678,13 @@ async function consumeJsonLineStream(
     buffer = lines.pop() ?? "";
 
     for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      try {
-        const payload = JSON.parse(trimmed);
-        const delta = extractProviderStreamDelta(providerType, payload);
-        if (delta) {
-          await onDelta(delta);
-        }
-      } catch {
-        // ignore malformed json lines
-      }
+      await consumeJsonLine(line, providerType, onDelta);
     }
   });
+
+  if (buffer.trim()) {
+    await consumeJsonLine(buffer, providerType, onDelta);
+  }
 }
 
 async function streamChatCompletion(

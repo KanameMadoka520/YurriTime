@@ -87,6 +87,47 @@ describe("ai provider adapters", () => {
     input.assertRequest(body, init?.headers);
   }
 
+  function streamResponse(chunks: string[], contentType: string) {
+    const encoder = new TextEncoder();
+    return new Response(
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const chunk of chunks) {
+            controller.enqueue(encoder.encode(chunk));
+          }
+          controller.close();
+        },
+      }),
+      {
+        status: 200,
+        headers: { "Content-Type": contentType },
+      }
+    );
+  }
+
+  async function saveStreamConfig(input: {
+    providerType: AiProviderType;
+    baseUrl: string;
+    model: string;
+    apiKey?: string;
+    anthropicVersion?: string;
+  }) {
+    const ai = await aiPromise;
+    await ai.saveAiConfig(userId, {
+      enabled: true,
+      providerType: input.providerType,
+      providerLabel: input.providerType,
+      baseUrl: input.baseUrl,
+      apiKey: input.apiKey,
+      model: input.model,
+      anthropicVersion: input.anthropicVersion ?? "2023-06-01",
+      temperature: 0.2,
+      systemPrompt: "",
+      extraHeadersJson: "",
+    });
+    return ai;
+  }
+
   it("supports OpenAI Responses API", async () => {
     await runProtocolCase({
       providerType: "openai-responses",
@@ -166,6 +207,25 @@ describe("ai provider adapters", () => {
         const typedHeaders = headers as Record<string, string>;
         expect(typedHeaders["x-api-key"]).toBe("anthropic-key");
         expect(typedHeaders["anthropic-version"]).toBe("2023-06-01");
+      },
+    });
+  }, 30000);
+
+  it("supports Anthropic messages base URL ending with /v1", async () => {
+    await runProtocolCase({
+      providerType: "anthropic-messages",
+      baseUrl: "https://api.anthropic.com/v1",
+      model: "claude-3-5-haiku-latest",
+      apiKey: "anthropic-key",
+      anthropicVersion: "2023-06-01",
+      expectedUrl: "https://api.anthropic.com/v1/messages",
+      responseJson: {
+        content: [{ type: "text", text: "READY from anthropic" }],
+      },
+      assertRequest(body, headers) {
+        expect(body.messages).toHaveLength(1);
+        const typedHeaders = headers as Record<string, string>;
+        expect(typedHeaders["x-api-key"]).toBe("anthropic-key");
       },
     });
   }, 30000);
@@ -381,5 +441,86 @@ describe("ai provider adapters", () => {
       message: expect.stringContaining("额外 Header 不允许手动配置"),
     });
     expect(fetchMock).not.toHaveBeenCalled();
+  }, 30000);
+
+  it("keeps the final SSE event when the stream lacks a trailing blank line", async () => {
+    const ai = await saveStreamConfig({
+      providerType: "openai-chat-completions",
+      baseUrl: "https://api.openai.com/v1",
+      model: "gpt-4o-mini",
+      apiKey: "test-key",
+    });
+    const fetchMock = vi.fn(async () =>
+      streamResponse(
+        [
+          'data: {"choices":[{"delta":{"content":"head "}}]}\n\n',
+          'data: {"choices":[{"delta":{"content":"tail"}}]}',
+        ],
+        "text/event-stream"
+      )
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const deltas: string[] = [];
+    await ai.streamAiMemoryQuestion(userId, "stream tail?", delta => {
+      deltas.push(delta);
+    });
+
+    expect(deltas).toEqual(["head ", "tail"]);
+  }, 30000);
+
+  it("keeps the final Anthropic SSE event without a trailing blank line", async () => {
+    const ai = await saveStreamConfig({
+      providerType: "anthropic-messages",
+      baseUrl: "https://api.anthropic.com/v1",
+      model: "claude-3-5-haiku-latest",
+      apiKey: "anthropic-key",
+      anthropicVersion: "2023-06-01",
+    });
+    const fetchMock = vi.fn(async () =>
+      streamResponse(
+        [
+          'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"text":"claude "}}\n\n',
+          'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"text":"tail"}}',
+        ],
+        "text/event-stream"
+      )
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const deltas: string[] = [];
+    await ai.streamAiMemoryQuestion(userId, "anthropic stream tail?", delta => {
+      deltas.push(delta);
+    });
+
+    expect(deltas).toEqual(["claude ", "tail"]);
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toBe(
+      "https://api.anthropic.com/v1/messages"
+    );
+  }, 30000);
+
+  it("keeps the final Ollama JSON line when the stream lacks a trailing newline", async () => {
+    const ai = await saveStreamConfig({
+      providerType: "ollama-chat",
+      baseUrl: "http://127.0.0.1:11434",
+      model: "qwen2.5:14b-instruct",
+    });
+    const fetchMock = vi.fn(async () =>
+      streamResponse(
+        [
+          '{"message":{"content":"ollama "}}\n',
+          '{"message":{"content":"tail"}}',
+        ],
+        "application/x-ndjson"
+      )
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const deltas: string[] = [];
+    await ai.streamAiMemoryQuestion(userId, "ollama stream tail?", delta => {
+      deltas.push(delta);
+    });
+
+    expect(deltas).toEqual(["ollama ", "tail"]);
   }, 30000);
 });
