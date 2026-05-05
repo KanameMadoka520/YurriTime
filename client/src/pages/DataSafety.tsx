@@ -633,6 +633,9 @@ export default function DataSafety() {
           services: systemHealthQuery.data?.services ?? null,
           backupRetention: backupRetentionReport,
           attachmentFiles: files,
+          localSetupGuide: localSetupGuideReport,
+          localSetupGuideStateUpdatedAt: localSetupGuideState.updatedAt,
+          attachmentRestoreHistory,
         })
       );
       toast.success("已复制本地诊断包");
@@ -651,6 +654,9 @@ export default function DataSafety() {
           services: systemHealthQuery.data?.services ?? null,
           backupRetention: backupRetentionReport,
           attachmentFiles: files,
+          localSetupGuide: localSetupGuideReport,
+          localSetupGuideStateUpdatedAt: localSetupGuideState.updatedAt,
+          attachmentRestoreHistory,
         }),
         "application/json;charset=utf-8"
       );

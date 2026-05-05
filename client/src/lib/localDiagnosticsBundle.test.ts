@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { SystemServicesHealth } from "@shared/system";
 import type { LocalReadinessReport } from "./localReadiness";
 import type { LocalBackupRetentionReport } from "./localBackupRetention";
+import type { LocalSetupGuideReport } from "./localSetupGuide";
+import type { DataSafetyAttachmentRestoreRecord } from "./dataSafety";
 import {
   formatLocalDiagnosticsBundleJson,
   formatLocalDiagnosticsBundleMarkdown,
@@ -84,6 +86,76 @@ const backupRetention: LocalBackupRetentionReport = {
   ],
 };
 
+const localSetupGuide: LocalSetupGuideReport = {
+  summary: {
+    status: "in-progress",
+    headline: "本地可用，还需要完成恢复演练。",
+    requiredCount: 3,
+    completedRequiredCount: 2,
+    optionalCount: 1,
+    completedOptionalCount: 0,
+    progressPercent: 67,
+  },
+  steps: [
+    {
+      id: "local-server-ready",
+      title: "确认本地 server 模式",
+      description: "当前运行模式适合本地长期记录。",
+      status: "done",
+      source: "auto",
+      canToggle: false,
+      optional: false,
+      autoCompleted: true,
+    },
+    {
+      id: "attachment-recovery-awareness",
+      title: "理解附件恢复",
+      description: "确认附件恢复演练路径。",
+      status: "action",
+      source: "manual",
+      canToggle: true,
+      optional: false,
+      autoCompleted: false,
+    },
+  ],
+};
+
+const attachmentRestoreHistory: DataSafetyAttachmentRestoreRecord[] = [
+  {
+    id: "restore_1",
+    sourceFileName: "yurritime-files.zip",
+    packageSource: "bundle",
+    restoredCount: 2,
+    skippedCount: 1,
+    failedCount: 0,
+    selectedCategories: ["notes"],
+    restoredFiles: [
+      "daily-note.md",
+      "review.csv",
+      "hidden-over-limit.txt",
+      "hidden-2.txt",
+      "hidden-3.txt",
+      "hidden-4.txt",
+    ],
+    restoredFingerprints: [
+      "notes::daily-note.md::text/markdown::12::private-note-context::0123456789abcdef",
+    ],
+    createdAt: "2026-05-04T12:00:00.000Z",
+  },
+  {
+    id: "restore_2",
+    sourceFileName: "single-file.json",
+    packageSource: "single",
+    restoredCount: 0,
+    skippedCount: 0,
+    failedCount: 1,
+    selectedCategories: [],
+    restoredFiles: [],
+    restoredFingerprints: [],
+    createdAt: "2026-05-03T12:00:00.000Z",
+  },
+];
+
 describe("localDiagnosticsBundle", () => {
   it("combines local diagnostics into JSON without full attachment notes", () => {
     const json = JSON.parse(
@@ -102,6 +174,9 @@ describe("localDiagnosticsBundle", () => {
             createdAt: "2026-05-04T11:00:00.000Z",
           },
         ],
+        localSetupGuide,
+        localSetupGuideStateUpdatedAt: "2026-05-04T13:00:00.000Z",
+        attachmentRestoreHistory,
         generatedAt: "2026-05-05T00:00:00.000Z",
       })
     );
@@ -116,10 +191,27 @@ describe("localDiagnosticsBundle", () => {
         backupStatus: "ok",
         backupCount: 1,
         attachmentCount: 1,
+        setupGuideStatus: "in-progress",
+        setupGuideProgressPercent: 67,
+        attachmentRestoreHistoryCount: 2,
+        attachmentRestoreLatestCreatedAt: "2026-05-04T12:00:00.000Z",
       },
       sections: {
         localReadiness: {
           schema: "yurritime.localReadiness.v1",
+        },
+        localSetupGuide: {
+          schema: "yurritime.localSetupGuide.v1",
+          available: true,
+          stateUpdatedAt: "2026-05-04T13:00:00.000Z",
+          summary: {
+            status: "in-progress",
+            progressPercent: 67,
+          },
+          nextStep: {
+            id: "attachment-recovery-awareness",
+            order: 2,
+          },
         },
         serviceHealth: {
           schema: "yurritime.serviceHealth.v1",
@@ -130,9 +222,37 @@ describe("localDiagnosticsBundle", () => {
         attachmentInventory: {
           schema: "yurritime.userFileInventory.v1",
         },
+        attachmentRestoreHistory: {
+          schema: "yurritime.attachmentRestoreHistory.v1",
+          totalRecords: 2,
+          includedRecords: 2,
+          totals: {
+            restored: 2,
+            skipped: 1,
+            failed: 1,
+            attempted: 4,
+          },
+          riskCounts: {
+            warning: 1,
+            action: 1,
+          },
+          replayModeCounts: {
+            fingerprint: 1,
+            filename: 1,
+          },
+        },
       },
     });
+    expect(
+      json.sections.attachmentRestoreHistory.records[0]
+        .restoredFingerprintsCount
+    ).toBe(1);
+    expect(
+      json.sections.attachmentRestoreHistory.records[0].restoredFilesPreview
+    ).toHaveLength(5);
     expect(JSON.stringify(json)).not.toContain("private note body");
+    expect(JSON.stringify(json)).not.toContain("private-note-context");
+    expect(JSON.stringify(json)).not.toContain("0123456789abcdef");
   });
 
   it("combines local diagnostics into one markdown packet", () => {
@@ -141,13 +261,18 @@ describe("localDiagnosticsBundle", () => {
       services,
       backupRetention,
       attachmentFiles: [],
+      localSetupGuide,
+      attachmentRestoreHistory,
       generatedAt: "2026-05-05T00:00:00.000Z",
     });
 
     expect(markdown).toContain("# YurriTime 本地诊断包");
     expect(markdown).toContain("# YurriTime 本地就绪检查报告");
+    expect(markdown).toContain("# YurriTime 本地设置向导");
     expect(markdown).toContain("# YurriTime 服务健康诊断");
     expect(markdown).toContain("# YurriTime 本地快照保留报告");
     expect(markdown).toContain("# YurriTime 附件清单");
+    expect(markdown).toContain("# YurriTime 附件恢复演练历史");
+    expect(markdown).toContain("理解附件恢复");
   });
 });
