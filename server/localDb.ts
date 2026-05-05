@@ -1310,6 +1310,11 @@ function assertSafePortableFileKey(fileKey: unknown, context: string) {
     throw new Error(`Invalid backup file key: ${context}`);
   }
 
+  const rawKey = fileKey.replace(/\\/g, "/");
+  if (rawKey.startsWith("/")) {
+    throw new Error(`Unsafe backup file key: ${context}`);
+  }
+
   const key = normalizeFileKey(fileKey);
   const normalized = path.posix.normalize(key);
   if (
@@ -1323,6 +1328,19 @@ function assertSafePortableFileKey(fileKey: unknown, context: string) {
   }
 
   return normalized.replace(/^\/+/, "");
+}
+
+function assertSafeImportedUserDataFileKeys(data: NormalizedImportedUserData) {
+  for (const file of data.data.userFiles) {
+    assertSafePortableFileKey(file.fileKey, `import userFile ${file.filename}`);
+  }
+
+  for (const file of data.attachments.files) {
+    assertSafePortableFileKey(
+      file.fileKey,
+      `import attachment ${file.filename}`
+    );
+  }
 }
 
 function isLocalStorePayload(payload: unknown): payload is LocalStore {
@@ -2380,6 +2398,7 @@ export async function importUserData(
   assertImportedUserData(payload);
 
   const normalized = normalizeImportedUserData(payload);
+  assertSafeImportedUserDataFileKeys(normalized);
   const store = readStore();
   const warnings: string[] = [];
   const attachmentByKey = new Map(

@@ -427,6 +427,73 @@ describe("local multi-user auth", () => {
     ).toBe("alice attachment v1");
   }, 20000);
 
+  it("rejects unsafe file keys in user data imports", async () => {
+    const localDb = await localDbPromise;
+    const bob = await localDb.getUserByOpenId("local:bob");
+
+    expect(bob).toBeTruthy();
+
+    const basePayload = {
+      version: 2,
+      exportedAt: "2026-04-09T00:00:00.000Z",
+      user: {
+        openId: "local:malicious",
+        name: "Malicious",
+        email: null,
+        role: "user",
+      },
+      data: {
+        contests: [],
+        problems: [],
+        customRecords: [],
+        dailyGoals: [],
+        scheduleBlocks: [],
+        pomodoroSessions: [],
+        sleepRecords: [],
+        userSettings: [],
+        userFiles: [
+          {
+            filename: "evil.txt",
+            fileKey: "safe-files/evil.txt",
+            url: "/uploads/safe-files/evil.txt",
+            mimeType: "text/plain",
+            size: 4,
+            category: null,
+            notes: null,
+            createdAt: "2026-04-09T00:00:00.000Z",
+          },
+        ],
+      },
+      attachments: {
+        mode: "embedded",
+        totalFiles: 1,
+        totalBytes: 4,
+        files: [
+          {
+            fileKey: "safe-files/evil.txt",
+            filename: "evil.txt",
+            size: 4,
+            contentBase64: Buffer.from("evil").toString("base64"),
+            missing: false,
+          },
+        ],
+      },
+      warnings: [],
+    };
+
+    const unsafeUserFilePayload = JSON.parse(JSON.stringify(basePayload));
+    unsafeUserFilePayload.data.userFiles[0].fileKey = "../evil.txt";
+    await expect(
+      localDb.importUserData(bob!.id, unsafeUserFilePayload, "merge")
+    ).rejects.toThrow("Unsafe backup file key");
+
+    const unsafeAttachmentPayload = JSON.parse(JSON.stringify(basePayload));
+    unsafeAttachmentPayload.attachments.files[0].fileKey = "/tmp/evil.txt";
+    await expect(
+      localDb.importUserData(bob!.id, unsafeAttachmentPayload, "merge")
+    ).rejects.toThrow("Unsafe backup file key");
+  }, 20000);
+
   it("inspects attachment binary fingerprint diffs for archive backups", async () => {
     const localDb = await localDbPromise;
     const alice = await localDb.getUserByOpenId("local:alice");
