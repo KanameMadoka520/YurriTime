@@ -263,6 +263,19 @@ function formatAiGovernanceRiskCounts(
   return `critical ${counts.critical}、watch ${counts.watch}、stable ${counts.stable}、empty ${counts.empty}、unknown ${counts.unknown}`;
 }
 
+function formatAiGovernanceTrendRow(row: AiGovernanceReviewRow) {
+  return [
+    `- ${row.label}（${row.rangeLabel}）`,
+    `治理记录 ${row.totalRecords} 条`,
+    `快照 ${row.snapshotRecords} 条`,
+    `处置计划 ${row.actionPlanRecords} 条`,
+    `Provider 健康 ${row.providerHealthReports} 条`,
+    `治理均分 ${formatNullableScore(row.avgScore)}`,
+    `处置项 ${row.plannedActionItems} 项`,
+    `Provider 关注接口 ${row.unstableProviderCount} 个`,
+  ].join("；");
+}
+
 export function buildCustomRecordReviewSeries(
   records: CustomReviewRecord[],
   buckets: TimeBucket[],
@@ -943,5 +956,61 @@ export function buildCustomRecordReviewAiReviewHref(input: {
     action: "memory-query",
     autoRun: true,
     memoryQuestion: buildCustomRecordReviewAiReviewQuestion(input),
+  });
+}
+
+export function formatAiGovernanceTrendReviewMarkdown(input: {
+  summary: AiGovernanceReviewSummary;
+  series: AiGovernanceReviewRow[];
+  periodLabel?: string;
+}) {
+  const periodLabel = input.periodLabel ?? "当前周期";
+  const activeRows = input.series.filter(row => row.totalRecords > 0);
+
+  return [
+    "# YurriTime AI 治理趋势复盘摘要",
+    "",
+    `- 范围：${periodLabel}`,
+    `- 当前治理记录：${input.summary.totalRecords} 条，较上一周期 ${formatSignedCount(input.summary.recordTrendDelta)} 条`,
+    `- 当前治理评分：最新 ${formatNullableScore(input.summary.latestScore)}，均值 ${formatNullableScore(input.summary.averageScore)}，较上一周期 ${formatNullableScoreDelta(input.summary.scoreTrendDelta)}`,
+    `- 风险等级分布：${formatAiGovernanceRiskCounts(input.summary.riskLevelCounts)}`,
+    `- 治理处置项：${input.summary.plannedActionItems} 项，较上一周期 ${formatSignedCount(input.summary.actionItemTrendDelta)} 项`,
+    `- Provider 关注接口：${input.summary.unstableProviderCount} 个，较上一周期 ${formatSignedCount(input.summary.unstableProviderTrendDelta)} 个`,
+    "",
+    "## 周期趋势",
+    ...(activeRows.length > 0
+      ? activeRows.map(formatAiGovernanceTrendRow)
+      : ["- 暂无 AI 治理记录趋势数据"]),
+  ].join("\n");
+}
+
+export function buildAiGovernanceTrendReviewQuestion(input: {
+  summary: AiGovernanceReviewSummary;
+  series: AiGovernanceReviewRow[];
+  periodLabel?: string;
+}) {
+  return [
+    "请基于 YurriTime AI 治理趋势复盘摘要，帮我判断 AI 系统治理状态是否在变好，并给出下一步处置顺序。",
+    "",
+    formatAiGovernanceTrendReviewMarkdown(input),
+    "",
+    "请输出：",
+    "1. 治理评分、治理记录量、处置项和 Provider 风险的主要趋势。",
+    "2. 哪些风险正在上升，哪些风险已经缓解。",
+    "3. 对 Provider 失败、审批风险、证据债务和处置计划给出优先级排序。",
+    "4. 给出 3 个本周期可完成的最小治理动作。",
+    "5. 不要臆造不存在的数据，只基于摘要中的数字和趋势判断。",
+  ].join("\n");
+}
+
+export function buildAiGovernanceTrendReviewHref(input: {
+  summary: AiGovernanceReviewSummary;
+  series: AiGovernanceReviewRow[];
+  periodLabel?: string;
+}) {
+  return buildAiAssistantHref({
+    action: "memory-query",
+    autoRun: true,
+    memoryQuestion: buildAiGovernanceTrendReviewQuestion(input),
   });
 }

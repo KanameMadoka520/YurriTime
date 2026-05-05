@@ -49,7 +49,10 @@ import {
   buildAiPlanFollowThroughReviewFocus,
   buildAiPlanRefinementGoal,
 } from "@/lib/aiInsightReview";
-import { buildCustomRecordReviewAiReviewHref } from "@/lib/customRecordReview";
+import {
+  buildAiGovernanceTrendReviewHref,
+  buildCustomRecordReviewAiReviewHref,
+} from "@/lib/customRecordReview";
 import { buildSearchCenterHref } from "@/lib/searchRoute";
 import { Link } from "wouter";
 
@@ -566,6 +569,11 @@ export default function ReviewTrendsCharts({
   const aiGovernanceReview = customReviewInsights.aiGovernanceReview;
   const aiGovernanceSearchHref = buildSearchCenterHref({
     query: "AI 治理",
+  });
+  const aiGovernanceTrendReviewHref = buildAiGovernanceTrendReviewHref({
+    summary: aiGovernanceReview,
+    series: aiGovernanceSeries,
+    periodLabel: period === "week" ? "当前周" : "当前月",
   });
   const aiFollowThroughQuestion = buildAiPlanFollowThroughQuestion(
     aiInsightLoopInsights
@@ -1870,6 +1878,11 @@ export default function ReviewTrendsCharts({
                     <Button asChild size="sm" variant="secondary">
                       <Link href={customRecordAiReviewHref}>
                         AI 复盘治理记录
+                      </Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={aiGovernanceTrendReviewHref}>
+                        AI 复盘治理趋势
                       </Link>
                     </Button>
                   </div>

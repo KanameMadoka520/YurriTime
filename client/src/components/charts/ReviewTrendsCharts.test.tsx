@@ -505,5 +505,19 @@ describe("ReviewTrendsCharts", () => {
     expect(reviewHref.searchParams.get("memoryQuestion")).toContain(
       "AI 治理记录"
     );
+
+    const trendReviewHref = new URL(
+      within(governance)
+        .getByRole("link", { name: "AI 复盘治理趋势" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(trendReviewHref.pathname).toBe("/ai");
+    expect(trendReviewHref.searchParams.get("memoryQuestion")).toContain(
+      "AI 治理趋势复盘摘要"
+    );
+    expect(trendReviewHref.searchParams.get("memoryQuestion")).toContain(
+      "04/27"
+    );
   });
 });

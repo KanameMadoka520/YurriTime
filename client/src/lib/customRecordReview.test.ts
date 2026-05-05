@@ -6,6 +6,8 @@ import {
 } from "./customRecordTemplates";
 import {
   buildAiGovernanceReviewSeries,
+  buildAiGovernanceTrendReviewHref,
+  buildAiGovernanceTrendReviewQuestion,
   buildCurrentAiGovernanceReviewSummary,
   buildCurrentAiPlanEvidenceSupportGap,
   buildCurrentCustomTagDistribution,
@@ -16,6 +18,7 @@ import {
   buildCustomRecordReviewInsights,
   buildCustomRecordReviewMomentum,
   buildCustomRecordReviewSeries,
+  formatAiGovernanceTrendReviewMarkdown,
   formatCustomRecordReviewInsightMarkdown,
 } from "./customRecordReview";
 
@@ -296,6 +299,24 @@ describe("custom record review analytics", () => {
       insights,
       periodLabel: "当前周",
     });
+    const governanceTrendMarkdown = formatAiGovernanceTrendReviewMarkdown({
+      summary,
+      series,
+      periodLabel: "当前周",
+    });
+    const governanceTrendQuestion = buildAiGovernanceTrendReviewQuestion({
+      summary,
+      series,
+      periodLabel: "当前周",
+    });
+    const governanceTrendHref = new URL(
+      buildAiGovernanceTrendReviewHref({
+        summary,
+        series,
+        periodLabel: "当前周",
+      }),
+      "https://example.test"
+    );
 
     expect(summary).toMatchObject({
       totalRecords: 3,
@@ -386,6 +407,20 @@ describe("custom record review analytics", () => {
       "- 治理处置计划：1 条仍有处置项，共 3 项，较上一周期 +3 项"
     );
     expect(question).toContain("如果包含 AI 治理记录");
+    expect(governanceTrendMarkdown).toContain(
+      "# YurriTime AI 治理趋势复盘摘要"
+    );
+    expect(governanceTrendMarkdown).toContain(
+      "- Provider 关注接口：2 个，较上一周期 +2 个"
+    );
+    expect(governanceTrendMarkdown).toContain("04/08");
+    expect(governanceTrendMarkdown).toContain("治理均分 72");
+    expect(governanceTrendQuestion).toContain("判断 AI 系统治理状态是否在变好");
+    expect(governanceTrendHref.pathname).toBe("/ai");
+    expect(governanceTrendHref.searchParams.get("action")).toBe("memory-query");
+    expect(governanceTrendHref.searchParams.get("memoryQuestion")).toContain(
+      "AI 治理趋势复盘摘要"
+    );
   });
 
   it("keeps governance review robust for manual action lists, tag casing, and selected types", () => {

@@ -27,6 +27,7 @@ import {
 } from "@/lib/review";
 import {
   buildAiGovernanceReviewSeries,
+  buildAiGovernanceTrendReviewHref,
   buildCurrentCustomTagDistribution,
   buildCurrentCustomTemplateDistribution,
   buildCurrentCustomTypeDistribution,
@@ -301,6 +302,15 @@ export default function ReviewTrends() {
     [buckets, customRecords, selectedRecordType]
   );
   const customReviewPeriodLabel = period === "week" ? "当前周" : "当前月";
+  const aiGovernanceTrendReviewHref = useMemo(
+    () =>
+      buildAiGovernanceTrendReviewHref({
+        summary: customReviewInsights.aiGovernanceReview,
+        series: aiGovernanceSeries,
+        periodLabel: customReviewPeriodLabel,
+      }),
+    [aiGovernanceSeries, customReviewInsights, customReviewPeriodLabel]
+  );
   const customRecordReviewMarkdown = useMemo(
     () =>
       formatCustomRecordReviewInsightMarkdown({
@@ -690,6 +700,11 @@ export default function ReviewTrends() {
                 </Button>
                 <Button asChild size="sm" variant="secondary">
                   <Link href={customRecordReviewAiHref}>AI 复盘治理记录</Link>
+                </Button>
+                <Button asChild size="sm" variant="outline">
+                  <Link href={aiGovernanceTrendReviewHref}>
+                    AI 复盘治理趋势
+                  </Link>
                 </Button>
               </div>
             </CardContent>
