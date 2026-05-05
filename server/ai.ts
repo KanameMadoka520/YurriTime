@@ -391,6 +391,17 @@ function parseExtraHeaders(raw: string) {
   const trimmed = raw.trim();
   if (!trimmed) return {} as Record<string, string>;
 
+  const blockedHeaderNames = new Set([
+    "connection",
+    "content-length",
+    "host",
+    "proxy-authorization",
+    "te",
+    "trailer",
+    "transfer-encoding",
+    "upgrade",
+  ]);
+
   try {
     const parsed = JSON.parse(trimmed);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -401,6 +412,9 @@ function parseExtraHeaders(raw: string) {
     for (const [key, value] of Object.entries(parsed)) {
       if (!/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(key)) {
         throw new Error(`额外 Header 名称非法: ${key}`);
+      }
+      if (blockedHeaderNames.has(key.toLowerCase())) {
+        throw new Error(`额外 Header 不允许手动配置: ${key}`);
       }
 
       const normalizedValue =

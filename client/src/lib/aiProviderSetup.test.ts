@@ -111,6 +111,10 @@ describe("aiProviderSetup", () => {
       ok: false,
       error: "额外 Header 值不能包含换行: X-Test",
     });
+    expect(parseAiExtraHeadersInput('{"Host":"evil.example"}')).toEqual({
+      ok: false,
+      error: "额外 Header 不允许手动配置: Host",
+    });
   });
 
   it("validates AI config text limits before server submission", () => {

@@ -174,6 +174,21 @@ function validateExtraHeaderName(name: string) {
   return /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(name);
 }
 
+const BLOCKED_EXTRA_HEADER_NAMES = new Set([
+  "connection",
+  "content-length",
+  "host",
+  "proxy-authorization",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+]);
+
+function isBlockedExtraHeaderName(name: string) {
+  return BLOCKED_EXTRA_HEADER_NAMES.has(name.toLowerCase());
+}
+
 function validateExtraHeaderValue(value: string) {
   return !/[\r\n]/.test(value);
 }
@@ -198,6 +213,12 @@ export function parseAiExtraHeadersInput(
         return {
           ok: false,
           error: `额外 Header 名称非法: ${key}`,
+        };
+      }
+      if (isBlockedExtraHeaderName(key)) {
+        return {
+          ok: false,
+          error: `额外 Header 不允许手动配置: ${key}`,
         };
       }
 
