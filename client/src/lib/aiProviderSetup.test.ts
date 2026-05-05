@@ -261,6 +261,17 @@ describe("aiProviderSetup", () => {
       networkScope: "local",
       privacyNote: expect.stringContaining("本机"),
     });
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "openai-compatible-chat",
+        baseUrl: "http://localhost:1234/v1",
+      }).setupChecklist
+    ).toContainEqual(
+      expect.objectContaining({
+        key: "docker-loopback",
+        detail: expect.stringContaining("Docker / Debian 容器"),
+      })
+    );
   });
 
   it("validates required provider fields before connection tests", () => {

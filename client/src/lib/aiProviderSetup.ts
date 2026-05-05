@@ -306,6 +306,25 @@ function isLocalHostname(hostname: string) {
   );
 }
 
+function isLoopbackHostname(hostname: string) {
+  const normalized = hostname.toLocaleLowerCase();
+  return (
+    normalized === "localhost" ||
+    normalized === "::1" ||
+    normalized.startsWith("127.") ||
+    normalized.endsWith(".localhost")
+  );
+}
+
+function isLoopbackBaseUrl(baseUrl: string) {
+  try {
+    const parsed = new URL(baseUrl);
+    return isLoopbackHostname(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 function isLocalBaseUrl(baseUrl: string) {
   try {
     const parsed = new URL(baseUrl);
@@ -409,6 +428,15 @@ function buildSetupChecklist(input: {
           ? "Ollama 原生协议通常需要本机 11434 端口可访问。"
           : "确认本地兼容服务已启动，并且只监听可信地址。",
     });
+
+    if (isLoopbackBaseUrl(input.baseUrl)) {
+      checklist.push({
+        key: "docker-loopback",
+        label: "确认容器网络",
+        detail:
+          "如果 YurriTime 运行在 Docker / Debian 容器内，127.0.0.1 或 localhost 指向容器自身；访问宿主机模型服务可能需要 host.docker.internal 或宿主机局域网 IP。",
+      });
+    }
   }
 
   if (input.networkScope !== "local") {
