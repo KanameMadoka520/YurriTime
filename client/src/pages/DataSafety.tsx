@@ -82,6 +82,7 @@ import {
 import {
   buildUserFileInventoryAiBackupPlanHref,
   formatUserFileInventoryCsv,
+  formatUserFileInventoryJson,
   formatUserFileInventoryMarkdown,
 } from "@/lib/userFileInventory";
 
@@ -427,6 +428,10 @@ export default function DataSafety() {
     () => formatUserFileInventoryCsv(files),
     [files]
   );
+  const attachmentInventoryJson = useMemo(
+    () => formatUserFileInventoryJson(files),
+    [files]
+  );
   const attachmentInventoryAiBackupPlanHref = useMemo(
     () => buildUserFileInventoryAiBackupPlanHref(files),
     [files]
@@ -634,6 +639,20 @@ export default function DataSafety() {
       toast.success("已导出附件清单 CSV");
     } catch {
       toast.error("导出附件清单 CSV 失败");
+    }
+  };
+
+  const handleExportAttachmentInventoryJson = () => {
+    try {
+      const datePart = new Date().toISOString().slice(0, 10);
+      downloadTextFile(
+        `yurritime-attachment-inventory-${datePart}.json`,
+        attachmentInventoryJson,
+        "application/json;charset=utf-8"
+      );
+      toast.success("已导出附件清单 JSON");
+    } catch {
+      toast.error("导出附件清单 JSON 失败");
     }
   };
 
@@ -1751,6 +1770,15 @@ export default function DataSafety() {
               >
                 <Archive size={14} />
                 导出附件 CSV
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleExportAttachmentInventoryJson}
+              >
+                <Archive size={14} />
+                导出附件 JSON
               </Button>
               <Button asChild size="sm" variant="secondary">
                 <a href={attachmentInventoryAiBackupPlanHref}>

@@ -94,6 +94,42 @@ export function formatUserFileInventoryMarkdown(
   ].join("\n");
 }
 
+export function formatUserFileInventoryJson(
+  files: readonly UserFileInventoryItem[],
+  options: { generatedAt?: string | Date } = {}
+) {
+  const summary = summarizeInventory(files);
+  const generatedAt =
+    options.generatedAt instanceof Date
+      ? options.generatedAt.toISOString()
+      : (options.generatedAt ?? new Date().toISOString());
+
+  return JSON.stringify(
+    {
+      schema: "yurritime.userFileInventory.v1",
+      generatedAt,
+      summary: {
+        totalCount: files.length,
+        totalBytes: summary.totalBytes,
+        categoryCount: summary.categoryRows.length,
+        uncategorizedCount: summary.uncategorizedCount,
+        categories: summary.categoryRows,
+      },
+      files: files.map(file => ({
+        id: file.id ?? null,
+        filename: file.filename,
+        mimeType: file.mimeType ?? null,
+        size: file.size ?? 0,
+        category: file.category?.trim() || null,
+        hasNotes: Boolean(file.notes?.trim()),
+        createdAt: normalizeDate(file.createdAt) || null,
+      })),
+    },
+    null,
+    2
+  );
+}
+
 export function buildUserFileInventoryAiBackupPlanHref(
   files: readonly UserFileInventoryItem[]
 ) {

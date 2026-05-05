@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildUserFileInventoryAiBackupPlanHref,
   formatUserFileInventoryCsv,
+  formatUserFileInventoryJson,
   formatUserFileInventoryMarkdown,
 } from "./userFileInventory";
 
@@ -38,6 +39,36 @@ describe("userFileInventory", () => {
     expect(markdown).toContain("- 附件数量：2 个");
     expect(markdown).toContain("未分类：1 个");
     expect(markdown).toContain('review "notes".md');
+  });
+
+  it("formats attachment inventory as JSON without full notes", () => {
+    const json = JSON.parse(
+      formatUserFileInventoryJson(files, {
+        generatedAt: "2026-05-04T10:00:00.000Z",
+      })
+    );
+
+    expect(json).toMatchObject({
+      schema: "yurritime.userFileInventory.v1",
+      generatedAt: "2026-05-04T10:00:00.000Z",
+      summary: {
+        totalCount: 2,
+        totalBytes: 3072,
+        uncategorizedCount: 1,
+      },
+      files: [
+        expect.objectContaining({
+          filename: 'review "notes".md',
+          hasNotes: true,
+        }),
+        expect.objectContaining({
+          filename: "screenshot.png",
+          category: null,
+          hasNotes: false,
+        }),
+      ],
+    });
+    expect(formatUserFileInventoryJson(files)).not.toContain("周复盘附件");
   });
 
   it("builds an AI backup plan href for current attachments", () => {
