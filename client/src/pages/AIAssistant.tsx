@@ -187,7 +187,11 @@ import {
   parseNotificationCenterState,
   serializeNotificationCenterState,
 } from "@/lib/notificationCenter";
-import { buildAiProviderSetupHint } from "@/lib/aiProviderSetup";
+import {
+  AI_PROVIDER_SETUP_PRESETS,
+  buildAiProviderSetupHint,
+  type AiProviderSetupPreset,
+} from "@/lib/aiProviderSetup";
 import { motion } from "framer-motion";
 import { Bot, Save, Sparkles, TestTube2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
@@ -230,44 +234,6 @@ type AiAutomationRouteSeed = {
 type AiRouteProtectedDraftFields = Partial<
   Record<keyof AiAssistantDrafts, true>
 >;
-
-const PRESETS = [
-  {
-    label: "Ollama",
-    providerType: "ollama-chat",
-    providerLabel: "Ollama",
-    baseUrl: "http://127.0.0.1:11434",
-    model: "qwen2.5:14b-instruct",
-  },
-  {
-    label: "LM Studio",
-    providerType: "openai-compatible-chat",
-    providerLabel: "LM Studio",
-    baseUrl: "http://127.0.0.1:1234/v1",
-    model: "local-model",
-  },
-  {
-    label: "OpenAI Resp",
-    providerType: "openai-responses",
-    providerLabel: "OpenAI Compatible",
-    baseUrl: "https://api.openai.com/v1",
-    model: "gpt-4o-mini",
-  },
-  {
-    label: "OpenAI Chat",
-    providerType: "openai-chat-completions",
-    providerLabel: "OpenAI Chat",
-    baseUrl: "https://api.openai.com/v1",
-    model: "gpt-4o-mini",
-  },
-  {
-    label: "Anthropic",
-    providerType: "anthropic-messages",
-    providerLabel: "Anthropic",
-    baseUrl: "https://api.anthropic.com",
-    model: "claude-3-5-haiku-latest",
-  },
-] as const;
 
 const AI_ASSISTANT_SCROLL_SECTION_MAP = {
   "ai-automation-operations": "ai-automation-panel",
@@ -1959,13 +1925,15 @@ export default function AIAssistant() {
     });
   };
 
-  const applyPreset = (preset: (typeof PRESETS)[number]) => {
+  const applyPreset = (preset: AiProviderSetupPreset) => {
     setForm(prev => ({
       ...prev,
       providerType: preset.providerType,
       providerLabel: preset.providerLabel,
       baseUrl: preset.baseUrl,
       model: preset.model,
+      anthropicVersion: preset.anthropicVersion ?? "",
+      extraHeadersJson: preset.extraHeadersJson ?? prev.extraHeadersJson,
     }));
   };
 
@@ -3777,7 +3745,7 @@ export default function AIAssistant() {
           </CardHeader>
           <CardContent className="space-y-4 pb-5">
             <div className="flex flex-wrap gap-2">
-              {PRESETS.map(preset => (
+              {AI_PROVIDER_SETUP_PRESETS.map(preset => (
                 <Button
                   key={preset.label}
                   size="sm"

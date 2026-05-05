@@ -1,7 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { buildAiProviderSetupHint } from "./aiProviderSetup";
+import {
+  AI_PROVIDER_SETUP_PRESETS,
+  buildAiProviderSetupHint,
+} from "./aiProviderSetup";
 
 describe("aiProviderSetup", () => {
+  it("provides presets for mainstream hosted, compatible, and local protocols", () => {
+    expect(
+      AI_PROVIDER_SETUP_PRESETS.map(preset => preset.providerType)
+    ).toEqual(
+      expect.arrayContaining([
+        "openai-responses",
+        "openai-chat-completions",
+        "openai-completions",
+        "openai-compatible-chat",
+        "anthropic-messages",
+        "ollama-chat",
+        "ollama-openai-chat",
+      ])
+    );
+    expect(AI_PROVIDER_SETUP_PRESETS.map(preset => preset.label)).toEqual(
+      expect.arrayContaining(["Ollama v1", "vLLM", "OpenAI Legacy"])
+    );
+
+    const anthropicPreset = AI_PROVIDER_SETUP_PRESETS.find(
+      preset => preset.providerType === "anthropic-messages"
+    );
+    expect(anthropicPreset?.anthropicVersion).toBe("2023-06-01");
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "anthropic-messages",
+        baseUrl: anthropicPreset?.baseUrl ?? "",
+        model: anthropicPreset?.model ?? "",
+        apiKey: "sk-ant",
+        anthropicVersion: anthropicPreset?.anthropicVersion,
+      }).validationStatus
+    ).toBe("ready");
+  });
+
   it("builds endpoint previews for mainstream provider protocols", () => {
     expect(
       buildAiProviderSetupHint({

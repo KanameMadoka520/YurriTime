@@ -30,6 +30,76 @@ export type AiProviderSetupValidationCheck = {
   detail: string;
 };
 
+export type AiProviderSetupPreset = {
+  label: string;
+  providerType: AiProviderType;
+  providerLabel: string;
+  baseUrl: string;
+  model: string;
+  anthropicVersion?: string;
+  extraHeadersJson?: string;
+};
+
+export const AI_PROVIDER_SETUP_PRESETS = [
+  {
+    label: "Ollama",
+    providerType: "ollama-chat",
+    providerLabel: "Ollama",
+    baseUrl: "http://127.0.0.1:11434",
+    model: "qwen2.5:14b-instruct",
+  },
+  {
+    label: "Ollama v1",
+    providerType: "ollama-openai-chat",
+    providerLabel: "Ollama v1",
+    baseUrl: "http://127.0.0.1:11434/v1",
+    model: "qwen2.5:14b-instruct",
+  },
+  {
+    label: "LM Studio",
+    providerType: "openai-compatible-chat",
+    providerLabel: "LM Studio",
+    baseUrl: "http://127.0.0.1:1234/v1",
+    model: "local-model",
+  },
+  {
+    label: "vLLM",
+    providerType: "openai-compatible-chat",
+    providerLabel: "vLLM",
+    baseUrl: "http://127.0.0.1:8000/v1",
+    model: "local-model",
+  },
+  {
+    label: "OpenAI Resp",
+    providerType: "openai-responses",
+    providerLabel: "OpenAI Responses",
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-4o-mini",
+  },
+  {
+    label: "OpenAI Chat",
+    providerType: "openai-chat-completions",
+    providerLabel: "OpenAI Chat",
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-4o-mini",
+  },
+  {
+    label: "OpenAI Legacy",
+    providerType: "openai-completions",
+    providerLabel: "OpenAI Completions",
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-3.5-turbo-instruct",
+  },
+  {
+    label: "Anthropic",
+    providerType: "anthropic-messages",
+    providerLabel: "Anthropic",
+    baseUrl: "https://api.anthropic.com",
+    model: "claude-3-5-haiku-latest",
+    anthropicVersion: "2023-06-01",
+  },
+] as const satisfies readonly AiProviderSetupPreset[];
+
 function trimBaseUrl(baseUrl: string) {
   return baseUrl.trim().replace(/\/+$/, "");
 }
