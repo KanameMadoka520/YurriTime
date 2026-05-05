@@ -100,6 +100,17 @@ export const AI_PROVIDER_SETUP_PRESETS = [
   },
 ] as const satisfies readonly AiProviderSetupPreset[];
 
+export function buildAiProviderPresetFormPatch(preset: AiProviderSetupPreset) {
+  return {
+    providerType: preset.providerType,
+    providerLabel: preset.providerLabel,
+    baseUrl: preset.baseUrl,
+    model: preset.model,
+    anthropicVersion: preset.anthropicVersion ?? "",
+    extraHeadersJson: preset.extraHeadersJson ?? "",
+  };
+}
+
 export type AiTemperatureParseResult =
   | {
       ok: true;

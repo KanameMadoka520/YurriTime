@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AI_PROVIDER_SETUP_PRESETS,
+  buildAiProviderPresetFormPatch,
   buildAiProviderSetupHint,
   formatAiProviderSetupHintMarkdown,
   parseAiExtraHeadersInput,
@@ -40,6 +41,26 @@ describe("aiProviderSetup", () => {
         anthropicVersion: anthropicPreset?.anthropicVersion,
       }).validationStatus
     ).toBe("ready");
+  });
+
+  it("builds preset form patches without leaking stale extra headers", () => {
+    const ollamaPreset = AI_PROVIDER_SETUP_PRESETS.find(
+      preset => preset.providerType === "ollama-chat"
+    );
+    const anthropicPreset = AI_PROVIDER_SETUP_PRESETS.find(
+      preset => preset.providerType === "anthropic-messages"
+    );
+
+    expect(buildAiProviderPresetFormPatch(ollamaPreset!)).toMatchObject({
+      providerType: "ollama-chat",
+      extraHeadersJson: "",
+      anthropicVersion: "",
+    });
+    expect(buildAiProviderPresetFormPatch(anthropicPreset!)).toMatchObject({
+      providerType: "anthropic-messages",
+      extraHeadersJson: "",
+      anthropicVersion: "2023-06-01",
+    });
   });
 
   it("parses AI temperature within the server-supported range", () => {

@@ -189,6 +189,7 @@ import {
 } from "@/lib/notificationCenter";
 import {
   AI_PROVIDER_SETUP_PRESETS,
+  buildAiProviderPresetFormPatch,
   buildAiProviderSetupHint,
   formatAiProviderSetupHintMarkdown,
   parseAiExtraHeadersInput,
@@ -1969,12 +1970,7 @@ export default function AIAssistant() {
   const applyPreset = (preset: AiProviderSetupPreset) => {
     setForm(prev => ({
       ...prev,
-      providerType: preset.providerType,
-      providerLabel: preset.providerLabel,
-      baseUrl: preset.baseUrl,
-      model: preset.model,
-      anthropicVersion: preset.anthropicVersion ?? "",
-      extraHeadersJson: preset.extraHeadersJson ?? prev.extraHeadersJson,
+      ...buildAiProviderPresetFormPatch(preset),
     }));
   };
 
