@@ -7,6 +7,7 @@ import {
   formatAiProviderSetupHintJson,
   formatAiProviderSetupHintMarkdown,
   formatAiProviderTroubleshootingPrompt,
+  getAiProviderSetupBlockingMessage,
   parseAiExtraHeadersInput,
   parseAiTemperatureInput,
   summarizeAiProviderValidationChecks,
@@ -290,14 +291,14 @@ describe("aiProviderSetup", () => {
   });
 
   it("validates required provider fields before connection tests", () => {
-    expect(
-      buildAiProviderSetupHint({
-        providerType: "openai-responses",
-        baseUrl: "api.openai.com/v1",
-        model: "",
-        apiKey: "",
-      })
-    ).toMatchObject({
+    const actionHint = buildAiProviderSetupHint({
+      providerType: "openai-responses",
+      baseUrl: "api.openai.com/v1",
+      model: "",
+      apiKey: "",
+    });
+
+    expect(actionHint).toMatchObject({
       validationStatus: "action",
       validationChecks: expect.arrayContaining([
         expect.objectContaining({
@@ -314,7 +315,20 @@ describe("aiProviderSetup", () => {
         }),
       ]),
     });
+    expect(getAiProviderSetupBlockingMessage(actionHint)).toContain(
+      "Base URL 需处理"
+    );
 
+    expect(
+      getAiProviderSetupBlockingMessage(
+        buildAiProviderSetupHint({
+          providerType: "openai-responses",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+          apiKey: "sk-test",
+        })
+      )
+    ).toBeNull();
     expect(
       buildAiProviderSetupHint({
         providerType: "openai-responses",

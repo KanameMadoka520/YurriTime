@@ -195,6 +195,7 @@ import {
   formatAiProviderSetupHintJson,
   formatAiProviderSetupHintMarkdown,
   formatAiProviderTroubleshootingPrompt,
+  getAiProviderSetupBlockingMessage,
   summarizeAiProviderValidationChecks,
   validateAiConfigPreflight,
   type AiProviderSetupPreset,
@@ -1907,6 +1908,12 @@ export default function AIAssistant() {
       toast.error(preflight.error);
       return;
     }
+    const blockingMessage =
+      getAiProviderSetupBlockingMessage(providerSetupHint);
+    if (blockingMessage) {
+      toast.error(blockingMessage);
+      return;
+    }
 
     await saveConfigMutation.mutateAsync({
       enabled: form.enabled,
@@ -1926,6 +1933,12 @@ export default function AIAssistant() {
     const preflight = validateAiConfigPreflight(form);
     if (!preflight.ok) {
       toast.error(preflight.error);
+      return;
+    }
+    const blockingMessage =
+      getAiProviderSetupBlockingMessage(providerSetupHint);
+    if (blockingMessage) {
+      toast.error(blockingMessage);
       return;
     }
 

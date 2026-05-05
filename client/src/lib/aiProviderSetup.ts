@@ -695,6 +695,14 @@ export function summarizeAiProviderValidationChecks(
   );
 }
 
+export function getAiProviderSetupBlockingMessage(hint: AiProviderSetupHint) {
+  const blockingCheck = hint.validationChecks.find(
+    check => check.status === "action"
+  );
+  if (!blockingCheck) return null;
+  return `${blockingCheck.label} 需处理：${blockingCheck.detail}`;
+}
+
 export function formatAiProviderSetupHintMarkdown(hint: AiProviderSetupHint) {
   const validationSummary = summarizeAiProviderValidationChecks(
     hint.validationChecks
