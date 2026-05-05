@@ -13,8 +13,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import {
+  buildDashboardAiGovernanceActionPlanRecordHref,
   buildDashboardAiGovernanceReviewHref,
   buildDashboardAiGovernanceSnapshotRecordHref,
+  buildDashboardAiProviderHealthReviewHref,
   buildDashboardAiProviderHealthRecordHref,
   formatDashboardAiGovernanceCsv,
   formatDashboardAiGovernanceIssueSource,
@@ -25,7 +27,6 @@ import {
   type DashboardAiGovernanceProviderHealthLevel,
   type DashboardAiGovernanceRecommendationSeverity,
   type DashboardAiGovernanceSummary,
-  buildDashboardAiGovernanceActionPlanRecordHref,
 } from "@/lib/dashboardAiGovernance";
 
 type DashboardAiGovernanceCardProps = {
@@ -118,6 +119,8 @@ export function DashboardAiGovernanceCard({
     buildDashboardAiGovernanceActionPlanRecordHref(summary);
   const providerHealthRecordHref =
     buildDashboardAiProviderHealthRecordHref(summary);
+  const providerHealthReviewHref =
+    buildDashboardAiProviderHealthReviewHref(summary);
   const metrics = [
     {
       label: "失败运行",
@@ -305,9 +308,14 @@ export function DashboardAiGovernanceCard({
                   接口。
                 </p>
               </div>
-              <Badge variant="outline">
-                {summary.providerHealth.length} 个
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">
+                  {summary.providerHealth.length} 个
+                </Badge>
+                <Button asChild size="sm" variant="outline">
+                  <a href={providerHealthReviewHref}>AI 复盘 Provider</a>
+                </Button>
+              </div>
             </div>
             <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
               {summary.providerHealth.map(provider => (

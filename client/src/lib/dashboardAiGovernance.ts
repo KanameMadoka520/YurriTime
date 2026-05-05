@@ -1135,3 +1135,39 @@ export function buildDashboardAiProviderHealthRecordHref(
     },
   });
 }
+
+export function buildDashboardAiProviderHealthReviewHref(
+  summary: DashboardAiGovernanceSummary
+) {
+  const providerLines =
+    summary.providerHealth.length > 0
+      ? summary.providerHealth
+          .map(
+            (provider, index) =>
+              `${index + 1}. ${provider.label} / ${provider.model} / ${formatDashboardAiGovernanceProviderHealthLevel(
+                provider.healthLevel
+              )} / 总运行 ${provider.totalCount} / 成功率 ${Math.round(
+                provider.successRate * 100
+              )}% / 失败 ${provider.failedCount} / 警告 ${
+                provider.warningCount
+              } / 待审批 ${provider.previewReadyCount}${
+                provider.latestError
+                  ? ` / 最近问题：${provider.latestError}`
+                  : ""
+              }`
+          )
+          .join("\n")
+      : "暂无 Provider 运行数据。";
+  const draftText = [
+    "请专项复盘 YurriTime AI Provider 健康，目标是判断哪些接口或模型需要调整、降级或保留。",
+    "Provider 健康矩阵：",
+    providerLines,
+    "请输出：1）最不稳定的 provider/model；2）可能原因（网络、模型输出、JSON 解析、文件上下文、提示词约束）；3）建议先做的验证步骤；4）是否需要切换模型/baseUrl/温度；5）所有写入必须进入 Inbox 预览。",
+  ].join("\n");
+
+  return buildAiAssistantHref({
+    action: "inbox-preview",
+    autoRun: true,
+    draftText,
+  });
+}

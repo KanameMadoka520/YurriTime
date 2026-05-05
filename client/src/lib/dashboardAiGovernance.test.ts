@@ -7,6 +7,7 @@ import {
   buildDashboardAiGovernanceSnapshotRecordHref,
   buildDashboardAiGovernanceSummary,
   buildDashboardAiGovernanceProviderHealth,
+  buildDashboardAiProviderHealthReviewHref,
   formatDashboardAiGovernanceCsv,
   formatDashboardAiGovernanceJson,
   formatDashboardAiGovernanceMarkdown,
@@ -330,6 +331,10 @@ describe("dashboardAiGovernance", () => {
       buildDashboardAiProviderHealthRecordHref(summary),
       "https://example.test"
     );
+    const providerReviewHref = new URL(
+      buildDashboardAiProviderHealthReviewHref(summary),
+      "https://example.test"
+    );
 
     expect(markdown).toContain("# YurriTime Dashboard AI 治理概览");
     expect(markdown).toContain("失败运行：1");
@@ -398,6 +403,12 @@ describe("dashboardAiGovernance", () => {
     );
     expect(providerHealthHref.searchParams.get("field.report_title")).toContain(
       "AI Provider 健康报告"
+    );
+    expect(providerReviewHref.pathname).toBe("/ai");
+    expect(providerReviewHref.searchParams.get("action")).toBe("inbox-preview");
+    expect(providerReviewHref.searchParams.get("autoRun")).toBe("1");
+    expect(providerReviewHref.searchParams.get("draftText")).toContain(
+      "Provider 健康矩阵"
     );
   });
 });
