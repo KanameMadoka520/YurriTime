@@ -887,6 +887,8 @@ export function formatCustomRecordReviewInsightMarkdown(input: {
   insights: CustomRecordReviewInsight;
   selectedRecordType?: string;
   periodLabel?: string;
+  reviewHref?: string;
+  selectedCustomFieldTrendId?: string;
 }) {
   const recordTypeLabel =
     input.selectedRecordType && input.selectedRecordType !== "all"
@@ -899,6 +901,10 @@ export function formatCustomRecordReviewInsightMarkdown(input: {
     "# YurriTime 自定义记录复盘摘要",
     "",
     `- 范围：${periodLabel} / ${recordTypeLabel}`,
+    ...(input.reviewHref ? [`- 来源视图：${input.reviewHref}`] : []),
+    ...(input.selectedCustomFieldTrendId
+      ? [`- 字段趋势：${input.selectedCustomFieldTrendId}`]
+      : []),
     `- 记录势能：${insights.momentum.label}`,
     `- 势能说明：${insights.momentum.summary}`,
     `- 建议动作：${insights.momentum.suggestedAction}`,
@@ -931,6 +937,8 @@ export function formatCustomRecordReviewInsightJson(input: {
   insights: CustomRecordReviewInsight;
   selectedRecordType?: string;
   periodLabel?: string;
+  reviewHref?: string;
+  selectedCustomFieldTrendId?: string;
 }) {
   const recordTypeLabel =
     input.selectedRecordType && input.selectedRecordType !== "all"
@@ -944,6 +952,8 @@ export function formatCustomRecordReviewInsightJson(input: {
         periodLabel: input.periodLabel ?? "当前周期",
         selectedRecordType: input.selectedRecordType ?? "all",
         recordTypeLabel,
+        reviewHref: input.reviewHref ?? null,
+        selectedCustomFieldTrendId: input.selectedCustomFieldTrendId ?? null,
       },
       momentum: input.insights.momentum,
       template: {
@@ -971,6 +981,8 @@ export function buildCustomRecordReviewAiReviewQuestion(input: {
   insights: CustomRecordReviewInsight;
   selectedRecordType?: string;
   periodLabel?: string;
+  reviewHref?: string;
+  selectedCustomFieldTrendId?: string;
 }) {
   return [
     "请基于 YurriTime 自定义记录复盘摘要，帮我做一次面向行动的记录系统复盘。",
@@ -991,6 +1003,8 @@ export function buildCustomRecordReviewAiReviewHref(input: {
   insights: CustomRecordReviewInsight;
   selectedRecordType?: string;
   periodLabel?: string;
+  reviewHref?: string;
+  selectedCustomFieldTrendId?: string;
 }) {
   return buildAiAssistantHref({
     action: "memory-query",

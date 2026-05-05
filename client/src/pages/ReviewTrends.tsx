@@ -598,8 +598,16 @@ export default function ReviewTrends() {
         insights: customReviewInsights,
         selectedRecordType,
         periodLabel: customReviewPeriodLabel,
+        reviewHref: currentReviewHref,
+        selectedCustomFieldTrendId: selectedCustomFieldTrendOption?.id,
       }),
-    [customReviewInsights, customReviewPeriodLabel, selectedRecordType]
+    [
+      customReviewInsights,
+      customReviewPeriodLabel,
+      currentReviewHref,
+      selectedCustomFieldTrendOption?.id,
+      selectedRecordType,
+    ]
   );
   const customRecordReviewJson = useMemo(
     () =>
@@ -607,8 +615,16 @@ export default function ReviewTrends() {
         insights: customReviewInsights,
         selectedRecordType,
         periodLabel: customReviewPeriodLabel,
+        reviewHref: currentReviewHref,
+        selectedCustomFieldTrendId: selectedCustomFieldTrendOption?.id,
       }),
-    [customReviewInsights, customReviewPeriodLabel, selectedRecordType]
+    [
+      customReviewInsights,
+      customReviewPeriodLabel,
+      currentReviewHref,
+      selectedCustomFieldTrendOption?.id,
+      selectedRecordType,
+    ]
   );
   const customRecordReviewAiHref = useMemo(
     () =>
@@ -616,8 +632,16 @@ export default function ReviewTrends() {
         insights: customReviewInsights,
         selectedRecordType,
         periodLabel: customReviewPeriodLabel,
+        reviewHref: currentReviewHref,
+        selectedCustomFieldTrendId: selectedCustomFieldTrendOption?.id,
       }),
-    [customReviewInsights, customReviewPeriodLabel, selectedRecordType]
+    [
+      customReviewInsights,
+      customReviewPeriodLabel,
+      currentReviewHref,
+      selectedCustomFieldTrendOption?.id,
+      selectedRecordType,
+    ]
   );
   const templateQualitySummary = useMemo(
     () => summarizeCustomRecordTemplateQuality(customRecordTemplates),

@@ -630,11 +630,27 @@ describe("custom record review analytics", () => {
       insights,
       selectedRecordType: "mood",
       periodLabel: "当前周",
+      reviewHref:
+        "/review?period=week&recordType=mood&fieldTrend=template_mood%3A%3Amood",
+      selectedCustomFieldTrendId: "template_mood::mood",
     });
+    const json = JSON.parse(
+      formatCustomRecordReviewInsightJson({
+        insights,
+        selectedRecordType: "mood",
+        periodLabel: "当前周",
+        reviewHref:
+          "/review?period=week&recordType=mood&fieldTrend=template_mood%3A%3Amood",
+        selectedCustomFieldTrendId: "template_mood::mood",
+      })
+    );
     const question = buildCustomRecordReviewAiReviewQuestion({
       insights,
       selectedRecordType: "mood",
       periodLabel: "当前周",
+      reviewHref:
+        "/review?period=week&recordType=mood&fieldTrend=template_mood%3A%3Amood",
+      selectedCustomFieldTrendId: "template_mood::mood",
     });
     const href = new URL(
       buildCustomRecordReviewAiReviewHref({
@@ -649,7 +665,17 @@ describe("custom record review analytics", () => {
     expect(insights.suggestedFocuses.join("\n")).toContain("记录下滑");
     expect(markdown).toContain("# YurriTime 自定义记录复盘摘要");
     expect(markdown).toContain("- 范围：当前周 / mood");
+    expect(markdown).toContain(
+      "- 来源视图：/review?period=week&recordType=mood&fieldTrend=template_mood%3A%3Amood"
+    );
+    expect(markdown).toContain("- 字段趋势：template_mood::mood");
+    expect(json.scope).toMatchObject({
+      reviewHref:
+        "/review?period=week&recordType=mood&fieldTrend=template_mood%3A%3Amood",
+      selectedCustomFieldTrendId: "template_mood::mood",
+    });
     expect(question).toContain("不要臆造不存在的记录");
+    expect(question).toContain("来源视图");
     expect(href.pathname).toBe("/ai");
     expect(href.searchParams.get("action")).toBe("memory-query");
     expect(href.searchParams.get("memoryQuestion")).toContain(
