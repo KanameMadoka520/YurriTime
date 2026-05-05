@@ -398,6 +398,60 @@ describe("user import preview", () => {
     expect(preview.decisionHint).toContain("文件记录或附件条目结构异常");
   });
 
+  it("treats duplicate file keys as dangerous before import", () => {
+    const preview = buildUserImportPreview(
+      {
+        ...baseExport,
+        data: {
+          ...baseExport.data,
+          userFiles: [
+            {
+              filename: "a.txt",
+              fileKey: "1-files/shared.txt",
+              mimeType: "text/plain",
+              size: 1,
+            },
+            {
+              filename: "b.txt",
+              fileKey: "1-files/shared.txt",
+              mimeType: "text/plain",
+              size: 1,
+            },
+          ],
+        },
+        attachments: {
+          mode: "embedded",
+          totalFiles: 2,
+          totalBytes: 2,
+          files: [
+            {
+              fileKey: "1-files/shared.txt",
+              filename: "first.txt",
+              contentBase64: "YQ==",
+              size: 1,
+            },
+            {
+              fileKey: "1-files/shared.txt",
+              filename: "second.txt",
+              contentBase64: "Yg==",
+              size: 1,
+            },
+          ],
+        },
+      },
+      "merge"
+    );
+
+    expect(preview.riskLevel).toBe("danger");
+    expect(preview.warnings).toContain(
+      "有 1 个文件记录 fileKey 重复，导入后可能指向错误附件或产生重复文件。"
+    );
+    expect(preview.warnings).toContain(
+      "有 1 个附件 fileKey 重复，系统无法可靠判断应恢复哪一个二进制。"
+    );
+    expect(preview.decisionHint).toContain("存在重复 fileKey");
+  });
+
   it("keeps an empty V2 export importable with no attachment coverage", () => {
     const preview = buildUserImportPreview(
       {

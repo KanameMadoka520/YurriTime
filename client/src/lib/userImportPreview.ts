@@ -193,9 +193,16 @@ function buildDecisionHint(input: {
   attachments: UserImportPreviewAttachments;
   invalidUserFileKeys: number;
   invalidAttachmentEntries: number;
+  duplicateUserFileKeys: number;
+  duplicateAttachmentKeys: number;
 }) {
-  if (input.invalidUserFileKeys > 0 || input.invalidAttachmentEntries > 0) {
-    return "不要直接导入：导出包中的文件记录或附件条目结构异常，可能导致文件内容无法恢复。请从原设备重新导出完整包。";
+  if (
+    input.invalidUserFileKeys > 0 ||
+    input.invalidAttachmentEntries > 0 ||
+    input.duplicateUserFileKeys > 0 ||
+    input.duplicateAttachmentKeys > 0
+  ) {
+    return "不要直接导入：导出包中的文件记录或附件条目结构异常或存在重复 fileKey，可能导致文件内容无法可靠恢复。请从原设备重新导出完整包。";
   }
 
   if (input.counts.userFiles > 0 && input.attachments.mode !== "embedded") {
@@ -254,6 +261,8 @@ function normalizePreviewFileKey(value: unknown) {
 function getPreviewUserFileKeys(userFiles: unknown[] | undefined) {
   const keys: string[] = [];
   let invalidKeys = 0;
+  const seenKeys = new Set<string>();
+  const duplicateKeys = new Set<string>();
 
   for (const file of userFiles ?? []) {
     if (!file || typeof file !== "object") {
@@ -269,10 +278,15 @@ function getPreviewUserFileKeys(userFiles: unknown[] | undefined) {
       continue;
     }
 
+    if (seenKeys.has(key)) {
+      duplicateKeys.add(key);
+    } else {
+      seenKeys.add(key);
+    }
     keys.push(key);
   }
 
-  return { keys, invalidKeys };
+  return { keys, invalidKeys, duplicateKeys: duplicateKeys.size };
 }
 
 function readNonNegativeFiniteNumber(value: unknown) {
@@ -285,6 +299,7 @@ function summarizePreviewAttachments(input: {
   version: number;
   userFileKeys: string[];
   invalidUserFileKeys: number;
+  duplicateUserFileKeys: number;
   attachments?: {
     mode?: "embedded" | "omitted";
     totalFiles?: number;
@@ -307,7 +322,9 @@ function summarizePreviewAttachments(input: {
       attachmentCoveragePercent: null,
       safetyWarnings,
       invalidAttachmentEntries: 0,
-      hasAttachmentIntegrityRisk: input.invalidUserFileKeys > 0,
+      duplicateAttachmentKeys: 0,
+      hasAttachmentIntegrityRisk:
+        input.invalidUserFileKeys > 0 || input.duplicateUserFileKeys > 0,
     };
   }
 
@@ -315,6 +332,8 @@ function summarizePreviewAttachments(input: {
   const usableAttachmentByKey = new Map<string, true>();
   let missingAttachmentEntries = 0;
   let invalidAttachmentEntries = 0;
+  const seenAttachmentKeys = new Set<string>();
+  const duplicateAttachmentKeys = new Set<string>();
 
   for (const file of attachmentFiles) {
     if (!file || typeof file !== "object") {
@@ -332,6 +351,12 @@ function summarizePreviewAttachments(input: {
     if (!fileKey) {
       invalidAttachmentEntries += 1;
       continue;
+    }
+
+    if (seenAttachmentKeys.has(fileKey)) {
+      duplicateAttachmentKeys.add(fileKey);
+    } else {
+      seenAttachmentKeys.add(fileKey);
     }
 
     if (candidate.missing === true || candidate.contentBase64 == null) {
@@ -389,9 +414,19 @@ function summarizePreviewAttachments(input: {
       `有 ${input.invalidUserFileKeys} 个文件记录缺少有效或安全 fileKey，导入时无法可靠恢复文件内容。`
     );
   }
+  if (input.duplicateUserFileKeys > 0) {
+    safetyWarnings.push(
+      `有 ${input.duplicateUserFileKeys} 个文件记录 fileKey 重复，导入后可能指向错误附件或产生重复文件。`
+    );
+  }
   if (invalidAttachmentEntries > 0) {
     safetyWarnings.push(
       `有 ${invalidAttachmentEntries} 个附件条目结构异常，已按缺失二进制处理。`
+    );
+  }
+  if (duplicateAttachmentKeys.size > 0) {
+    safetyWarnings.push(
+      `有 ${duplicateAttachmentKeys.size} 个附件 fileKey 重复，系统无法可靠判断应恢复哪一个二进制。`
     );
   }
   if (missingAttachmentEntries > 0) {
@@ -427,7 +462,10 @@ function summarizePreviewAttachments(input: {
     hasAttachmentIntegrityRisk:
       input.invalidUserFileKeys > 0 ||
       invalidAttachmentEntries > 0 ||
+      input.duplicateUserFileKeys > 0 ||
+      duplicateAttachmentKeys.size > 0 ||
       missingFiles > 0,
+    duplicateAttachmentKeys: duplicateAttachmentKeys.size,
   };
 }
 
@@ -466,6 +504,7 @@ export function buildUserImportPreview(
     version: parsed.data.version,
     userFileKeys: userFileKeySummary.keys,
     invalidUserFileKeys: userFileKeySummary.invalidKeys,
+    duplicateUserFileKeys: userFileKeySummary.duplicateKeys,
     attachments: parsed.data.attachments,
   });
   const { attachments, attachmentCoveragePercent } = attachmentSummary;
@@ -523,6 +562,8 @@ export function buildUserImportPreview(
       attachments,
       invalidUserFileKeys: userFileKeySummary.invalidKeys,
       invalidAttachmentEntries: attachmentSummary.invalidAttachmentEntries,
+      duplicateUserFileKeys: userFileKeySummary.duplicateKeys,
+      duplicateAttachmentKeys: attachmentSummary.duplicateAttachmentKeys,
     }),
     modeWarning: buildModeWarning(mode, counts),
     error: null,

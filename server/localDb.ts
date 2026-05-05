@@ -1330,14 +1330,40 @@ function assertSafePortableFileKey(fileKey: unknown, context: string) {
   return normalized.replace(/^\/+/, "");
 }
 
+function assertUniquePortableFileKey(
+  seenKeys: Set<string>,
+  normalizedFileKey: string,
+  context: string
+) {
+  if (seenKeys.has(normalizedFileKey)) {
+    throw new Error(`Duplicate backup file key: ${context}`);
+  }
+  seenKeys.add(normalizedFileKey);
+}
+
 function assertSafeImportedUserDataFileKeys(data: NormalizedImportedUserData) {
+  const userFileKeys = new Set<string>();
   for (const file of data.data.userFiles) {
-    assertSafePortableFileKey(file.fileKey, `import userFile ${file.filename}`);
+    const fileKey = assertSafePortableFileKey(
+      file.fileKey,
+      `import userFile ${file.filename}`
+    );
+    assertUniquePortableFileKey(
+      userFileKeys,
+      fileKey,
+      `import userFile ${file.filename}`
+    );
   }
 
+  const attachmentKeys = new Set<string>();
   for (const file of data.attachments.files) {
-    assertSafePortableFileKey(
+    const fileKey = assertSafePortableFileKey(
       file.fileKey,
+      `import attachment ${file.filename}`
+    );
+    assertUniquePortableFileKey(
+      attachmentKeys,
+      fileKey,
       `import attachment ${file.filename}`
     );
   }
@@ -1367,17 +1393,35 @@ function isLocalStorePayload(payload: unknown): payload is LocalStore {
 }
 
 function assertSafeBackupStoreFileKeys(store: LocalStore) {
+  const storeFileKeys = new Set<string>();
   for (const file of store.userFiles) {
-    assertSafePortableFileKey(file.fileKey, `store userFile ${file.id}`);
+    const fileKey = assertSafePortableFileKey(
+      file.fileKey,
+      `store userFile ${file.id}`
+    );
+    assertUniquePortableFileKey(
+      storeFileKeys,
+      fileKey,
+      `store userFile ${file.id}`
+    );
   }
 }
 
 function assertSafeBackupAttachmentBundle(bundle: EmbeddedAttachmentBundle) {
+  const attachmentKeys = new Set<string>();
   for (const file of bundle.files) {
     if (!file || typeof file !== "object") {
       throw new Error("Invalid backup attachment entry");
     }
-    assertSafePortableFileKey(file.fileKey, `attachment ${file.filename}`);
+    const fileKey = assertSafePortableFileKey(
+      file.fileKey,
+      `attachment ${file.filename}`
+    );
+    assertUniquePortableFileKey(
+      attachmentKeys,
+      fileKey,
+      `attachment ${file.filename}`
+    );
     if (file.contentBase64 != null && typeof file.contentBase64 !== "string") {
       throw new Error(`Invalid backup attachment content: ${file.filename}`);
     }

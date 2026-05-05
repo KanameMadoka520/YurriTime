@@ -492,6 +492,24 @@ describe("local multi-user auth", () => {
     await expect(
       localDb.importUserData(bob!.id, unsafeAttachmentPayload, "merge")
     ).rejects.toThrow("Unsafe backup file key");
+
+    const duplicateUserFilePayload = JSON.parse(JSON.stringify(basePayload));
+    duplicateUserFilePayload.data.userFiles.push({
+      ...duplicateUserFilePayload.data.userFiles[0],
+      filename: "evil-copy.txt",
+    });
+    await expect(
+      localDb.importUserData(bob!.id, duplicateUserFilePayload, "merge")
+    ).rejects.toThrow("Duplicate backup file key");
+
+    const duplicateAttachmentPayload = JSON.parse(JSON.stringify(basePayload));
+    duplicateAttachmentPayload.attachments.files.push({
+      ...duplicateAttachmentPayload.attachments.files[0],
+      filename: "evil-copy.txt",
+    });
+    await expect(
+      localDb.importUserData(bob!.id, duplicateAttachmentPayload, "merge")
+    ).rejects.toThrow("Duplicate backup file key");
   }, 20000);
 
   it("inspects attachment binary fingerprint diffs for archive backups", async () => {
