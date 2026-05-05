@@ -131,6 +131,28 @@ export type AiExtraHeadersParseResult =
       error: string;
     };
 
+export type AiConfigPreflightResult =
+  | {
+      ok: true;
+      temperature: number;
+      extraHeaders: Record<string, string>;
+    }
+  | {
+      ok: false;
+      error: string;
+    };
+
+export type AiConfigPreflightInput = {
+  providerLabel: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  anthropicVersion: string;
+  extraHeadersJson: string;
+  systemPrompt: string;
+  temperature: string;
+};
+
 export function parseAiTemperatureInput(
   value: string
 ): AiTemperatureParseResult {
@@ -213,6 +235,31 @@ export function validateAiConfigTextLimits(input: {
   }
 
   return issues;
+}
+
+export function validateAiConfigPreflight(
+  input: AiConfigPreflightInput
+): AiConfigPreflightResult {
+  const textLimitIssues = validateAiConfigTextLimits(input);
+  if (textLimitIssues.length > 0) {
+    return { ok: false, error: textLimitIssues[0] };
+  }
+
+  const temperature = parseAiTemperatureInput(input.temperature);
+  if (!temperature.ok) {
+    return temperature;
+  }
+
+  const extraHeaders = parseAiExtraHeadersInput(input.extraHeadersJson);
+  if (!extraHeaders.ok) {
+    return extraHeaders;
+  }
+
+  return {
+    ok: true,
+    temperature: temperature.value,
+    extraHeaders: extraHeaders.headers,
+  };
 }
 
 function trimBaseUrl(baseUrl: string) {

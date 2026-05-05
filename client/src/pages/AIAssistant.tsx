@@ -193,9 +193,7 @@ import {
   buildAiProviderSetupHint,
   formatAiProviderSetupHintMarkdown,
   formatAiProviderTroubleshootingPrompt,
-  parseAiExtraHeadersInput,
-  parseAiTemperatureInput,
-  validateAiConfigTextLimits,
+  validateAiConfigPreflight,
   type AiProviderSetupPreset,
 } from "@/lib/aiProviderSetup";
 import { motion } from "framer-motion";
@@ -1896,19 +1894,9 @@ export default function AIAssistant() {
   };
 
   const handleConfigSubmit = async () => {
-    const textLimitIssues = validateAiConfigTextLimits(form);
-    if (textLimitIssues.length > 0) {
-      toast.error(textLimitIssues[0]);
-      return;
-    }
-    const temperature = parseAiTemperatureInput(form.temperature);
-    if (!temperature.ok) {
-      toast.error(temperature.error);
-      return;
-    }
-    const extraHeaders = parseAiExtraHeadersInput(form.extraHeadersJson);
-    if (!extraHeaders.ok) {
-      toast.error(extraHeaders.error);
+    const preflight = validateAiConfigPreflight(form);
+    if (!preflight.ok) {
+      toast.error(preflight.error);
       return;
     }
 
@@ -1922,24 +1910,14 @@ export default function AIAssistant() {
       anthropicVersion: form.anthropicVersion.trim(),
       extraHeadersJson: form.extraHeadersJson,
       systemPrompt: form.systemPrompt,
-      temperature: temperature.value,
+      temperature: preflight.temperature,
     });
   };
 
   const handleTestConnection = async () => {
-    const textLimitIssues = validateAiConfigTextLimits(form);
-    if (textLimitIssues.length > 0) {
-      toast.error(textLimitIssues[0]);
-      return;
-    }
-    const temperature = parseAiTemperatureInput(form.temperature);
-    if (!temperature.ok) {
-      toast.error(temperature.error);
-      return;
-    }
-    const extraHeaders = parseAiExtraHeadersInput(form.extraHeadersJson);
-    if (!extraHeaders.ok) {
-      toast.error(extraHeaders.error);
+    const preflight = validateAiConfigPreflight(form);
+    if (!preflight.ok) {
+      toast.error(preflight.error);
       return;
     }
 
@@ -1953,7 +1931,7 @@ export default function AIAssistant() {
       anthropicVersion: form.anthropicVersion.trim(),
       extraHeadersJson: form.extraHeadersJson,
       systemPrompt: form.systemPrompt,
-      temperature: temperature.value,
+      temperature: preflight.temperature,
     });
   };
 

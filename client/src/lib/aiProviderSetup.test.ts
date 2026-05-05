@@ -7,6 +7,7 @@ import {
   formatAiProviderTroubleshootingPrompt,
   parseAiExtraHeadersInput,
   parseAiTemperatureInput,
+  validateAiConfigPreflight,
   validateAiConfigTextLimits,
 } from "./aiProviderSetup";
 
@@ -132,6 +133,43 @@ describe("aiProviderSetup", () => {
       "模型名 不能超过 128 个字符",
       "附加系统提示词 不能超过 4000 个字符",
     ]);
+  });
+
+  it("runs AI config preflight checks in the same order as submit actions", () => {
+    expect(
+      validateAiConfigPreflight({
+        providerLabel: "OpenAI",
+        baseUrl: "https://api.openai.com/v1",
+        apiKey: "sk-test",
+        model: "gpt-4o-mini",
+        anthropicVersion: "2023-06-01",
+        extraHeadersJson: '{"X-Test":1}',
+        systemPrompt: "中文输出",
+        temperature: "0.3",
+      })
+    ).toEqual({
+      ok: true,
+      temperature: 0.3,
+      extraHeaders: {
+        "X-Test": "1",
+      },
+    });
+
+    expect(
+      validateAiConfigPreflight({
+        providerLabel: "x".repeat(65),
+        baseUrl: "https://api.openai.com/v1",
+        apiKey: "sk-test",
+        model: "gpt-4o-mini",
+        anthropicVersion: "2023-06-01",
+        extraHeadersJson: "{bad",
+        systemPrompt: "",
+        temperature: "hot",
+      })
+    ).toEqual({
+      ok: false,
+      error: "Provider 标签 不能超过 64 个字符",
+    });
   });
 
   it("builds endpoint previews for mainstream provider protocols", () => {
