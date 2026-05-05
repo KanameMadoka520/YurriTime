@@ -712,8 +712,9 @@ export default function Dashboard() {
         runs: aiRuns,
         workspaceAssets: aiWorkspaceAssets,
         planEvidenceGapQueue: aiPlanEvidenceGapQueue,
+        governanceSnapshotRecords: customRecords,
       }),
-    [aiPlanEvidenceGapQueue, aiRuns, aiWorkspaceAssets]
+    [aiPlanEvidenceGapQueue, aiRuns, aiWorkspaceAssets, customRecords]
   );
   const activeAiMemoryCards = useMemo(
     () => aiWorkspaceAssets.memoryCards.filter(card => !card.archived),

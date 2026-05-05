@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { AiRunRecord } from "@shared/ai";
 import {
   buildDashboardAiGovernanceReviewHref,
+  buildDashboardAiGovernanceSnapshotTrend,
   buildDashboardAiGovernanceSnapshotRecordHref,
   buildDashboardAiGovernanceSummary,
   formatDashboardAiGovernanceCsv,
   formatDashboardAiGovernanceMarkdown,
+  listDashboardAiGovernanceSnapshots,
 } from "./dashboardAiGovernance";
 import {
   getDefaultAiWorkspaceAssets,
@@ -88,6 +90,69 @@ function createAssets(): AiWorkspaceAssets {
 }
 
 describe("dashboardAiGovernance", () => {
+  it("builds snapshot trend from saved governance custom records", () => {
+    const snapshots = listDashboardAiGovernanceSnapshots([
+      {
+        id: 1,
+        date: "2026-05-02",
+        createdAt: "2026-05-02T08:00:00.000Z",
+        title: "AI 治理快照 2026-05-02",
+        recordType: "ai-governance-snapshot",
+        value: 70,
+        unit: "score",
+        tags: ["ai", "governance", "watch"],
+        notes: "",
+      },
+      {
+        id: 2,
+        date: "2026-05-03",
+        createdAt: "2026-05-03T08:00:00.000Z",
+        title: "AI 治理快照 2026-05-03",
+        recordType: "ai-governance-snapshot",
+        value: null,
+        unit: "score",
+        tags: ["ai", "governance", "stable"],
+        notes: "AI 治理评分：82/100（运行稳定）",
+      },
+      {
+        id: 3,
+        date: "2026-05-04",
+        createdAt: "2026-05-04T08:00:00.000Z",
+        title: "普通记录",
+        recordType: "journal",
+        value: 99,
+        unit: "score",
+        tags: [],
+        notes: "",
+      },
+    ]);
+    const trend = buildDashboardAiGovernanceSnapshotTrend(
+      snapshots.map(snapshot => ({
+        id: snapshot.id,
+        date: snapshot.date,
+        createdAt: new Date(snapshot.timestamp).toISOString(),
+        title: snapshot.title,
+        recordType: "ai-governance-snapshot",
+        value: snapshot.score,
+        unit: "score",
+        tags: snapshot.level ? [snapshot.level] : [],
+        notes: "",
+      }))
+    );
+
+    expect(snapshots.map(snapshot => snapshot.id)).toEqual([2, 1]);
+    expect(snapshots[0]).toMatchObject({
+      score: 82,
+      level: "stable",
+      href: "/records?recordId=2",
+    });
+    expect(trend.latest?.score).toBe(82);
+    expect(trend.previous?.score).toBe(70);
+    expect(trend.averageScore).toBe(76);
+    expect(trend.scoreDelta).toBe(12);
+    expect(trend.direction).toBe("up");
+  });
+
   it("builds a governance summary from runs, approval risks and assets", () => {
     const summary = buildDashboardAiGovernanceSummary({
       runs: [
@@ -137,6 +202,19 @@ describe("dashboardAiGovernance", () => {
         debtLabel: "高债务",
         aiTriageHref: "/search?q=%E8%AF%81%E6%8D%AE%E7%BC%BA%E5%8F%A3",
       },
+      governanceSnapshotRecords: [
+        {
+          id: 10,
+          date: "2026-05-03",
+          createdAt: "2026-05-03T08:00:00.000Z",
+          title: "AI 治理快照 2026-05-03",
+          recordType: "ai-governance-snapshot",
+          value: 55,
+          unit: "score",
+          tags: ["ai", "governance", "watch"],
+          notes: "",
+        },
+      ],
       generatedAt: "2026-05-04T08:00:00.000Z",
       now: "2026-05-04T08:00:00.000Z",
     });
@@ -150,6 +228,7 @@ describe("dashboardAiGovernance", () => {
     expect(summary.staleMemoryCards).toBe(1);
     expect(summary.untaggedMemoryCards).toBe(1);
     expect(summary.planEvidenceDebtScore).toBe(70);
+    expect(summary.snapshotTrend.latest?.score).toBe(55);
     expect(summary.recommendations.map(item => item.id)).toContain(
       "high-risk-approvals"
     );

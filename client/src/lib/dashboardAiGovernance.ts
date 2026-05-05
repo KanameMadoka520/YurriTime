@@ -39,6 +39,40 @@ export type DashboardAiGovernancePlanEvidenceDebt = Pick<
   | "aiTriageHref"
 >;
 
+export type DashboardAiGovernanceSnapshotRecord = {
+  id: number;
+  date: string;
+  createdAt?: string | Date | null;
+  title: string;
+  recordType: string;
+  value: number | null;
+  unit?: string | null;
+  tags: readonly string[];
+  notes?: string | null;
+};
+
+export type DashboardAiGovernanceSnapshot = {
+  id: number;
+  title: string;
+  date: string;
+  score: number;
+  level: DashboardAiGovernanceLevel | null;
+  href: string;
+  timestamp: number;
+};
+
+export type DashboardAiGovernanceSnapshotTrend = {
+  total: number;
+  latest: DashboardAiGovernanceSnapshot | null;
+  previous: DashboardAiGovernanceSnapshot | null;
+  averageScore: number;
+  bestScore: number;
+  worstScore: number;
+  scoreDelta: number | null;
+  direction: "up" | "down" | "flat" | "unknown";
+  snapshots: DashboardAiGovernanceSnapshot[];
+};
+
 export type DashboardAiGovernanceSummary = {
   generatedAt: string;
   score: number;
@@ -58,6 +92,7 @@ export type DashboardAiGovernanceSummary = {
   untaggedMemoryCards: number;
   planEvidenceDebt: DashboardAiGovernancePlanEvidenceDebt | null;
   planEvidenceDebtScore: number;
+  snapshotTrend: DashboardAiGovernanceSnapshotTrend;
   criticalIssueCount: number;
   recommendations: DashboardAiGovernanceRecommendation[];
 };
@@ -66,6 +101,7 @@ type DashboardAiGovernanceInput = {
   runs: readonly AiRunRecord[];
   workspaceAssets: AiWorkspaceAssets;
   planEvidenceGapQueue?: DashboardAiGovernancePlanEvidenceDebt | null;
+  governanceSnapshotRecords?: readonly DashboardAiGovernanceSnapshotRecord[];
   generatedAt?: Date | string | null;
   now?: Date | string | null;
   stalePreviewMs?: number | null;
@@ -115,6 +151,35 @@ function clampScore(value: number) {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
+function toTime(value: string | Date | null | undefined) {
+  if (!value) return 0;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? 0 : date.getTime();
+}
+
+function parseSnapshotScore(record: DashboardAiGovernanceSnapshotRecord) {
+  if (typeof record.value === "number" && Number.isFinite(record.value)) {
+    return clampScore(record.value);
+  }
+  const scoreText = record.notes?.match(/治理评分[：:\s]+(\d{1,3})/);
+  if (!scoreText) return null;
+  const score = Number(scoreText[1]);
+  return Number.isFinite(score) ? clampScore(score) : null;
+}
+
+function parseSnapshotLevel(
+  record: DashboardAiGovernanceSnapshotRecord
+): DashboardAiGovernanceLevel | null {
+  const levels: DashboardAiGovernanceLevel[] = [
+    "critical",
+    "watch",
+    "stable",
+    "empty",
+  ];
+  const tagSet = new Set(record.tags.map(tag => tag.trim().toLowerCase()));
+  return levels.find(level => tagSet.has(level)) ?? null;
+}
+
 function getGovernanceLevel(
   score: number,
   hasAnyGovernanceData: boolean
@@ -123,6 +188,73 @@ function getGovernanceLevel(
   if (score < 50) return "critical";
   if (score < 75) return "watch";
   return "stable";
+}
+
+export function listDashboardAiGovernanceSnapshots(
+  records: readonly DashboardAiGovernanceSnapshotRecord[],
+  limit = 8
+) {
+  return records
+    .filter(record => record.recordType === "ai-governance-snapshot")
+    .map(record => {
+      const score = parseSnapshotScore(record);
+      if (score == null) return null;
+      const timestamp = toTime(record.createdAt) || toTime(record.date);
+      return {
+        id: record.id,
+        title: record.title,
+        date: record.date,
+        score,
+        level: parseSnapshotLevel(record),
+        href: buildCustomRecordsHref({ recordId: record.id }),
+        timestamp,
+      } satisfies DashboardAiGovernanceSnapshot;
+    })
+    .filter(
+      (snapshot): snapshot is DashboardAiGovernanceSnapshot => snapshot != null
+    )
+    .sort(
+      (left, right) =>
+        right.timestamp - left.timestamp ||
+        right.id - left.id ||
+        right.date.localeCompare(left.date)
+    )
+    .slice(0, limit);
+}
+
+export function buildDashboardAiGovernanceSnapshotTrend(
+  records: readonly DashboardAiGovernanceSnapshotRecord[]
+): DashboardAiGovernanceSnapshotTrend {
+  const snapshots = listDashboardAiGovernanceSnapshots(records);
+  const scores = snapshots.map(snapshot => snapshot.score);
+  const latest = snapshots[0] ?? null;
+  const previous = snapshots[1] ?? null;
+  const scoreDelta = latest && previous ? latest.score - previous.score : null;
+  const direction =
+    scoreDelta == null
+      ? "unknown"
+      : scoreDelta > 0
+        ? "up"
+        : scoreDelta < 0
+          ? "down"
+          : "flat";
+
+  return {
+    total: snapshots.length,
+    latest,
+    previous,
+    averageScore:
+      scores.length > 0
+        ? Math.round(
+            scores.reduce((sum, score) => sum + score, 0) / scores.length
+          )
+        : 0,
+    bestScore: scores.length > 0 ? Math.max(...scores) : 0,
+    worstScore: scores.length > 0 ? Math.min(...scores) : 0,
+    scoreDelta,
+    direction,
+    snapshots,
+  };
 }
 
 export function formatDashboardAiGovernanceLevel(
@@ -295,6 +427,9 @@ export function buildDashboardAiGovernanceSummary(
     now,
     staleMemoryMs: input.staleMemoryMs ?? undefined,
   });
+  const snapshotTrend = buildDashboardAiGovernanceSnapshotTrend(
+    input.governanceSnapshotRecords ?? []
+  );
   const planEvidenceDebt = input.planEvidenceGapQueue ?? null;
   const planEvidenceDebtScore = planEvidenceDebt?.debtScore ?? 0;
 
@@ -346,6 +481,7 @@ export function buildDashboardAiGovernanceSummary(
     untaggedMemoryCards: workspaceInventory.untaggedMemoryCards.length,
     planEvidenceDebt,
     planEvidenceDebtScore,
+    snapshotTrend,
     criticalIssueCount:
       runInsights.failedCount +
       approvalRisks.high +
@@ -373,6 +509,9 @@ export function formatDashboardAiGovernanceMarkdown(
     `- 长期未复查记忆：${summary.staleMemoryCards}`,
     `- 无标签记忆：${summary.untaggedMemoryCards}`,
     `- 计划证据债务：${summary.planEvidenceDebtScore}`,
+    `- 治理快照数：${summary.snapshotTrend.total}`,
+    `- 最近快照：${summary.snapshotTrend.latest?.score ?? "无"}`,
+    `- 快照均分：${summary.snapshotTrend.averageScore}`,
     `- 生成时间：${summary.generatedAt}`,
     "",
     "## 判断",
@@ -419,6 +558,10 @@ export function formatDashboardAiGovernanceCsv(
     csvLine(["staleMemoryCards", summary.staleMemoryCards]),
     csvLine(["untaggedMemoryCards", summary.untaggedMemoryCards]),
     csvLine(["planEvidenceDebtScore", summary.planEvidenceDebtScore]),
+    csvLine(["snapshotTotal", summary.snapshotTrend.total]),
+    csvLine(["latestSnapshotScore", summary.snapshotTrend.latest?.score ?? ""]),
+    csvLine(["snapshotAverageScore", summary.snapshotTrend.averageScore]),
+    csvLine(["snapshotScoreDelta", summary.snapshotTrend.scoreDelta ?? ""]),
     csvLine(["criticalIssueCount", summary.criticalIssueCount]),
     ...summary.recommendations.map(item =>
       csvLine([`recommendation:${item.id}`, item.severity, item.title])
@@ -434,6 +577,15 @@ export function buildDashboardAiGovernanceReviewHref(
     `治理评分：${summary.score}/100（${summary.levelLabel}）`,
     `运行总数：${summary.runTotal}；失败：${summary.failedRuns}；待审批：${summary.pendingApprovals}；高风险审批：${summary.highRiskApprovals}；长期未审批：${summary.staleApprovals}`,
     `工作区资产：${summary.workspaceAssetTotal}；重名资产组：${summary.duplicateAssetGroups}；长期未复查记忆：${summary.staleMemoryCards}；无标签记忆：${summary.untaggedMemoryCards}`,
+    summary.snapshotTrend.latest
+      ? `治理快照趋势：最近 ${summary.snapshotTrend.latest.score}，均分 ${summary.snapshotTrend.averageScore}，较上次 ${
+          summary.snapshotTrend.scoreDelta == null
+            ? "暂无"
+            : summary.snapshotTrend.scoreDelta >= 0
+              ? `+${summary.snapshotTrend.scoreDelta}`
+              : summary.snapshotTrend.scoreDelta
+        }`
+      : "治理快照趋势：暂无历史快照",
     summary.planEvidenceDebt
       ? `计划证据债务：${summary.planEvidenceDebt.debtLabel}，缺口 ${summary.planEvidenceDebt.total}，高风险 ${summary.planEvidenceDebt.highRiskTotal}，超期 ${summary.planEvidenceDebt.overdueTotal}`
       : "计划证据债务：暂无",

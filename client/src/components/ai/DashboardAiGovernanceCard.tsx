@@ -80,6 +80,12 @@ function getRecommendationTone(
   }
 }
 
+function formatScoreDelta(delta: number | null) {
+  if (delta == null) return "暂无上次快照";
+  if (delta === 0) return "较上次持平";
+  return delta > 0 ? `较上次 +${delta}` : `较上次 ${delta}`;
+}
+
 export function DashboardAiGovernanceCard({
   summary,
 }: DashboardAiGovernanceCardProps) {
@@ -198,6 +204,34 @@ export function DashboardAiGovernanceCard({
             </p>
           </div>
         </div>
+
+        {summary.snapshotTrend.latest ? (
+          <div
+            className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-4"
+            data-testid="dashboard-ai-governance-snapshot-trend"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-sm font-medium">治理快照趋势</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  最近快照 {summary.snapshotTrend.latest.score}/100，最近{" "}
+                  {summary.snapshotTrend.total} 次均分{" "}
+                  {summary.snapshotTrend.averageScore}，最佳{" "}
+                  {summary.snapshotTrend.bestScore}，最低{" "}
+                  {summary.snapshotTrend.worstScore}。
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">
+                  {formatScoreDelta(summary.snapshotTrend.scoreDelta)}
+                </Badge>
+                <Button asChild size="sm" variant="outline">
+                  <a href={summary.snapshotTrend.latest.href}>打开最新快照</a>
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {metrics.map(metric => (

@@ -39,6 +39,52 @@ const summary: DashboardAiGovernanceSummary = {
     aiTriageHref: "/search?q=%E8%AF%81%E6%8D%AE%E7%BC%BA%E5%8F%A3",
   },
   planEvidenceDebtScore: 64,
+  snapshotTrend: {
+    total: 2,
+    latest: {
+      id: 42,
+      title: "AI 治理快照 2026-05-04",
+      date: "2026-05-04",
+      score: 42,
+      level: "critical",
+      href: "/records?recordId=42",
+      timestamp: 1714809600000,
+    },
+    previous: {
+      id: 41,
+      title: "AI 治理快照 2026-05-03",
+      date: "2026-05-03",
+      score: 39,
+      level: "critical",
+      href: "/records?recordId=41",
+      timestamp: 1714723200000,
+    },
+    averageScore: 41,
+    bestScore: 42,
+    worstScore: 39,
+    scoreDelta: 3,
+    direction: "up",
+    snapshots: [
+      {
+        id: 42,
+        title: "AI 治理快照 2026-05-04",
+        date: "2026-05-04",
+        score: 42,
+        level: "critical",
+        href: "/records?recordId=42",
+        timestamp: 1714809600000,
+      },
+      {
+        id: 41,
+        title: "AI 治理快照 2026-05-03",
+        date: "2026-05-03",
+        score: 39,
+        level: "critical",
+        href: "/records?recordId=41",
+        timestamp: 1714723200000,
+      },
+    ],
+  },
   criticalIssueCount: 4,
   recommendations: [
     {
@@ -69,6 +115,11 @@ describe("DashboardAiGovernanceCard", () => {
     expect(card.textContent).toContain("失败运行");
     expect(card.textContent).toContain("高风险审批");
     expect(card.textContent).toContain("证据债务");
+
+    const trend = screen.getByTestId("dashboard-ai-governance-snapshot-trend");
+    expect(trend.textContent).toContain("治理快照趋势");
+    expect(trend.textContent).toContain("最近快照 42/100");
+    expect(trend.textContent).toContain("较上次 +3");
 
     const recommendations = screen.getByTestId(
       "dashboard-ai-governance-recommendations"
