@@ -930,6 +930,16 @@ export function formatAiProviderConnectionTestPlanMarkdown(
     "## 请求头",
     ...headers.map(header => `- ${header}`),
     "",
+    "## 脱敏 curl 模板",
+    "```bash",
+    `curl -X POST '${endpoint}' \\`,
+    ...headers.map((header, index) => {
+      const suffix = index === headers.length - 1 ? " \\" : " \\";
+      return `  -H '${header}'${suffix}`;
+    }),
+    "  --data @yurritime-provider-test.json",
+    "```",
+    "",
     "## 最小请求体",
     "```json",
     body,

@@ -540,6 +540,8 @@ describe("aiProviderSetup", () => {
     expect(plan).toContain("- 端点：https://api.anthropic.com/v1/messages");
     expect(plan).toContain("- 模型：claude-3-5-haiku-latest");
     expect(plan).toContain("- x-api-key: <ANTHROPIC_API_KEY>");
+    expect(plan).toContain("curl -X POST 'https://api.anthropic.com/v1/messages'");
+    expect(plan).toContain("--data @yurritime-provider-test.json");
     expect(plan).toContain('"max_tokens": 64');
     expect(plan).toContain("Docker / Debian 容器");
     expect(plan).not.toContain("sk-ant-secret");
