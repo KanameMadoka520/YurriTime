@@ -168,6 +168,8 @@ describe("DashboardAiGovernanceCard", () => {
     expect(issueQueue.textContent).toContain("治理处置队列");
     expect(issueQueue.textContent).toContain("高风险审批：AI 工作流");
     expect(issueQueue.textContent).toContain("复盘运行：AI 复盘");
+    expect(issueQueue.textContent).toContain("审批");
+    expect(issueQueue.textContent).toContain("运行");
 
     expect(screen.getByRole("button", { name: /复制治理摘要/ })).toBeTruthy();
     expect(

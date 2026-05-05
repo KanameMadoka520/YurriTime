@@ -16,6 +16,7 @@ import {
   buildDashboardAiGovernanceReviewHref,
   buildDashboardAiGovernanceSnapshotRecordHref,
   formatDashboardAiGovernanceCsv,
+  formatDashboardAiGovernanceIssueSource,
   formatDashboardAiGovernanceJson,
   formatDashboardAiGovernanceMarkdown,
   type DashboardAiGovernanceLevel,
@@ -334,7 +335,9 @@ export function DashboardAiGovernanceCard({
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-medium">{item.title}</p>
-                    <Badge variant="secondary">{item.source}</Badge>
+                    <Badge variant="secondary">
+                      {formatDashboardAiGovernanceIssueSource(item.source)}
+                    </Badge>
                   </div>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
                     {item.body}

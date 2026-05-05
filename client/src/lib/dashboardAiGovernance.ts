@@ -42,6 +42,23 @@ export type DashboardAiGovernanceIssue = {
   source: "approval" | "run" | "evidence" | "asset" | "memory";
 };
 
+export function formatDashboardAiGovernanceIssueSource(
+  source: DashboardAiGovernanceIssue["source"]
+) {
+  switch (source) {
+    case "approval":
+      return "审批";
+    case "run":
+      return "运行";
+    case "evidence":
+      return "证据";
+    case "asset":
+      return "资产";
+    case "memory":
+      return "记忆";
+  }
+}
+
 export type DashboardAiGovernancePlanEvidenceDebt = Pick<
   AiPlanEvidenceGapQueue,
   | "total"
