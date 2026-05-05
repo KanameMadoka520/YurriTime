@@ -11,6 +11,7 @@ const currentCounts = {
   pomodoroSessions: 8,
   sleepRecords: 6,
   userSettings: 2,
+  settingKeys: ["locale", "theme"],
   userFiles: 3,
   totalStructuredRecords: 38,
 };
@@ -37,6 +38,7 @@ const preview: UserImportPreview = {
     userFiles: 8,
     totalStructuredRecords: 28,
   },
+  settingKeys: ["theme"],
   attachments: {
     supported: true,
     mode: "embedded",
@@ -69,8 +71,41 @@ describe("userImportImpactPreview", () => {
     expect(impact.afterCounts.totalStructuredRecords).toBe(66);
     expect(impact.afterCounts.userFiles).toBe(9);
     expect(impact.countDeltas.totalStructuredRecords).toBe(28);
-    expect(impact.settingProjectionExact).toBe(false);
+    expect(impact.afterCounts.userSettings).toBe(2);
+    expect(impact.countDeltas.userSettings).toBe(0);
+    expect(impact.settingProjectionExact).toBe(true);
+    expect(impact.settingKeyImpact).toMatchObject({
+      exact: true,
+      overwrittenSettings: 1,
+      newSettings: 0,
+    });
+    expect(impact.settingsNote).toContain("1 项覆盖同名设置、0 项新增");
     expect(impact.summary).toContain("合并后预计新增 28 条结构化记录");
+  });
+
+  it("distinguishes new and overwritten settings during merge", () => {
+    const impact = buildUserImportImpactPreview({
+      currentCounts,
+      preview: {
+        ...preview,
+        counts: {
+          ...preview.counts,
+          userSettings: 2,
+        },
+        settingKeys: ["theme", "dashboard-layout"],
+      },
+      mode: "merge",
+    });
+
+    expect(impact.afterCounts.userSettings).toBe(3);
+    expect(impact.countDeltas.userSettings).toBe(1);
+    expect(impact.settingProjectionExact).toBe(true);
+    expect(impact.settingKeyImpact).toMatchObject({
+      incomingSettings: 2,
+      overwrittenSettings: 1,
+      newSettings: 1,
+    });
+    expect(impact.settingsNote).toContain("1 项覆盖同名设置、1 项新增");
   });
 
   it("projects replace imports as current data removal followed by incoming data", () => {

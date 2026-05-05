@@ -64,6 +64,7 @@ export type UserImportPreview = {
     role: string | null;
   };
   counts: UserImportPreviewCounts;
+  settingKeys: string[];
   attachments: UserImportPreviewAttachments;
   attachmentCoveragePercent: number | null;
   issues: UserImportPreviewIssue[];
@@ -138,6 +139,24 @@ function countArray(value: unknown[] | undefined) {
   return Array.isArray(value) ? value.length : 0;
 }
 
+function getPreviewSettingKeys(value: unknown[] | undefined) {
+  if (!Array.isArray(value)) return [];
+
+  return Array.from(
+    new Set(
+      value
+        .map(item =>
+          item && typeof item === "object" && "key" in item
+            ? (item as { key?: unknown }).key
+            : null
+        )
+        .filter((key): key is string => typeof key === "string")
+        .map(key => key.trim())
+        .filter(Boolean)
+    )
+  ).sort((left, right) => left.localeCompare(right));
+}
+
 function sanitizeIssueSampleKey(value: unknown, fallback: string) {
   if (typeof value !== "string") return fallback;
 
@@ -149,11 +168,7 @@ function sanitizeIssueSampleKey(value: unknown, fallback: string) {
     : normalized;
 }
 
-function pushIssueSample(
-  target: string[],
-  value: unknown,
-  fallback = "未知"
-) {
+function pushIssueSample(target: string[], value: unknown, fallback = "未知") {
   if (target.length >= ISSUE_SAMPLE_LIMIT) return;
 
   const sample = sanitizeIssueSampleKey(value, fallback);
@@ -202,6 +217,7 @@ function buildInvalidPreview(error: string): UserImportPreview {
       role: null,
     },
     counts: emptyCounts,
+    settingKeys: [],
     attachments: {
       supported: false,
       mode: "unknown",
@@ -486,11 +502,7 @@ function summarizePreviewAttachments(input: {
     if (!file || typeof file !== "object") {
       invalidAttachmentEntries += 1;
       invalidAttachmentKeys += 1;
-      pushIssueSample(
-        invalidAttachmentKeySamples,
-        null,
-        "非对象附件条目"
-      );
+      pushIssueSample(invalidAttachmentKeySamples, null, "非对象附件条目");
       continue;
     }
 
@@ -862,8 +874,7 @@ function buildUserImportPreviewIssues(input: {
         severity: "warning",
         message: "替换导入会覆盖当前用户数据，建议先创建本地快照。",
         count: 1,
-        suggestedAction:
-          "继续前先创建本地快照；确认无误后再使用替换导入。",
+        suggestedAction: "继续前先创建本地快照；确认无误后再使用替换导入。",
         blocking: false,
       })
     );
@@ -883,6 +894,7 @@ export function buildUserImportPreview(
   }
 
   const data = parsed.data.data;
+  const settingKeys = getPreviewSettingKeys(data.userSettings);
   const counts: UserImportPreviewCounts = {
     contests: countArray(data.contests),
     problems: countArray(data.problems),
@@ -962,6 +974,7 @@ export function buildUserImportPreview(
       role: parsed.data.user?.role ?? null,
     },
     counts,
+    settingKeys,
     attachments,
     attachmentCoveragePercent,
     issues,

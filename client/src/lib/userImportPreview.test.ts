@@ -89,6 +89,7 @@ describe("user import preview", () => {
       error: null,
     });
     expect(preview.summary).toContain("6 条结构化记录");
+    expect(preview.settingKeys).toEqual(["theme"]);
     expect(preview.decisionHint).toContain("可合并导入");
     expect(preview.decisionHint).toContain("6 条结构化记录");
     expect(preview.decisionHint).toContain("1 个文件记录");

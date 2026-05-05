@@ -715,6 +715,7 @@ describe("local multi-user auth", () => {
     expect(counts.problems).toBe(1);
     expect(counts.customRecords).toBe(1);
     expect(counts.userSettings).toBe(1);
+    expect(counts.settingKeys).toEqual(["theme"]);
     expect(counts.userFiles).toBe(1);
     expect(counts.totalStructuredRecords).toBe(2);
   }, 20000);

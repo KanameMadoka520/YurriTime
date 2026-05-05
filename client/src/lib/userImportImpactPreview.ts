@@ -5,10 +5,20 @@ import type {
 } from "./userImportPreview";
 
 export type UserImportImpactCounts = UserImportPreviewCounts;
+export type UserImportCurrentCounts = UserImportImpactCounts & {
+  settingKeys?: readonly string[];
+};
+
+export type UserImportSettingKeyImpact = {
+  exact: boolean;
+  incomingSettings: number;
+  newSettings: number | null;
+  overwrittenSettings: number | null;
+};
 
 export type UserImportImpactPreview = {
   mode: UserImportMode;
-  currentCounts: UserImportImpactCounts;
+  currentCounts: UserImportCurrentCounts;
   incomingCounts: UserImportImpactCounts;
   afterCounts: UserImportImpactCounts;
   countDeltas: UserImportImpactCounts;
@@ -16,6 +26,7 @@ export type UserImportImpactPreview = {
   restorableUserFiles: number;
   skippedUserFiles: number;
   settingProjectionExact: boolean;
+  settingKeyImpact: UserImportSettingKeyImpact;
   summary: string;
   settingsNote: string;
   replacementNote: string | null;
@@ -83,8 +94,54 @@ function toIncomingCounts(preview: UserImportPreview): UserImportImpactCounts {
   };
 }
 
+function normalizeSettingKey(value: string) {
+  return value.trim().toLocaleLowerCase();
+}
+
+function buildSettingKeyImpact(input: {
+  currentSettingKeys?: readonly string[];
+  incomingSettingKeys: readonly string[];
+  incomingSettings: number;
+}): UserImportSettingKeyImpact {
+  if (!input.currentSettingKeys) {
+    return {
+      exact: input.incomingSettings === 0,
+      incomingSettings: input.incomingSettings,
+      newSettings: null,
+      overwrittenSettings: null,
+    };
+  }
+
+  const currentKeys = new Set(
+    input.currentSettingKeys.map(normalizeSettingKey).filter(Boolean)
+  );
+  const incomingKeys = Array.from(
+    new Set(input.incomingSettingKeys.map(normalizeSettingKey).filter(Boolean))
+  );
+  if (input.incomingSettings > 0 && incomingKeys.length === 0) {
+    return {
+      exact: false,
+      incomingSettings: input.incomingSettings,
+      newSettings: null,
+      overwrittenSettings: null,
+    };
+  }
+
+  const overwrittenSettings = incomingKeys.filter(key =>
+    currentKeys.has(key)
+  ).length;
+  const newSettings = incomingKeys.filter(key => !currentKeys.has(key)).length;
+
+  return {
+    exact: true,
+    incomingSettings: input.incomingSettings,
+    newSettings,
+    overwrittenSettings,
+  };
+}
+
 export function buildUserImportImpactPreview(input: {
-  currentCounts: UserImportImpactCounts;
+  currentCounts: UserImportCurrentCounts;
   preview: UserImportPreview;
   mode: UserImportMode;
 }): UserImportImpactPreview {
@@ -96,16 +153,29 @@ export function buildUserImportImpactPreview(input: {
   );
   const isReplace = input.mode === "replace";
   const replacedCounts = isReplace ? input.currentCounts : zeroCounts;
+  const settingKeyImpact = buildSettingKeyImpact({
+    currentSettingKeys: input.currentCounts.settingKeys,
+    incomingSettingKeys: input.preview.settingKeys,
+    incomingSettings: incomingCounts.userSettings,
+  });
   const afterCounts = isReplace
     ? incomingCounts
-    : addCounts(input.currentCounts, incomingCounts);
+    : {
+        ...addCounts(input.currentCounts, incomingCounts),
+        userSettings: settingKeyImpact.exact
+          ? input.currentCounts.userSettings +
+            (settingKeyImpact.newSettings ?? 0)
+          : input.currentCounts.userSettings + incomingCounts.userSettings,
+      };
   const countDeltas = subtractCounts(afterCounts, input.currentCounts);
-  const settingProjectionExact = isReplace || incomingCounts.userSettings === 0;
+  const settingProjectionExact = isReplace || settingKeyImpact.exact;
   const settingsNote = isReplace
     ? `替换导入会先清空当前 ${input.currentCounts.userSettings} 项设置，再写入 ${incomingCounts.userSettings} 项设置。`
-    : incomingCounts.userSettings > 0
-      ? `合并导入会写入 ${incomingCounts.userSettings} 项设置；同名设置会被覆盖，因此导入后设置总数最多为 ${afterCounts.userSettings}。`
-      : "导入包不包含设置项。";
+    : incomingCounts.userSettings > 0 && settingKeyImpact.exact
+      ? `合并导入会写入 ${incomingCounts.userSettings} 项设置，其中 ${settingKeyImpact.overwrittenSettings ?? 0} 项覆盖同名设置、${settingKeyImpact.newSettings ?? 0} 项新增；导入后设置总数预计为 ${afterCounts.userSettings}。`
+      : incomingCounts.userSettings > 0
+        ? `合并导入会写入 ${incomingCounts.userSettings} 项设置；同名设置会被覆盖，因此导入后设置总数上限为 ${afterCounts.userSettings}，实际总数可能更低。`
+        : "导入包不包含设置项。";
   const replacementNote = isReplace
     ? `替换导入会先移除当前 ${input.currentCounts.totalStructuredRecords} 条结构化记录、${input.currentCounts.userFiles} 个文件记录和 ${input.currentCounts.userSettings} 项设置。`
     : null;
@@ -123,6 +193,7 @@ export function buildUserImportImpactPreview(input: {
     restorableUserFiles,
     skippedUserFiles,
     settingProjectionExact,
+    settingKeyImpact,
     summary,
     settingsNote,
     replacementNote,

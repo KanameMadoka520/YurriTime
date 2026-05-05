@@ -416,6 +416,10 @@ function summarizeLocalStoreForUserImport(store: LocalStore, userId: number) {
     pomodoroSessions,
     sleepRecords,
     userSettings: countUserRecords(store.userSettings, userId),
+    settingKeys: store.userSettings
+      .filter(item => item.userId === userId)
+      .map(item => item.settingKey)
+      .sort((left, right) => left.localeCompare(right)),
     userFiles: countUserRecords(store.userFiles, userId),
     totalStructuredRecords,
   };

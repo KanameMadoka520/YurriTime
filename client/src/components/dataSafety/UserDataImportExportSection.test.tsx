@@ -44,6 +44,7 @@ const safePreview: UserImportPreview = {
     userFiles: 8,
     totalStructuredRecords: 28,
   },
+  settingKeys: ["theme"],
   attachments: {
     supported: true,
     mode: "embedded",
@@ -75,6 +76,7 @@ const invalidPreview: UserImportPreview = {
     role: null,
   },
   counts: emptyCounts,
+  settingKeys: [],
   attachments: {
     supported: false,
     mode: "unknown",
@@ -233,6 +235,7 @@ const importImpactPreview: UserImportImpactPreview = {
     pomodoroSessions: 8,
     sleepRecords: 6,
     userSettings: 2,
+    settingKeys: ["locale", "theme"],
     userFiles: 3,
     totalStructuredRecords: 38,
   },
@@ -287,6 +290,12 @@ const importImpactPreview: UserImportImpactPreview = {
   restorableUserFiles: 6,
   skippedUserFiles: 2,
   settingProjectionExact: true,
+  settingKeyImpact: {
+    exact: true,
+    incomingSettings: 1,
+    newSettings: 0,
+    overwrittenSettings: 1,
+  },
   summary: "替换后预计保留 28 条结构化记录、6 个可恢复文件记录和 1 项设置。",
   settingsNote: "替换导入会先清空当前 2 项设置，再写入 1 项设置。",
   replacementNote:

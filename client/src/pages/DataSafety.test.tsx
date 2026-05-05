@@ -54,6 +54,7 @@ const mocks = vi.hoisted(() => {
     pomodoroSessions: 8,
     sleepRecords: 6,
     userSettings: 2,
+    settingKeys: ["locale", "theme"],
     userFiles: 3,
     totalStructuredRecords: 38,
   };
