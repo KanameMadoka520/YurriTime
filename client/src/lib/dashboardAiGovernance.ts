@@ -5,6 +5,7 @@ import type { AiPlanEvidenceGapQueue } from "./aiPlanEvidenceGaps";
 import { buildAiRunLogInsights } from "./aiRunInsights";
 import type { AiWorkspaceAssets } from "./aiWorkspace";
 import { buildAiWorkspaceInventory } from "./aiWorkspaceInventory";
+import { buildCustomRecordsHref } from "./recordsRoute";
 
 export type DashboardAiGovernanceLevel =
   | "empty"
@@ -94,6 +95,13 @@ function formatGeneratedAt(value: Date | string | null | undefined) {
   return Number.isNaN(date.getTime())
     ? new Date().toISOString()
     : date.toISOString();
+}
+
+function formatGeneratedDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? new Date().toISOString().slice(0, 10)
+    : date.toISOString().slice(0, 10);
 }
 
 function toDate(value: Date | string | null | undefined) {
@@ -440,5 +448,40 @@ export function buildDashboardAiGovernanceReviewHref(
     action: "inbox-preview",
     autoRun: true,
     draftText,
+  });
+}
+
+export function buildDashboardAiGovernanceSnapshotRecordHref(
+  summary: DashboardAiGovernanceSummary
+) {
+  const date = formatGeneratedDate(summary.generatedAt);
+  const notes = [
+    `AI 治理评分：${summary.score}/100（${summary.levelLabel}）`,
+    summary.headline,
+    "",
+    "关键指标：",
+    `- 运行总数：${summary.runTotal}`,
+    `- 失败运行：${summary.failedRuns}`,
+    `- 待审批草稿：${summary.pendingApprovals}`,
+    `- 高风险审批：${summary.highRiskApprovals}`,
+    `- 长期未审批：${summary.staleApprovals}`,
+    `- 工作区资产：${summary.workspaceAssetTotal}`,
+    `- 重名资产组：${summary.duplicateAssetGroups}`,
+    `- 长期未复查记忆：${summary.staleMemoryCards}`,
+    `- 无标签记忆：${summary.untaggedMemoryCards}`,
+    `- 计划证据债务：${summary.planEvidenceDebtScore}`,
+    "",
+    "优先建议：",
+    ...summary.recommendations.map(item => `- ${item.title}：${item.body}`),
+  ].join("\n");
+
+  return buildCustomRecordsHref({
+    createNew: true,
+    type: "ai-governance-snapshot",
+    title: `AI 治理快照 ${date}`,
+    value: summary.score,
+    unit: "score",
+    tags: ["ai", "governance", summary.level],
+    notes,
   });
 }

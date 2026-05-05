@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import {
   buildDashboardAiGovernanceReviewHref,
+  buildDashboardAiGovernanceSnapshotRecordHref,
   formatDashboardAiGovernanceCsv,
   formatDashboardAiGovernanceMarkdown,
   type DashboardAiGovernanceLevel,
@@ -85,6 +86,8 @@ export function DashboardAiGovernanceCard({
   const markdown = formatDashboardAiGovernanceMarkdown(summary);
   const csv = formatDashboardAiGovernanceCsv(summary);
   const reviewHref = buildDashboardAiGovernanceReviewHref(summary);
+  const snapshotRecordHref =
+    buildDashboardAiGovernanceSnapshotRecordHref(summary);
   const metrics = [
     {
       label: "失败运行",
@@ -287,6 +290,9 @@ export function DashboardAiGovernanceCard({
           </Button>
           <Button asChild size="sm" variant="outline">
             <a href={WORKSPACE_ASSETS_HREF}>打开资产体检</a>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <a href={snapshotRecordHref}>保存治理快照</a>
           </Button>
         </div>
       </CardContent>

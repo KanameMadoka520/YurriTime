@@ -101,5 +101,19 @@ describe("DashboardAiGovernanceCard", () => {
     expect(screen.getByRole("link", { name: /打开运行洞察/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /打开审批队列/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /打开资产体检/ })).toBeTruthy();
+
+    const snapshotLink = screen.getByRole("link", {
+      name: /保存治理快照/,
+    });
+    const snapshotHref = new URL(
+      String(snapshotLink.getAttribute("href") ?? ""),
+      "https://example.test"
+    );
+    expect(snapshotHref.pathname).toBe("/records");
+    expect(snapshotHref.searchParams.get("new")).toBe("1");
+    expect(snapshotHref.searchParams.get("type")).toBe(
+      "ai-governance-snapshot"
+    );
+    expect(snapshotHref.searchParams.get("value")).toBe("42");
   });
 });
