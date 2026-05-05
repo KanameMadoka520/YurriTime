@@ -4,6 +4,8 @@ import {
   describeDatabaseHealth,
   describeStorageHealth,
   formatServiceHealthSummary,
+  formatServiceHealthJson,
+  formatServiceHealthMarkdown,
   formatServiceStatusLabel,
   formatServiceStatusTone,
 } from "./serviceHealth";
@@ -155,5 +157,61 @@ describe("serviceHealth helpers", () => {
         latestActivityAt: null,
       })
     ).toBe("AI：正常 · 连接验证 1 · 工作流验证 1 · 已启用 2。");
+  });
+
+  it("formats service health diagnostics for copy and export", () => {
+    const services = {
+      status: "unknown" as const,
+      database: {
+        status: "ok" as const,
+        mode: "local-server" as const,
+        canConnect: true,
+        checkedAt: "2026-04-25T00:00:00.000Z",
+      },
+      storage: {
+        status: "ok" as const,
+        driver: "local" as const,
+        writable: true,
+        probeMode: "filesystem" as const,
+        checkedAt: "2026-04-25T00:00:00.000Z",
+      },
+      ai: {
+        status: "unknown" as const,
+        checkedAt: "2026-04-25T00:00:00.000Z",
+        enabledUsers: 1,
+        validConfigUsers: 1,
+        invalidConfigUsers: 0,
+        unverifiedUsers: 1,
+        connectionVerifiedUsers: 0,
+        workflowProvenUsers: 0,
+        degradedUsers: 0,
+        staleUsers: 0,
+        latestActivityAt: null,
+      },
+    };
+    const markdown = formatServiceHealthMarkdown(services, {
+      generatedAt: "2026-04-25T10:00:00.000Z",
+    });
+    const json = JSON.parse(
+      formatServiceHealthJson(services, {
+        generatedAt: "2026-04-25T10:00:00.000Z",
+      })
+    );
+
+    expect(markdown).toContain("# YurriTime 服务健康诊断");
+    expect(markdown).toContain("- 总体状态：待确认");
+    expect(markdown).toContain("数据库：正常");
+    expect(markdown).toContain("AI：待确认");
+    expect(json).toMatchObject({
+      schema: "yurritime.serviceHealth.v1",
+      generatedAt: "2026-04-25T10:00:00.000Z",
+      summary: {
+        status: "unknown",
+        statusLabel: "待确认",
+      },
+      descriptions: {
+        storage: expect.stringContaining("本地附件目录可读可写"),
+      },
+    });
   });
 });

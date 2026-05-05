@@ -111,3 +111,58 @@ export function describeAiHealth(ai: SystemAiHealth | null) {
 
   return `AI：正常 · 连接验证 ${ai.connectionVerifiedUsers} · 工作流验证 ${ai.workflowProvenUsers} · 已启用 ${ai.enabledUsers}。`;
 }
+
+export function formatServiceHealthMarkdown(
+  services: SystemServicesHealth | null,
+  options: { generatedAt?: string | Date } = {}
+) {
+  const generatedAt =
+    options.generatedAt instanceof Date
+      ? options.generatedAt.toISOString()
+      : (options.generatedAt ?? new Date().toISOString());
+
+  return [
+    "# YurriTime 服务健康诊断",
+    "",
+    "## 摘要",
+    `- 生成时间：${generatedAt}`,
+    `- 总体状态：${formatServiceStatusLabel(services?.status ?? "unknown")}`,
+    `- 结论：${formatServiceHealthSummary(services)}`,
+    "",
+    "## 依赖状态",
+    `- ${describeDatabaseHealth(services?.database ?? null)}`,
+    `- ${describeStorageHealth(services?.storage ?? null)}`,
+    `- ${describeAiHealth(services?.ai ?? null)}`,
+    "",
+  ].join("\n");
+}
+
+export function formatServiceHealthJson(
+  services: SystemServicesHealth | null,
+  options: { generatedAt?: string | Date } = {}
+) {
+  const generatedAt =
+    options.generatedAt instanceof Date
+      ? options.generatedAt.toISOString()
+      : (options.generatedAt ?? new Date().toISOString());
+
+  return JSON.stringify(
+    {
+      schema: "yurritime.serviceHealth.v1",
+      generatedAt,
+      summary: {
+        status: services?.status ?? "unknown",
+        statusLabel: formatServiceStatusLabel(services?.status ?? "unknown"),
+        text: formatServiceHealthSummary(services),
+      },
+      descriptions: {
+        database: describeDatabaseHealth(services?.database ?? null),
+        storage: describeStorageHealth(services?.storage ?? null),
+        ai: describeAiHealth(services?.ai ?? null),
+      },
+      services,
+    },
+    null,
+    2
+  );
+}
