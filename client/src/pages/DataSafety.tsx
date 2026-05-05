@@ -630,6 +630,15 @@ export default function DataSafety() {
     }
   };
 
+  const handleCopyAttachmentInventoryJson = async () => {
+    try {
+      await copyTextToClipboard(attachmentInventoryJson);
+      toast.success("已复制附件清单 JSON");
+    } catch {
+      toast.error("复制附件清单 JSON 失败");
+    }
+  };
+
   const handleExportAttachmentInventoryCsv = () => {
     try {
       const datePart = new Date().toISOString().slice(0, 10);
@@ -1781,6 +1790,17 @@ export default function DataSafety() {
               >
                 <Archive size={14} />
                 导出附件 JSON
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void handleCopyAttachmentInventoryJson();
+                }}
+              >
+                <Copy size={14} />
+                复制附件 JSON
               </Button>
               <Button asChild size="sm" variant="secondary">
                 <a href={attachmentInventoryAiBackupPlanHref}>
