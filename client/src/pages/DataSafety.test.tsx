@@ -1063,6 +1063,7 @@ describe("DataSafety user import integration", () => {
             mimeType: "text/plain",
             size: 4,
             contentBase64: "dGVzdA==",
+            missing: false,
           },
         ],
       },

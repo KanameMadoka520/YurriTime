@@ -45,6 +45,7 @@ const baseExport = {
         mimeType: "text/plain",
         size: 4,
         contentBase64: "dGVzdA==",
+        missing: false,
       },
     ],
   },
@@ -203,6 +204,7 @@ describe("user import preview", () => {
               filename: "ok.txt",
               contentBase64: "b2s=",
               size: 2,
+              missing: false,
             },
           ],
         },
@@ -254,6 +256,7 @@ describe("user import preview", () => {
               filename: "other.txt",
               contentBase64: "b2s=",
               size: 2,
+              missing: false,
             },
           ],
         },
@@ -304,12 +307,14 @@ describe("user import preview", () => {
               filename: "a.txt",
               contentBase64: "YQ==",
               size: 1,
+              missing: false,
             },
             {
               fileKey: "1-files/b.txt",
               filename: "b.txt",
               contentBase64: "Yg==",
               size: 1,
+              missing: false,
             },
           ],
         },
@@ -344,6 +349,7 @@ describe("user import preview", () => {
               filename: "note.txt",
               contentBase64: 42,
               size: 4,
+              missing: false,
             },
           ],
         },
@@ -394,6 +400,7 @@ describe("user import preview", () => {
               filename: "bad-base64.txt",
               contentBase64: "not base64",
               size: 4,
+              missing: false,
             },
             {
               fileKey: "1-files/bad-sha.txt",
@@ -401,6 +408,7 @@ describe("user import preview", () => {
               contentBase64: "dGVzdA==",
               sha256: "not-a-sha",
               size: 4,
+              missing: false,
             },
           ],
         },
@@ -435,6 +443,93 @@ describe("user import preview", () => {
     expect(preview.decisionHint).toContain("附件条目结构异常");
   });
 
+  it("treats malformed attachment flags, sizes, and canonical base64 as dangerous", () => {
+    const preview = buildUserImportPreview(
+      {
+        ...baseExport,
+        data: {
+          ...baseExport.data,
+          userFiles: [
+            {
+              filename: "bad-missing.txt",
+              fileKey: "1-files/bad-missing.txt",
+              mimeType: "text/plain",
+              size: 4,
+            },
+            {
+              filename: "bad-size.txt",
+              fileKey: "1-files/bad-size.txt",
+              mimeType: "text/plain",
+              size: 4,
+            },
+            {
+              filename: "bad-canonical.txt",
+              fileKey: "1-files/bad-canonical.txt",
+              mimeType: "application/octet-stream",
+              size: 2,
+            },
+          ],
+        },
+        attachments: {
+          mode: "embedded",
+          totalFiles: 3,
+          totalBytes: 10,
+          files: [
+            {
+              fileKey: "1-files/bad-missing.txt",
+              filename: "bad-missing.txt",
+              contentBase64: "dGVzdA==",
+              size: 4,
+              missing: "false",
+            },
+            {
+              fileKey: "1-files/bad-size.txt",
+              filename: "bad-size.txt",
+              contentBase64: "dGVzdA==",
+              size: 99,
+              missing: false,
+            },
+            {
+              fileKey: "1-files/bad-canonical.txt",
+              filename: "bad-canonical.txt",
+              contentBase64: "AAB=",
+              size: 2,
+              missing: false,
+            },
+          ],
+        },
+      },
+      "merge"
+    );
+
+    expect(preview.riskLevel).toBe("danger");
+    expect(preview.attachments).toMatchObject({
+      embeddedFiles: 0,
+      missingFiles: 3,
+    });
+    expect(preview.issues).toEqual([
+      expect.objectContaining({
+        code: "malformed-attachment-content",
+        count: 1,
+        sampleKeys: ["1-files/bad-canonical.txt"],
+      }),
+      expect.objectContaining({
+        code: "malformed-attachment-missing-flag",
+        count: 1,
+        sampleKeys: ["1-files/bad-missing.txt"],
+      }),
+      expect.objectContaining({
+        code: "malformed-attachment-size",
+        count: 1,
+        sampleKeys: ["1-files/bad-size.txt"],
+      }),
+      expect.objectContaining({
+        code: "missing-attachment-binary",
+        count: 3,
+      }),
+    ]);
+  });
+
   it("treats unsafe portable file keys as dangerous", () => {
     const preview = buildUserImportPreview(
       {
@@ -466,12 +561,14 @@ describe("user import preview", () => {
               filename: "secret.txt",
               contentBase64: "dGVzdA==",
               size: 4,
+              missing: false,
             },
             {
               fileKey: "/tmp/absolute.txt",
               filename: "absolute.txt",
               contentBase64: "dGVzdA==",
               size: 4,
+              missing: false,
             },
           ],
         },
@@ -541,12 +638,14 @@ describe("user import preview", () => {
               filename: "first.txt",
               contentBase64: "YQ==",
               size: 1,
+              missing: false,
             },
             {
               fileKey: "1-files/shared.txt",
               filename: "second.txt",
               contentBase64: "Yg==",
               size: 1,
+              missing: false,
             },
           ],
         },
@@ -574,6 +673,67 @@ describe("user import preview", () => {
       }),
     ]);
     expect(preview.decisionHint).toContain("存在重复 fileKey");
+  });
+
+  it("uses canonical portable file keys when detecting duplicates", () => {
+    const preview = buildUserImportPreview(
+      {
+        ...baseExport,
+        data: {
+          ...baseExport.data,
+          userFiles: [
+            {
+              filename: "a.txt",
+              fileKey: "1-files/a.txt",
+              mimeType: "text/plain",
+              size: 1,
+            },
+            {
+              filename: "a-copy.txt",
+              fileKey: "1-files/./a.txt",
+              mimeType: "text/plain",
+              size: 1,
+            },
+          ],
+        },
+        attachments: {
+          mode: "embedded",
+          totalFiles: 2,
+          totalBytes: 2,
+          files: [
+            {
+              fileKey: "1-files/a.txt",
+              filename: "a.txt",
+              contentBase64: "YQ==",
+              size: 1,
+              missing: false,
+            },
+            {
+              fileKey: "1-files//a.txt",
+              filename: "a-copy.txt",
+              contentBase64: "YQ==",
+              size: 1,
+              missing: false,
+            },
+          ],
+        },
+      },
+      "merge"
+    );
+
+    expect(preview.riskLevel).toBe("danger");
+    expect(preview.issues).toEqual([
+      expect.objectContaining({
+        code: "duplicate-user-file-key",
+        count: 1,
+        sampleKeys: ["1-files/a.txt"],
+      }),
+      expect.objectContaining({
+        code: "duplicate-attachment-key",
+        count: 1,
+        sampleKeys: ["1-files/a.txt"],
+      }),
+    ]);
   });
 
   it("keeps an empty V2 export importable with no attachment coverage", () => {
@@ -642,6 +802,7 @@ describe("user import preview", () => {
               size: 0,
               sha256:
                 "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+              missing: false,
             },
           ],
         },

@@ -1358,6 +1358,17 @@ function assertSafeEmbeddedAttachmentContent(
   file: EmbeddedAttachmentFile,
   context: string
 ) {
+  if (typeof file.missing !== "boolean") {
+    throw new Error(`Invalid backup attachment missing flag: ${context}`);
+  }
+  if (
+    typeof file.size !== "number" ||
+    !Number.isInteger(file.size) ||
+    !Number.isFinite(file.size) ||
+    file.size < 0
+  ) {
+    throw new Error(`Invalid backup attachment size: ${context}`);
+  }
   if (file.contentBase64 != null && typeof file.contentBase64 !== "string") {
     throw new Error(`Invalid backup attachment content: ${context}`);
   }
@@ -1370,6 +1381,13 @@ function assertSafeEmbeddedAttachmentContent(
     (typeof file.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(file.sha256))
   ) {
     throw new Error(`Invalid backup attachment fingerprint: ${context}`);
+  }
+  if (
+    !file.missing &&
+    decodedContent != null &&
+    decodedContent.length !== file.size
+  ) {
+    throw new Error(`Invalid backup attachment size: ${context}`);
   }
   if (
     !file.missing &&
@@ -2468,7 +2486,10 @@ export async function importUserData(
   const warnings: string[] = [];
   const attachmentByKey = new Map(
     normalized.attachments.files.map(file => [
-      normalizeFileKey(file.fileKey),
+      assertSafePortableFileKey(
+        file.fileKey,
+        `import attachment ${file.filename}`
+      ),
       file,
     ])
   );
@@ -2587,7 +2608,11 @@ export async function importUserData(
 
   let importedUserFiles = 0;
   for (const file of normalized.data.userFiles) {
-    const archived = attachmentByKey.get(normalizeFileKey(file.fileKey));
+    const canonicalFileKey = assertSafePortableFileKey(
+      file.fileKey,
+      `import userFile ${file.filename}`
+    );
+    const archived = attachmentByKey.get(canonicalFileKey);
 
     if (canEmbedLocalAttachments()) {
       if (!archived || archived.missing || archived.contentBase64 == null) {
@@ -2625,7 +2650,7 @@ export async function importUserData(
       id: nextId(store, "userFiles"),
       userId,
       filename: file.filename,
-      fileKey: normalizeFileKey(file.fileKey),
+      fileKey: canonicalFileKey,
       url: file.url,
       mimeType: file.mimeType ?? null,
       size: file.size ?? 0,

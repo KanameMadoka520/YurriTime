@@ -34,6 +34,8 @@ export type UserImportPreviewIssueCode =
   | "duplicate-attachment-key"
   | "malformed-attachment-content"
   | "malformed-attachment-fingerprint"
+  | "malformed-attachment-missing-flag"
+  | "malformed-attachment-size"
   | "missing-attachment-binary"
   | "omitted-attachment-bundle"
   | "legacy-export"
@@ -318,26 +320,19 @@ function normalizePreviewFileKey(value: unknown) {
     return null;
   }
 
-  const normalizedSeparators = value.replace(/\\/g, "/");
+  const normalizedSeparators = value.trim().replace(/\\/g, "/");
   if (normalizedSeparators.startsWith("/")) {
     return null;
   }
 
-  const key = normalizedSeparators.replace(/^\/+/, "");
-  if (key.length === 0) {
+  const segments = normalizedSeparators
+    .split("/")
+    .filter(segment => segment.length > 0 && segment !== ".");
+  if (segments.length === 0 || segments.some(segment => segment === "..")) {
     return null;
   }
 
-  const segments = key.split("/");
-  if (
-    key === "." ||
-    key === ".." ||
-    segments.some(segment => segment === "..")
-  ) {
-    return null;
-  }
-
-  return key;
+  return segments.join("/");
 }
 
 function getPreviewUserFileKeys(userFiles: unknown[] | undefined) {
@@ -392,8 +387,29 @@ function readNonNegativeFiniteNumber(value: unknown) {
     : null;
 }
 
-function isValidPreviewBase64(value: string) {
-  return value.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(value);
+function readNonNegativeInteger(value: unknown) {
+  return typeof value === "number" &&
+    Number.isInteger(value) &&
+    Number.isFinite(value) &&
+    value >= 0
+    ? value
+    : null;
+}
+
+function decodePreviewBase64Strict(value: string) {
+  if (value.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) {
+    return null;
+  }
+
+  try {
+    const decoded = atob(value);
+    if (btoa(decoded) !== value) {
+      return null;
+    }
+    return decoded.length;
+  } catch {
+    return null;
+  }
 }
 
 function isValidPreviewSha256(value: unknown) {
@@ -434,6 +450,10 @@ function summarizePreviewAttachments(input: {
       malformedAttachmentContentSamples: [] as string[],
       malformedAttachmentFingerprintCount: 0,
       malformedAttachmentFingerprintSamples: [] as string[],
+      malformedAttachmentMissingFlagCount: 0,
+      malformedAttachmentMissingFlagSamples: [] as string[],
+      malformedAttachmentSizeCount: 0,
+      malformedAttachmentSizeSamples: [] as string[],
       duplicateAttachmentKeySamples: [] as string[],
       missingAttachmentEntries: 0,
       missingAttachmentEntrySamples: [] as string[],
@@ -450,11 +470,15 @@ function summarizePreviewAttachments(input: {
   let invalidAttachmentKeys = 0;
   let malformedAttachmentContentCount = 0;
   let malformedAttachmentFingerprintCount = 0;
+  let malformedAttachmentMissingFlagCount = 0;
+  let malformedAttachmentSizeCount = 0;
   const seenAttachmentKeys = new Set<string>();
   const duplicateAttachmentKeys = new Set<string>();
   const invalidAttachmentKeySamples: string[] = [];
   const malformedAttachmentContentSamples: string[] = [];
   const malformedAttachmentFingerprintSamples: string[] = [];
+  const malformedAttachmentMissingFlagSamples: string[] = [];
+  const malformedAttachmentSizeSamples: string[] = [];
   const duplicateAttachmentKeySamples: string[] = [];
   const missingAttachmentEntrySamples: string[] = [];
 
@@ -475,6 +499,7 @@ function summarizePreviewAttachments(input: {
       contentBase64?: unknown;
       missing?: unknown;
       sha256?: unknown;
+      size?: unknown;
     };
     const fileKey = normalizePreviewFileKey(candidate.fileKey);
 
@@ -496,6 +521,21 @@ function summarizePreviewAttachments(input: {
       seenAttachmentKeys.add(fileKey);
     }
 
+    if (typeof candidate.missing !== "boolean") {
+      invalidAttachmentEntries += 1;
+      malformedAttachmentMissingFlagCount += 1;
+      pushIssueSample(malformedAttachmentMissingFlagSamples, fileKey);
+      continue;
+    }
+
+    const declaredSize = readNonNegativeInteger(candidate.size);
+    if (declaredSize == null) {
+      invalidAttachmentEntries += 1;
+      malformedAttachmentSizeCount += 1;
+      pushIssueSample(malformedAttachmentSizeSamples, fileKey);
+      continue;
+    }
+
     if (candidate.missing === true || candidate.contentBase64 == null) {
       missingAttachmentEntries += 1;
       pushIssueSample(missingAttachmentEntrySamples, fileKey);
@@ -508,10 +548,17 @@ function summarizePreviewAttachments(input: {
       pushIssueSample(malformedAttachmentContentSamples, fileKey);
       continue;
     }
-    if (!isValidPreviewBase64(candidate.contentBase64)) {
+    const decodedSize = decodePreviewBase64Strict(candidate.contentBase64);
+    if (decodedSize == null) {
       invalidAttachmentEntries += 1;
       malformedAttachmentContentCount += 1;
       pushIssueSample(malformedAttachmentContentSamples, fileKey);
+      continue;
+    }
+    if (decodedSize !== declaredSize) {
+      invalidAttachmentEntries += 1;
+      malformedAttachmentSizeCount += 1;
+      pushIssueSample(malformedAttachmentSizeSamples, fileKey);
       continue;
     }
     if (candidate.sha256 != null && !isValidPreviewSha256(candidate.sha256)) {
@@ -622,6 +669,10 @@ function summarizePreviewAttachments(input: {
     malformedAttachmentContentSamples,
     malformedAttachmentFingerprintCount,
     malformedAttachmentFingerprintSamples,
+    malformedAttachmentMissingFlagCount,
+    malformedAttachmentMissingFlagSamples,
+    malformedAttachmentSizeCount,
+    malformedAttachmentSizeSamples,
     duplicateAttachmentKeySamples,
     missingAttachmentEntries,
     missingAttachmentEntrySamples,
@@ -713,6 +764,35 @@ function buildUserImportPreviewIssues(input: {
           input.attachmentSummary.malformedAttachmentFingerprintSamples,
         suggestedAction:
           "不要导入这个包；请重新导出，或改用可信的本地快照/便携备份包恢复。",
+      })
+    );
+  }
+
+  if (input.attachmentSummary.malformedAttachmentMissingFlagCount > 0) {
+    issues.push(
+      buildPreviewIssue({
+        code: "malformed-attachment-missing-flag",
+        severity: "danger",
+        message: `有 ${input.attachmentSummary.malformedAttachmentMissingFlagCount} 个附件 missing 标记不是布尔值。`,
+        count: input.attachmentSummary.malformedAttachmentMissingFlagCount,
+        sampleKeys:
+          input.attachmentSummary.malformedAttachmentMissingFlagSamples,
+        suggestedAction:
+          "不要导入这个包；请重新导出完整包，避免手工修改附件缺失标记。",
+      })
+    );
+  }
+
+  if (input.attachmentSummary.malformedAttachmentSizeCount > 0) {
+    issues.push(
+      buildPreviewIssue({
+        code: "malformed-attachment-size",
+        severity: "danger",
+        message: `有 ${input.attachmentSummary.malformedAttachmentSizeCount} 个附件声明大小无效或与二进制内容不一致。`,
+        count: input.attachmentSummary.malformedAttachmentSizeCount,
+        sampleKeys: input.attachmentSummary.malformedAttachmentSizeSamples,
+        suggestedAction:
+          "不要导入这个包；请从原设备重新导出，让 size 与真实附件字节数保持一致。",
       })
     );
   }

@@ -502,6 +502,22 @@ describe("local multi-user auth", () => {
       localDb.importUserData(bob!.id, duplicateUserFilePayload, "merge")
     ).rejects.toThrow("Duplicate backup file key");
 
+    const canonicalDuplicateUserFilePayload = JSON.parse(
+      JSON.stringify(basePayload)
+    );
+    canonicalDuplicateUserFilePayload.data.userFiles.push({
+      ...canonicalDuplicateUserFilePayload.data.userFiles[0],
+      filename: "evil-canonical-copy.txt",
+      fileKey: "safe-files/./evil.txt",
+    });
+    await expect(
+      localDb.importUserData(
+        bob!.id,
+        canonicalDuplicateUserFilePayload,
+        "merge"
+      )
+    ).rejects.toThrow("Duplicate backup file key");
+
     const duplicateAttachmentPayload = JSON.parse(JSON.stringify(basePayload));
     duplicateAttachmentPayload.attachments.files.push({
       ...duplicateAttachmentPayload.attachments.files[0],
@@ -511,11 +527,52 @@ describe("local multi-user auth", () => {
       localDb.importUserData(bob!.id, duplicateAttachmentPayload, "merge")
     ).rejects.toThrow("Duplicate backup file key");
 
+    const canonicalDuplicateAttachmentPayload = JSON.parse(
+      JSON.stringify(basePayload)
+    );
+    canonicalDuplicateAttachmentPayload.attachments.files.push({
+      ...canonicalDuplicateAttachmentPayload.attachments.files[0],
+      filename: "evil-canonical-copy.txt",
+      fileKey: "safe-files//evil.txt",
+    });
+    await expect(
+      localDb.importUserData(
+        bob!.id,
+        canonicalDuplicateAttachmentPayload,
+        "merge"
+      )
+    ).rejects.toThrow("Duplicate backup file key");
+
     const invalidBase64Payload = JSON.parse(JSON.stringify(basePayload));
     invalidBase64Payload.attachments.files[0].contentBase64 = "not base64";
     await expect(
       localDb.importUserData(bob!.id, invalidBase64Payload, "merge")
     ).rejects.toThrow("Invalid backup attachment content");
+
+    const nonCanonicalBase64Payload = JSON.parse(JSON.stringify(basePayload));
+    nonCanonicalBase64Payload.attachments.files[0].contentBase64 = "AAB=";
+    nonCanonicalBase64Payload.attachments.files[0].size = 2;
+    await expect(
+      localDb.importUserData(bob!.id, nonCanonicalBase64Payload, "merge")
+    ).rejects.toThrow("Invalid backup attachment content");
+
+    const invalidMissingFlagPayload = JSON.parse(JSON.stringify(basePayload));
+    invalidMissingFlagPayload.attachments.files[0].missing = "false";
+    await expect(
+      localDb.importUserData(bob!.id, invalidMissingFlagPayload, "merge")
+    ).rejects.toThrow("Invalid backup attachment missing flag");
+
+    const invalidSizePayload = JSON.parse(JSON.stringify(basePayload));
+    invalidSizePayload.attachments.files[0].size = -1;
+    await expect(
+      localDb.importUserData(bob!.id, invalidSizePayload, "merge")
+    ).rejects.toThrow("Invalid backup attachment size");
+
+    const mismatchedSizePayload = JSON.parse(JSON.stringify(basePayload));
+    mismatchedSizePayload.attachments.files[0].size = 999;
+    await expect(
+      localDb.importUserData(bob!.id, mismatchedSizePayload, "merge")
+    ).rejects.toThrow("Invalid backup attachment size");
 
     const mismatchedShaPayload = JSON.parse(JSON.stringify(basePayload));
     mismatchedShaPayload.attachments.files[0].sha256 = sha256Text("other");
@@ -743,6 +800,20 @@ describe("local multi-user auth", () => {
           candidate.attachments.files[0].contentBase64 = 42;
         },
         message: "Invalid backup attachment content",
+      },
+      {
+        label: "invalid-attachment-missing-flag",
+        mutate: candidate => {
+          candidate.attachments.files[0].missing = "false";
+        },
+        message: "Invalid backup attachment missing flag",
+      },
+      {
+        label: "invalid-attachment-size",
+        mutate: candidate => {
+          candidate.attachments.files[0].size = 999;
+        },
+        message: "Invalid backup attachment size",
       },
       {
         label: "invalid-attachment-fingerprint",
