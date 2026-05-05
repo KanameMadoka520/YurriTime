@@ -85,6 +85,23 @@ const summary: DashboardAiGovernanceSummary = {
       },
     ],
   },
+  providerHealth: [
+    {
+      key: "openai-responses::OpenAI::gpt-4.1-mini",
+      label: "OpenAI",
+      providerType: "openai-responses",
+      model: "gpt-4.1-mini",
+      totalCount: 5,
+      successCount: 2,
+      failedCount: 2,
+      previewReadyCount: 1,
+      warningCount: 2,
+      successRate: 0.4,
+      healthLevel: "critical",
+      latestError: "供应商超时",
+      latestUpdatedAt: "2026-05-04T08:00:00.000Z",
+    },
+  ],
   issueQueue: [
     {
       id: "approval-run_1",
@@ -138,6 +155,14 @@ describe("DashboardAiGovernanceCard", () => {
     expect(trend.textContent).toContain("治理快照趋势");
     expect(trend.textContent).toContain("最近快照 42/100");
     expect(trend.textContent).toContain("较上次 +3");
+
+    const providerHealth = screen.getByTestId(
+      "dashboard-ai-governance-provider-health"
+    );
+    expect(providerHealth.textContent).toContain("Provider 健康矩阵");
+    expect(providerHealth.textContent).toContain("OpenAI");
+    expect(providerHealth.textContent).toContain("不稳定");
+    expect(providerHealth.textContent).toContain("供应商超时");
 
     const recommendations = screen.getByTestId(
       "dashboard-ai-governance-recommendations"

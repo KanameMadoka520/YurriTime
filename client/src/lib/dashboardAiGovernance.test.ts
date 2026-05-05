@@ -6,6 +6,7 @@ import {
   buildDashboardAiGovernanceSnapshotTrend,
   buildDashboardAiGovernanceSnapshotRecordHref,
   buildDashboardAiGovernanceSummary,
+  buildDashboardAiGovernanceProviderHealth,
   formatDashboardAiGovernanceCsv,
   formatDashboardAiGovernanceJson,
   formatDashboardAiGovernanceMarkdown,
@@ -92,6 +93,47 @@ function createAssets(): AiWorkspaceAssets {
 }
 
 describe("dashboardAiGovernance", () => {
+  it("summarizes provider health by interface and model", () => {
+    const health = buildDashboardAiGovernanceProviderHealth([
+      createRun({
+        id: "run_openai_failed",
+        status: "failed",
+        error: "供应商超时",
+      }),
+      createRun({
+        id: "run_openai_warning",
+        status: "completed",
+        warnings: ["JSON 修复后可用"],
+      }),
+      createRun({
+        id: "run_ollama_success",
+        status: "completed",
+        provider: {
+          providerType: "ollama-chat",
+          providerLabel: "Ollama",
+          baseUrl: "http://localhost:11434",
+          model: "qwen2.5",
+          configFingerprint: "ollama",
+        },
+      }),
+    ]);
+
+    expect(health[0]).toMatchObject({
+      label: "OpenAI",
+      model: "gpt-4.1-mini",
+      totalCount: 2,
+      failedCount: 1,
+      warningCount: 2,
+      healthLevel: "watch",
+      latestError: "JSON 修复后可用",
+    });
+    expect(health[1]).toMatchObject({
+      label: "Ollama",
+      healthLevel: "stable",
+      successRate: 1,
+    });
+  });
+
   it("builds snapshot trend from saved governance custom records", () => {
     const snapshots = listDashboardAiGovernanceSnapshots([
       {
@@ -231,6 +273,11 @@ describe("dashboardAiGovernance", () => {
     expect(summary.untaggedMemoryCards).toBe(1);
     expect(summary.planEvidenceDebtScore).toBe(70);
     expect(summary.snapshotTrend.latest?.score).toBe(55);
+    expect(summary.providerHealth[0]).toMatchObject({
+      label: "OpenAI",
+      healthLevel: "critical",
+      failedCount: 1,
+    });
     expect(summary.issueQueue.map(item => item.source)).toEqual(
       expect.arrayContaining(["approval", "run", "asset", "memory"])
     );
@@ -281,10 +328,12 @@ describe("dashboardAiGovernance", () => {
 
     expect(markdown).toContain("# YurriTime Dashboard AI 治理概览");
     expect(markdown).toContain("失败运行：1");
+    expect(markdown).toContain("Provider 健康");
     expect(markdown).toContain("处置队列");
     expect(csv.split("\n")[0]).toBe("metric,value");
     expect(csv).toContain("failedRuns,1");
     expect(csv).toContain("issueQueueCount,1");
+    expect(csv).toContain("providerCount,1");
     expect(json).toMatchObject({
       type: "yurritime-dashboard-ai-governance-summary",
       version: 1,

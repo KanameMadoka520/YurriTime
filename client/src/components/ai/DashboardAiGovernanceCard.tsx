@@ -19,7 +19,9 @@ import {
   formatDashboardAiGovernanceIssueSource,
   formatDashboardAiGovernanceJson,
   formatDashboardAiGovernanceMarkdown,
+  formatDashboardAiGovernanceProviderHealthLevel,
   type DashboardAiGovernanceLevel,
+  type DashboardAiGovernanceProviderHealthLevel,
   type DashboardAiGovernanceRecommendationSeverity,
   type DashboardAiGovernanceSummary,
   buildDashboardAiGovernanceActionPlanRecordHref,
@@ -80,6 +82,19 @@ function getRecommendationTone(
       return "border-emerald-500/30 bg-emerald-500/10";
     default:
       return "border-sky-500/30 bg-sky-500/10";
+  }
+}
+
+function getProviderHealthTone(
+  level: DashboardAiGovernanceProviderHealthLevel
+) {
+  switch (level) {
+    case "critical":
+      return "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300";
+    case "watch":
+      return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+    default:
+      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
   }
 }
 
@@ -273,6 +288,65 @@ export function DashboardAiGovernanceCard({
             </div>
           ))}
         </div>
+
+        {summary.providerHealth.length > 0 ? (
+          <div
+            className="rounded-xl border border-border/60 bg-background/35 p-4"
+            data-testid="dashboard-ai-governance-provider-health"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">Provider 健康矩阵</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  按接口和模型汇总成功率、失败、警告和待审批，优先定位不稳定 AI
+                  接口。
+                </p>
+              </div>
+              <Badge variant="outline">
+                {summary.providerHealth.length} 个
+              </Badge>
+            </div>
+            <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+              {summary.providerHealth.map(provider => (
+                <a
+                  key={provider.key}
+                  href={RUN_LOG_HREF}
+                  className="rounded-lg border border-border/60 bg-background/40 p-3 transition hover:bg-background/60"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">
+                        {provider.label}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {provider.model}
+                      </p>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className={getProviderHealthTone(provider.healthLevel)}
+                    >
+                      {formatDashboardAiGovernanceProviderHealthLevel(
+                        provider.healthLevel
+                      )}
+                    </Badge>
+                  </div>
+                  <div className="mt-3 grid grid-cols-4 gap-2 text-xs">
+                    <span>总数 {provider.totalCount}</span>
+                    <span>成功 {Math.round(provider.successRate * 100)}%</span>
+                    <span>失败 {provider.failedCount}</span>
+                    <span>警告 {provider.warningCount}</span>
+                  </div>
+                  {provider.latestError ? (
+                    <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">
+                      最近问题：{provider.latestError}
+                    </p>
+                  ) : null}
+                </a>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         <div
           className="rounded-xl border border-border/60 bg-background/35 p-4"

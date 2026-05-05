@@ -59,6 +59,19 @@ export function formatDashboardAiGovernanceIssueSource(
   }
 }
 
+export function formatDashboardAiGovernanceProviderHealthLevel(
+  level: DashboardAiGovernanceProviderHealthLevel
+) {
+  switch (level) {
+    case "critical":
+      return "不稳定";
+    case "watch":
+      return "需观察";
+    case "stable":
+      return "稳定";
+  }
+}
+
 export type DashboardAiGovernancePlanEvidenceDebt = Pick<
   AiPlanEvidenceGapQueue,
   | "total"
@@ -110,6 +123,27 @@ export type DashboardAiGovernanceSnapshotTrend = {
   snapshots: DashboardAiGovernanceSnapshot[];
 };
 
+export type DashboardAiGovernanceProviderHealthLevel =
+  | "critical"
+  | "watch"
+  | "stable";
+
+export type DashboardAiGovernanceProviderHealth = {
+  key: string;
+  label: string;
+  providerType: AiRunRecord["provider"]["providerType"];
+  model: string;
+  totalCount: number;
+  successCount: number;
+  failedCount: number;
+  previewReadyCount: number;
+  warningCount: number;
+  successRate: number;
+  healthLevel: DashboardAiGovernanceProviderHealthLevel;
+  latestError: string | null;
+  latestUpdatedAt: string | null;
+};
+
 export type DashboardAiGovernanceSummary = {
   generatedAt: string;
   score: number;
@@ -130,6 +164,7 @@ export type DashboardAiGovernanceSummary = {
   planEvidenceDebt: DashboardAiGovernancePlanEvidenceDebt | null;
   planEvidenceDebtScore: number;
   snapshotTrend: DashboardAiGovernanceSnapshotTrend;
+  providerHealth: DashboardAiGovernanceProviderHealth[];
   issueQueue: DashboardAiGovernanceIssue[];
   criticalIssueCount: number;
   recommendations: DashboardAiGovernanceRecommendation[];
@@ -293,6 +328,130 @@ export function buildDashboardAiGovernanceSnapshotTrend(
     direction,
     snapshots,
   };
+}
+
+function getProviderHealthLevel(input: {
+  totalCount: number;
+  failedCount: number;
+  warningCount: number;
+  successRate: number;
+}): DashboardAiGovernanceProviderHealthLevel {
+  if (input.failedCount >= 2 || input.successRate < 0.5) return "critical";
+  if (
+    input.failedCount > 0 ||
+    input.warningCount > 0 ||
+    input.successRate < 0.8
+  ) {
+    return "watch";
+  }
+  return "stable";
+}
+
+type ProviderHealthAccumulator = {
+  key: string;
+  label: string;
+  providerType: AiRunRecord["provider"]["providerType"];
+  model: string;
+  totalCount: number;
+  successCount: number;
+  failedCount: number;
+  previewReadyCount: number;
+  warningCount: number;
+  latestError: string | null;
+  latestUpdatedAt: string | null;
+  latestUpdatedTime: number;
+};
+
+export function buildDashboardAiGovernanceProviderHealth(
+  runs: readonly AiRunRecord[],
+  limit = 6
+) {
+  const map = new Map<string, ProviderHealthAccumulator>();
+
+  for (const run of runs) {
+    const label = run.provider.providerLabel || "Unknown";
+    const model = run.provider.model || "unknown-model";
+    const key = `${run.provider.providerType}::${label}::${model}`;
+    const current = map.get(key) ?? {
+      key,
+      label,
+      providerType: run.provider.providerType,
+      model,
+      totalCount: 0,
+      successCount: 0,
+      failedCount: 0,
+      previewReadyCount: 0,
+      warningCount: 0,
+      latestError: null,
+      latestUpdatedAt: null,
+      latestUpdatedTime: 0,
+    };
+    const updatedTime = toTime(run.updatedAt);
+
+    current.totalCount += 1;
+    if (
+      run.status === "completed" ||
+      run.status === "applied" ||
+      run.status === "tested"
+    ) {
+      current.successCount += 1;
+    }
+    if (run.status === "failed") {
+      current.failedCount += 1;
+    }
+    if (run.status === "preview_ready") {
+      current.previewReadyCount += 1;
+    }
+    if (run.warnings.length > 0 || run.error) {
+      current.warningCount += 1;
+    }
+    if (
+      (run.error || run.warnings[0]) &&
+      updatedTime >= current.latestUpdatedTime
+    ) {
+      current.latestError = run.error || run.warnings[0] || null;
+      current.latestUpdatedAt = run.updatedAt;
+      current.latestUpdatedTime = updatedTime;
+    }
+    map.set(key, current);
+  }
+
+  return Array.from(map.values())
+    .map(provider => {
+      const successRate =
+        provider.totalCount > 0
+          ? provider.successCount / provider.totalCount
+          : 0;
+      return {
+        key: provider.key,
+        label: provider.label,
+        providerType: provider.providerType,
+        model: provider.model,
+        totalCount: provider.totalCount,
+        successCount: provider.successCount,
+        failedCount: provider.failedCount,
+        previewReadyCount: provider.previewReadyCount,
+        warningCount: provider.warningCount,
+        successRate,
+        healthLevel: getProviderHealthLevel({
+          totalCount: provider.totalCount,
+          failedCount: provider.failedCount,
+          warningCount: provider.warningCount,
+          successRate,
+        }),
+        latestError: provider.latestError,
+        latestUpdatedAt: provider.latestUpdatedAt,
+      } satisfies DashboardAiGovernanceProviderHealth;
+    })
+    .sort(
+      (left, right) =>
+        right.failedCount - left.failedCount ||
+        right.warningCount - left.warningCount ||
+        right.totalCount - left.totalCount ||
+        left.label.localeCompare(right.label) ||
+        left.model.localeCompare(right.model)
+    )
+    .slice(0, limit);
 }
 
 export function formatDashboardAiGovernanceLevel(
@@ -557,6 +716,7 @@ export function buildDashboardAiGovernanceSummary(
   const snapshotTrend = buildDashboardAiGovernanceSnapshotTrend(
     input.governanceSnapshotRecords ?? []
   );
+  const providerHealth = buildDashboardAiGovernanceProviderHealth(input.runs);
   const planEvidenceDebt = input.planEvidenceGapQueue ?? null;
   const planEvidenceDebtScore = planEvidenceDebt?.debtScore ?? 0;
 
@@ -616,6 +776,7 @@ export function buildDashboardAiGovernanceSummary(
     planEvidenceDebt,
     planEvidenceDebtScore,
     snapshotTrend,
+    providerHealth,
     issueQueue,
     criticalIssueCount:
       runInsights.failedCount +
@@ -648,6 +809,7 @@ export function formatDashboardAiGovernanceMarkdown(
     `- 最近快照：${summary.snapshotTrend.latest?.score ?? "无"}`,
     `- 快照均分：${summary.snapshotTrend.averageScore}`,
     `- 处置队列：${summary.issueQueue.length}`,
+    `- Provider 数：${summary.providerHealth.length}`,
     `- 生成时间：${summary.generatedAt}`,
     "",
     "## 判断",
@@ -665,6 +827,23 @@ export function formatDashboardAiGovernanceMarkdown(
       "## 处置队列",
       ...summary.issueQueue.map(
         item => `- [${item.severity}] ${item.title}：${item.body}`
+      )
+    );
+  }
+
+  if (summary.providerHealth.length > 0) {
+    lines.push(
+      "",
+      "## Provider 健康",
+      ...summary.providerHealth.map(
+        item =>
+          `- [${formatDashboardAiGovernanceProviderHealthLevel(
+            item.healthLevel
+          )}] ${item.label} / ${item.model}：成功率 ${Math.round(
+            item.successRate * 100
+          )}%，失败 ${item.failedCount}，警告 ${item.warningCount}，待审批 ${
+            item.previewReadyCount
+          }${item.latestError ? `，最近问题：${item.latestError}` : ""}`
       )
     );
   }
@@ -709,12 +888,25 @@ export function formatDashboardAiGovernanceCsv(
     csvLine(["snapshotAverageScore", summary.snapshotTrend.averageScore]),
     csvLine(["snapshotScoreDelta", summary.snapshotTrend.scoreDelta ?? ""]),
     csvLine(["issueQueueCount", summary.issueQueue.length]),
+    csvLine(["providerCount", summary.providerHealth.length]),
     csvLine(["criticalIssueCount", summary.criticalIssueCount]),
     ...summary.recommendations.map(item =>
       csvLine([`recommendation:${item.id}`, item.severity, item.title])
     ),
     ...summary.issueQueue.map(item =>
       csvLine([`issue:${item.id}`, item.severity, item.title])
+    ),
+    ...summary.providerHealth.map(item =>
+      csvLine([
+        `provider:${item.key}`,
+        item.healthLevel,
+        item.label,
+        item.model,
+        item.totalCount,
+        item.failedCount,
+        item.warningCount,
+        item.successRate,
+      ])
     ),
   ].join("\n");
 }
@@ -764,6 +956,21 @@ export function buildDashboardAiGovernanceReviewHref(
           .map((item, index) => `${index + 1}. ${item.title} - ${item.body}`)
           .join("\n")
       : "暂无具体处置项。",
+    "Provider 健康：",
+    summary.providerHealth.length > 0
+      ? summary.providerHealth
+          .map(
+            (item, index) =>
+              `${index + 1}. ${item.label} / ${item.model} - ${formatDashboardAiGovernanceProviderHealthLevel(
+                item.healthLevel
+              )} - 成功率 ${Math.round(item.successRate * 100)}%，失败 ${
+                item.failedCount
+              }，警告 ${item.warningCount}${
+                item.latestError ? `，最近问题：${item.latestError}` : ""
+              }`
+          )
+          .join("\n")
+      : "暂无 Provider 运行数据。",
     "请输出：1）今天先处理哪 3 件事；2）每件事的验收标准；3）需要保存为记忆、配方或自定义记录的内容；4）哪些操作必须人工审批。",
   ].join("\n");
 
