@@ -73,6 +73,7 @@ import {
   formatUserImportPreviewAiPrompt,
   formatUserImportPreviewJson,
   formatUserImportPreviewMarkdown,
+  hasBlockingUserImportPreviewIssues,
   parseUserImportPreviewPayload,
   type UserImportMode,
   type UserImportPreview,
@@ -570,18 +571,23 @@ export default function DataSafety() {
         : buildUserImportPreview(importPayload, importMode),
     [importMode, importPayload, importPreview]
   );
+  const importPreviewHasBlockingIssues = currentImportPreview
+    ? hasBlockingUserImportPreviewIssues(currentImportPreview)
+    : false;
   const importBlocked =
     !importFile ||
     !importPayload ||
     !currentImportPreview?.valid ||
-    currentImportPreview.riskLevel === "danger";
+    currentImportPreview.riskLevel === "danger" ||
+    importPreviewHasBlockingIssues;
   const importBlockReason = !importFile
     ? "请先选择 YurriTime 用户导出 JSON 文件。"
     : !importPayload
       ? "导入文件还没有成功解析。"
       : !currentImportPreview?.valid
         ? "当前文件不是受支持的 YurriTime 用户导出格式。"
-        : currentImportPreview.riskLevel === "danger"
+        : currentImportPreview.riskLevel === "danger" ||
+            importPreviewHasBlockingIssues
           ? "预检判定为高风险，请按导入建议重新导出完整包或先创建快照。"
           : null;
 
@@ -948,7 +954,10 @@ export default function DataSafety() {
       toast.error("当前导入文件格式不受支持");
       return;
     }
-    if (currentImportPreview.riskLevel === "danger") {
+    if (
+      currentImportPreview.riskLevel === "danger" ||
+      hasBlockingUserImportPreviewIssues(currentImportPreview)
+    ) {
       toast.error("当前导入预检存在高风险，请更换导出文件或重新导出附件");
       return;
     }

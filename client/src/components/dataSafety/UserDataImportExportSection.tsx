@@ -7,6 +7,7 @@ import { formatBytes } from "@/lib/formatBytes";
 import type {
   UserImportMode,
   UserImportPreview,
+  UserImportPreviewIssue,
   UserImportPreviewRisk,
 } from "@/lib/userImportPreview";
 import { Download, FileSearch, Upload } from "lucide-react";
@@ -54,6 +55,20 @@ function formatUserImportRiskTone(risk: UserImportPreviewRisk) {
     default:
       return "border-rose-300/60 bg-rose-50 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300";
   }
+}
+
+function formatUserImportIssueSeverityLabel(
+  severity: UserImportPreviewIssue["severity"]
+) {
+  return severity === "danger" ? "阻断" : "提醒";
+}
+
+function formatUserImportIssueTone(
+  severity: UserImportPreviewIssue["severity"]
+) {
+  return severity === "danger"
+    ? "border-rose-300/70 bg-rose-100/70 text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-200"
+    : "border-amber-300/70 bg-amber-100/70 text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/40 dark:text-amber-200";
 }
 
 function formatAttachmentModeLabel(
@@ -240,6 +255,41 @@ export function UserDataImportExportSection({
               <p className="mt-2 text-xs leading-relaxed">
                 {importPreview.modeWarning}
               </p>
+              {importPreview.issues.length > 0 ? (
+                <div className="mt-3 space-y-2">
+                  <p className="text-xs font-medium">结构化问题</p>
+                  {importPreview.issues.slice(0, 5).map(issue => (
+                    <div
+                      key={issue.code}
+                      className={`rounded-lg border px-3 py-2 text-xs leading-relaxed ${formatUserImportIssueTone(
+                        issue.severity
+                      )}`}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant="outline"
+                          className={formatUserImportIssueTone(issue.severity)}
+                        >
+                          {formatUserImportIssueSeverityLabel(issue.severity)}
+                        </Badge>
+                        <span className="font-medium">{issue.message}</span>
+                        <span>数量：{issue.count}</span>
+                      </div>
+                      {issue.sampleKeys.length > 0 ? (
+                        <p className="mt-1">
+                          样例：{issue.sampleKeys.join("、")}
+                        </p>
+                      ) : null}
+                      <p className="mt-1">建议：{issue.suggestedAction}</p>
+                    </div>
+                  ))}
+                  {importPreview.issues.length > 5 ? (
+                    <p className="text-xs">
+                      另有 {importPreview.issues.length - 5} 个问题未显示。
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
               {onCopyImportPreview ||
               onCopyImportPreviewJson ||
               onCopyImportPreviewAiPrompt ||

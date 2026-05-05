@@ -84,6 +84,7 @@ describe("user import preview", () => {
         missingFiles: 0,
       },
       attachmentCoveragePercent: 100,
+      issues: [],
       error: null,
     });
     expect(preview.summary).toContain("6 条结构化记录");
@@ -98,6 +99,14 @@ describe("user import preview", () => {
 
     expect(preview.valid).toBe(true);
     expect(preview.riskLevel).toBe("caution");
+    expect(preview.issues).toEqual([
+      expect.objectContaining({
+        code: "replace-mode",
+        severity: "warning",
+        blocking: false,
+        count: 1,
+      }),
+    ]);
     expect(preview.decisionHint).toContain(
       "谨慎导入：替换模式会覆盖当前用户数据"
     );
@@ -152,6 +161,20 @@ describe("user import preview", () => {
 
     expect(preview.valid).toBe(true);
     expect(preview.riskLevel).toBe("danger");
+    expect(preview.issues).toEqual([
+      expect.objectContaining({
+        code: "omitted-attachment-bundle",
+        severity: "danger",
+        blocking: true,
+        count: 1,
+      }),
+      expect.objectContaining({
+        code: "missing-attachment-binary",
+        severity: "danger",
+        blocking: true,
+        count: 1,
+      }),
+    ]);
     expect(preview.attachmentCoveragePercent).toBe(0);
     expect(preview.warnings).toContain(
       "导出包包含文件记录，但没有嵌入附件二进制。"
@@ -393,6 +416,22 @@ describe("user import preview", () => {
     expect(preview.warnings).toContain(
       "有 2 个附件条目结构异常，已按缺失二进制处理。"
     );
+    expect(preview.issues).toEqual([
+      expect.objectContaining({
+        code: "malformed-attachment-content",
+        count: 1,
+        sampleKeys: ["1-files/bad-base64.txt"],
+      }),
+      expect.objectContaining({
+        code: "malformed-attachment-fingerprint",
+        count: 1,
+        sampleKeys: ["1-files/bad-sha.txt"],
+      }),
+      expect.objectContaining({
+        code: "missing-attachment-binary",
+        count: 2,
+      }),
+    ]);
     expect(preview.decisionHint).toContain("附件条目结构异常");
   });
 
@@ -452,6 +491,22 @@ describe("user import preview", () => {
     expect(preview.warnings).toContain(
       "有 2 个附件条目结构异常，已按缺失二进制处理。"
     );
+    expect(preview.issues).toEqual([
+      expect.objectContaining({
+        code: "unsafe-user-file-key",
+        count: 2,
+        sampleKeys: ["../secret.txt", "/tmp/absolute.txt"],
+      }),
+      expect.objectContaining({
+        code: "unsafe-attachment-key",
+        count: 2,
+        sampleKeys: ["../secret.txt", "/tmp/absolute.txt"],
+      }),
+      expect.objectContaining({
+        code: "missing-attachment-binary",
+        count: 2,
+      }),
+    ]);
     expect(preview.decisionHint).toContain("文件记录或附件条目结构异常");
   });
 
@@ -506,6 +561,18 @@ describe("user import preview", () => {
     expect(preview.warnings).toContain(
       "有 1 个附件 fileKey 重复，系统无法可靠判断应恢复哪一个二进制。"
     );
+    expect(preview.issues).toEqual([
+      expect.objectContaining({
+        code: "duplicate-user-file-key",
+        count: 1,
+        sampleKeys: ["1-files/shared.txt"],
+      }),
+      expect.objectContaining({
+        code: "duplicate-attachment-key",
+        count: 1,
+        sampleKeys: ["1-files/shared.txt"],
+      }),
+    ]);
     expect(preview.decisionHint).toContain("存在重复 fileKey");
   });
 
@@ -676,10 +743,49 @@ describe("user import preview", () => {
       recommendation: {
         shouldImportDirectly: true,
       },
+      issues: [],
     });
     expect(formatUserImportPreviewJson(preview)).not.toContain(
       "alice@example.test"
     );
+  });
+
+  it("formats structured issues into markdown and JSON reports", () => {
+    const preview = buildUserImportPreview(
+      {
+        ...baseExport,
+        attachments: {
+          mode: "omitted",
+          totalFiles: 0,
+          totalBytes: 0,
+          files: [],
+        },
+      },
+      "merge"
+    );
+    const markdown = formatUserImportPreviewMarkdown(preview, {
+      filename: "danger.json",
+      mode: "merge",
+      generatedAt: "2026-04-26T12:00:00.000Z",
+    });
+    const parsed = JSON.parse(formatUserImportPreviewJson(preview));
+
+    expect(markdown).toContain("## 结构化问题");
+    expect(markdown).toContain("[danger] 导出包包含文件记录");
+    expect(markdown).toContain("建议：请重新导出包含附件的 V2 完整用户包");
+    expect(parsed.issues).toEqual([
+      expect.objectContaining({
+        code: "omitted-attachment-bundle",
+        severity: "danger",
+        blocking: true,
+      }),
+      expect.objectContaining({
+        code: "missing-attachment-binary",
+        severity: "danger",
+        blocking: true,
+      }),
+    ]);
+    expect(parsed.recommendation.shouldImportDirectly).toBe(false);
   });
 
   it("formats an AI troubleshooting prompt around the preview report", () => {

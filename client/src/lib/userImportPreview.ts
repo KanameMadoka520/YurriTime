@@ -26,6 +26,31 @@ export type UserImportPreviewAttachments = {
   missingFiles: number;
 };
 
+export type UserImportPreviewIssueCode =
+  | "unsupported-format"
+  | "unsafe-user-file-key"
+  | "unsafe-attachment-key"
+  | "duplicate-user-file-key"
+  | "duplicate-attachment-key"
+  | "malformed-attachment-content"
+  | "malformed-attachment-fingerprint"
+  | "missing-attachment-binary"
+  | "omitted-attachment-bundle"
+  | "legacy-export"
+  | "replace-mode";
+
+export type UserImportPreviewIssueSeverity = "warning" | "danger";
+
+export type UserImportPreviewIssue = {
+  code: UserImportPreviewIssueCode;
+  severity: UserImportPreviewIssueSeverity;
+  message: string;
+  count: number;
+  sampleKeys: string[];
+  suggestedAction: string;
+  blocking: boolean;
+};
+
 export type UserImportPreview = {
   valid: boolean;
   version: number | null;
@@ -39,6 +64,7 @@ export type UserImportPreview = {
   counts: UserImportPreviewCounts;
   attachments: UserImportPreviewAttachments;
   attachmentCoveragePercent: number | null;
+  issues: UserImportPreviewIssue[];
   warnings: string[];
   riskLevel: UserImportPreviewRisk;
   summary: string;
@@ -103,11 +129,66 @@ const emptyCounts: UserImportPreviewCounts = {
   totalStructuredRecords: 0,
 };
 
+const ISSUE_SAMPLE_LIMIT = 5;
+const ISSUE_SAMPLE_MAX_LENGTH = 96;
+
 function countArray(value: unknown[] | undefined) {
   return Array.isArray(value) ? value.length : 0;
 }
 
+function sanitizeIssueSampleKey(value: unknown, fallback: string) {
+  if (typeof value !== "string") return fallback;
+
+  const normalized = value.replace(/\s+/g, " ").trim();
+  if (!normalized) return fallback;
+
+  return normalized.length > ISSUE_SAMPLE_MAX_LENGTH
+    ? `${normalized.slice(0, ISSUE_SAMPLE_MAX_LENGTH)}...`
+    : normalized;
+}
+
+function pushIssueSample(
+  target: string[],
+  value: unknown,
+  fallback = "未知"
+) {
+  if (target.length >= ISSUE_SAMPLE_LIMIT) return;
+
+  const sample = sanitizeIssueSampleKey(value, fallback);
+  if (!target.includes(sample)) {
+    target.push(sample);
+  }
+}
+
+function buildPreviewIssue(input: {
+  code: UserImportPreviewIssueCode;
+  severity: UserImportPreviewIssueSeverity;
+  message: string;
+  count: number;
+  sampleKeys?: string[];
+  suggestedAction: string;
+  blocking?: boolean;
+}): UserImportPreviewIssue {
+  return {
+    code: input.code,
+    severity: input.severity,
+    message: input.message,
+    count: input.count,
+    sampleKeys: input.sampleKeys ?? [],
+    suggestedAction: input.suggestedAction,
+    blocking: input.blocking ?? input.severity === "danger",
+  };
+}
+
 function buildInvalidPreview(error: string): UserImportPreview {
+  const issue = buildPreviewIssue({
+    code: "unsupported-format",
+    severity: "danger",
+    message: error,
+    count: 1,
+    suggestedAction: "重新选择从 YurriTime 数据安全页导出的用户 JSON 文件。",
+  });
+
   return {
     valid: false,
     version: null,
@@ -128,6 +209,7 @@ function buildInvalidPreview(error: string): UserImportPreview {
       missingFiles: 0,
     },
     attachmentCoveragePercent: null,
+    issues: [issue],
     warnings: [error],
     riskLevel: "danger",
     summary: "这不是受支持的 YurriTime 用户导出文件。",
@@ -263,10 +345,13 @@ function getPreviewUserFileKeys(userFiles: unknown[] | undefined) {
   let invalidKeys = 0;
   const seenKeys = new Set<string>();
   const duplicateKeys = new Set<string>();
+  const invalidKeySamples: string[] = [];
+  const duplicateKeySamples: string[] = [];
 
   for (const file of userFiles ?? []) {
     if (!file || typeof file !== "object") {
       invalidKeys += 1;
+      pushIssueSample(invalidKeySamples, null, "非对象文件记录");
       continue;
     }
 
@@ -275,18 +360,30 @@ function getPreviewUserFileKeys(userFiles: unknown[] | undefined) {
     );
     if (!key) {
       invalidKeys += 1;
+      pushIssueSample(
+        invalidKeySamples,
+        (file as { fileKey?: unknown }).fileKey,
+        "缺少 fileKey"
+      );
       continue;
     }
 
     if (seenKeys.has(key)) {
       duplicateKeys.add(key);
+      pushIssueSample(duplicateKeySamples, key);
     } else {
       seenKeys.add(key);
     }
     keys.push(key);
   }
 
-  return { keys, invalidKeys, duplicateKeys: duplicateKeys.size };
+  return {
+    keys,
+    invalidKeys,
+    invalidKeySamples,
+    duplicateKeys: duplicateKeys.size,
+    duplicateKeySamples,
+  };
 }
 
 function readNonNegativeFiniteNumber(value: unknown) {
@@ -331,6 +428,16 @@ function summarizePreviewAttachments(input: {
       safetyWarnings,
       invalidAttachmentEntries: 0,
       duplicateAttachmentKeys: 0,
+      invalidAttachmentKeys: 0,
+      invalidAttachmentKeySamples: [] as string[],
+      malformedAttachmentContentCount: 0,
+      malformedAttachmentContentSamples: [] as string[],
+      malformedAttachmentFingerprintCount: 0,
+      malformedAttachmentFingerprintSamples: [] as string[],
+      duplicateAttachmentKeySamples: [] as string[],
+      missingAttachmentEntries: 0,
+      missingAttachmentEntrySamples: [] as string[],
+      missingUserFileKeySamples: [] as string[],
       hasAttachmentIntegrityRisk:
         input.invalidUserFileKeys > 0 || input.duplicateUserFileKeys > 0,
     };
@@ -340,12 +447,26 @@ function summarizePreviewAttachments(input: {
   const usableAttachmentByKey = new Map<string, true>();
   let missingAttachmentEntries = 0;
   let invalidAttachmentEntries = 0;
+  let invalidAttachmentKeys = 0;
+  let malformedAttachmentContentCount = 0;
+  let malformedAttachmentFingerprintCount = 0;
   const seenAttachmentKeys = new Set<string>();
   const duplicateAttachmentKeys = new Set<string>();
+  const invalidAttachmentKeySamples: string[] = [];
+  const malformedAttachmentContentSamples: string[] = [];
+  const malformedAttachmentFingerprintSamples: string[] = [];
+  const duplicateAttachmentKeySamples: string[] = [];
+  const missingAttachmentEntrySamples: string[] = [];
 
   for (const file of attachmentFiles) {
     if (!file || typeof file !== "object") {
       invalidAttachmentEntries += 1;
+      invalidAttachmentKeys += 1;
+      pushIssueSample(
+        invalidAttachmentKeySamples,
+        null,
+        "非对象附件条目"
+      );
       continue;
     }
 
@@ -359,30 +480,44 @@ function summarizePreviewAttachments(input: {
 
     if (!fileKey) {
       invalidAttachmentEntries += 1;
+      invalidAttachmentKeys += 1;
+      pushIssueSample(
+        invalidAttachmentKeySamples,
+        candidate.fileKey,
+        "缺少 fileKey"
+      );
       continue;
     }
 
     if (seenAttachmentKeys.has(fileKey)) {
       duplicateAttachmentKeys.add(fileKey);
+      pushIssueSample(duplicateAttachmentKeySamples, fileKey);
     } else {
       seenAttachmentKeys.add(fileKey);
     }
 
     if (candidate.missing === true || candidate.contentBase64 == null) {
       missingAttachmentEntries += 1;
+      pushIssueSample(missingAttachmentEntrySamples, fileKey);
       continue;
     }
 
     if (typeof candidate.contentBase64 !== "string") {
       invalidAttachmentEntries += 1;
+      malformedAttachmentContentCount += 1;
+      pushIssueSample(malformedAttachmentContentSamples, fileKey);
       continue;
     }
     if (!isValidPreviewBase64(candidate.contentBase64)) {
       invalidAttachmentEntries += 1;
+      malformedAttachmentContentCount += 1;
+      pushIssueSample(malformedAttachmentContentSamples, fileKey);
       continue;
     }
     if (candidate.sha256 != null && !isValidPreviewSha256(candidate.sha256)) {
       invalidAttachmentEntries += 1;
+      malformedAttachmentFingerprintCount += 1;
+      pushIssueSample(malformedAttachmentFingerprintSamples, fileKey);
       continue;
     }
 
@@ -470,12 +605,27 @@ function summarizePreviewAttachments(input: {
       `有 ${missingFiles} 个文件记录找不到匹配的可恢复附件二进制。`
     );
   }
+  const missingUserFileKeySamples: string[] = [];
+  for (const key of input.userFileKeys) {
+    if (usableAttachmentByKey.has(key)) continue;
+    pushIssueSample(missingUserFileKeySamples, key);
+  }
 
   return {
     attachments,
     attachmentCoveragePercent,
     safetyWarnings,
     invalidAttachmentEntries,
+    invalidAttachmentKeys,
+    invalidAttachmentKeySamples,
+    malformedAttachmentContentCount,
+    malformedAttachmentContentSamples,
+    malformedAttachmentFingerprintCount,
+    malformedAttachmentFingerprintSamples,
+    duplicateAttachmentKeySamples,
+    missingAttachmentEntries,
+    missingAttachmentEntrySamples,
+    missingUserFileKeySamples,
     hasAttachmentIntegrityRisk:
       input.invalidUserFileKeys > 0 ||
       invalidAttachmentEntries > 0 ||
@@ -484,6 +634,162 @@ function summarizePreviewAttachments(input: {
       missingFiles > 0,
     duplicateAttachmentKeys: duplicateAttachmentKeys.size,
   };
+}
+
+function buildUserImportPreviewIssues(input: {
+  mode: UserImportMode;
+  version: number;
+  counts: UserImportPreviewCounts;
+  attachments: UserImportPreviewAttachments;
+  userFileKeySummary: ReturnType<typeof getPreviewUserFileKeys>;
+  attachmentSummary: ReturnType<typeof summarizePreviewAttachments>;
+}) {
+  const issues: UserImportPreviewIssue[] = [];
+
+  if (input.userFileKeySummary.invalidKeys > 0) {
+    issues.push(
+      buildPreviewIssue({
+        code: "unsafe-user-file-key",
+        severity: "danger",
+        message: `有 ${input.userFileKeySummary.invalidKeys} 个文件记录缺少有效或安全 fileKey，导入时无法可靠恢复文件内容。`,
+        count: input.userFileKeySummary.invalidKeys,
+        sampleKeys: input.userFileKeySummary.invalidKeySamples,
+        suggestedAction:
+          "不要导入这个包；请从原设备重新导出完整用户包，并避免手工修改 fileKey。",
+      })
+    );
+  }
+
+  if (input.userFileKeySummary.duplicateKeys > 0) {
+    issues.push(
+      buildPreviewIssue({
+        code: "duplicate-user-file-key",
+        severity: "danger",
+        message: `有 ${input.userFileKeySummary.duplicateKeys} 个文件记录 fileKey 重复，导入后可能指向错误附件或产生重复文件。`,
+        count: input.userFileKeySummary.duplicateKeys,
+        sampleKeys: input.userFileKeySummary.duplicateKeySamples,
+        suggestedAction:
+          "不要导入这个包；请从原设备重新导出，确认导出包没有重复文件记录。",
+      })
+    );
+  }
+
+  if (input.attachmentSummary.invalidAttachmentKeys > 0) {
+    issues.push(
+      buildPreviewIssue({
+        code: "unsafe-attachment-key",
+        severity: "danger",
+        message: `有 ${input.attachmentSummary.invalidAttachmentKeys} 个附件条目的 fileKey 不安全或无效。`,
+        count: input.attachmentSummary.invalidAttachmentKeys,
+        sampleKeys: input.attachmentSummary.invalidAttachmentKeySamples,
+        suggestedAction:
+          "不要导入这个包；请重新导出完整包，避免附件路径穿越或绝对路径进入导入流程。",
+      })
+    );
+  }
+
+  if (input.attachmentSummary.malformedAttachmentContentCount > 0) {
+    issues.push(
+      buildPreviewIssue({
+        code: "malformed-attachment-content",
+        severity: "danger",
+        message: `有 ${input.attachmentSummary.malformedAttachmentContentCount} 个附件二进制内容不是合法 base64。`,
+        count: input.attachmentSummary.malformedAttachmentContentCount,
+        sampleKeys: input.attachmentSummary.malformedAttachmentContentSamples,
+        suggestedAction:
+          "不要导入这个包；请从原设备重新导出包含附件的 V2 完整包。",
+      })
+    );
+  }
+
+  if (input.attachmentSummary.malformedAttachmentFingerprintCount > 0) {
+    issues.push(
+      buildPreviewIssue({
+        code: "malformed-attachment-fingerprint",
+        severity: "danger",
+        message: `有 ${input.attachmentSummary.malformedAttachmentFingerprintCount} 个附件 sha256 指纹格式无效。`,
+        count: input.attachmentSummary.malformedAttachmentFingerprintCount,
+        sampleKeys:
+          input.attachmentSummary.malformedAttachmentFingerprintSamples,
+        suggestedAction:
+          "不要导入这个包；请重新导出，或改用可信的本地快照/便携备份包恢复。",
+      })
+    );
+  }
+
+  if (input.attachmentSummary.duplicateAttachmentKeys > 0) {
+    issues.push(
+      buildPreviewIssue({
+        code: "duplicate-attachment-key",
+        severity: "danger",
+        message: `有 ${input.attachmentSummary.duplicateAttachmentKeys} 个附件 fileKey 重复，系统无法可靠判断应恢复哪一个二进制。`,
+        count: input.attachmentSummary.duplicateAttachmentKeys,
+        sampleKeys: input.attachmentSummary.duplicateAttachmentKeySamples,
+        suggestedAction:
+          "不要导入这个包；请重新导出完整包，确认同一个 fileKey 只对应一个附件二进制。",
+      })
+    );
+  }
+
+  if (input.counts.userFiles > 0 && input.attachments.mode !== "embedded") {
+    issues.push(
+      buildPreviewIssue({
+        code: "omitted-attachment-bundle",
+        severity: "danger",
+        message: "导出包包含文件记录，但没有嵌入附件二进制。",
+        count: input.counts.userFiles,
+        suggestedAction:
+          "请重新导出包含附件的 V2 完整用户包，或改用便携备份包恢复文件内容。",
+      })
+    );
+  }
+
+  if (input.attachments.missingFiles > 0) {
+    issues.push(
+      buildPreviewIssue({
+        code: "missing-attachment-binary",
+        severity: "danger",
+        message: `有 ${input.attachments.missingFiles} 个文件记录缺少可恢复附件二进制。`,
+        count: input.attachments.missingFiles,
+        sampleKeys: [
+          ...input.attachmentSummary.missingUserFileKeySamples,
+          ...input.attachmentSummary.missingAttachmentEntrySamples,
+        ].slice(0, ISSUE_SAMPLE_LIMIT),
+        suggestedAction:
+          "不要直接导入；请从原设备重新导出完整包，或先确认这些文件内容不需要恢复。",
+      })
+    );
+  }
+
+  if (input.version === 1) {
+    issues.push(
+      buildPreviewIssue({
+        code: "legacy-export",
+        severity: "warning",
+        message: "这是旧版 V1 导出，文件附件不会随用户导入恢复。",
+        count: 1,
+        suggestedAction:
+          "如需要恢复附件，请优先寻找 V2 完整用户包或便携备份包。",
+        blocking: false,
+      })
+    );
+  }
+
+  if (input.mode === "replace") {
+    issues.push(
+      buildPreviewIssue({
+        code: "replace-mode",
+        severity: "warning",
+        message: "替换导入会覆盖当前用户数据，建议先创建本地快照。",
+        count: 1,
+        suggestedAction:
+          "继续前先创建本地快照；确认无误后再使用替换导入。",
+        blocking: false,
+      })
+    );
+  }
+
+  return issues;
 }
 
 export function buildUserImportPreview(
@@ -529,6 +835,14 @@ export function buildUserImportPreview(
     ...attachmentSummary.safetyWarnings,
     ...(parsed.data.warnings ?? []),
   ];
+  const issues = buildUserImportPreviewIssues({
+    mode,
+    version: parsed.data.version,
+    counts,
+    attachments,
+    userFileKeySummary,
+    attachmentSummary,
+  });
 
   if (parsed.data.version === 1) {
     warnings.push("这是旧版 V1 导出，文件附件不会随用户导入恢复。");
@@ -551,7 +865,8 @@ export function buildUserImportPreview(
   }
   if (
     (counts.userFiles > 0 && attachments.mode !== "embedded") ||
-    attachmentSummary.hasAttachmentIntegrityRisk
+    attachmentSummary.hasAttachmentIntegrityRisk ||
+    hasBlockingUserImportPreviewIssues({ issues })
   ) {
     riskLevel = "danger";
   }
@@ -569,6 +884,7 @@ export function buildUserImportPreview(
     counts,
     attachments,
     attachmentCoveragePercent,
+    issues,
     warnings,
     riskLevel,
     summary: buildSummary(counts, attachments),
@@ -585,6 +901,14 @@ export function buildUserImportPreview(
     modeWarning: buildModeWarning(mode, counts),
     error: null,
   };
+}
+
+export function hasBlockingUserImportPreviewIssues(
+  preview: Pick<UserImportPreview, "issues">
+) {
+  return preview.issues.some(
+    issue => issue.blocking || issue.severity === "danger"
+  );
 }
 
 export function parseUserImportPreviewPayload(text: string) {
@@ -621,6 +945,19 @@ export function formatUserImportPreviewMarkdown(
     preview.warnings.length > 0
       ? preview.warnings.map(warning => `- ${normalizeMarkdownValue(warning)}`)
       : ["- 无"];
+  const issues =
+    preview.issues.length > 0
+      ? preview.issues.flatMap(issue => {
+          const samples =
+            issue.sampleKeys.length > 0
+              ? ` 样例：${issue.sampleKeys.join("、")}`
+              : "";
+          return [
+            `- [${issue.severity}] ${issue.message}（数量：${issue.count}）${samples}`,
+            `  建议：${issue.suggestedAction}`,
+          ];
+        })
+      : ["- 无"];
 
   return [
     "# YurriTime 用户导入预检报告",
@@ -655,6 +992,9 @@ export function formatUserImportPreviewMarkdown(
     "## 导入建议",
     `- ${normalizeMarkdownValue(preview.decisionHint)}`,
     `- ${normalizeMarkdownValue(preview.modeWarning)}`,
+    "",
+    "## 结构化问题",
+    ...issues,
     "",
     "## 预检提醒",
     ...warnings,
@@ -704,8 +1044,12 @@ export function formatUserImportPreviewJson(
       recommendation: {
         decisionHint: preview.decisionHint,
         modeWarning: preview.modeWarning,
-        shouldImportDirectly: preview.valid && preview.riskLevel !== "danger",
+        shouldImportDirectly:
+          preview.valid &&
+          preview.riskLevel !== "danger" &&
+          !hasBlockingUserImportPreviewIssues(preview),
       },
+      issues: preview.issues,
       warnings: preview.warnings,
     },
     null,

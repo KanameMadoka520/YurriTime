@@ -51,6 +51,7 @@ const safePreview: UserImportPreview = {
     missingFiles: 0,
   },
   attachmentCoveragePercent: 100,
+  issues: [],
   warnings: ["导出包包含 1 条提醒。"],
   riskLevel: "safe",
   summary:
@@ -81,6 +82,17 @@ const invalidPreview: UserImportPreview = {
     missingFiles: 0,
   },
   attachmentCoveragePercent: null,
+  issues: [
+    {
+      code: "unsupported-format",
+      severity: "danger",
+      message: "文件结构不符合 YurriTime 用户导出格式。",
+      count: 1,
+      sampleKeys: [],
+      suggestedAction: "重新选择从 YurriTime 数据安全页导出的用户 JSON 文件。",
+      blocking: true,
+    },
+  ],
   warnings: ["文件结构不符合 YurriTime 用户导出格式。"],
   riskLevel: "danger",
   summary: "这不是受支持的 YurriTime 用户导出文件。",
@@ -101,6 +113,18 @@ const dangerPreview: UserImportPreview = {
     missingFiles: 0,
   },
   attachmentCoveragePercent: 0,
+  issues: [
+    {
+      code: "omitted-attachment-bundle",
+      severity: "danger",
+      message: "导出包包含文件记录，但没有嵌入附件二进制。",
+      count: 8,
+      sampleKeys: ["1-files/a.txt"],
+      suggestedAction:
+        "请重新导出包含附件的 V2 完整用户包，或改用便携备份包恢复文件内容。",
+      blocking: true,
+    },
+  ],
   warnings: ["导出包包含文件记录，但没有嵌入附件二进制。"],
   riskLevel: "danger",
   summary: "28 条结构化记录 · 1 项设置 · 8 个文件记录 · 附件二进制未嵌入",
@@ -111,6 +135,17 @@ const dangerPreview: UserImportPreview = {
 const cautionPreview: UserImportPreview = {
   ...safePreview,
   riskLevel: "caution",
+  issues: [
+    {
+      code: "replace-mode",
+      severity: "warning",
+      message: "替换导入会覆盖当前用户数据，建议先创建本地快照。",
+      count: 1,
+      sampleKeys: [],
+      suggestedAction: "继续前先创建本地快照；确认无误后再使用替换导入。",
+      blocking: false,
+    },
+  ],
   decisionHint: "谨慎导入：替换模式会覆盖当前用户数据。建议先创建本地快照。",
 };
 
@@ -319,6 +354,11 @@ describe("UserDataImportExportSection", () => {
     expect(container.textContent).toContain(
       "导出包包含文件记录，但没有嵌入附件二进制。"
     );
+    expect(container.textContent).toContain("结构化问题");
+    expect(container.textContent).toContain("阻断");
+    expect(container.textContent).toContain("数量：8");
+    expect(container.textContent).toContain("样例：1-files/a.txt");
+    expect(container.textContent).toContain("建议：请重新导出包含附件的 V2");
     expect(container.textContent).toContain("暂不能导入");
     expect(
       screen.getByRole("button", { name: "开始导入" }).hasAttribute("disabled")
@@ -338,6 +378,8 @@ describe("UserDataImportExportSection", () => {
 
     expect(screen.getByText("需要谨慎")).toBeTruthy();
     expect(container.textContent).toContain("导入建议：谨慎导入");
+    expect(container.textContent).toContain("提醒");
+    expect(container.textContent).toContain("替换导入会覆盖当前用户数据");
   });
 
   it("renders empty preview attachment coverage as no file records", () => {
