@@ -45,6 +45,9 @@ describe("customRecordTemplates", () => {
         "starter_ai_plan_refinement",
         "starter_ai_plan_evidence",
         "starter_ai_plan_followup_review",
+        "starter_ai_governance_snapshot",
+        "starter_ai_governance_action_plan",
+        "starter_ai_provider_health_report",
         "starter_travel_log",
         "starter_idea_capture",
         "starter_incident_review",
@@ -58,15 +61,20 @@ describe("customRecordTemplates", () => {
     const aiEvidence = templates.find(
       item => item.id === "starter_ai_plan_evidence"
     );
+    const aiGovernance = templates.find(
+      item => item.id === "starter_ai_governance_snapshot"
+    );
     const expense = templates.find(item => item.id === "starter_expense");
 
     expect(reading).toBeTruthy();
     expect(aiEvidence).toBeTruthy();
+    expect(aiGovernance).toBeTruthy();
     expect(expense).toBeTruthy();
 
     expect(inferCustomRecordTemplateCategory(reading!)).toBe("learning");
     expect(formatCustomRecordTemplateCategoryLabel("learning")).toBe("学习");
     expect(inferCustomRecordTemplateCategory(aiEvidence!)).toBe("ai");
+    expect(inferCustomRecordTemplateCategory(aiGovernance!)).toBe("ai");
     expect(inferCustomRecordTemplateCategory(expense!)).toBe("finance");
 
     expect(matchesCustomRecordTemplateQuery(reading!, "论文 摘录")).toBe(true);
@@ -74,6 +82,9 @@ describe("customRecordTemplates", () => {
     expect(matchesCustomRecordTemplateQuery(aiEvidence!, "AI 证据 产物")).toBe(
       true
     );
+    expect(
+      matchesCustomRecordTemplateQuery(aiGovernance!, "AI 治理 评分")
+    ).toBe(true);
     expect(matchesCustomRecordTemplateQuery(reading!, "运动")).toBe(false);
   });
 
@@ -154,6 +165,67 @@ describe("customRecordTemplates", () => {
       "commit abc123 / project-report.md"
     );
     expect(parsed.plainNotes).toContain("来自趋势页补记入口");
+  });
+
+  it("builds AI governance and provider health records from starter templates", () => {
+    const governanceTemplate = getStarterCustomRecordTemplates().find(
+      item => item.id === "starter_ai_governance_action_plan"
+    );
+    const providerTemplate = getStarterCustomRecordTemplates().find(
+      item => item.id === "starter_ai_provider_health_report"
+    );
+    expect(governanceTemplate).toBeTruthy();
+    expect(providerTemplate).toBeTruthy();
+
+    const governancePayload = buildCustomRecordPayloadFromTemplate({
+      template: governanceTemplate!,
+      date: "2026-05-05",
+      values: {
+        plan_title: "处理高风险审批",
+        issue_count: 3,
+        priority: "critical",
+        action_items: "1. 审批 workflow 草稿\n2. 复盘失败运行",
+        acceptance_criteria: "审批队列清空，失败原因已记录。",
+      },
+      userNotes: "来自 Dashboard AI 治理概览。",
+    });
+    const providerPayload = buildCustomRecordPayloadFromTemplate({
+      template: providerTemplate!,
+      date: "2026-05-05",
+      values: {
+        report_title: "Provider 健康报告",
+        unstable_providers: 1,
+        provider_status: "watch",
+        health_summary: "OpenAI 失败 1 次，Ollama 稳定。",
+        baseline_context: "切换模型前基线。",
+      },
+      userNotes: "用于模型切换前后对比。",
+    });
+
+    expect(governancePayload).toMatchObject({
+      recordType: "ai-governance-action-plan",
+      title: "处理高风险审批",
+      value: 3,
+      unit: "items",
+    });
+    expect(governancePayload.tags).toEqual(
+      expect.arrayContaining(["ai", "governance", "action-plan", "critical"])
+    );
+    expect(providerPayload).toMatchObject({
+      recordType: "ai-provider-health-report",
+      title: "Provider 健康报告",
+      value: 1,
+      unit: "providers",
+    });
+    expect(providerPayload.tags).toEqual(
+      expect.arrayContaining([
+        "ai",
+        "provider",
+        "governance",
+        "health",
+        "watch",
+      ])
+    );
   });
 
   it("stores and reads structured notes metadata", () => {
