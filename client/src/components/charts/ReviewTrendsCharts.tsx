@@ -251,6 +251,18 @@ type ReviewTrendsChartsProps = {
     };
     suggestedFocuses: string[];
   };
+  aiGovernanceSeries: Array<{
+    label: string;
+    rangeLabel: string;
+    totalRecords: number;
+    snapshotRecords: number;
+    actionPlanRecords: number;
+    providerHealthReports: number;
+    avgScore: number | null;
+    scoreCount: number;
+    plannedActionItems: number;
+    unstableProviderCount: number;
+  }>;
   currentAiFocusDistribution: Array<{ tag: string; count: number }>;
   recentAiInsightRecords: Array<{
     id: number;
@@ -519,6 +531,7 @@ export default function ReviewTrendsCharts({
   currentCustomTagDistribution,
   currentCustomTemplateDistribution,
   customReviewInsights,
+  aiGovernanceSeries,
   currentAiFocusDistribution,
   recentAiInsightRecords,
   aiInsightLoopInsights,
@@ -1740,6 +1753,99 @@ export default function ReviewTrendsCharts({
                     个；仍有处置项的计划 {aiGovernanceReview.openActionPlans}{" "}
                     条，共 {aiGovernanceReview.plannedActionItems} 项。
                   </p>
+                  <div
+                    className="mt-3 rounded-lg border border-background/70 bg-background/35 p-3"
+                    data-testid="custom-record-ai-governance-trend"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-medium text-foreground">
+                        AI 治理趋势
+                      </p>
+                      <span className="rounded-full bg-background/70 px-2 py-1 text-[11px] text-muted-foreground">
+                        {period === "week" ? "周趋势" : "月趋势"}
+                      </span>
+                    </div>
+                    <div className="mt-3 h-[220px]">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <ComposedChart data={aiGovernanceSeries}>
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke="var(--border)"
+                            vertical={false}
+                          />
+                          <XAxis
+                            dataKey="label"
+                            tick={{ fontSize: 11 }}
+                            stroke="var(--muted-foreground)"
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <YAxis
+                            yAxisId="count"
+                            tick={{ fontSize: 11 }}
+                            stroke="var(--muted-foreground)"
+                            axisLine={false}
+                            tickLine={false}
+                            width={30}
+                            allowDecimals={false}
+                          />
+                          <YAxis
+                            yAxisId="score"
+                            orientation="right"
+                            domain={[0, 100]}
+                            tick={{ fontSize: 11 }}
+                            stroke="var(--muted-foreground)"
+                            axisLine={false}
+                            tickLine={false}
+                            width={34}
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              background: "var(--popover)",
+                              border: "1px solid var(--border)",
+                              borderRadius: "10px",
+                              fontSize: "12px",
+                            }}
+                          />
+                          <Legend />
+                          <Bar
+                            yAxisId="count"
+                            dataKey="totalRecords"
+                            name="治理记录"
+                            fill="#38bdf8"
+                            radius={[4, 4, 0, 0]}
+                          />
+                          <Bar
+                            yAxisId="count"
+                            dataKey="plannedActionItems"
+                            name="处置项"
+                            fill="#f59e0b"
+                            radius={[4, 4, 0, 0]}
+                          />
+                          <Bar
+                            yAxisId="count"
+                            dataKey="unstableProviderCount"
+                            name="Provider 风险"
+                            fill="#fb7185"
+                            radius={[4, 4, 0, 0]}
+                          />
+                          <Line
+                            yAxisId="score"
+                            type="monotone"
+                            dataKey="avgScore"
+                            name="治理均分"
+                            stroke="#0ea5e9"
+                            strokeWidth={2.5}
+                            dot={{ r: 3 }}
+                          />
+                        </ComposedChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <p className="mt-2 text-[11px] text-muted-foreground">
+                      柱状显示治理记录、待处理项和 Provider
+                      风险，折线显示每周期治理快照均分。
+                    </p>
+                  </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button asChild size="sm" variant="outline">
                       <Link href={aiGovernanceSearchHref}>查看治理记录</Link>

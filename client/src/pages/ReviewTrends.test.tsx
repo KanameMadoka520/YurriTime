@@ -689,6 +689,24 @@ describe("ReviewTrends", () => {
       unstableProviderReports: 1,
       unstableProviderCount: 1,
     });
+    expect(props.aiGovernanceSeries.at(-2)).toMatchObject({
+      totalRecords: 1,
+      snapshotRecords: 1,
+      actionPlanRecords: 0,
+      providerHealthReports: 0,
+      avgScore: 55,
+      plannedActionItems: 0,
+      unstableProviderCount: 0,
+    });
+    expect(props.aiGovernanceSeries.at(-1)).toMatchObject({
+      totalRecords: 3,
+      snapshotRecords: 1,
+      actionPlanRecords: 1,
+      providerHealthReports: 1,
+      avgScore: 78,
+      plannedActionItems: 2,
+      unstableProviderCount: 1,
+    });
     expect(props.customReviewInsights.suggestedFocuses.join("\n")).toContain(
       "AI 治理记录"
     );

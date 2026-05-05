@@ -26,6 +26,7 @@ import {
   type ReviewPeriod,
 } from "@/lib/review";
 import {
+  buildAiGovernanceReviewSeries,
   buildCurrentCustomTagDistribution,
   buildCurrentCustomTemplateDistribution,
   buildCurrentCustomTypeDistribution,
@@ -292,6 +293,11 @@ export default function ReviewTrends() {
         buckets,
         selectedRecordType
       ),
+    [buckets, customRecords, selectedRecordType]
+  );
+  const aiGovernanceSeries = useMemo(
+    () =>
+      buildAiGovernanceReviewSeries(customRecords, buckets, selectedRecordType),
     [buckets, customRecords, selectedRecordType]
   );
   const customReviewPeriodLabel = period === "week" ? "当前周" : "当前月";
@@ -886,6 +892,7 @@ export default function ReviewTrends() {
               currentCustomTemplateDistribution
             }
             customReviewInsights={customReviewInsights}
+            aiGovernanceSeries={aiGovernanceSeries}
             currentAiFocusDistribution={currentAiFocusDistribution}
             recentAiInsightRecords={recentAiInsightRecords}
             aiInsightLoopInsights={aiInsightLoopInsights}

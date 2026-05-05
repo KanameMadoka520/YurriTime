@@ -45,6 +45,19 @@ export type AiGovernanceReviewSummary = {
   riskLevelCounts: Record<AiGovernanceRiskLevel, number>;
 };
 
+export type AiGovernanceReviewRow = {
+  label: string;
+  rangeLabel: string;
+  totalRecords: number;
+  snapshotRecords: number;
+  actionPlanRecords: number;
+  providerHealthReports: number;
+  avgScore: number | null;
+  scoreCount: number;
+  plannedActionItems: number;
+  unstableProviderCount: number;
+};
+
 export type CustomRecordReviewRow = {
   label: string;
   rangeLabel: string;
@@ -611,6 +624,64 @@ export function buildCurrentAiGovernanceReviewSummary(
       : summary.averageScore - summary.previousAverageScore;
 
   return summary;
+}
+
+export function buildAiGovernanceReviewSeries(
+  records: CustomReviewRecord[],
+  buckets: TimeBucket[],
+  selectedRecordType: string
+): AiGovernanceReviewRow[] {
+  const rows = buckets.map(bucket => ({
+    label: bucket.label,
+    rangeLabel: bucket.rangeLabel,
+    totalRecords: 0,
+    snapshotRecords: 0,
+    actionPlanRecords: 0,
+    providerHealthReports: 0,
+    avgScore: null,
+    scoreCount: 0,
+    scoreTotal: 0,
+    plannedActionItems: 0,
+    unstableProviderCount: 0,
+  }));
+
+  for (const record of records) {
+    if (!isSelectedCustomReviewRecord(record, selectedRecordType)) continue;
+    if (!isAiGovernanceRecord(record.recordType)) continue;
+
+    const idx = getBucketIndexForDateKey(record.date, buckets);
+    if (idx === -1) continue;
+
+    const row = rows[idx];
+    row.totalRecords += 1;
+
+    if (record.recordType === AI_GOVERNANCE_SNAPSHOT_RECORD_TYPE) {
+      row.snapshotRecords += 1;
+      const score = getRecordMetricNumber(record, "governance_score");
+      if (score != null) {
+        row.scoreCount += 1;
+        row.scoreTotal += score;
+      }
+      continue;
+    }
+
+    if (record.recordType === AI_GOVERNANCE_ACTION_PLAN_RECORD_TYPE) {
+      row.actionPlanRecords += 1;
+      row.plannedActionItems += getGovernanceActionItemCount(record);
+      continue;
+    }
+
+    if (record.recordType === AI_PROVIDER_HEALTH_REPORT_RECORD_TYPE) {
+      row.providerHealthReports += 1;
+      row.unstableProviderCount +=
+        getRecordMetricNumber(record, "unstable_providers") ?? 0;
+    }
+  }
+
+  return rows.map(({ scoreTotal, ...row }) => ({
+    ...row,
+    avgScore: row.scoreCount === 0 ? null : scoreTotal / row.scoreCount,
+  }));
 }
 
 export function buildCustomRecordReviewInsights(

@@ -5,6 +5,7 @@ import {
   getStarterCustomRecordTemplates,
 } from "./customRecordTemplates";
 import {
+  buildAiGovernanceReviewSeries,
   buildCurrentAiGovernanceReviewSummary,
   buildCurrentAiPlanEvidenceSupportGap,
   buildCurrentCustomTagDistribution,
@@ -285,6 +286,7 @@ describe("custom record review analytics", () => {
       buckets,
       "all"
     );
+    const series = buildAiGovernanceReviewSeries(records, buckets, "all");
     const insights = buildCustomRecordReviewInsights(records, buckets, "all");
     const markdown = formatCustomRecordReviewInsightMarkdown({
       insights,
@@ -315,6 +317,45 @@ describe("custom record review analytics", () => {
       stable: 0,
       empty: 0,
       unknown: 0,
+    });
+    expect(series).toMatchObject([
+      {
+        totalRecords: 1,
+        snapshotRecords: 1,
+        actionPlanRecords: 0,
+        providerHealthReports: 0,
+        avgScore: 60,
+        scoreCount: 1,
+        plannedActionItems: 0,
+        unstableProviderCount: 0,
+      },
+      {
+        totalRecords: 3,
+        snapshotRecords: 1,
+        actionPlanRecords: 1,
+        providerHealthReports: 1,
+        avgScore: 72,
+        scoreCount: 1,
+        plannedActionItems: 3,
+        unstableProviderCount: 2,
+      },
+    ]);
+
+    expect(
+      buildAiGovernanceReviewSeries(
+        records,
+        buckets,
+        "ai-governance-action-plan"
+      ).at(-1)
+    ).toMatchObject({
+      totalRecords: 1,
+      snapshotRecords: 0,
+      actionPlanRecords: 1,
+      providerHealthReports: 0,
+      avgScore: null,
+      scoreCount: 0,
+      plannedActionItems: 3,
+      unstableProviderCount: 0,
     });
     expect(insights.aiGovernanceReview).toEqual(summary);
     expect(insights.suggestedFocuses.join("\n")).toContain("AI 治理记录");

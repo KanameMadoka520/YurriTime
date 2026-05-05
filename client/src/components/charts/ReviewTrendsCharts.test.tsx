@@ -1,7 +1,17 @@
 import * as React from "react";
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import ReviewTrendsCharts from "./ReviewTrendsCharts";
+
+const rechartsMocks = vi.hoisted(() => ({
+  charts: [] as Array<{ component: string; data: unknown }>,
+  series: [] as Array<{
+    component: string;
+    dataKey?: string;
+    name?: string;
+    yAxisId?: string;
+  }>,
+}));
 
 vi.mock("wouter", () => ({
   Link: ({
@@ -20,15 +30,32 @@ vi.mock("recharts", async () => {
   const Passthrough = ({ children }: { children?: React.ReactNode }) =>
     ReactModule.createElement("div", null, children);
   const Empty = () => null;
+  const createChart =
+    (component: string) =>
+    ({ children, data }: { children?: React.ReactNode; data?: unknown }) => {
+      rechartsMocks.charts.push({ component, data });
+      return ReactModule.createElement("div", null, children);
+    };
+  const createSeries =
+    (component: string) =>
+    (props: { dataKey?: string; name?: string; yAxisId?: string }) => {
+      rechartsMocks.series.push({
+        component,
+        dataKey: props.dataKey,
+        name: props.name,
+        yAxisId: props.yAxisId,
+      });
+      return null;
+    };
 
   return {
-    Bar: Empty,
+    Bar: createSeries("Bar"),
     BarChart: Passthrough,
     CartesianGrid: Empty,
-    ComposedChart: Passthrough,
+    ComposedChart: createChart("ComposedChart"),
     Legend: Empty,
-    Line: Empty,
-    LineChart: Passthrough,
+    Line: createSeries("Line"),
+    LineChart: createChart("LineChart"),
     ResponsiveContainer: Passthrough,
     Tooltip: Empty,
     XAxis: Empty,
@@ -146,6 +173,7 @@ const baseProps: React.ComponentProps<typeof ReviewTrendsCharts> = {
     },
     suggestedFocuses: [],
   },
+  aiGovernanceSeries: [],
   currentAiFocusDistribution: [],
   recentAiInsightRecords: [],
   aiInsightLoopInsights: {
@@ -206,6 +234,11 @@ const baseProps: React.ComponentProps<typeof ReviewTrendsCharts> = {
 };
 
 describe("ReviewTrendsCharts", () => {
+  beforeEach(() => {
+    rechartsMocks.charts = [];
+    rechartsMocks.series = [];
+  });
+
   it("links latest AI plan evidence support gaps to a prefilled evidence template", () => {
     render(<ReviewTrendsCharts {...baseProps} />);
 
@@ -329,6 +362,33 @@ describe("ReviewTrendsCharts", () => {
   });
 
   it("surfaces AI governance review metrics inside custom record hints", () => {
+    const aiGovernanceSeries = [
+      {
+        label: "04/20",
+        rangeLabel: "04/20 - 04/26",
+        totalRecords: 1,
+        snapshotRecords: 1,
+        actionPlanRecords: 0,
+        providerHealthReports: 0,
+        avgScore: 55,
+        scoreCount: 1,
+        plannedActionItems: 0,
+        unstableProviderCount: 0,
+      },
+      {
+        label: "04/27",
+        rangeLabel: "04/27 - 05/03",
+        totalRecords: 3,
+        snapshotRecords: 1,
+        actionPlanRecords: 1,
+        providerHealthReports: 1,
+        avgScore: null,
+        scoreCount: 0,
+        plannedActionItems: 2,
+        unstableProviderCount: 1,
+      },
+    ];
+
     render(
       <ReviewTrendsCharts
         {...baseProps}
@@ -358,10 +418,12 @@ describe("ReviewTrendsCharts", () => {
           },
           suggestedFocuses: ["当前周期有 3 条 AI 治理记录。"],
         }}
+        aiGovernanceSeries={aiGovernanceSeries}
       />
     );
 
     const governance = screen.getByTestId("custom-record-ai-governance-review");
+    const trend = screen.getByTestId("custom-record-ai-governance-trend");
     expect(governance.textContent).toContain("AI 治理复盘");
     expect(governance.textContent).toContain("3 条治理记录");
     expect(governance.textContent).toContain("快照 1 条 / 处置计划 1 条");
@@ -369,6 +431,46 @@ describe("ReviewTrendsCharts", () => {
       "最新 78，均值 78，较上一周期 +23"
     );
     expect(governance.textContent).toContain("Provider 关注接口 1 个");
+    expect(trend.textContent).toContain("AI 治理趋势");
+    expect(trend.textContent).toContain("周趋势");
+    expect(trend.textContent).toContain(
+      "柱状显示治理记录、待处理项和 Provider 风险"
+    );
+    expect(
+      rechartsMocks.charts.some(
+        chart =>
+          chart.component === "ComposedChart" &&
+          chart.data === aiGovernanceSeries
+      )
+    ).toBe(true);
+    expect(rechartsMocks.series).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          component: "Bar",
+          dataKey: "totalRecords",
+          name: "治理记录",
+          yAxisId: "count",
+        }),
+        expect.objectContaining({
+          component: "Bar",
+          dataKey: "plannedActionItems",
+          name: "处置项",
+          yAxisId: "count",
+        }),
+        expect.objectContaining({
+          component: "Bar",
+          dataKey: "unstableProviderCount",
+          name: "Provider 风险",
+          yAxisId: "count",
+        }),
+        expect.objectContaining({
+          component: "Line",
+          dataKey: "avgScore",
+          name: "治理均分",
+          yAxisId: "score",
+        }),
+      ])
+    );
 
     const searchHref = new URL(
       within(governance)
