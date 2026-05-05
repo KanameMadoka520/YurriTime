@@ -31,7 +31,14 @@ describe("aiProviderSetup", () => {
       ])
     );
     expect(AI_PROVIDER_SETUP_PRESETS.map(preset => preset.label)).toEqual(
-      expect.arrayContaining(["Ollama v1", "vLLM", "OpenAI Legacy"])
+      expect.arrayContaining([
+        "Ollama Host",
+        "Ollama v1",
+        "Ollama v1 Host",
+        "LM Studio Host",
+        "vLLM",
+        "OpenAI Legacy",
+      ])
     );
 
     const anthropicPreset = AI_PROVIDER_SETUP_PRESETS.find(
@@ -288,6 +295,15 @@ describe("aiProviderSetup", () => {
         detail: expect.stringContaining("Docker / Debian 容器"),
       })
     );
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "openai-compatible-chat",
+        baseUrl: "http://host.docker.internal:1234/v1",
+      })
+    ).toMatchObject({
+      networkScope: "local",
+      networkScopeLabel: "本地推理",
+    });
   });
 
   it("validates required provider fields before connection tests", () => {

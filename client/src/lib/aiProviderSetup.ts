@@ -59,6 +59,13 @@ export const AI_PROVIDER_SETUP_PRESETS = [
     model: "qwen2.5:14b-instruct",
   },
   {
+    label: "Ollama Host",
+    providerType: "ollama-chat",
+    providerLabel: "Ollama Host",
+    baseUrl: "http://host.docker.internal:11434",
+    model: "qwen2.5:14b-instruct",
+  },
+  {
     label: "Ollama v1",
     providerType: "ollama-openai-chat",
     providerLabel: "Ollama v1",
@@ -66,10 +73,24 @@ export const AI_PROVIDER_SETUP_PRESETS = [
     model: "qwen2.5:14b-instruct",
   },
   {
+    label: "Ollama v1 Host",
+    providerType: "ollama-openai-chat",
+    providerLabel: "Ollama v1 Host",
+    baseUrl: "http://host.docker.internal:11434/v1",
+    model: "qwen2.5:14b-instruct",
+  },
+  {
     label: "LM Studio",
     providerType: "openai-compatible-chat",
     providerLabel: "LM Studio",
     baseUrl: "http://127.0.0.1:1234/v1",
+    model: "local-model",
+  },
+  {
+    label: "LM Studio Host",
+    providerType: "openai-compatible-chat",
+    providerLabel: "LM Studio Host",
+    baseUrl: "http://host.docker.internal:1234/v1",
     model: "local-model",
   },
   {
@@ -352,6 +373,7 @@ function isLocalHostname(hostname: string) {
   const normalized = hostname.toLocaleLowerCase();
   return (
     normalized === "localhost" ||
+    normalized === "host.docker.internal" ||
     normalized === "0.0.0.0" ||
     normalized === "::1" ||
     normalized.startsWith("127.") ||
@@ -364,6 +386,7 @@ function isLoopbackHostname(hostname: string) {
   const normalized = hostname.toLocaleLowerCase();
   return (
     normalized === "localhost" ||
+    normalized === "host.docker.internal" ||
     normalized === "::1" ||
     normalized.startsWith("127.") ||
     normalized.endsWith(".localhost")
