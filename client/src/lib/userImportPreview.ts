@@ -584,3 +584,23 @@ export function formatUserImportPreviewMarkdown(
     "",
   ].join("\n");
 }
+
+export function formatUserImportPreviewAiPrompt(
+  preview: UserImportPreview,
+  options: UserImportPreviewMarkdownOptions = {}
+) {
+  return [
+    "你是 YurriTime 本地数据安全助手。请基于下面的用户导入预检报告，给出保守、可执行的恢复建议。",
+    "",
+    "要求：",
+    "- 先判断是否可以继续导入。",
+    "- 如果存在高风险，说明风险原因和最安全的替代方案。",
+    "- 不要建议用户手工修改 YurriTime 数据文件，除非明确说明已先创建本地快照。",
+    "- 如果附件可能丢失，优先建议从原设备重新导出完整 V2 用户包或使用便携备份包。",
+    "- 输出用中文，分为“结论、原因、操作步骤、仍需确认的问题”。",
+    "",
+    "预检报告：",
+    "",
+    formatUserImportPreviewMarkdown(preview, options),
+  ].join("\n");
+}

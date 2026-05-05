@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildUserImportPreview,
+  formatUserImportPreviewAiPrompt,
   formatUserImportPreviewMarkdown,
   parseUserImportPreviewPayload,
 } from "./userImportPreview";
@@ -469,5 +470,21 @@ describe("user import preview", () => {
     expect(markdown).toContain("- 可恢复文件：0");
     expect(markdown).toContain("- 可能跳过文件：1");
     expect(markdown).toContain("## 预检提醒");
+  });
+
+  it("formats an AI troubleshooting prompt around the preview report", () => {
+    const preview = buildUserImportPreview(baseExport, "replace");
+    const prompt = formatUserImportPreviewAiPrompt(preview, {
+      filename: "replace.json",
+      mode: "replace",
+      generatedAt: "2026-04-26T12:00:00.000Z",
+    });
+
+    expect(prompt).toContain("你是 YurriTime 本地数据安全助手");
+    expect(prompt).toContain("先判断是否可以继续导入");
+    expect(prompt).toContain("不要建议用户手工修改 YurriTime 数据文件");
+    expect(prompt).toContain("# YurriTime 用户导入预检报告");
+    expect(prompt).toContain("- 文件名：replace.json");
+    expect(prompt).toContain("- 导入模式：替换导入");
   });
 });
