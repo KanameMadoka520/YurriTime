@@ -510,6 +510,18 @@ describe("local multi-user auth", () => {
     await expect(
       localDb.importUserData(bob!.id, duplicateAttachmentPayload, "merge")
     ).rejects.toThrow("Duplicate backup file key");
+
+    const invalidBase64Payload = JSON.parse(JSON.stringify(basePayload));
+    invalidBase64Payload.attachments.files[0].contentBase64 = "not base64";
+    await expect(
+      localDb.importUserData(bob!.id, invalidBase64Payload, "merge")
+    ).rejects.toThrow("Invalid backup attachment content");
+
+    const mismatchedShaPayload = JSON.parse(JSON.stringify(basePayload));
+    mismatchedShaPayload.attachments.files[0].sha256 = sha256Text("other");
+    await expect(
+      localDb.importUserData(bob!.id, mismatchedShaPayload, "merge")
+    ).rejects.toThrow("Mismatched backup attachment fingerprint");
   }, 20000);
 
   it("inspects attachment binary fingerprint diffs for archive backups", async () => {

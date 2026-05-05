@@ -1341,6 +1341,48 @@ function assertUniquePortableFileKey(
   seenKeys.add(normalizedFileKey);
 }
 
+function decodeBase64Strict(value: string, context: string) {
+  if (value.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) {
+    throw new Error(`Invalid backup attachment content: ${context}`);
+  }
+
+  const buffer = Buffer.from(value, "base64");
+  if (buffer.toString("base64") !== value) {
+    throw new Error(`Invalid backup attachment content: ${context}`);
+  }
+
+  return buffer;
+}
+
+function assertSafeEmbeddedAttachmentContent(
+  file: EmbeddedAttachmentFile,
+  context: string
+) {
+  if (file.contentBase64 != null && typeof file.contentBase64 !== "string") {
+    throw new Error(`Invalid backup attachment content: ${context}`);
+  }
+  const decodedContent =
+    file.contentBase64 != null
+      ? decodeBase64Strict(file.contentBase64, context)
+      : null;
+  if (
+    file.sha256 != null &&
+    (typeof file.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(file.sha256))
+  ) {
+    throw new Error(`Invalid backup attachment fingerprint: ${context}`);
+  }
+  if (
+    !file.missing &&
+    decodedContent != null &&
+    typeof file.sha256 === "string"
+  ) {
+    const actualSha256 = sha256Hex(decodedContent);
+    if (actualSha256 !== file.sha256.toLowerCase()) {
+      throw new Error(`Mismatched backup attachment fingerprint: ${context}`);
+    }
+  }
+}
+
 function assertSafeImportedUserDataFileKeys(data: NormalizedImportedUserData) {
   const userFileKeys = new Set<string>();
   for (const file of data.data.userFiles) {
@@ -1366,6 +1408,7 @@ function assertSafeImportedUserDataFileKeys(data: NormalizedImportedUserData) {
       fileKey,
       `import attachment ${file.filename}`
     );
+    assertSafeEmbeddedAttachmentContent(file, `import attachment ${file.filename}`);
   }
 }
 
@@ -1422,29 +1465,7 @@ function assertSafeBackupAttachmentBundle(bundle: EmbeddedAttachmentBundle) {
       fileKey,
       `attachment ${file.filename}`
     );
-    if (file.contentBase64 != null && typeof file.contentBase64 !== "string") {
-      throw new Error(`Invalid backup attachment content: ${file.filename}`);
-    }
-    if (
-      file.sha256 != null &&
-      (typeof file.sha256 !== "string" || !/^[a-f0-9]{64}$/i.test(file.sha256))
-    ) {
-      throw new Error(
-        `Invalid backup attachment fingerprint: ${file.filename}`
-      );
-    }
-    if (
-      !file.missing &&
-      file.contentBase64 != null &&
-      typeof file.sha256 === "string"
-    ) {
-      const actualSha256 = sha256Hex(Buffer.from(file.contentBase64, "base64"));
-      if (actualSha256 !== file.sha256.toLowerCase()) {
-        throw new Error(
-          `Mismatched backup attachment fingerprint: ${file.filename}`
-        );
-      }
-    }
+    assertSafeEmbeddedAttachmentContent(file, file.filename);
   }
 }
 
