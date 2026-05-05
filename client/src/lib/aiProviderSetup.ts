@@ -372,6 +372,75 @@ export function buildAiProviderSetupHint(input: {
   }
 }
 
+function formatValidationStatusLabel(
+  status: AiProviderSetupHint["validationStatus"]
+) {
+  switch (status) {
+    case "ready":
+      return "可测试";
+    case "warning":
+      return "有提醒";
+    case "action":
+    default:
+      return "需处理";
+  }
+}
+
+function formatValidationCheckStatusLabel(
+  status: AiProviderSetupValidationCheck["status"]
+) {
+  switch (status) {
+    case "ok":
+      return "通过";
+    case "warning":
+      return "提醒";
+    case "action":
+    default:
+      return "需处理";
+  }
+}
+
+export function formatAiProviderSetupHintMarkdown(hint: AiProviderSetupHint) {
+  return [
+    "# YurriTime AI Provider 配置诊断",
+    "",
+    "## Provider",
+    `- 类型：${hint.label}`,
+    `- 协议：${hint.providerType}`,
+    `- 端点预览：${hint.endpointPreview || "未填写"}`,
+    `- API Key：${
+      hint.apiKeyRequirement === "required"
+        ? "必填"
+        : hint.apiKeyRequirement === "not-needed"
+          ? "通常不需要"
+          : "按网关要求"
+    }`,
+    `- 网络边界：${hint.networkScopeLabel}`,
+    `- 校验状态：${formatValidationStatusLabel(hint.validationStatus)}`,
+    "",
+    "## 隐私说明",
+    `- ${hint.privacyNote}`,
+    "",
+    "## 适用场景",
+    ...hint.strengths.map(item => `- ${item}`),
+    "",
+    "## 注意事项",
+    ...hint.cautions.map(item => `- ${item}`),
+    "",
+    "## 配置清单",
+    ...hint.setupChecklist.map(item => `- ${item.label}：${item.detail}`),
+    "",
+    "## 校验项",
+    ...hint.validationChecks.map(
+      check =>
+        `- ${check.label}（${formatValidationCheckStatusLabel(
+          check.status
+        )}）：${check.detail}`
+    ),
+    "",
+  ].join("\n");
+}
+
 function buildAiProviderValidationChecks(input: {
   providerType: AiProviderType;
   baseUrl: string;

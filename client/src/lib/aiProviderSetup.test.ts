@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   AI_PROVIDER_SETUP_PRESETS,
   buildAiProviderSetupHint,
+  formatAiProviderSetupHintMarkdown,
 } from "./aiProviderSetup";
 
 describe("aiProviderSetup", () => {
@@ -163,6 +164,25 @@ describe("aiProviderSetup", () => {
         apiKey: "sk-test",
       }).validationStatus
     ).toBe("ready");
+  });
+
+  it("formats a provider setup diagnostic report without secrets", () => {
+    const hint = buildAiProviderSetupHint({
+      providerType: "openai-responses",
+      baseUrl: "https://api.openai.com/v1",
+      model: "gpt-4o-mini",
+      apiKey: "sk-secret-should-not-appear",
+    });
+    const markdown = formatAiProviderSetupHintMarkdown(hint);
+
+    expect(markdown).toContain("# YurriTime AI Provider 配置诊断");
+    expect(markdown).toContain("- 类型：OpenAI Responses");
+    expect(markdown).toContain(
+      "- 端点预览：https://api.openai.com/v1/responses"
+    );
+    expect(markdown).toContain("- API Key：必填");
+    expect(markdown).toContain("## 校验项");
+    expect(markdown).not.toContain("sk-secret-should-not-appear");
   });
 
   it("warns about legacy and protocol-specific base URL mismatches", () => {

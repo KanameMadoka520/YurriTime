@@ -190,10 +190,11 @@ import {
 import {
   AI_PROVIDER_SETUP_PRESETS,
   buildAiProviderSetupHint,
+  formatAiProviderSetupHintMarkdown,
   type AiProviderSetupPreset,
 } from "@/lib/aiProviderSetup";
 import { motion } from "framer-motion";
-import { Bot, Save, Sparkles, TestTube2, Wand2 } from "lucide-react";
+import { Bot, Copy, Save, Sparkles, TestTube2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation, useSearch } from "wouter";
 
@@ -247,6 +248,23 @@ const QUICK_PROMPTS = [
   "周三晚上 8 点到 10 点安排算法训练，周六上午 9 点到 11 点做深度学习复习。",
   "今天刷了两题，一题图论 AC，一题 DP WA，另外记一下体重 63.2kg。",
 ] as const;
+
+async function copyTextToClipboard(value: string) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(value);
+    return;
+  }
+
+  const textarea = document.createElement("textarea");
+  textarea.value = value;
+  textarea.setAttribute("readonly", "true");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  document.execCommand("copy");
+  document.body.removeChild(textarea);
+}
 
 const loadAiPreviewCard = () =>
   import("@/components/ai/AiPreviewCard").then(module => ({
@@ -1935,6 +1953,17 @@ export default function AIAssistant() {
       anthropicVersion: preset.anthropicVersion ?? "",
       extraHeadersJson: preset.extraHeadersJson ?? prev.extraHeadersJson,
     }));
+  };
+
+  const handleCopyProviderSetupReport = async () => {
+    try {
+      await copyTextToClipboard(
+        formatAiProviderSetupHintMarkdown(providerSetupHint)
+      );
+      toast.success("已复制 Provider 配置诊断");
+    } catch {
+      toast.error("复制 Provider 配置诊断失败");
+    }
   };
 
   const runReview = async (input: {
@@ -3851,6 +3880,15 @@ export default function AIAssistant() {
                 <Badge variant="outline">
                   {providerSetupHint.networkScopeLabel}
                 </Badge>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleCopyProviderSetupReport()}
+                >
+                  <Copy size={14} />
+                  复制诊断
+                </Button>
               </div>
               {providerSetupHint.endpointPreview ? (
                 <p className="mt-2 break-all">
