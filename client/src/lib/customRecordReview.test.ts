@@ -18,7 +18,9 @@ import {
   buildCustomRecordReviewInsights,
   buildCustomRecordReviewMomentum,
   buildCustomRecordReviewSeries,
+  formatAiGovernanceTrendReviewJson,
   formatAiGovernanceTrendReviewMarkdown,
+  formatCustomRecordReviewInsightJson,
   formatCustomRecordReviewInsightMarkdown,
 } from "./customRecordReview";
 
@@ -416,6 +418,47 @@ describe("custom record review analytics", () => {
     expect(governanceTrendMarkdown).toContain("04/08");
     expect(governanceTrendMarkdown).toContain("治理均分 72");
     expect(governanceTrendQuestion).toContain("判断 AI 系统治理状态是否在变好");
+    expect(
+      JSON.parse(
+        formatCustomRecordReviewInsightJson({
+          insights,
+          periodLabel: "当前周",
+        })
+      )
+    ).toMatchObject({
+      schema: "yurritime.customRecordReview.v1",
+      scope: {
+        periodLabel: "当前周",
+        selectedRecordType: "all",
+      },
+      aiGovernanceReview: {
+        totalRecords: 3,
+        unstableProviderCount: 2,
+      },
+    });
+    expect(
+      JSON.parse(
+        formatAiGovernanceTrendReviewJson({
+          summary,
+          series,
+          periodLabel: "当前周",
+        })
+      )
+    ).toMatchObject({
+      schema: "yurritime.aiGovernanceTrendReview.v1",
+      scope: {
+        periodLabel: "当前周",
+      },
+      summary: {
+        totalRecords: 3,
+      },
+      activeSeries: expect.arrayContaining([
+        expect.objectContaining({
+          label: "04/08",
+          totalRecords: 3,
+        }),
+      ]),
+    });
     expect(governanceTrendHref.pathname).toBe("/ai");
     expect(governanceTrendHref.searchParams.get("action")).toBe("memory-query");
     expect(governanceTrendHref.searchParams.get("memoryQuestion")).toContain(

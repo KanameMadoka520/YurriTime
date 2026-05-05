@@ -927,6 +927,46 @@ export function formatCustomRecordReviewInsightMarkdown(input: {
   ].join("\n");
 }
 
+export function formatCustomRecordReviewInsightJson(input: {
+  insights: CustomRecordReviewInsight;
+  selectedRecordType?: string;
+  periodLabel?: string;
+}) {
+  const recordTypeLabel =
+    input.selectedRecordType && input.selectedRecordType !== "all"
+      ? input.selectedRecordType
+      : "全部自定义记录";
+
+  return JSON.stringify(
+    {
+      schema: "yurritime.customRecordReview.v1",
+      scope: {
+        periodLabel: input.periodLabel ?? "当前周期",
+        selectedRecordType: input.selectedRecordType ?? "all",
+        recordTypeLabel,
+      },
+      momentum: input.insights.momentum,
+      template: {
+        currentCoverage: input.insights.currentTemplateCoverage,
+        previousCoverage: input.insights.previousTemplateCoverage,
+        coverageDelta: input.insights.templateCoverageDelta,
+        freeformEntries: input.insights.freeformEntries,
+        templateEntries: input.insights.templateEntries,
+        topTemplate: input.insights.topTemplate,
+      },
+      distribution: {
+        topRecordType: input.insights.topRecordType,
+        topTag: input.insights.topTag,
+      },
+      aiPlanEvidenceSupportGap: input.insights.aiPlanEvidenceSupportGap,
+      aiGovernanceReview: input.insights.aiGovernanceReview,
+      suggestedFocuses: input.insights.suggestedFocuses,
+    },
+    null,
+    2
+  );
+}
+
 export function buildCustomRecordReviewAiReviewQuestion(input: {
   insights: CustomRecordReviewInsight;
   selectedRecordType?: string;
@@ -982,6 +1022,26 @@ export function formatAiGovernanceTrendReviewMarkdown(input: {
       ? activeRows.map(formatAiGovernanceTrendRow)
       : ["- 暂无 AI 治理记录趋势数据"]),
   ].join("\n");
+}
+
+export function formatAiGovernanceTrendReviewJson(input: {
+  summary: AiGovernanceReviewSummary;
+  series: AiGovernanceReviewRow[];
+  periodLabel?: string;
+}) {
+  return JSON.stringify(
+    {
+      schema: "yurritime.aiGovernanceTrendReview.v1",
+      scope: {
+        periodLabel: input.periodLabel ?? "当前周期",
+      },
+      summary: input.summary,
+      series: input.series,
+      activeSeries: input.series.filter(row => row.totalRecords > 0),
+    },
+    null,
+    2
+  );
 }
 
 export function buildAiGovernanceTrendReviewQuestion(input: {

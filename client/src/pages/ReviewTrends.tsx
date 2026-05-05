@@ -34,7 +34,9 @@ import {
   buildCustomRecordReviewAiReviewHref,
   buildCustomRecordReviewInsights,
   buildCustomRecordReviewSeries,
+  formatAiGovernanceTrendReviewJson,
   formatAiGovernanceTrendReviewMarkdown,
+  formatCustomRecordReviewInsightJson,
   formatCustomRecordReviewInsightMarkdown,
 } from "@/lib/customRecordReview";
 import {
@@ -331,9 +333,27 @@ export default function ReviewTrends() {
       }),
     [aiGovernanceSeries, customReviewInsights, customReviewPeriodLabel]
   );
+  const aiGovernanceTrendReviewJson = useMemo(
+    () =>
+      formatAiGovernanceTrendReviewJson({
+        summary: customReviewInsights.aiGovernanceReview,
+        series: aiGovernanceSeries,
+        periodLabel: customReviewPeriodLabel,
+      }),
+    [aiGovernanceSeries, customReviewInsights, customReviewPeriodLabel]
+  );
   const customRecordReviewMarkdown = useMemo(
     () =>
       formatCustomRecordReviewInsightMarkdown({
+        insights: customReviewInsights,
+        selectedRecordType,
+        periodLabel: customReviewPeriodLabel,
+      }),
+    [customReviewInsights, customReviewPeriodLabel, selectedRecordType]
+  );
+  const customRecordReviewJson = useMemo(
+    () =>
+      formatCustomRecordReviewInsightJson({
         insights: customReviewInsights,
         selectedRecordType,
         periodLabel: customReviewPeriodLabel,
@@ -570,6 +590,14 @@ export default function ReviewTrends() {
       toast.error("下载记录复盘摘要失败");
     }
   };
+  const handleCopyCustomReviewJson = async () => {
+    try {
+      await copyTextToClipboard(customRecordReviewJson);
+      toast.success("已复制记录复盘 JSON");
+    } catch {
+      toast.error("复制记录复盘 JSON 失败");
+    }
+  };
   const handleCopyAiGovernanceTrendSummary = async () => {
     try {
       await copyTextToClipboard(aiGovernanceTrendReviewMarkdown);
@@ -588,6 +616,14 @@ export default function ReviewTrends() {
       toast.success("已下载 AI 治理趋势摘要");
     } catch {
       toast.error("下载 AI 治理趋势摘要失败");
+    }
+  };
+  const handleCopyAiGovernanceTrendJson = async () => {
+    try {
+      await copyTextToClipboard(aiGovernanceTrendReviewJson);
+      toast.success("已复制 AI 治理趋势 JSON");
+    } catch {
+      toast.error("复制 AI 治理趋势 JSON 失败");
     }
   };
 
@@ -670,6 +706,16 @@ export default function ReviewTrends() {
                 }}
               >
                 复制复盘摘要
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void handleCopyCustomReviewJson();
+                }}
+              >
+                复制复盘 JSON
               </Button>
               <Button
                 type="button"
@@ -789,6 +835,16 @@ export default function ReviewTrends() {
                   }}
                 >
                   复制治理趋势摘要
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    void handleCopyAiGovernanceTrendJson();
+                  }}
+                >
+                  复制治理趋势 JSON
                 </Button>
                 <Button
                   type="button"
