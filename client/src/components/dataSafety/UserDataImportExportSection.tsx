@@ -64,6 +64,10 @@ function formatAttachmentModeLabel(
   }
 }
 
+function formatAttachmentCoverage(value: number | null) {
+  return value == null ? "无文件记录" : `${value.toFixed(0)}%`;
+}
+
 export function UserDataImportExportSection({
   attachmentCount,
   attachmentTotalBytes,
@@ -171,6 +175,12 @@ export function UserDataImportExportSection({
                 <p>
                   附件：
                   {formatAttachmentModeLabel(importPreview.attachments.mode)}
+                </p>
+                <p>
+                  附件覆盖：
+                  {formatAttachmentCoverage(
+                    importPreview.attachmentCoveragePercent
+                  )}
                 </p>
               </div>
 

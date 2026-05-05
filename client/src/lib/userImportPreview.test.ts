@@ -80,6 +80,7 @@ describe("user import preview", () => {
         embeddedFiles: 1,
         missingFiles: 0,
       },
+      attachmentCoveragePercent: 100,
       error: null,
     });
     expect(preview.summary).toContain("6 条结构化记录");
@@ -125,6 +126,7 @@ describe("user import preview", () => {
       mode: "omitted",
       totalFiles: 0,
     });
+    expect(preview.attachmentCoveragePercent).toBeNull();
     expect(preview.warnings).toContain(
       "这是旧版 V1 导出，文件附件不会随用户导入恢复。"
     );
@@ -147,6 +149,7 @@ describe("user import preview", () => {
 
     expect(preview.valid).toBe(true);
     expect(preview.riskLevel).toBe("danger");
+    expect(preview.attachmentCoveragePercent).toBe(0);
     expect(preview.warnings).toContain(
       "导出包包含文件记录，但没有嵌入附件二进制。"
     );
@@ -186,6 +189,7 @@ describe("user import preview", () => {
       embeddedFiles: 1,
       missingFiles: 1,
     });
+    expect(preview.attachmentCoveragePercent).toBe(50);
     expect(preview.warnings).toContain("有 1 个附件缺少二进制内容。");
     expect(preview.decisionHint).toContain("有 1 个附件缺少二进制内容");
   });
@@ -231,6 +235,7 @@ describe("user import preview", () => {
       missingFiles: 0,
       totalBytes: 0,
     });
+    expect(preview.attachmentCoveragePercent).toBe(100);
     expect(preview.decisionHint).toContain("可合并导入");
   });
 

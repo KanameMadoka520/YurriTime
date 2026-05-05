@@ -50,6 +50,7 @@ const safePreview: UserImportPreview = {
     embeddedFiles: 8,
     missingFiles: 0,
   },
+  attachmentCoveragePercent: 100,
   warnings: ["导出包包含 1 条提醒。"],
   riskLevel: "safe",
   summary:
@@ -79,6 +80,7 @@ const invalidPreview: UserImportPreview = {
     embeddedFiles: 0,
     missingFiles: 0,
   },
+  attachmentCoveragePercent: null,
   warnings: ["文件结构不符合 YurriTime 用户导出格式。"],
   riskLevel: "danger",
   summary: "这不是受支持的 YurriTime 用户导出文件。",
@@ -98,6 +100,7 @@ const dangerPreview: UserImportPreview = {
     embeddedFiles: 0,
     missingFiles: 0,
   },
+  attachmentCoveragePercent: 0,
   warnings: ["导出包包含文件记录，但没有嵌入附件二进制。"],
   riskLevel: "danger",
   summary: "28 条结构化记录 · 1 项设置 · 8 个文件记录 · 附件二进制未嵌入",
@@ -205,6 +208,7 @@ describe("UserDataImportExportSection", () => {
     expect(container.textContent).toContain("版本：2");
     expect(container.textContent).toContain("来源用户：Alice");
     expect(container.textContent).toContain("附件：已嵌入附件");
+    expect(container.textContent).toContain("附件覆盖：100%");
     expect(container.textContent).toContain("算法：1 场 / 2 题");
     expect(container.textContent).toContain("自定义记录：3");
     expect(container.textContent).toContain("日程/番茄/睡眠：5 / 6 / 7");
@@ -249,6 +253,7 @@ describe("UserDataImportExportSection", () => {
     });
 
     expect(container.textContent).toContain("附件：未嵌入附件");
+    expect(container.textContent).toContain("附件覆盖：0%");
     expect(container.textContent).toContain("附件二进制未嵌入");
     expect(container.textContent).toContain("导入建议：不要直接导入");
     expect(container.textContent).toContain(

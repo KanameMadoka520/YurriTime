@@ -38,6 +38,7 @@ export type UserImportPreview = {
   };
   counts: UserImportPreviewCounts;
   attachments: UserImportPreviewAttachments;
+  attachmentCoveragePercent: number | null;
   warnings: string[];
   riskLevel: UserImportPreviewRisk;
   summary: string;
@@ -120,6 +121,7 @@ function buildInvalidPreview(error: string): UserImportPreview {
       embeddedFiles: 0,
       missingFiles: 0,
     },
+    attachmentCoveragePercent: null,
     warnings: [error],
     riskLevel: "danger",
     summary: "这不是受支持的 YurriTime 用户导出文件。",
@@ -251,6 +253,12 @@ export function buildUserImportPreview(
     missingFiles,
   };
   const warnings = [...(parsed.data.warnings ?? [])];
+  const attachmentCoveragePercent =
+    counts.userFiles === 0 && attachments.totalFiles === 0
+      ? null
+      : attachments.totalFiles === 0
+        ? 0
+        : (attachments.embeddedFiles / attachments.totalFiles) * 100;
 
   if (parsed.data.version === 1) {
     warnings.push("这是旧版 V1 导出，文件附件不会随用户导入恢复。");
@@ -288,6 +296,7 @@ export function buildUserImportPreview(
     },
     counts,
     attachments,
+    attachmentCoveragePercent,
     warnings,
     riskLevel,
     summary: buildSummary(counts, attachments),
