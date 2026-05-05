@@ -267,4 +267,28 @@ describe("UserDataImportExportSection", () => {
 
     expect(callbacks.onImport).not.toHaveBeenCalled();
   });
+
+  it("truncates long import warning lists with a remaining count", () => {
+    const { container } = renderSection({
+      importFilename: "many-warnings.json",
+      importPreview: {
+        ...safePreview,
+        warnings: [
+          "warning 1",
+          "warning 2",
+          "warning 3",
+          "warning 4",
+          "warning 5",
+          "warning 6",
+          "warning 7",
+        ],
+      },
+      isImportBlocked: false,
+    });
+
+    expect(container.textContent).toContain("- warning 1");
+    expect(container.textContent).toContain("- warning 5");
+    expect(container.textContent).not.toContain("warning 6");
+    expect(screen.getByText("另有 2 条提醒未显示。")).toBeTruthy();
+  });
 });

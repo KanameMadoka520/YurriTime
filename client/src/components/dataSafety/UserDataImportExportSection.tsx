@@ -214,6 +214,11 @@ export function UserDataImportExportSection({
                   {importPreview.warnings.slice(0, 5).map(warning => (
                     <p key={warning}>- {warning}</p>
                   ))}
+                  {importPreview.warnings.length > 5 ? (
+                    <p>
+                      另有 {importPreview.warnings.length - 5} 条提醒未显示。
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
             </div>
