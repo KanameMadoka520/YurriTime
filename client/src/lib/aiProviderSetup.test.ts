@@ -266,4 +266,48 @@ describe("aiProviderSetup", () => {
       })
     );
   });
+
+  it("warns when the base URL already contains another protocol endpoint", () => {
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "openai-responses",
+        baseUrl: "https://api.openai.com/v1/chat/completions",
+        model: "gpt-4o-mini",
+        apiKey: "sk-test",
+      }).validationChecks
+    ).toContainEqual(
+      expect.objectContaining({
+        key: "base-url-endpoint-mismatch",
+        status: "warning",
+      })
+    );
+
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "anthropic-messages",
+        baseUrl: "https://api.anthropic.com/v1/responses",
+        model: "claude-3-5-haiku-latest",
+        apiKey: "sk-ant",
+        anthropicVersion: "2023-06-01",
+      }).validationChecks
+    ).toContainEqual(
+      expect.objectContaining({
+        key: "base-url-endpoint-mismatch",
+        status: "warning",
+      })
+    );
+
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "openai-chat-completions",
+        baseUrl: "https://api.openai.com/v1/chat/completions",
+        model: "gpt-4o-mini",
+        apiKey: "sk-test",
+      }).validationChecks
+    ).not.toContainEqual(
+      expect.objectContaining({
+        key: "base-url-endpoint-mismatch",
+      })
+    );
+  });
 });

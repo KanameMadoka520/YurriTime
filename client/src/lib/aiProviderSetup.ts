@@ -441,6 +441,32 @@ export function formatAiProviderSetupHintMarkdown(hint: AiProviderSetupHint) {
   ].join("\n");
 }
 
+function getProviderEndpointFamily(providerType: AiProviderType) {
+  switch (providerType) {
+    case "openai-responses":
+      return "responses";
+    case "openai-chat-completions":
+    case "openai-compatible-chat":
+    case "ollama-openai-chat":
+      return "chat-completions";
+    case "openai-completions":
+      return "completions";
+    case "anthropic-messages":
+      return "messages";
+    case "ollama-chat":
+      return "ollama-chat";
+  }
+}
+
+function detectEndpointPathFamily(baseUrl: string) {
+  if (baseUrl.endsWith("/chat/completions")) return "chat-completions";
+  if (baseUrl.endsWith("/api/chat")) return "ollama-chat";
+  if (baseUrl.endsWith("/responses")) return "responses";
+  if (baseUrl.endsWith("/messages")) return "messages";
+  if (baseUrl.endsWith("/completions")) return "completions";
+  return null;
+}
+
 function buildAiProviderValidationChecks(input: {
   providerType: AiProviderType;
   baseUrl: string;
@@ -500,6 +526,20 @@ function buildAiProviderValidationChecks(input: {
       detail: input.anthropicVersion
         ? "Anthropic Version 已填写。"
         : "Anthropic Messages 需要 anthropic-version。",
+    });
+  }
+
+  const endpointPathFamily = detectEndpointPathFamily(input.baseUrl);
+  if (
+    endpointPathFamily &&
+    endpointPathFamily !== getProviderEndpointFamily(input.providerType)
+  ) {
+    checks.push({
+      key: "base-url-endpoint-mismatch",
+      label: "端点路径",
+      status: "warning",
+      detail:
+        "Base URL 看起来已经包含其他协议的完整端点路径，当前协议可能会继续拼接路径；建议改成服务根地址或切换匹配的接口协议。",
     });
   }
 
