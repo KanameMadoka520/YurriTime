@@ -79,6 +79,18 @@ const baseProps: React.ComponentProps<typeof ReviewTrendsCharts> = {
   },
   currentFocus: { sessions: 0, minutes: 0 },
   previousFocus: { sessions: 0, minutes: 0 },
+  currentGoal: {
+    targetProblems: 8,
+    completedProblems: 6,
+    completionRate: 75,
+    gap: 2,
+  },
+  previousGoal: {
+    targetProblems: 4,
+    completedProblems: 2,
+    completionRate: 50,
+    gap: 2,
+  },
   currentSleep: { avgHours: 0, avgQuality: 0, days: 0 },
   previousSleep: { avgHours: 0, avgQuality: 0, days: 0 },
   currentCustom: {
@@ -115,6 +127,26 @@ const baseProps: React.ComponentProps<typeof ReviewTrendsCharts> = {
   consistencySeries: [],
   algorithmSeries: [],
   focusSeries: [],
+  goalSeries: [
+    {
+      label: "04/20",
+      rangeLabel: "04/20 - 04/26",
+      targetProblems: 4,
+      completedProblems: 2,
+      completionRate: 50,
+      gap: 2,
+      activeDays: 1,
+    },
+    {
+      label: "04/27",
+      rangeLabel: "04/27 - 05/03",
+      targetProblems: 8,
+      completedProblems: 6,
+      completionRate: 75,
+      gap: 2,
+      activeDays: 2,
+    },
+  ],
   sleepSeries: [],
   customSeries: [],
   aiInsightSeries: [],
@@ -273,6 +305,50 @@ describe("ReviewTrendsCharts", () => {
     );
     expect(href.searchParams.get("field.next_gap")).toContain(
       "缺少验证方式和证据产物"
+    );
+  });
+
+  it("renders daily goal achievement trend summaries and chart series", () => {
+    render(<ReviewTrendsCharts {...baseProps} />);
+
+    expect(screen.getAllByText("目标达成率").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("75%").length).toBeGreaterThan(0);
+
+    const card = screen.getByTestId("goal-trend-card");
+    expect(card.textContent).toContain("目标达成趋势");
+    expect(card.textContent).toContain("目标题数");
+    expect(card.textContent).toContain("完成题数");
+    expect(card.textContent).toContain("当前缺口");
+    expect(card.textContent).toContain("优先补齐未完成题量");
+
+    expect(
+      rechartsMocks.charts.some(
+        chart =>
+          chart.component === "ComposedChart" &&
+          chart.data === baseProps.goalSeries
+      )
+    ).toBe(true);
+    expect(rechartsMocks.series).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          component: "Bar",
+          dataKey: "targetProblems",
+          name: "目标",
+          yAxisId: "count",
+        }),
+        expect.objectContaining({
+          component: "Bar",
+          dataKey: "completedProblems",
+          name: "完成",
+          yAxisId: "count",
+        }),
+        expect.objectContaining({
+          component: "Line",
+          dataKey: "completionRate",
+          name: "达成率",
+          yAxisId: "rate",
+        }),
+      ])
     );
   });
 

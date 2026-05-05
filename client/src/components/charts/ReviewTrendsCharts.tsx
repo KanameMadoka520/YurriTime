@@ -62,6 +62,10 @@ type NumberSummary = {
   contests?: number;
   ratingChange?: number;
   activeDays?: number;
+  targetProblems?: number;
+  completedProblems?: number;
+  completionRate?: number;
+  gap?: number;
   sessions?: number;
   minutes?: number;
   avgHours?: number;
@@ -89,6 +93,18 @@ type ReviewTrendsChartsProps = {
   >;
   currentFocus: Required<Pick<NumberSummary, "sessions" | "minutes">>;
   previousFocus: Required<Pick<NumberSummary, "sessions" | "minutes">>;
+  currentGoal: Required<
+    Pick<
+      NumberSummary,
+      "targetProblems" | "completedProblems" | "completionRate" | "gap"
+    >
+  >;
+  previousGoal: Required<
+    Pick<
+      NumberSummary,
+      "targetProblems" | "completedProblems" | "completionRate" | "gap"
+    >
+  >;
   currentSleep: Required<
     Pick<NumberSummary, "avgHours" | "avgQuality" | "days">
   >;
@@ -168,6 +184,15 @@ type ReviewTrendsChartsProps = {
     rangeLabel: string;
     sessions: number;
     minutes: number;
+    activeDays: number;
+  }>;
+  goalSeries: Array<{
+    label: string;
+    rangeLabel: string;
+    targetProblems: number;
+    completedProblems: number;
+    completionRate: number;
+    gap: number;
     activeDays: number;
   }>;
   sleepSeries: Array<{
@@ -533,6 +558,8 @@ export default function ReviewTrendsCharts({
   previousAlgorithm,
   currentFocus,
   previousFocus,
+  currentGoal,
+  previousGoal,
   currentSleep,
   previousSleep,
   currentCustom,
@@ -543,6 +570,7 @@ export default function ReviewTrendsCharts({
   consistencySeries,
   algorithmSeries,
   focusSeries,
+  goalSeries,
   sleepSeries,
   customSeries,
   aiInsightSeries,
@@ -670,7 +698,7 @@ export default function ReviewTrendsCharts({
 
   return (
     <div className="px-4 lg:px-8 space-y-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <SummaryCard
           title={period === "week" ? "本周刷题" : "本月刷题"}
           value={`${currentAlgorithm.problems}`}
@@ -696,6 +724,14 @@ export default function ReviewTrendsCharts({
           icon={<Timer size={18} />}
           accentClassName="text-rose-500"
           bgClassName="bg-rose-50 dark:bg-rose-950/30"
+        />
+        <SummaryCard
+          title="目标达成率"
+          value={`${currentGoal.completionRate.toFixed(0)}%`}
+          detail={`${currentGoal.completedProblems}/${currentGoal.targetProblems} 题，缺口 ${currentGoal.gap}`}
+          icon={<Target size={18} />}
+          accentClassName="text-amber-500"
+          bgClassName="bg-amber-50 dark:bg-amber-950/30"
         />
         <SummaryCard
           title="平均睡眠"
@@ -803,6 +839,138 @@ export default function ReviewTrendsCharts({
                   type="monotone"
                   dataKey="avgSleepHours"
                   name="平均睡眠"
+                  stroke="#10b981"
+                  strokeWidth={2.5}
+                  dot={{ r: 3 }}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="glass-card border-0" data-testid="goal-trend-card">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <Target size={18} className="text-amber-500" />
+            目标达成趋势
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <SummaryCard
+              title="目标题数"
+              value={`${currentGoal.targetProblems}`}
+              detail={getDeltaText(
+                currentGoal.targetProblems,
+                previousGoal.targetProblems,
+                " 题",
+                0
+              )}
+              icon={<Target size={16} />}
+              accentClassName="text-amber-500"
+              bgClassName="bg-amber-50 dark:bg-amber-950/30"
+            />
+            <SummaryCard
+              title="完成题数"
+              value={`${currentGoal.completedProblems}`}
+              detail={getDeltaText(
+                currentGoal.completedProblems,
+                previousGoal.completedProblems,
+                " 题",
+                0
+              )}
+              icon={<Code2 size={16} />}
+              accentClassName="text-indigo-500"
+              bgClassName="bg-indigo-50 dark:bg-indigo-950/30"
+            />
+            <SummaryCard
+              title="达成率"
+              value={`${currentGoal.completionRate.toFixed(0)}%`}
+              detail={getDeltaText(
+                currentGoal.completionRate,
+                previousGoal.completionRate,
+                "%",
+                0
+              )}
+              icon={<TrendingUp size={16} />}
+              accentClassName="text-emerald-500"
+              bgClassName="bg-emerald-50 dark:bg-emerald-950/30"
+            />
+            <SummaryCard
+              title="当前缺口"
+              value={`${currentGoal.gap}`}
+              detail={
+                currentGoal.gap === 0
+                  ? "当前周期目标已覆盖"
+                  : "优先补齐未完成题量"
+              }
+              icon={<GitBranchPlus size={16} />}
+              accentClassName="text-rose-500"
+              bgClassName="bg-rose-50 dark:bg-rose-950/30"
+            />
+          </div>
+          <div className="h-[280px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={goalSeries}>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="var(--border)"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 11 }}
+                  stroke="var(--muted-foreground)"
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  yAxisId="count"
+                  tick={{ fontSize: 11 }}
+                  stroke="var(--muted-foreground)"
+                  axisLine={false}
+                  tickLine={false}
+                  width={32}
+                  allowDecimals={false}
+                />
+                <YAxis
+                  yAxisId="rate"
+                  orientation="right"
+                  tick={{ fontSize: 11 }}
+                  stroke="var(--muted-foreground)"
+                  axisLine={false}
+                  tickLine={false}
+                  width={32}
+                />
+                <Tooltip
+                  contentStyle={{
+                    background: "var(--popover)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "10px",
+                    fontSize: "12px",
+                  }}
+                />
+                <Legend />
+                <Bar
+                  yAxisId="count"
+                  dataKey="targetProblems"
+                  name="目标"
+                  fill="#f59e0b"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Bar
+                  yAxisId="count"
+                  dataKey="completedProblems"
+                  name="完成"
+                  fill="#6366f1"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Line
+                  yAxisId="rate"
+                  type="monotone"
+                  dataKey="completionRate"
+                  name="达成率"
                   stroke="#10b981"
                   strokeWidth={2.5}
                   dot={{ r: 3 }}

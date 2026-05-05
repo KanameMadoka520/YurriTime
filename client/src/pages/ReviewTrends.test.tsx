@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   pomodoros: [] as unknown[],
   sleepRecords: [] as unknown[],
   customRecords: [] as unknown[],
+  dailyGoals: [] as unknown[],
   scheduleBlocks: [] as unknown[],
   chartProps: [] as ReviewTrendsChartProps[],
 }));
@@ -127,6 +128,11 @@ vi.mock("@/lib/trpc", () => ({
     customRecord: {
       list: {
         useQuery: () => ({ data: mocks.customRecords }),
+      },
+    },
+    dailyGoal: {
+      list: {
+        useQuery: () => ({ data: mocks.dailyGoals }),
       },
     },
     schedule: {
@@ -278,6 +284,26 @@ function resetReviewMocks() {
       notes: "",
     },
   ];
+  mocks.dailyGoals = [
+    {
+      id: 1,
+      date: "2026-04-20",
+      targetProblems: 3,
+      completedProblems: 1,
+    },
+    {
+      id: 2,
+      date: "2026-04-26",
+      targetProblems: 4,
+      completedProblems: 2,
+    },
+    {
+      id: 3,
+      date: "2026-04-27",
+      targetProblems: 5,
+      completedProblems: 4,
+    },
+  ];
   mocks.customRecords = [
     {
       id: 1,
@@ -427,6 +453,24 @@ describe("ReviewTrends", () => {
     expect(props.previousFocus).toMatchObject({
       sessions: 1,
       minutes: 25,
+    });
+    expect(props.currentGoal).toMatchObject({
+      targetProblems: 9,
+      completedProblems: 6,
+      completionRate: expect.closeTo(66.6666666667),
+      gap: 3,
+    });
+    expect(props.previousGoal).toMatchObject({
+      targetProblems: 3,
+      completedProblems: 1,
+      completionRate: expect.closeTo(33.3333333333),
+      gap: 2,
+    });
+    expect(props.goalSeries.at(-1)).toMatchObject({
+      targetProblems: 9,
+      completedProblems: 6,
+      activeDays: 2,
+      gap: 3,
     });
     expect(props.currentSleep).toMatchObject({
       avgHours: 8,

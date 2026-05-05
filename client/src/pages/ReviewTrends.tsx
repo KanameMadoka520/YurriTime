@@ -155,6 +155,8 @@ export default function ReviewTrends() {
     trpc.contest.list.useQuery(undefined, queryOptions).data ?? [];
   const problems =
     trpc.problem.list.useQuery(undefined, queryOptions).data ?? [];
+  const dailyGoals =
+    trpc.dailyGoal.list.useQuery(undefined, queryOptions).data ?? [];
   const pomodoros =
     trpc.pomodoro.list.useQuery(undefined, queryOptions).data ?? [];
   const sleepRecords =
@@ -226,6 +228,41 @@ export default function ReviewTrends() {
       activeDays: dayKeys.size,
     }));
   }, [buckets, contests, problems]);
+
+  const goalSeries = useMemo(() => {
+    const rows = buckets.map(bucket => ({
+      label: bucket.label,
+      rangeLabel: bucket.rangeLabel,
+      targetProblems: 0,
+      completedProblems: 0,
+      completionRate: 0,
+      gap: 0,
+      activeDays: 0,
+      dayKeys: new Set<string>(),
+    }));
+
+    for (const goal of dailyGoals) {
+      const idx = getBucketIndexForDateKey(goal.date, buckets);
+      if (idx === -1) continue;
+      rows[idx].targetProblems += goal.targetProblems;
+      rows[idx].completedProblems += goal.completedProblems;
+      rows[idx].dayKeys.add(goal.date);
+    }
+
+    return rows.map(({ dayKeys, ...row }) => {
+      const gap = Math.max(0, row.targetProblems - row.completedProblems);
+      return {
+        ...row,
+        completionRate: clampPercent(
+          row.targetProblems === 0
+            ? 0
+            : (row.completedProblems / row.targetProblems) * 100
+        ),
+        gap,
+        activeDays: dayKeys.size,
+      };
+    });
+  }, [buckets, dailyGoals]);
 
   const focusSeries = useMemo(() => {
     const rows = buckets.map(bucket => ({
@@ -476,6 +513,14 @@ export default function ReviewTrends() {
     minutes: 0,
   };
   const previousFocus = focusSeries[focusSeries.length - 2] ?? currentFocus;
+  const currentGoal = goalSeries[goalSeries.length - 1] ?? {
+    targetProblems: 0,
+    completedProblems: 0,
+    completionRate: 0,
+    gap: 0,
+    activeDays: 0,
+  };
+  const previousGoal = goalSeries[goalSeries.length - 2] ?? currentGoal;
   const currentSleep = sleepSeries[sleepSeries.length - 1] ?? {
     avgHours: 0,
     avgQuality: 0,
@@ -1098,6 +1143,8 @@ export default function ReviewTrends() {
             previousAlgorithm={previousAlgorithm}
             currentFocus={currentFocus}
             previousFocus={previousFocus}
+            currentGoal={currentGoal}
+            previousGoal={previousGoal}
             currentSleep={currentSleep}
             previousSleep={previousSleep}
             currentCustom={currentCustom}
@@ -1108,6 +1155,7 @@ export default function ReviewTrends() {
             consistencySeries={consistencySeries}
             algorithmSeries={algorithmSeries}
             focusSeries={focusSeries}
+            goalSeries={goalSeries}
             sleepSeries={sleepSeries}
             customSeries={customSeries}
             customNumericActive={customNumericActive}
