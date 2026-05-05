@@ -344,6 +344,8 @@ describe("aiProviderSetup", () => {
       "- 端点预览：https://api.openai.com/v1/responses"
     );
     expect(markdown).toContain("- API Key：必填");
+    expect(markdown).toContain("## 模型示例");
+    expect(markdown).toContain("- gpt-4o-mini");
     expect(markdown).toContain("## 校验项");
     expect(markdown).not.toContain("sk-secret-should-not-appear");
   });

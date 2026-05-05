@@ -3918,6 +3918,9 @@ export default function AIAssistant() {
                 适用：{providerSetupHint.strengths.join("；")}
               </p>
               <p className="mt-1">
+                模型示例：{providerSetupHint.modelExamples.join(" / ")}
+              </p>
+              <p className="mt-1">
                 注意：{providerSetupHint.cautions.join("；")}
               </p>
               <div className="mt-3 grid gap-2 md:grid-cols-2">

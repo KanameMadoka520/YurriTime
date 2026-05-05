@@ -13,6 +13,7 @@ export type AiProviderSetupHint = {
   setupChecklist: AiProviderSetupChecklistItem[];
   validationStatus: "ready" | "warning" | "action";
   validationChecks: AiProviderSetupValidationCheck[];
+  modelExamples: string[];
   strengths: string[];
   cautions: string[];
 };
@@ -351,6 +352,23 @@ function buildPrivacyNote(scope: AiProviderNetworkScope) {
   }
 }
 
+function buildModelExamples(providerType: AiProviderType) {
+  switch (providerType) {
+    case "openai-responses":
+    case "openai-chat-completions":
+      return ["gpt-4o-mini", "gpt-4.1-mini", "gpt-4o"];
+    case "openai-completions":
+      return ["gpt-3.5-turbo-instruct"];
+    case "openai-compatible-chat":
+      return ["local-model", "Qwen2.5-7B-Instruct", "llama-3.1-8b-instruct"];
+    case "anthropic-messages":
+      return ["claude-3-5-haiku-latest", "claude-3-5-sonnet-latest"];
+    case "ollama-chat":
+    case "ollama-openai-chat":
+      return ["qwen2.5:14b-instruct", "llama3.1:8b", "mistral:latest"];
+  }
+}
+
 function buildSetupChecklist(input: {
   providerType: AiProviderType;
   baseUrl: string;
@@ -431,6 +449,7 @@ export function buildAiProviderSetupHint(input: {
       | "networkScopeLabel"
       | "privacyNote"
       | "setupChecklist"
+      | "modelExamples"
     >
   ): AiProviderSetupHint => {
     const validationChecks = buildAiProviderValidationChecks({
@@ -464,6 +483,7 @@ export function buildAiProviderSetupHint(input: {
       }),
       validationStatus,
       validationChecks,
+      modelExamples: buildModelExamples(input.providerType),
     };
   };
 
@@ -585,6 +605,9 @@ export function formatAiProviderSetupHintMarkdown(hint: AiProviderSetupHint) {
     "",
     "## 适用场景",
     ...hint.strengths.map(item => `- ${item}`),
+    "",
+    "## 模型示例",
+    ...hint.modelExamples.map(item => `- ${item}`),
     "",
     "## 注意事项",
     ...hint.cautions.map(item => `- ${item}`),
