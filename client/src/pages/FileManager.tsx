@@ -52,6 +52,7 @@ import {
   type FileManagerRouteIntentKind,
 } from "@/lib/filesRoute";
 import { formatBytes } from "@/lib/formatBytes";
+import { buildAttachmentPackageIntegrityReport } from "@/lib/attachmentPackageIntegrity";
 import { useConsumeRouteQuery } from "@/hooks/useConsumeRouteQuery";
 import { useDelayedHighlightScroll } from "@/hooks/useDelayedHighlightScroll";
 import { useScrollTargetRegistry } from "@/hooks/useScrollTargetRegistry";
@@ -297,6 +298,13 @@ export default function FileManager() {
       selectedImportCategoryKeys,
       skipDuplicateImports,
     ]
+  );
+  const importPackageIntegrityReport = useMemo(
+    () =>
+      importPackagePreview
+        ? buildAttachmentPackageIntegrityReport(importPackagePreview)
+        : null,
+    [importPackagePreview]
   );
   const importCategoryOptions = useMemo(
     () =>
@@ -580,6 +588,10 @@ export default function FileManager() {
       toast.error("请先选择一个有效的文件备份包");
       return;
     }
+    if (importPackageIntegrityReport?.status === "action") {
+      toast.error("附件包内容自检未通过，请从原设备重新导出备份包");
+      return;
+    }
 
     const filesToImport = selectedImportItems.filter(
       item => !item.duplicate || !skipDuplicateImports
@@ -733,6 +745,58 @@ export default function FileManager() {
                             <p>计划恢复：{importPlan.importCount} 个</p>
                             <p>重复跳过：{importPlan.duplicateCount} 个</p>
                           </div>
+                        </div>
+                      ) : null}
+
+                      {importPackageIntegrityReport ? (
+                        <div
+                          className={`rounded-xl border p-4 text-sm ${
+                            importPackageIntegrityReport.status === "ok"
+                              ? "border-emerald-300/60 bg-emerald-50/70 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:text-emerald-100"
+                              : importPackageIntegrityReport.status ===
+                                  "warning"
+                                ? "border-amber-300/60 bg-amber-50/70 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-100"
+                                : "border-rose-300/60 bg-rose-50/70 text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/20 dark:text-rose-100"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <p className="font-medium">
+                                附件内容自检 ·{" "}
+                                {importPackageIntegrityReport.statusLabel}
+                              </p>
+                              <p className="mt-1 text-xs leading-relaxed">
+                                {importPackageIntegrityReport.statusDescription}
+                              </p>
+                            </div>
+                            <Badge variant="outline">
+                              {importPackageIntegrityReport.validFiles} /{" "}
+                              {importPackageIntegrityReport.totalFiles}
+                            </Badge>
+                          </div>
+                          <div className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
+                            <p>
+                              解码失败：
+                              {importPackageIntegrityReport.invalidBase64Files}
+                            </p>
+                            <p>
+                              大小不符：
+                              {importPackageIntegrityReport.sizeMismatchFiles}
+                            </p>
+                            <p>
+                              内容体积：
+                              {formatBytes(
+                                importPackageIntegrityReport.decodedBytes
+                              )}
+                            </p>
+                          </div>
+                          {importPackageIntegrityReport.advice.length > 0 ? (
+                            <div className="mt-2 space-y-1 text-xs leading-relaxed">
+                              {importPackageIntegrityReport.advice.map(item => (
+                                <p key={item}>- {item}</p>
+                              ))}
+                            </div>
+                          ) : null}
                         </div>
                       ) : null}
 
@@ -912,7 +976,9 @@ export default function FileManager() {
                         type="button"
                         onClick={() => void handleImportPackage()}
                         disabled={
-                          uploadMutation.isPending || !importPackagePreview
+                          uploadMutation.isPending ||
+                          !importPackagePreview ||
+                          importPackageIntegrityReport?.status === "action"
                         }
                       >
                         {uploadMutation.isPending ? "恢复中..." : "恢复附件"}

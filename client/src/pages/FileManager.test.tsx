@@ -38,9 +38,8 @@ function installDataUrlFileReader() {
     error: DOMException | null = null;
     onload: ((this: FileReader, ev: ProgressEvent<FileReader>) => any) | null =
       null;
-    onerror:
-      | ((this: FileReader, ev: ProgressEvent<FileReader>) => any)
-      | null = null;
+    onerror: ((this: FileReader, ev: ProgressEvent<FileReader>) => any) | null =
+      null;
 
     readAsDataURL(file: Blob) {
       void file
@@ -80,6 +79,14 @@ function getUploadFileInput() {
   return screen.getByLabelText("选择上传文件") as HTMLInputElement;
 }
 
+function encodeTextBase64(value: string) {
+  return Buffer.from(value).toString("base64");
+}
+
+function encodeRepeatedBase64(length: number, char = "x") {
+  return Buffer.from(char.repeat(length)).toString("base64");
+}
+
 vi.mock("sonner", () => ({
   toast: mocks.toast,
 }));
@@ -88,7 +95,8 @@ vi.mock("framer-motion", () => ({
   motion: new Proxy(
     {},
     {
-      get: () =>
+      get:
+        () =>
         ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) =>
           React.createElement("div", props, children),
     }
@@ -314,7 +322,7 @@ describe("FileManager", () => {
           category: "notes",
           notes: "from backup",
           createdAt: "2026-04-18T12:00:00.000Z",
-          contentBase64: "aW1wb3J0ZWQ=",
+          contentBase64: encodeRepeatedBase64(12, "i"),
         },
       ],
       exportedAt: "2026-04-20T10:00:00.000Z",
@@ -346,7 +354,7 @@ describe("FileManager", () => {
     await waitFor(() => {
       expect(mocks.uploadMutateAsync).toHaveBeenCalledWith({
         filename: "imported-note.md",
-        base64Data: "aW1wb3J0ZWQ=",
+        base64Data: encodeRepeatedBase64(12, "i"),
         mimeType: "text/markdown",
         size: 12,
         category: "notes",
@@ -418,6 +426,51 @@ describe("FileManager", () => {
     expect(mocks.uploadMutateAsync).not.toHaveBeenCalled();
   });
 
+  it("blocks restore when the backup package fails attachment content integrity checks", async () => {
+    const packageJson = serializeUserFilesPackage({
+      files: [
+        {
+          filename: "tampered.bin",
+          mimeType: "application/octet-stream",
+          size: 99,
+          category: "archive",
+          notes: "tampered content",
+          createdAt: "2026-04-20T12:00:00.000Z",
+          contentBase64: "dGVzdA==",
+        },
+      ],
+      exportedAt: "2026-04-20T13:00:00.000Z",
+    });
+    const packageFile = new File([packageJson], "tampered-backup.json", {
+      type: "application/json",
+    });
+    Object.defineProperty(packageFile, "text", {
+      configurable: true,
+      value: async () => packageJson,
+    });
+
+    render(<FileManager />);
+
+    fireEvent.click(screen.getByRole("button", { name: "导入备份包" }));
+
+    const fileInput = getImportPackageInput();
+    fireEvent.change(fileInput, {
+      target: { files: [packageFile] },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/附件内容自检/)).toBeTruthy();
+      expect(screen.getByText(/内容异常/)).toBeTruthy();
+      expect(screen.getByText(/大小不符：1/)).toBeTruthy();
+    });
+
+    expect(
+      (screen.getByRole("button", { name: "恢复附件" }) as HTMLButtonElement)
+        .disabled
+    ).toBe(true);
+    expect(mocks.uploadMutateAsync).not.toHaveBeenCalled();
+  });
+
   it("imports a single-file backup package through the shared restore flow", async () => {
     const packageJson = serializeUserFilePackage({
       filename: "single-note.md",
@@ -426,7 +479,7 @@ describe("FileManager", () => {
       category: "notes",
       notes: "single backup",
       createdAt: "2026-04-20T12:00:00.000Z",
-      contentBase64: "c2luZ2xlIGJhY2t1cA==",
+      contentBase64: encodeRepeatedBase64(24, "s"),
       exportedAt: "2026-04-20T13:00:00.000Z",
     });
     const packageFile = new File([packageJson], "single-backup.json", {
@@ -457,7 +510,7 @@ describe("FileManager", () => {
     await waitFor(() => {
       expect(mocks.uploadMutateAsync).toHaveBeenCalledWith({
         filename: "single-note.md",
-        base64Data: "c2luZ2xlIGJhY2t1cA==",
+        base64Data: encodeRepeatedBase64(24, "s"),
         mimeType: "text/markdown",
         size: 24,
         category: "notes",
@@ -477,7 +530,7 @@ describe("FileManager", () => {
           category: "notes",
           notes: "weekly review",
           createdAt: "2026-04-20T10:00:00.000Z",
-          contentBase64: "ZHVwbGljYXRl",
+          contentBase64: encodeRepeatedBase64(2048, "d"),
         },
         {
           filename: "imported-plan.md",
@@ -486,7 +539,7 @@ describe("FileManager", () => {
           category: "notes",
           notes: "fresh import",
           createdAt: "2026-04-20T10:05:00.000Z",
-          contentBase64: "aW1wb3J0ZWQgcGxhbg==",
+          contentBase64: encodeTextBase64("imported plan file"),
         },
       ],
       exportedAt: "2026-04-20T10:30:00.000Z",
@@ -520,7 +573,7 @@ describe("FileManager", () => {
       expect(mocks.uploadMutateAsync).toHaveBeenCalledTimes(1);
       expect(mocks.uploadMutateAsync).toHaveBeenCalledWith({
         filename: "imported-plan.md",
-        base64Data: "aW1wb3J0ZWQgcGxhbg==",
+        base64Data: encodeTextBase64("imported plan file"),
         mimeType: "text/markdown",
         size: 18,
         category: "notes",
@@ -542,7 +595,7 @@ describe("FileManager", () => {
           category: "notes",
           notes: "first import",
           createdAt: "2026-04-20T09:00:00.000Z",
-          contentBase64: "Zmlyc3Q=",
+          contentBase64: encodeTextBase64("first import"),
         },
         {
           filename: "second-note.md",
@@ -551,7 +604,7 @@ describe("FileManager", () => {
           category: "notes",
           notes: "second import",
           createdAt: "2026-04-20T09:05:00.000Z",
-          contentBase64: "c2Vjb25k",
+          contentBase64: encodeTextBase64("second import!"),
         },
       ],
       exportedAt: "2026-04-20T10:00:00.000Z",
@@ -605,7 +658,7 @@ describe("FileManager", () => {
           category: "notes",
           notes: "notes item",
           createdAt: "2026-04-20T08:00:00.000Z",
-          contentBase64: "bm90ZXM=",
+          contentBase64: encodeTextBase64("notes item"),
         },
         {
           filename: "archive-entry.zip",
@@ -614,7 +667,7 @@ describe("FileManager", () => {
           category: "archive",
           notes: "archive item",
           createdAt: "2026-04-20T08:05:00.000Z",
-          contentBase64: "YXJjaGl2ZQ==",
+          contentBase64: encodeTextBase64("archive package!"),
         },
       ],
       exportedAt: "2026-04-20T09:00:00.000Z",
@@ -694,7 +747,9 @@ describe("FileManager", () => {
         expect(exportedJson.type).toBe("yurritime-user-file");
         expect(exportedJson.file.filename).toBe("review-notes.md");
         expect(exportedJson.file.category).toBe("notes");
-        expect(exportedJson.attachment.contentBase64).toBe("d2Vla2x5IHJldmlldw==");
+        expect(exportedJson.attachment.contentBase64).toBe(
+          "d2Vla2x5IHJldmlldw=="
+        );
       });
 
       expect(clickSpy).toHaveBeenCalled();
@@ -830,7 +885,9 @@ describe("FileManager", () => {
 
       expect(clickSpy).toHaveBeenCalled();
       expect(revokeObjectURLSpy).toHaveBeenCalledWith("blob:multi-export");
-      expect(mocks.toast.success).toHaveBeenCalledWith("已导出 2 个文件的备份包");
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "已导出 2 个文件的备份包"
+      );
     } finally {
       restoreFileReader();
       globalThis.fetch = originalFetch;
@@ -869,7 +926,9 @@ describe("FileManager", () => {
 
       await waitFor(() => {
         expect(globalThis.fetch).toHaveBeenCalledTimes(2);
-        expect(mocks.toast.error).toHaveBeenCalledWith("下载文件失败：plan.png");
+        expect(mocks.toast.error).toHaveBeenCalledWith(
+          "下载文件失败：plan.png"
+        );
       });
 
       expect(mocks.toast.success).not.toHaveBeenCalledWith(
