@@ -339,6 +339,65 @@ describe("user import preview", () => {
     expect(preview.decisionHint).toContain("附件条目结构异常");
   });
 
+  it("treats unsafe portable file keys as dangerous", () => {
+    const preview = buildUserImportPreview(
+      {
+        ...baseExport,
+        data: {
+          ...baseExport.data,
+          userFiles: [
+            {
+              filename: "secret.txt",
+              fileKey: "../secret.txt",
+              mimeType: "text/plain",
+              size: 4,
+            },
+            {
+              filename: "absolute.txt",
+              fileKey: "/tmp/absolute.txt",
+              mimeType: "text/plain",
+              size: 4,
+            },
+          ],
+        },
+        attachments: {
+          mode: "embedded",
+          totalFiles: 2,
+          totalBytes: 8,
+          files: [
+            {
+              fileKey: "../secret.txt",
+              filename: "secret.txt",
+              contentBase64: "dGVzdA==",
+              size: 4,
+            },
+            {
+              fileKey: "/tmp/absolute.txt",
+              filename: "absolute.txt",
+              contentBase64: "dGVzdA==",
+              size: 4,
+            },
+          ],
+        },
+      },
+      "merge"
+    );
+
+    expect(preview.riskLevel).toBe("danger");
+    expect(preview.attachments).toMatchObject({
+      embeddedFiles: 0,
+      missingFiles: 2,
+    });
+    expect(preview.attachmentCoveragePercent).toBe(0);
+    expect(preview.warnings).toContain(
+      "有 2 个文件记录缺少有效或安全 fileKey，导入时无法可靠恢复文件内容。"
+    );
+    expect(preview.warnings).toContain(
+      "有 2 个附件条目结构异常，已按缺失二进制处理。"
+    );
+    expect(preview.decisionHint).toContain("文件记录或附件条目结构异常");
+  });
+
   it("keeps an empty V2 export importable with no attachment coverage", () => {
     const preview = buildUserImportPreview(
       {

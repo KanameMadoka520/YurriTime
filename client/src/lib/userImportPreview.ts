@@ -229,7 +229,26 @@ function normalizePreviewFileKey(value: unknown) {
     return null;
   }
 
-  return value.replace(/\\/g, "/").replace(/^\/+/, "");
+  const normalizedSeparators = value.replace(/\\/g, "/");
+  if (normalizedSeparators.startsWith("/")) {
+    return null;
+  }
+
+  const key = normalizedSeparators.replace(/^\/+/, "");
+  if (key.length === 0) {
+    return null;
+  }
+
+  const segments = key.split("/");
+  if (
+    key === "." ||
+    key === ".." ||
+    segments.some(segment => segment === "..")
+  ) {
+    return null;
+  }
+
+  return key;
 }
 
 function getPreviewUserFileKeys(userFiles: unknown[] | undefined) {
@@ -367,7 +386,7 @@ function summarizePreviewAttachments(input: {
 
   if (input.invalidUserFileKeys > 0) {
     safetyWarnings.push(
-      `有 ${input.invalidUserFileKeys} 个文件记录缺少有效 fileKey，导入时无法可靠恢复文件内容。`
+      `有 ${input.invalidUserFileKeys} 个文件记录缺少有效或安全 fileKey，导入时无法可靠恢复文件内容。`
     );
   }
   if (invalidAttachmentEntries > 0) {
