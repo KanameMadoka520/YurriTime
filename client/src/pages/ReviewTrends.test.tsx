@@ -656,6 +656,9 @@ describe("ReviewTrends", () => {
     expect(card.textContent).toContain("待检查处置项 2 项");
     expect(card.textContent).toContain("较上一周期 +2");
     expect(card.textContent).toContain("风险分布：高风险 0 / 观察 3");
+    expect(card.textContent).toContain("只看快照");
+    expect(card.textContent).toContain("只看处置计划");
+    expect(card.textContent).toContain("只看 Provider");
     expect(card.textContent).toContain("复制治理趋势摘要");
     expect(card.textContent).toContain("下载治理趋势 Markdown");
 
@@ -737,6 +740,23 @@ describe("ReviewTrends", () => {
     expect(props.customReviewInsights.suggestedFocuses.join("\n")).toContain(
       "Provider 健康报告提示 1 个接口需关注"
     );
+
+    fireEvent.click(
+      within(card).getByRole("button", { name: "只看 Provider" })
+    );
+
+    await waitFor(() => {
+      expect(latestChartProps().selectedRecordType).toBe(
+        "ai-provider-health-report"
+      );
+    });
+    expect(
+      latestChartProps().customReviewInsights.aiGovernanceReview
+    ).toMatchObject({
+      totalRecords: 1,
+      providerHealthReports: 1,
+      unstableProviderCount: 1,
+    });
   });
 
   it("surfaces saved AI plan follow-up reviews in the chart boundary", async () => {

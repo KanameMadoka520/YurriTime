@@ -744,6 +744,42 @@ export default function ReviewTrends() {
                     查看治理记录
                   </Link>
                 </Button>
+                {aiGovernanceReview.snapshotRecords > 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setSelectedRecordType("ai-governance-snapshot")
+                    }
+                  >
+                    只看快照
+                  </Button>
+                ) : null}
+                {aiGovernanceReview.actionPlanRecords > 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setSelectedRecordType("ai-governance-action-plan")
+                    }
+                  >
+                    只看处置计划
+                  </Button>
+                ) : null}
+                {aiGovernanceReview.providerHealthReports > 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setSelectedRecordType("ai-provider-health-report")
+                    }
+                  >
+                    只看 Provider
+                  </Button>
+                ) : null}
                 <Button
                   type="button"
                   size="sm"
