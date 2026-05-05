@@ -34,6 +34,7 @@ import {
   formatAttachmentRestorePlanReportJson,
   formatAttachmentRestorePlanReportMarkdown,
 } from "@/lib/attachmentRestorePlanReport";
+import { buildAttachmentPackageIntegrityReport } from "@/lib/attachmentPackageIntegrity";
 import {
   ShieldCheck,
   Upload,
@@ -558,6 +559,13 @@ export default function DataSafety() {
         ? summarizeUserFileImportPlan(attachmentImportPlan)
         : null,
     [attachmentImportPlan]
+  );
+  const attachmentPackageIntegrityReport = useMemo(
+    () =>
+      attachmentImportPackage
+        ? buildAttachmentPackageIntegrityReport(attachmentImportPackage)
+        : null,
+    [attachmentImportPackage]
   );
   const attachmentImportDuplicateNameGroups = useMemo(
     () =>
@@ -1312,6 +1320,10 @@ export default function DataSafety() {
     }
     if (selectedAttachmentImportItems.length === 0) {
       toast.error("请至少勾选一个要恢复的附件");
+      return;
+    }
+    if (attachmentPackageIntegrityReport?.status === "action") {
+      toast.error("附件包内容自检未通过，请重新导出附件包后再恢复");
       return;
     }
 
@@ -2175,6 +2187,57 @@ export default function DataSafety() {
                     </div>
                   </div>
                 ) : null}
+                {attachmentPackageIntegrityReport ? (
+                  <div className="mt-3 rounded-lg border border-border/50 bg-background/40 p-3 text-xs text-muted-foreground">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-medium text-foreground">
+                        附件内容自检
+                      </p>
+                      <Badge
+                        variant={
+                          attachmentPackageIntegrityReport.status === "ok"
+                            ? "default"
+                            : "outline"
+                        }
+                      >
+                        {attachmentPackageIntegrityReport.statusLabel}
+                      </Badge>
+                    </div>
+                    <p className="mt-2">
+                      {attachmentPackageIntegrityReport.statusDescription}
+                    </p>
+                    <div className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-4">
+                      <p>
+                        可恢复内容：
+                        {attachmentPackageIntegrityReport.validFiles} /{" "}
+                        {attachmentPackageIntegrityReport.totalFiles}
+                      </p>
+                      <p>
+                        base64 异常：
+                        {attachmentPackageIntegrityReport.invalidBase64Files}
+                      </p>
+                      <p>
+                        大小不一致：
+                        {attachmentPackageIntegrityReport.sizeMismatchFiles}
+                      </p>
+                      <p>
+                        声明 / 实际：
+                        {formatBytes(
+                          attachmentPackageIntegrityReport.declaredBytes
+                        )}{" "}
+                        /{" "}
+                        {formatBytes(
+                          attachmentPackageIntegrityReport.decodedBytes
+                        )}
+                      </p>
+                    </div>
+                    <div className="mt-2 space-y-1">
+                      {attachmentPackageIntegrityReport.advice.map(item => (
+                        <p key={item}>- {item}</p>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
                 {attachmentImportDuplicateNameGroups.length > 0 ? (
                   <div className="mt-3 rounded-lg border border-amber-300/60 bg-amber-50/70 p-3 text-xs text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-100">
                     <p className="font-medium">重名附件需要复核</p>
@@ -2346,7 +2409,8 @@ export default function DataSafety() {
               onClick={() => void handleRestoreAttachmentPackage()}
               disabled={
                 restoreAttachmentPackageMutation.isPending ||
-                !attachmentImportPackage
+                !attachmentImportPackage ||
+                attachmentPackageIntegrityReport?.status === "action"
               }
             >
               <Upload />
