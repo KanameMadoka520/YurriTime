@@ -83,6 +83,11 @@ import {
   type UserImportMode,
   type UserImportPreview,
 } from "@/lib/userImportPreview";
+import {
+  formatUserImportReceiptJson,
+  formatUserImportReceiptMarkdown,
+  type UserImportReceipt,
+} from "@/lib/userImportReceipt";
 import { formatBytes } from "@/lib/formatBytes";
 import {
   buildLocalBackupRetentionReport,
@@ -319,6 +324,8 @@ export default function DataSafety() {
     null
   );
   const [importMode, setImportMode] = useState<UserImportMode>("merge");
+  const [lastImportReceipt, setLastImportReceipt] =
+    useState<UserImportReceipt | null>(null);
   const [attachmentImportFile, setAttachmentImportFile] = useState<File | null>(
     null
   );
@@ -956,6 +963,9 @@ export default function DataSafety() {
     setImportFile(file);
     setImportPayload(null);
     setImportPreview(null);
+    if (file) {
+      setLastImportReceipt(null);
+    }
 
     if (!file) {
       return;
@@ -1091,6 +1101,15 @@ export default function DataSafety() {
       payload: importPayload,
       mode: importMode,
     });
+    setLastImportReceipt({
+      filename: importFile.name,
+      mode: importMode,
+      importedAt: result.importedAt,
+      preImportBackup: result.preImportBackup,
+      imported: result.imported,
+      warnings: result.warnings,
+      preview: currentImportPreview,
+    });
     toast.success(importMode === "merge" ? "已合并导入" : "已替换导入");
     if (result.warnings.length > 0) {
       toast.info(result.warnings[0]);
@@ -1098,6 +1117,37 @@ export default function DataSafety() {
     setImportFile(null);
     setImportPayload(null);
     setImportPreview(null);
+  };
+
+  const handleCopyImportReceiptMarkdown = async () => {
+    if (!lastImportReceipt) {
+      toast.error("还没有可复制的导入回执");
+      return;
+    }
+
+    try {
+      await copyTextToClipboard(
+        formatUserImportReceiptMarkdown(lastImportReceipt)
+      );
+      toast.success("已复制导入回执");
+    } catch {
+      toast.error("复制导入回执失败");
+    }
+  };
+
+  const handleDownloadImportReceiptJson = () => {
+    if (!lastImportReceipt) {
+      toast.error("还没有可下载的导入回执");
+      return;
+    }
+
+    const datePart = lastImportReceipt.importedAt.slice(0, 10);
+    downloadTextFile(
+      `yurritime-import-receipt-${datePart}.json`,
+      formatUserImportReceiptJson(lastImportReceipt),
+      "application/json;charset=utf-8"
+    );
+    toast.success("已下载导入回执 JSON");
   };
 
   const handleCreateBackup = async () => {
@@ -2025,6 +2075,7 @@ export default function DataSafety() {
           isImporting={importMutation.isPending}
           isImportBlocked={importBlocked}
           importBlockReason={importBlockReason}
+          lastImportReceipt={lastImportReceipt}
           onExport={() => void handleExport()}
           onImportFileChange={file => void handleImportFileChange(file)}
           onImportModeChange={setImportMode}
@@ -2035,6 +2086,8 @@ export default function DataSafety() {
           onCopyImportPreview={() => void handleCopyImportPreviewMarkdown()}
           onExportImportPreview={handleExportImportPreviewMarkdown}
           onExportImportPreviewJson={handleExportImportPreviewJson}
+          onCopyImportReceipt={() => void handleCopyImportReceiptMarkdown()}
+          onDownloadImportReceiptJson={handleDownloadImportReceiptJson}
           onImport={() => void handleImport()}
         />
 

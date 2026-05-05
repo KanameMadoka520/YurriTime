@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatBytes } from "@/lib/formatBytes";
+import type { UserImportReceipt } from "@/lib/userImportReceipt";
 import type {
   UserImportMode,
   UserImportPreview,
@@ -18,6 +19,7 @@ export type UserDataImportExportSectionProps = {
   importFilename: string | null;
   importMode: UserImportMode;
   importPreview: UserImportPreview | null;
+  lastImportReceipt?: UserImportReceipt | null;
   isExporting: boolean;
   isImporting: boolean;
   isImportBlocked: boolean;
@@ -30,6 +32,8 @@ export type UserDataImportExportSectionProps = {
   onCopyImportPreview?: () => void;
   onExportImportPreview?: () => void;
   onExportImportPreviewJson?: () => void;
+  onCopyImportReceipt?: () => void;
+  onDownloadImportReceiptJson?: () => void;
   onImport: () => void;
 };
 
@@ -99,12 +103,25 @@ function formatImportFileRestoreSummary(preview: UserImportPreview) {
   return `预计文件导入：可恢复 ${restorableFiles} 个，可能跳过 ${skippedFiles} 个。`;
 }
 
+function getReceiptImportedTotal(receipt: UserImportReceipt) {
+  return (
+    receipt.imported.contests +
+    receipt.imported.problems +
+    receipt.imported.customRecords +
+    receipt.imported.dailyGoals +
+    receipt.imported.scheduleBlocks +
+    receipt.imported.pomodoroSessions +
+    receipt.imported.sleepRecords
+  );
+}
+
 export function UserDataImportExportSection({
   attachmentCount,
   attachmentTotalBytes,
   importFilename,
   importMode,
   importPreview,
+  lastImportReceipt,
   isExporting,
   isImporting,
   isImportBlocked,
@@ -117,6 +134,8 @@ export function UserDataImportExportSection({
   onCopyImportPreview,
   onExportImportPreview,
   onExportImportPreviewJson,
+  onCopyImportReceipt,
+  onDownloadImportReceiptJson,
   onImport,
 }: UserDataImportExportSectionProps) {
   return (
@@ -362,6 +381,92 @@ export function UserDataImportExportSection({
                     <p>
                       另有 {importPreview.warnings.length - 5} 条提醒未显示。
                     </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {!importPreview && lastImportReceipt ? (
+            <div className="rounded-xl border border-emerald-300/60 bg-emerald-50/70 p-4 text-sm text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:text-emerald-100">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="flex items-center gap-2 font-medium">
+                    <FileSearch size={16} />
+                    最近导入回执
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed">
+                    {lastImportReceipt.filename ?? "未知文件"} 已完成
+                    {lastImportReceipt.mode === "replace"
+                      ? "替换导入"
+                      : "合并导入"}
+                    ，写入 {getReceiptImportedTotal(lastImportReceipt)}{" "}
+                    条结构化记录、{lastImportReceipt.imported.userSettings}{" "}
+                    项设置和 {lastImportReceipt.imported.userFiles} 个文件记录。
+                  </p>
+                </div>
+                <Badge
+                  variant="outline"
+                  className="border-emerald-300/60 bg-emerald-100/70 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+                >
+                  已完成
+                </Badge>
+              </div>
+              <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                <p>
+                  导入时间：
+                  {new Date(lastImportReceipt.importedAt).toLocaleString(
+                    "zh-CN"
+                  )}
+                </p>
+                <p>
+                  保护快照：
+                  {lastImportReceipt.preImportBackup.filename}
+                </p>
+                <p>
+                  快照大小：
+                  {formatBytes(lastImportReceipt.preImportBackup.size)}
+                </p>
+                <p>服务端提醒：{lastImportReceipt.warnings.length} 条</p>
+              </div>
+              {lastImportReceipt.warnings.length > 0 ? (
+                <div className="mt-3 space-y-1 text-xs leading-relaxed">
+                  {lastImportReceipt.warnings
+                    .slice(0, 3)
+                    .map((warning, index) => (
+                      <p key={`${index}-${warning}`}>- {warning}</p>
+                    ))}
+                  {lastImportReceipt.warnings.length > 3 ? (
+                    <p>
+                      另有 {lastImportReceipt.warnings.length - 3}{" "}
+                      条服务端提醒未显示。
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+              {onCopyImportReceipt || onDownloadImportReceiptJson ? (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {onCopyImportReceipt ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onCopyImportReceipt}
+                    >
+                      <FileSearch />
+                      复制回执
+                    </Button>
+                  ) : null}
+                  {onDownloadImportReceiptJson ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={onDownloadImportReceiptJson}
+                    >
+                      <Download />
+                      下载回执 JSON
+                    </Button>
                   ) : null}
                 </div>
               ) : null}

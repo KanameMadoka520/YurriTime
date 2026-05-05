@@ -76,8 +76,18 @@ export const appRouter = router({
         }
 
         db.validateUserDataImportPayload(input.payload);
-        await db.createLocalBackup("pre-import");
-        return db.importUserData(ctx.user.id, input.payload, input.mode);
+        const preImportBackup = await db.createLocalBackup("pre-import");
+        const result = await db.importUserData(
+          ctx.user.id,
+          input.payload,
+          input.mode
+        );
+        return {
+          ...result,
+          mode: input.mode,
+          importedAt: new Date().toISOString(),
+          preImportBackup,
+        };
       }),
     listBackups: adminProcedure.query(async () => {
       if (!ENV.useLocalServerData) return [];

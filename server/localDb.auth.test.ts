@@ -668,6 +668,53 @@ describe("local multi-user auth", () => {
     );
   }, 20000);
 
+  it("returns a traceable user import receipt with the pre-import backup", async () => {
+    const localDb = await localDbPromise;
+    const appRouter = await appRouterPromise;
+    const bob = await localDb.getUserByOpenId("local:bob");
+
+    expect(bob).toBeTruthy();
+
+    const { user: source } = await localDb.registerLocalAuthUser({
+      username: "receipt-source",
+      name: "Receipt Source",
+      password: "secret789",
+    });
+    await localDb.addCustomRecord({
+      userId: source.id,
+      date: "2026-05-05",
+      recordType: "note",
+      title: "receipt source note",
+      value: null,
+      unit: null,
+      tags: JSON.stringify(["receipt"]),
+      notes: "used by import receipt test",
+    });
+
+    const payload = await localDb.exportUserData(source.id);
+    const caller = appRouter.createCaller(
+      createProtectedContext(bob as NonNullable<TrpcContext["user"]>)
+    );
+    const beforeBackups = await localDb.listLocalBackups();
+
+    const result = await caller.dataSafety.importMine({
+      payload,
+      mode: "merge",
+    });
+
+    const afterBackups = await localDb.listLocalBackups();
+    expect(result.mode).toBe("merge");
+    expect(result.importedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(result.preImportBackup.filename).toContain("pre-import");
+    expect(result.preImportBackup.size).toBeGreaterThan(0);
+    expect(result.imported.customRecords).toBe(1);
+    expect(result.warnings).toEqual([]);
+    expect(afterBackups.map(item => item.filename)).toContain(
+      result.preImportBackup.filename
+    );
+    expect(afterBackups.length).toBe(beforeBackups.length + 1);
+  }, 20000);
+
   it("inspects attachment binary fingerprint diffs for archive backups", async () => {
     const localDb = await localDbPromise;
     const alice = await localDb.getUserByOpenId("local:alice");

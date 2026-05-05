@@ -45,6 +45,27 @@ const mocks = vi.hoisted(() => {
     userFiles: 3,
     totalStructuredRecords: 4,
   };
+  const createImportMineResult = (mode: "merge" | "replace" = "replace") => ({
+    mode,
+    importedAt: "2026-05-05T10:00:00.000Z",
+    preImportBackup: {
+      filename: "2026-05-05T09-59-59-000Z-pre-import.json",
+      createdAt: "2026-05-05T09:59:59.000Z",
+      size: 4096,
+    },
+    imported: {
+      contests: 1,
+      problems: 1,
+      customRecords: 1,
+      dailyGoals: 0,
+      scheduleBlocks: 0,
+      pomodoroSessions: 1,
+      sleepRecords: 0,
+      userSettings: 1,
+      userFiles: 1,
+    },
+    warnings: ["服务端导入提醒"],
+  });
 
   return {
     backupFilename,
@@ -52,6 +73,7 @@ const mocks = vi.hoisted(() => {
     backupState,
     createMutation,
     createMutationWithSuccess,
+    createImportMineResult,
     listBackupsRefetch: vi.fn(async () => undefined),
     inspectBackupUseQuery: vi.fn(),
     createBackupMutateAsync: vi.fn(async () => ({ filename: backupFilename })),
@@ -67,9 +89,7 @@ const mocks = vi.hoisted(() => {
     }),
     deleteBackupMutateAsync: vi.fn(async () => undefined),
     restoreBackupMutateAsync: vi.fn(async () => undefined),
-    importMineMutateAsync: vi.fn(async () => ({
-      warnings: ["服务端导入提醒"],
-    })),
+    importMineMutateAsync: vi.fn(async () => createImportMineResult()),
     files: [] as unknown[],
     invalidateContestList: vi.fn(),
     invalidateProblemList: vi.fn(),
@@ -314,7 +334,9 @@ vi.mock("@/lib/trpc", () => ({
       },
       importMine: {
         useMutation: (options?: {
-          onSuccess?: (result: { warnings: string[] }) => Promise<void> | void;
+          onSuccess?: (
+            result: ReturnType<typeof mocks.createImportMineResult>
+          ) => Promise<void> | void;
         }) =>
           mocks.createMutationWithSuccess(mocks.importMineMutateAsync, options),
       },
@@ -536,9 +558,9 @@ describe("DataSafety backup preview integration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetBackupMocks();
-    mocks.importMineMutateAsync.mockResolvedValue({
-      warnings: ["服务端导入提醒"],
-    });
+    mocks.importMineMutateAsync.mockResolvedValue(
+      mocks.createImportMineResult()
+    );
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
       () => undefined
     );
@@ -1019,9 +1041,12 @@ describe("DataSafety user import integration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetBackupMocks();
-    mocks.importMineMutateAsync.mockResolvedValue({
-      warnings: ["服务端导入提醒"],
-    });
+    mocks.importMineMutateAsync.mockResolvedValue(
+      mocks.createImportMineResult()
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
+      () => undefined
+    );
   });
 
   it("parses, previews, imports, invalidates, and clears a user export file", async () => {
@@ -1124,6 +1149,17 @@ describe("DataSafety user import integration", () => {
       expect(screen.queryByText("当前文件：alice-export.json")).toBeNull();
       expect(screen.queryByText("导入预检")).toBeNull();
     });
+
+    expect(screen.getByText("最近导入回执")).toBeTruthy();
+    expect(container.textContent).toContain("alice-export.json 已完成替换导入");
+    expect(container.textContent).toContain(
+      "2026-05-05T09-59-59-000Z-pre-import.json"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "下载回执 JSON" }));
+
+    expect(mocks.createObjectURL).toHaveBeenCalledTimes(1);
+    expect(mocks.toast.success).toHaveBeenCalledWith("已下载导入回执 JSON");
   });
 
   it("blocks malformed JSON before it can reach the import mutation", async () => {

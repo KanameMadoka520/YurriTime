@@ -5,6 +5,7 @@ import {
   UserDataImportExportSection,
   type UserDataImportExportSectionProps,
 } from "./UserDataImportExportSection";
+import type { UserImportReceipt } from "@/lib/userImportReceipt";
 import type { UserImportPreview } from "@/lib/userImportPreview";
 
 const emptyCounts = {
@@ -167,6 +168,59 @@ const emptyValidPreview: UserImportPreview = {
     "可导入但内容很少：导出包没有结构化记录或文件记录，请确认是否选错文件。",
 };
 
+const lastImportReceipt: UserImportReceipt = {
+  filename: "alice-export.json",
+  mode: "replace",
+  importedAt: "2026-05-05T10:00:00.000Z",
+  preImportBackup: {
+    filename: "2026-05-05T09-59-59-000Z-pre-import.json",
+    createdAt: "2026-05-05T09:59:59.000Z",
+    size: 4096,
+  },
+  imported: {
+    contests: 1,
+    problems: 2,
+    customRecords: 3,
+    dailyGoals: 4,
+    scheduleBlocks: 5,
+    pomodoroSessions: 6,
+    sleepRecords: 7,
+    userSettings: 1,
+    userFiles: 2,
+  },
+  warnings: ["服务端导入提醒"],
+  preview: {
+    valid: true,
+    riskLevel: "caution",
+    summary: "28 条结构化记录 · 1 项设置 · 2 个文件记录",
+    decisionHint: "谨慎导入：替换模式会覆盖当前用户数据。",
+    modeWarning: "替换导入会先清空当前用户数据。",
+    counts: {
+      contests: 1,
+      problems: 2,
+      customRecords: 3,
+      dailyGoals: 4,
+      scheduleBlocks: 5,
+      pomodoroSessions: 6,
+      sleepRecords: 7,
+      userSettings: 1,
+      userFiles: 2,
+      totalStructuredRecords: 28,
+    },
+    attachments: {
+      supported: true,
+      mode: "embedded",
+      totalFiles: 2,
+      totalBytes: 4096,
+      embeddedFiles: 2,
+      missingFiles: 0,
+    },
+    attachmentCoveragePercent: 100,
+    issues: [],
+    warnings: [],
+  },
+};
+
 function handlers() {
   return {
     onExport: vi.fn(),
@@ -177,6 +231,8 @@ function handlers() {
     onCopyImportPreview: vi.fn(),
     onExportImportPreview: vi.fn(),
     onExportImportPreviewJson: vi.fn(),
+    onCopyImportReceipt: vi.fn(),
+    onDownloadImportReceiptJson: vi.fn(),
     onImport: vi.fn(),
   };
 }
@@ -307,6 +363,37 @@ describe("UserDataImportExportSection", () => {
     expect(callbacks.onCopyImportPreviewAiPrompt).toHaveBeenCalledTimes(1);
     expect(callbacks.onExportImportPreview).toHaveBeenCalledTimes(1);
     expect(callbacks.onExportImportPreviewJson).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders the last import receipt after preview clears and wires receipt actions", () => {
+    const { callbacks, container } = renderSection({
+      lastImportReceipt,
+      isImportBlocked: true,
+    });
+
+    expect(screen.getByText("最近导入回执")).toBeTruthy();
+    expect(container.textContent).toContain("alice-export.json 已完成替换导入");
+    expect(container.textContent).toContain(
+      "2026-05-05T09-59-59-000Z-pre-import.json"
+    );
+    expect(container.textContent).toContain("服务端提醒：1 条");
+
+    fireEvent.click(screen.getByRole("button", { name: "复制回执" }));
+    fireEvent.click(screen.getByRole("button", { name: "下载回执 JSON" }));
+
+    expect(callbacks.onCopyImportReceipt).toHaveBeenCalledTimes(1);
+    expect(callbacks.onDownloadImportReceiptJson).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides the last import receipt while a new preview is active", () => {
+    renderSection({
+      importPreview: safePreview,
+      lastImportReceipt,
+      isImportBlocked: false,
+    });
+
+    expect(screen.getByText("导入预检")).toBeTruthy();
+    expect(screen.queryByText("最近导入回执")).toBeNull();
   });
 
   it("renders invalid preview and keeps import blocked", () => {
