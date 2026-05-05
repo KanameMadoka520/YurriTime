@@ -100,6 +100,32 @@ export const AI_PROVIDER_SETUP_PRESETS = [
   },
 ] as const satisfies readonly AiProviderSetupPreset[];
 
+export type AiTemperatureParseResult =
+  | {
+      ok: true;
+      value: number;
+    }
+  | {
+      ok: false;
+      error: string;
+    };
+
+export function parseAiTemperatureInput(
+  value: string
+): AiTemperatureParseResult {
+  const temperature = Number(value.trim());
+
+  if (!Number.isFinite(temperature)) {
+    return { ok: false, error: "温度必须是数字" };
+  }
+
+  if (temperature < 0 || temperature > 2) {
+    return { ok: false, error: "温度需要在 0 到 2 之间" };
+  }
+
+  return { ok: true, value: temperature };
+}
+
 function trimBaseUrl(baseUrl: string) {
   return baseUrl.trim().replace(/\/+$/, "");
 }

@@ -3,6 +3,7 @@ import {
   AI_PROVIDER_SETUP_PRESETS,
   buildAiProviderSetupHint,
   formatAiProviderSetupHintMarkdown,
+  parseAiTemperatureInput,
 } from "./aiProviderSetup";
 
 describe("aiProviderSetup", () => {
@@ -37,6 +38,23 @@ describe("aiProviderSetup", () => {
         anthropicVersion: anthropicPreset?.anthropicVersion,
       }).validationStatus
     ).toBe("ready");
+  });
+
+  it("parses AI temperature within the server-supported range", () => {
+    expect(parseAiTemperatureInput("0.2")).toEqual({ ok: true, value: 0.2 });
+    expect(parseAiTemperatureInput(" 2 ")).toEqual({ ok: true, value: 2 });
+    expect(parseAiTemperatureInput("hot")).toEqual({
+      ok: false,
+      error: "温度必须是数字",
+    });
+    expect(parseAiTemperatureInput("-0.1")).toEqual({
+      ok: false,
+      error: "温度需要在 0 到 2 之间",
+    });
+    expect(parseAiTemperatureInput("2.1")).toEqual({
+      ok: false,
+      error: "温度需要在 0 到 2 之间",
+    });
   });
 
   it("builds endpoint previews for mainstream provider protocols", () => {

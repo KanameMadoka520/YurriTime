@@ -191,6 +191,7 @@ import {
   AI_PROVIDER_SETUP_PRESETS,
   buildAiProviderSetupHint,
   formatAiProviderSetupHintMarkdown,
+  parseAiTemperatureInput,
   type AiProviderSetupPreset,
 } from "@/lib/aiProviderSetup";
 import { motion } from "framer-motion";
@@ -1891,9 +1892,9 @@ export default function AIAssistant() {
   };
 
   const handleConfigSubmit = async () => {
-    const temperature = Number(form.temperature);
-    if (Number.isNaN(temperature)) {
-      toast.error("温度必须是数字");
+    const temperature = parseAiTemperatureInput(form.temperature);
+    if (!temperature.ok) {
+      toast.error(temperature.error);
       return;
     }
 
@@ -1907,14 +1908,14 @@ export default function AIAssistant() {
       anthropicVersion: form.anthropicVersion.trim(),
       extraHeadersJson: form.extraHeadersJson,
       systemPrompt: form.systemPrompt,
-      temperature,
+      temperature: temperature.value,
     });
   };
 
   const handleTestConnection = async () => {
-    const temperature = Number(form.temperature);
-    if (Number.isNaN(temperature)) {
-      toast.error("温度必须是数字");
+    const temperature = parseAiTemperatureInput(form.temperature);
+    if (!temperature.ok) {
+      toast.error(temperature.error);
       return;
     }
 
@@ -1928,7 +1929,7 @@ export default function AIAssistant() {
       anthropicVersion: form.anthropicVersion.trim(),
       extraHeadersJson: form.extraHeadersJson,
       systemPrompt: form.systemPrompt,
-      temperature,
+      temperature: temperature.value,
     });
   };
 
