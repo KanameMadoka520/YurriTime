@@ -22,7 +22,7 @@ import {
   type LocalBackupRetentionItem,
 } from "@/lib/localBackupRetention";
 import { formatBytes } from "@/lib/formatBytes";
-import { FileDown, FileSearch, RotateCcw, Trash2 } from "lucide-react";
+import { Copy, FileDown, FileSearch, RotateCcw, Trash2 } from "lucide-react";
 
 export type LocalBackupListItemBackup = {
   filename: string;
@@ -54,6 +54,16 @@ export type LocalBackupListItemProps = {
   isExportingPackage: boolean;
   isDeleting: boolean;
   onInspect: (filename: string) => void;
+  onCopyInspectionReport?: (
+    backup: LocalBackupListItemBackup,
+    inspection: LocalBackupListItemInspection,
+    retentionItem?: LocalBackupRetentionItem
+  ) => void;
+  onDownloadInspectionJson?: (
+    backup: LocalBackupListItemBackup,
+    inspection: LocalBackupListItemInspection,
+    retentionItem?: LocalBackupRetentionItem
+  ) => void;
   onRestore: (filename: string) => void;
   onExportPackage: (filename: string) => void;
   onDelete: (filename: string) => void;
@@ -115,6 +125,8 @@ export function LocalBackupListItem({
   onRestore,
   onExportPackage,
   onDelete,
+  onCopyInspectionReport,
+  onDownloadInspectionJson,
 }: LocalBackupListItemProps) {
   const matchingInspection =
     inspection?.filename === backup.filename ? inspection : null;
@@ -165,6 +177,38 @@ export function LocalBackupListItem({
             <FileSearch size={14} />
             {isInspecting && isSelected ? "预览中..." : "预览"}
           </Button>
+          {matchingInspection && onCopyInspectionReport ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                onCopyInspectionReport(
+                  backup,
+                  matchingInspection,
+                  retentionItem
+                )
+              }
+            >
+              <Copy />
+              复制报告
+            </Button>
+          ) : null}
+          {matchingInspection && onDownloadInspectionJson ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                onDownloadInspectionJson(
+                  backup,
+                  matchingInspection,
+                  retentionItem
+                )
+              }
+            >
+              <FileDown />
+              下载报告
+            </Button>
+          ) : null}
           <Button
             size="sm"
             variant="outline"

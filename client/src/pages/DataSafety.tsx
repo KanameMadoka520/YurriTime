@@ -83,7 +83,14 @@ import {
   buildLocalBackupRetentionReport,
   formatLocalBackupRetentionReportJson,
   formatLocalBackupRetentionReportMarkdown,
+  type LocalBackupRetentionItem,
 } from "@/lib/localBackupRetention";
+import {
+  formatLocalBackupInspectionReportJson,
+  formatLocalBackupInspectionReportMarkdown,
+  type LocalBackupInspectionReportBackup,
+  type LocalBackupInspectionReportInspection,
+} from "@/lib/localBackupInspectionReport";
 import {
   buildUserFileInventoryAiBackupPlanHref,
   formatUserFileInventoryCsv,
@@ -740,6 +747,48 @@ export default function DataSafety() {
       toast.success("已下载快照保留 JSON");
     } catch {
       toast.error("下载快照保留 JSON 失败");
+    }
+  };
+
+  const handleCopyBackupInspectionReport = async (
+    backup: LocalBackupInspectionReportBackup,
+    inspection: LocalBackupInspectionReportInspection,
+    retentionItem?: LocalBackupRetentionItem
+  ) => {
+    try {
+      await copyTextToClipboard(
+        formatLocalBackupInspectionReportMarkdown({
+          backup,
+          inspection,
+          retentionItem,
+        })
+      );
+      toast.success("已复制快照预览报告");
+    } catch {
+      toast.error("复制快照预览报告失败");
+    }
+  };
+
+  const handleDownloadBackupInspectionJson = (
+    backup: LocalBackupInspectionReportBackup,
+    inspection: LocalBackupInspectionReportInspection,
+    retentionItem?: LocalBackupRetentionItem
+  ) => {
+    try {
+      const datePart = new Date().toISOString().slice(0, 10);
+      const safeName = backup.filename.replace(/\.json$/i, "");
+      downloadTextFile(
+        `yurritime-backup-inspection-${safeName}-${datePart}.json`,
+        formatLocalBackupInspectionReportJson({
+          backup,
+          inspection,
+          retentionItem,
+        }),
+        "application/json;charset=utf-8"
+      );
+      toast.success("已下载快照预览 JSON");
+    } catch {
+      toast.error("下载快照预览 JSON 失败");
     }
   };
 
@@ -2264,6 +2313,20 @@ export default function DataSafety() {
                   void handleImportBackupPackage(event)
                 }
                 onInspectBackup={filename => void handleInspectBackup(filename)}
+                onCopyBackupInspectionReport={(
+                  backup,
+                  inspection,
+                  retentionItem
+                ) =>
+                  void handleCopyBackupInspectionReport(
+                    backup,
+                    inspection,
+                    retentionItem
+                  )
+                }
+                onDownloadBackupInspectionJson={
+                  handleDownloadBackupInspectionJson
+                }
                 onRestoreBackup={filename => void handleRestoreBackup(filename)}
                 onExportBackupPackage={filename =>
                   void handleExportBackupPackage(filename)

@@ -113,6 +113,8 @@ const inspection: LocalBackupListItemInspection = {
 function handlers() {
   return {
     onInspect: vi.fn(),
+    onCopyInspectionReport: vi.fn(),
+    onDownloadInspectionJson: vi.fn(),
     onRestore: vi.fn(),
     onExportPackage: vi.fn(),
     onDelete: vi.fn(),
@@ -199,16 +201,34 @@ describe("LocalBackupListItem", () => {
     expect(container.textContent).toContain("用户：1 -> 2 (+1)");
 
     const restoreButton = screen.getByRole("button", { name: "恢复" });
+    const copyReportButton = screen.getByRole("button", { name: "复制报告" });
+    const downloadReportButton = screen.getByRole("button", {
+      name: "下载报告",
+    });
     const downloadButton = screen.getByRole("button", { name: "下载" });
     const deleteButton = screen.getByRole("button", { name: "删除" });
+    expect(copyReportButton.hasAttribute("disabled")).toBe(false);
+    expect(downloadReportButton.hasAttribute("disabled")).toBe(false);
     expect(restoreButton.hasAttribute("disabled")).toBe(false);
     expect(downloadButton.hasAttribute("disabled")).toBe(false);
     expect(deleteButton.hasAttribute("disabled")).toBe(false);
 
+    fireEvent.click(copyReportButton);
+    fireEvent.click(downloadReportButton);
     fireEvent.click(restoreButton);
     fireEvent.click(downloadButton);
     fireEvent.click(deleteButton);
 
+    expect(callbacks.onCopyInspectionReport).toHaveBeenCalledWith(
+      backup,
+      inspection,
+      retentionItem
+    );
+    expect(callbacks.onDownloadInspectionJson).toHaveBeenCalledWith(
+      backup,
+      inspection,
+      retentionItem
+    );
     expect(callbacks.onRestore).toHaveBeenCalledWith(backup.filename);
     expect(callbacks.onExportPackage).toHaveBeenCalledWith(backup.filename);
     expect(callbacks.onDelete).toHaveBeenCalledWith(backup.filename);

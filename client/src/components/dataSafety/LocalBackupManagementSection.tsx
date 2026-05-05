@@ -37,6 +37,16 @@ export type LocalBackupManagementSectionProps = {
   onDownloadRetentionJson?: () => void;
   onImportBackupPackage: (event: ChangeEvent<HTMLInputElement>) => void;
   onInspectBackup: (filename: string) => void;
+  onCopyBackupInspectionReport?: (
+    backup: LocalBackupListItemBackup,
+    inspection: LocalBackupListItemInspection,
+    retentionItem?: LocalBackupRetentionItem
+  ) => void;
+  onDownloadBackupInspectionJson?: (
+    backup: LocalBackupListItemBackup,
+    inspection: LocalBackupListItemInspection,
+    retentionItem?: LocalBackupRetentionItem
+  ) => void;
   onRestoreBackup: (filename: string) => void;
   onExportBackupPackage: (filename: string) => void;
   onDeleteBackup: (filename: string) => void;
@@ -76,6 +86,8 @@ export function LocalBackupManagementSection({
   onDownloadRetentionJson,
   onImportBackupPackage,
   onInspectBackup,
+  onCopyBackupInspectionReport,
+  onDownloadBackupInspectionJson,
   onRestoreBackup,
   onExportBackupPackage,
   onDeleteBackup,
@@ -201,6 +213,8 @@ export function LocalBackupManagementSection({
               isExportingPackage={isExportingBackupPackage}
               isDeleting={isDeletingBackup}
               onInspect={onInspectBackup}
+              onCopyInspectionReport={onCopyBackupInspectionReport}
+              onDownloadInspectionJson={onDownloadBackupInspectionJson}
               onRestore={onRestoreBackup}
               onExportPackage={onExportBackupPackage}
               onDelete={onDeleteBackup}
