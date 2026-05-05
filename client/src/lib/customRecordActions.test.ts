@@ -49,8 +49,20 @@ describe("customRecordActions", () => {
   });
 
   it("filters by type, query, and relative period", () => {
+    const backfilledRecord: CustomRecordActionRecord = {
+      id: 3,
+      date: "2026-02-01",
+      createdAt: "2026-05-04T08:00:00.000Z",
+      title: "补录春节项目",
+      recordType: "project",
+      value: null,
+      unit: "",
+      tags: ["backfill"],
+      notes: "今天录入，但记录日期是历史日期",
+    };
+
     expect(
-      filterCustomRecordsForView(records, {
+      filterCustomRecordsForView([...records, backfilledRecord], {
         type: "reading",
         query: "缓存",
         period: "7d",
@@ -59,12 +71,41 @@ describe("customRecordActions", () => {
     ).toEqual([1]);
 
     expect(
-      filterCustomRecordsForView(records, {
+      filterCustomRecordsForView([...records, backfilledRecord], {
         type: "all",
         period: "7d",
         now: "2026-05-04T12:00:00.000Z",
       }).map(record => record.id)
     ).toEqual([1]);
+
+    expect(
+      filterCustomRecordsForView([...records, backfilledRecord], {
+        type: "all",
+        period: "30d",
+        now: "2026-05-04T12:00:00.000Z",
+      }).map(record => record.id)
+    ).toEqual([1, 2]);
+  });
+
+  it("falls back to createdAt only when the record date is invalid", () => {
+    const invalidDateRecord: CustomRecordActionRecord = {
+      id: 4,
+      date: "not-a-date",
+      createdAt: "2026-05-04T08:00:00.000Z",
+      title: "导入的旧格式记录",
+      recordType: "legacy",
+      value: null,
+      unit: "",
+      tags: ["legacy"],
+      notes: null,
+    };
+
+    expect(
+      filterCustomRecordsForView([invalidDateRecord], {
+        period: "7d",
+        now: "2026-05-04T12:00:00.000Z",
+      }).map(record => record.id)
+    ).toEqual([4]);
   });
 
   it("formats period labels for the record toolbar", () => {

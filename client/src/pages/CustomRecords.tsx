@@ -2392,6 +2392,9 @@ export default function CustomRecords() {
               </div>
 
               <div className="flex flex-wrap gap-2">
+                <span className="inline-flex items-center rounded-full bg-muted/50 px-3 py-1 text-xs text-muted-foreground">
+                  按记录日期筛选
+                </span>
                 {CUSTOM_RECORD_PERIOD_FILTERS.map(period => (
                   <Button
                     key={period}

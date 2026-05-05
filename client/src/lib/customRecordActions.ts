@@ -50,7 +50,7 @@ function toTime(value: string | Date | null | undefined) {
 function resolveRecordTime(
   record: Pick<CustomRecordActionRecord, "date" | "createdAt">
 ) {
-  return Math.max(toTime(record.createdAt), toTime(record.date));
+  return toTime(record.date) || toTime(record.createdAt);
 }
 
 function toCsvCell(value: string | number | null | undefined) {
