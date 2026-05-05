@@ -31,6 +31,10 @@ import {
   summarizeUserFileImportPlan,
 } from "@/lib/filePackages";
 import {
+  formatAttachmentRestorePlanReportJson,
+  formatAttachmentRestorePlanReportMarkdown,
+} from "@/lib/attachmentRestorePlanReport";
+import {
   ShieldCheck,
   Upload,
   Archive,
@@ -747,6 +751,70 @@ export default function DataSafety() {
       toast.success("已下载快照保留 JSON");
     } catch {
       toast.error("下载快照保留 JSON 失败");
+    }
+  };
+
+  const handleCopyAttachmentRestorePlanReport = async () => {
+    if (
+      !attachmentImportFile ||
+      !attachmentImportPackage ||
+      !attachmentImportPlan ||
+      !attachmentImportPlanSummary
+    ) {
+      toast.error("请先选择一个附件备份包");
+      return;
+    }
+
+    try {
+      await copyTextToClipboard(
+        formatAttachmentRestorePlanReportMarkdown({
+          packageFileName: attachmentImportFile.name,
+          importedPackage: attachmentImportPackage,
+          plan: attachmentImportPlan,
+          summary: attachmentImportPlanSummary,
+          selectedSelectionKeys: selectedAttachmentImportKeys,
+          selectedCategoryKeys: selectedAttachmentCategoryKeys,
+          skipDuplicateImports: skipDuplicateAttachmentImports,
+          duplicateNameGroups: attachmentImportDuplicateNameGroups,
+        })
+      );
+      toast.success("已复制附件恢复计划");
+    } catch {
+      toast.error("复制附件恢复计划失败");
+    }
+  };
+
+  const handleDownloadAttachmentRestorePlanJson = () => {
+    if (
+      !attachmentImportFile ||
+      !attachmentImportPackage ||
+      !attachmentImportPlan ||
+      !attachmentImportPlanSummary
+    ) {
+      toast.error("请先选择一个附件备份包");
+      return;
+    }
+
+    try {
+      const datePart = new Date().toISOString().slice(0, 10);
+      const safeName = attachmentImportFile.name.replace(/\.json$/i, "");
+      downloadTextFile(
+        `yurritime-attachment-restore-plan-${safeName}-${datePart}.json`,
+        formatAttachmentRestorePlanReportJson({
+          packageFileName: attachmentImportFile.name,
+          importedPackage: attachmentImportPackage,
+          plan: attachmentImportPlan,
+          summary: attachmentImportPlanSummary,
+          selectedSelectionKeys: selectedAttachmentImportKeys,
+          selectedCategoryKeys: selectedAttachmentCategoryKeys,
+          skipDuplicateImports: skipDuplicateAttachmentImports,
+          duplicateNameGroups: attachmentImportDuplicateNameGroups,
+        }),
+        "application/json;charset=utf-8"
+      );
+      toast.success("已下载附件恢复计划 JSON");
+    } catch {
+      toast.error("下载附件恢复计划 JSON 失败");
     }
   };
 
@@ -1970,6 +2038,40 @@ export default function DataSafety() {
               从文件页导出的单文件 /
               多文件备份包中恢复附件，不会影响结构化数据。适合只迁移截图、笔记附件和资料文件。
             </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void handleCopyAttachmentRestorePlanReport();
+                }}
+                disabled={
+                  !attachmentImportFile ||
+                  !attachmentImportPackage ||
+                  !attachmentImportPlan ||
+                  !attachmentImportPlanSummary
+                }
+              >
+                <Copy size={14} />
+                复制恢复计划
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleDownloadAttachmentRestorePlanJson}
+                disabled={
+                  !attachmentImportFile ||
+                  !attachmentImportPackage ||
+                  !attachmentImportPlan ||
+                  !attachmentImportPlanSummary
+                }
+              >
+                <Archive size={14} />
+                下载恢复计划 JSON
+              </Button>
+            </div>
 
             <div className="space-y-2">
               <Label>选择附件备份包</Label>
