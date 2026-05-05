@@ -6,6 +6,7 @@ import {
   buildDashboardAiGovernanceSnapshotRecordHref,
   buildDashboardAiGovernanceSummary,
   formatDashboardAiGovernanceCsv,
+  formatDashboardAiGovernanceJson,
   formatDashboardAiGovernanceMarkdown,
   listDashboardAiGovernanceSnapshots,
 } from "./dashboardAiGovernance";
@@ -259,6 +260,11 @@ describe("dashboardAiGovernance", () => {
     });
     const markdown = formatDashboardAiGovernanceMarkdown(summary);
     const csv = formatDashboardAiGovernanceCsv(summary);
+    const json = JSON.parse(formatDashboardAiGovernanceJson(summary)) as {
+      type: string;
+      version: number;
+      summary: { score: number; failedRuns: number };
+    };
     const href = new URL(
       buildDashboardAiGovernanceReviewHref(summary),
       "https://example.test"
@@ -274,6 +280,14 @@ describe("dashboardAiGovernance", () => {
     expect(csv.split("\n")[0]).toBe("metric,value");
     expect(csv).toContain("failedRuns,1");
     expect(csv).toContain("issueQueueCount,1");
+    expect(json).toMatchObject({
+      type: "yurritime-dashboard-ai-governance-summary",
+      version: 1,
+      summary: {
+        score: summary.score,
+        failedRuns: 1,
+      },
+    });
     expect(href.pathname).toBe("/ai");
     expect(href.searchParams.get("action")).toBe("inbox-preview");
     expect(href.searchParams.get("autoRun")).toBe("1");

@@ -16,6 +16,7 @@ import {
   buildDashboardAiGovernanceReviewHref,
   buildDashboardAiGovernanceSnapshotRecordHref,
   formatDashboardAiGovernanceCsv,
+  formatDashboardAiGovernanceJson,
   formatDashboardAiGovernanceMarkdown,
   type DashboardAiGovernanceLevel,
   type DashboardAiGovernanceRecommendationSeverity,
@@ -91,6 +92,7 @@ export function DashboardAiGovernanceCard({
 }: DashboardAiGovernanceCardProps) {
   const markdown = formatDashboardAiGovernanceMarkdown(summary);
   const csv = formatDashboardAiGovernanceCsv(summary);
+  const json = formatDashboardAiGovernanceJson(summary);
   const reviewHref = buildDashboardAiGovernanceReviewHref(summary);
   const snapshotRecordHref =
     buildDashboardAiGovernanceSnapshotRecordHref(summary);
@@ -153,6 +155,19 @@ export function DashboardAiGovernanceCard({
       toast.success("已导出 Dashboard AI 治理 CSV");
     } catch {
       toast.error("导出 Dashboard AI 治理 CSV 失败");
+    }
+  };
+
+  const handleDownloadJson = () => {
+    try {
+      downloadTextFile(
+        "yurritime-dashboard-ai-governance.json",
+        json,
+        "application/json;charset=utf-8"
+      );
+      toast.success("已导出 Dashboard AI 治理 JSON");
+    } catch {
+      toast.error("导出 Dashboard AI 治理 JSON 失败");
     }
   };
 
@@ -351,6 +366,14 @@ export function DashboardAiGovernanceCard({
             onClick={handleDownloadCsv}
           >
             导出治理 CSV
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={handleDownloadJson}
+          >
+            导出治理 JSON
           </Button>
           <Button asChild size="sm" variant="outline">
             <a href={RUN_LOG_HREF}>打开运行洞察</a>

@@ -702,6 +702,21 @@ export function formatDashboardAiGovernanceCsv(
   ].join("\n");
 }
 
+export function formatDashboardAiGovernanceJson(
+  summary: DashboardAiGovernanceSummary
+) {
+  return JSON.stringify(
+    {
+      type: "yurritime-dashboard-ai-governance-summary",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      summary,
+    },
+    null,
+    2
+  );
+}
+
 export function buildDashboardAiGovernanceReviewHref(
   summary: DashboardAiGovernanceSummary
 ) {

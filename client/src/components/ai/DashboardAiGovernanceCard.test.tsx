@@ -174,6 +174,7 @@ describe("DashboardAiGovernanceCard", () => {
       screen.getByRole("button", { name: /下载治理 Markdown/ })
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: /导出治理 CSV/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /导出治理 JSON/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /打开运行洞察/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /打开审批队列/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /打开资产体检/ })).toBeTruthy();
