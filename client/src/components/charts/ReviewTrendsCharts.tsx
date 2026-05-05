@@ -386,6 +386,16 @@ function formatSignedWhole(value: number) {
   return `${value >= 0 ? "+" : ""}${value}`;
 }
 
+function formatAiGovernanceRiskDistribution(input: {
+  critical: number;
+  watch: number;
+  stable: number;
+  empty: number;
+  unknown: number;
+}) {
+  return `高风险 ${input.critical} / 观察 ${input.watch} / 稳定 ${input.stable} / 空态 ${input.empty} / 未知 ${input.unknown}`;
+}
+
 function formatAiInsightRecordTypeLabel(recordType: string) {
   switch (recordType) {
     case "ai-weekly-review":
@@ -1777,6 +1787,12 @@ export default function ReviewTrendsCharts({
                     项（较上一周期{" "}
                     {formatSignedWhole(aiGovernanceReview.actionItemTrendDelta)}{" "}
                     项）。
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    风险分布：
+                    {formatAiGovernanceRiskDistribution(
+                      aiGovernanceReview.riskLevelCounts
+                    )}
                   </p>
                   <div
                     className="mt-3 rounded-lg border border-background/70 bg-background/35 p-3"

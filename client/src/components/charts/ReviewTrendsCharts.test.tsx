@@ -445,6 +445,7 @@ describe("ReviewTrendsCharts", () => {
     expect(governance.textContent).toContain("Provider 关注接口 1 个");
     expect(governance.textContent).toContain("较上一周期 +1 个");
     expect(governance.textContent).toContain("较上一周期 +2 项");
+    expect(governance.textContent).toContain("风险分布：高风险 0 / 观察 3");
     expect(trend.textContent).toContain("AI 治理趋势");
     expect(trend.textContent).toContain("周趋势");
     expect(trend.textContent).toContain(

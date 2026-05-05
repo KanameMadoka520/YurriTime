@@ -92,6 +92,16 @@ function getReviewAiPlanEvidenceAdviceClassName(severity: string) {
   }
 }
 
+function formatAiGovernanceRiskDistribution(input: {
+  critical: number;
+  watch: number;
+  stable: number;
+  empty: number;
+  unknown: number;
+}) {
+  return `高风险 ${input.critical} / 观察 ${input.watch} / 稳定 ${input.stable} / 空态 ${input.empty} / 未知 ${input.unknown}`;
+}
+
 async function copyTextToClipboard(value: string) {
   if (navigator.clipboard?.writeText) {
     await navigator.clipboard.writeText(value);
@@ -720,6 +730,12 @@ export default function ReviewTrends() {
                   项（较上一周期{" "}
                   {aiGovernanceReview.actionItemTrendDelta >= 0 ? "+" : ""}
                   {aiGovernanceReview.actionItemTrendDelta} 项）。
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  风险分布：
+                  {formatAiGovernanceRiskDistribution(
+                    aiGovernanceReview.riskLevelCounts
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
