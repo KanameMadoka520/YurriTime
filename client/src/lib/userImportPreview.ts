@@ -151,8 +151,6 @@ function getPreviewSettingKeys(value: unknown[] | undefined) {
             : null
         )
         .filter((key): key is string => typeof key === "string")
-        .map(key => key.trim())
-        .filter(Boolean)
     )
   ).sort((left, right) => left.localeCompare(right));
 }

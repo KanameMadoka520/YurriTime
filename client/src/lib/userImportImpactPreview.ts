@@ -94,10 +94,6 @@ function toIncomingCounts(preview: UserImportPreview): UserImportImpactCounts {
   };
 }
 
-function normalizeSettingKey(value: string) {
-  return value.trim().toLocaleLowerCase();
-}
-
 function buildSettingKeyImpact(input: {
   currentSettingKeys?: readonly string[];
   incomingSettingKeys: readonly string[];
@@ -112,13 +108,12 @@ function buildSettingKeyImpact(input: {
     };
   }
 
-  const currentKeys = new Set(
-    input.currentSettingKeys.map(normalizeSettingKey).filter(Boolean)
-  );
-  const incomingKeys = Array.from(
-    new Set(input.incomingSettingKeys.map(normalizeSettingKey).filter(Boolean))
-  );
-  if (input.incomingSettings > 0 && incomingKeys.length === 0) {
+  const currentKeys = new Set(input.currentSettingKeys);
+  const incomingKeys = Array.from(new Set(input.incomingSettingKeys));
+  if (
+    input.incomingSettings > 0 &&
+    input.incomingSettingKeys.length !== input.incomingSettings
+  ) {
     return {
       exact: false,
       incomingSettings: input.incomingSettings,

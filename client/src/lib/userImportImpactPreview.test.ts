@@ -108,6 +108,56 @@ describe("userImportImpactPreview", () => {
     expect(impact.settingsNote).toContain("1 项覆盖同名设置、1 项新增");
   });
 
+  it("matches setting keys exactly like the server import path", () => {
+    const impact = buildUserImportImpactPreview({
+      currentCounts: {
+        ...currentCounts,
+        settingKeys: ["Theme", "locale"],
+      },
+      preview: {
+        ...preview,
+        counts: {
+          ...preview.counts,
+          userSettings: 2,
+        },
+        settingKeys: ["theme", " Theme "],
+      },
+      mode: "merge",
+    });
+
+    expect(impact.afterCounts.userSettings).toBe(4);
+    expect(impact.countDeltas.userSettings).toBe(2);
+    expect(impact.settingProjectionExact).toBe(true);
+    expect(impact.settingKeyImpact).toMatchObject({
+      overwrittenSettings: 0,
+      newSettings: 2,
+    });
+  });
+
+  it("marks setting projection inexact when not all incoming settings expose keys", () => {
+    const impact = buildUserImportImpactPreview({
+      currentCounts,
+      preview: {
+        ...preview,
+        counts: {
+          ...preview.counts,
+          userSettings: 2,
+        },
+        settingKeys: ["theme"],
+      },
+      mode: "merge",
+    });
+
+    expect(impact.settingProjectionExact).toBe(false);
+    expect(impact.settingKeyImpact).toMatchObject({
+      exact: false,
+      incomingSettings: 2,
+      overwrittenSettings: null,
+      newSettings: null,
+    });
+    expect(impact.settingsNote).toContain("实际总数可能更低");
+  });
+
   it("projects replace imports as current data removal followed by incoming data", () => {
     const impact = buildUserImportImpactPreview({
       currentCounts,

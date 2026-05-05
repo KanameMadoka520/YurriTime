@@ -96,6 +96,27 @@ describe("user import preview", () => {
     expect(preview.modeWarning).toContain("合并导入");
   });
 
+  it("keeps setting keys exact so import impact matches server upsert semantics", () => {
+    const preview = buildUserImportPreview(
+      {
+        ...baseExport,
+        data: {
+          ...baseExport.data,
+          userSettings: [
+            { key: "Theme", value: "dark" },
+            { key: " theme ", value: "light" },
+            { key: "theme", value: "system" },
+            { value: "missing-key" },
+          ],
+        },
+      },
+      "merge"
+    );
+
+    expect(preview.counts.userSettings).toBe(4);
+    expect(preview.settingKeys).toEqual([" theme ", "theme", "Theme"]);
+  });
+
   it("raises replace mode risk without invalidating the package", () => {
     const preview = buildUserImportPreview(baseExport, "replace");
 
