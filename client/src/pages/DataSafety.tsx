@@ -724,6 +724,24 @@ export default function DataSafety() {
     toast.success("已导出导入预检报告");
   };
 
+  const handleExportImportPreviewJson = () => {
+    if (!currentImportPreview) {
+      toast.error("请先选择导入文件并生成预检");
+      return;
+    }
+
+    const datePart = new Date().toISOString().slice(0, 10);
+    downloadTextFile(
+      `yurritime-import-preview-${datePart}.json`,
+      formatUserImportPreviewJson(currentImportPreview, {
+        filename: importFile?.name ?? null,
+        mode: importMode,
+      }),
+      "application/json;charset=utf-8"
+    );
+    toast.success("已导出导入预检 JSON 摘要");
+  };
+
   const handleCopyImportPreviewMarkdown = async () => {
     if (!currentImportPreview) {
       toast.error("请先选择导入文件并生成预检");
@@ -1675,6 +1693,7 @@ export default function DataSafety() {
           onCopyImportPreviewJson={() => void handleCopyImportPreviewJson()}
           onCopyImportPreview={() => void handleCopyImportPreviewMarkdown()}
           onExportImportPreview={handleExportImportPreviewMarkdown}
+          onExportImportPreviewJson={handleExportImportPreviewJson}
           onImport={() => void handleImport()}
         />
 

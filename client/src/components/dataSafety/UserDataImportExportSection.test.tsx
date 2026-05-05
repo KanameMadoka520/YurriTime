@@ -141,6 +141,7 @@ function handlers() {
     onCopyImportPreviewJson: vi.fn(),
     onCopyImportPreview: vi.fn(),
     onExportImportPreview: vi.fn(),
+    onExportImportPreviewJson: vi.fn(),
     onImport: vi.fn(),
   };
 }
@@ -252,7 +253,7 @@ describe("UserDataImportExportSection", () => {
     expect(callbacks.onImport).toHaveBeenCalledTimes(1);
   });
 
-  it("wires import preview report copy, JSON summary, AI prompt, and export", () => {
+  it("wires import preview report copy, JSON summary, AI prompt, and exports", () => {
     const { callbacks } = renderSection({
       importFilename: "safe-export.json",
       importPreview: safePreview,
@@ -263,11 +264,13 @@ describe("UserDataImportExportSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "复制 JSON 摘要" }));
     fireEvent.click(screen.getByRole("button", { name: "复制 AI 排查提示" }));
     fireEvent.click(screen.getByRole("button", { name: "导出预检报告" }));
+    fireEvent.click(screen.getByRole("button", { name: "导出 JSON 摘要" }));
 
     expect(callbacks.onCopyImportPreview).toHaveBeenCalledTimes(1);
     expect(callbacks.onCopyImportPreviewJson).toHaveBeenCalledTimes(1);
     expect(callbacks.onCopyImportPreviewAiPrompt).toHaveBeenCalledTimes(1);
     expect(callbacks.onExportImportPreview).toHaveBeenCalledTimes(1);
+    expect(callbacks.onExportImportPreviewJson).toHaveBeenCalledTimes(1);
   });
 
   it("renders invalid preview and keeps import blocked", () => {
