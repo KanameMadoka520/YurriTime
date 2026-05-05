@@ -53,6 +53,10 @@ import {
   type LocalReadinessPriority,
 } from "@/lib/localReadiness";
 import {
+  formatLocalDiagnosticsBundleJson,
+  formatLocalDiagnosticsBundleMarkdown,
+} from "@/lib/localDiagnosticsBundle";
+import {
   buildLocalSetupGuide,
   createEmptyLocalSetupGuideState,
   DATA_SAFETY_LOCAL_SETUP_GUIDE_KEY,
@@ -618,6 +622,41 @@ export default function DataSafety() {
       toast.success("已下载本地就绪 JSON");
     } catch {
       toast.error("下载本地就绪 JSON 失败");
+    }
+  };
+
+  const handleCopyLocalDiagnosticsBundle = async () => {
+    try {
+      await copyTextToClipboard(
+        formatLocalDiagnosticsBundleMarkdown({
+          localReadiness: localReadinessReport,
+          services: systemHealthQuery.data?.services ?? null,
+          backupRetention: backupRetentionReport,
+          attachmentFiles: files,
+        })
+      );
+      toast.success("已复制本地诊断包");
+    } catch {
+      toast.error("复制本地诊断包失败");
+    }
+  };
+
+  const handleDownloadLocalDiagnosticsBundleJson = () => {
+    try {
+      const datePart = new Date().toISOString().slice(0, 10);
+      downloadTextFile(
+        `yurritime-local-diagnostics-${datePart}.json`,
+        formatLocalDiagnosticsBundleJson({
+          localReadiness: localReadinessReport,
+          services: systemHealthQuery.data?.services ?? null,
+          backupRetention: backupRetentionReport,
+          attachmentFiles: files,
+        }),
+        "application/json;charset=utf-8"
+      );
+      toast.success("已下载本地诊断包 JSON");
+    } catch {
+      toast.error("下载本地诊断包 JSON 失败");
     }
   };
 
@@ -1351,6 +1390,26 @@ export default function DataSafety() {
                 >
                   <Archive size={14} />
                   下载就绪 JSON
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    void handleCopyLocalDiagnosticsBundle();
+                  }}
+                >
+                  <Copy size={14} />
+                  复制诊断包
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={handleDownloadLocalDiagnosticsBundleJson}
+                >
+                  <Archive size={14} />
+                  下载诊断包 JSON
                 </Button>
               </div>
             </div>
