@@ -758,6 +758,34 @@ describe("local multi-user auth", () => {
     }
   }, 20000);
 
+  it("lists only completed backup json files", async () => {
+    const localDb = await localDbPromise;
+    const backup = await localDb.createLocalBackup("atomic-list");
+    const backupDir = path.join(tempDir, "backups");
+
+    expect(
+      fs.readdirSync(backupDir).filter(filename => filename.endsWith(".tmp"))
+    ).toEqual([]);
+
+    fs.writeFileSync(path.join(backupDir, ".dangling.json.tmp"), "{}", "utf-8");
+    fs.mkdirSync(path.join(backupDir, "directory.json"), { recursive: true });
+
+    try {
+      const backups = await localDb.listLocalBackups();
+      const filenames = backups.map(item => item.filename);
+
+      expect(filenames).toContain(backup.filename);
+      expect(filenames).not.toContain(".dangling.json.tmp");
+      expect(filenames).not.toContain("directory.json");
+    } finally {
+      fs.rmSync(path.join(backupDir, ".dangling.json.tmp"), { force: true });
+      fs.rmSync(path.join(backupDir, "directory.json"), {
+        recursive: true,
+        force: true,
+      });
+    }
+  }, 15000);
+
   it("returns a traceable user import receipt with the pre-import backup", async () => {
     const localDb = await localDbPromise;
     const appRouter = await appRouterPromise;

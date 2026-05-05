@@ -35,6 +35,7 @@ import {
   getLocalUploadsRootPath,
   getUploadsPublicRoot,
 } from "./storage";
+import { writeJsonFileAtomic } from "./localAtomicWrite";
 
 const STORE_VERSION = 3;
 const LEGACY_LOCAL_USER_OPEN_ID = "local-server-user";
@@ -1311,12 +1312,7 @@ function ensureStoreFile() {
   const filePath = getDataFilePath();
   if (fs.existsSync(filePath)) return;
 
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(
-    filePath,
-    JSON.stringify(createDefaultStore(), null, 2),
-    "utf-8"
-  );
+  writeJsonFileAtomic(filePath, createDefaultStore());
 }
 
 function readStore(): LocalStore {
@@ -1328,8 +1324,7 @@ function readStore(): LocalStore {
 
 function writeStore(store: LocalStore) {
   const filePath = getDataFilePath();
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, JSON.stringify(store, null, 2), "utf-8");
+  writeJsonFileAtomic(filePath, store);
 }
 
 function assertSafeBackupFilename(filename: string) {
@@ -2754,8 +2749,7 @@ function writeLocalBackupPayload(
   const backupDir = getBackupDirPath();
   const backupPath = path.join(backupDir, filename);
 
-  fs.mkdirSync(backupDir, { recursive: true });
-  fs.writeFileSync(backupPath, JSON.stringify(payload, null, 2), "utf-8");
+  writeJsonFileAtomic(backupPath, payload);
 
   const stats = fs.statSync(backupPath);
   return {
@@ -2804,14 +2798,20 @@ export async function listLocalBackups(): Promise<BackupInfo[]> {
 
   return fs
     .readdirSync(backupDir)
-    .filter(filename => filename.endsWith(".json"))
-    .map(filename => {
-      const stats = fs.statSync(path.join(backupDir, filename));
-      return {
-        filename,
-        createdAt: stats.mtime.toISOString(),
-        size: stats.size,
-      };
+    .flatMap(filename => {
+      if (!filename.endsWith(".json")) return [];
+
+      const backupPath = path.join(backupDir, filename);
+      const stats = fs.statSync(backupPath);
+      if (!stats.isFile()) return [];
+
+      return [
+        {
+          filename,
+          createdAt: stats.mtime.toISOString(),
+          size: stats.size,
+        },
+      ];
     })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
