@@ -758,6 +758,46 @@ function buildAiProviderValidationChecks(input: {
     });
   }
 
+  if (
+    input.providerType === "openai-completions" &&
+    /\bgpt-4|gpt-4o|gpt-4\.1|gpt-5/i.test(input.model)
+  ) {
+    checks.push({
+      key: "model-protocol-mismatch",
+      label: "模型协议",
+      status: "warning",
+      detail:
+        "当前模型名看起来更适合 Responses 或 Chat Completions，不一定支持旧 Completions 协议。",
+    });
+  }
+
+  if (
+    (input.providerType === "openai-responses" ||
+      input.providerType === "openai-chat-completions") &&
+    /instruct/i.test(input.model)
+  ) {
+    checks.push({
+      key: "model-protocol-mismatch",
+      label: "模型协议",
+      status: "warning",
+      detail:
+        "当前模型名看起来像旧补全模型；如连接失败，可切换 OpenAI Completions 或更换为 Chat/Responses 模型。",
+    });
+  }
+
+  if (
+    input.providerType === "anthropic-messages" &&
+    input.model &&
+    !input.model.startsWith("claude-")
+  ) {
+    checks.push({
+      key: "anthropic-model-name",
+      label: "Anthropic 模型",
+      status: "warning",
+      detail: "Anthropic Messages 通常使用 claude- 开头的模型名。",
+    });
+  }
+
   const endpointPathFamily = detectEndpointPathFamily(input.baseUrl);
   if (
     endpointPathFamily &&

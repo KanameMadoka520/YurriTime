@@ -329,6 +329,51 @@ describe("aiProviderSetup", () => {
     );
   });
 
+  it("warns about likely model and protocol mismatches", () => {
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "openai-completions",
+        baseUrl: "https://api.openai.com/v1",
+        model: "gpt-4o-mini",
+        apiKey: "sk-test",
+      }).validationChecks
+    ).toContainEqual(
+      expect.objectContaining({
+        key: "model-protocol-mismatch",
+        status: "warning",
+      })
+    );
+
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "openai-responses",
+        baseUrl: "https://api.openai.com/v1",
+        model: "gpt-3.5-turbo-instruct",
+        apiKey: "sk-test",
+      }).validationChecks
+    ).toContainEqual(
+      expect.objectContaining({
+        key: "model-protocol-mismatch",
+        status: "warning",
+      })
+    );
+
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "anthropic-messages",
+        baseUrl: "https://api.anthropic.com",
+        model: "gpt-4o-mini",
+        apiKey: "sk-ant",
+        anthropicVersion: "2023-06-01",
+      }).validationChecks
+    ).toContainEqual(
+      expect.objectContaining({
+        key: "anthropic-model-name",
+        status: "warning",
+      })
+    );
+  });
+
   it("formats a provider setup diagnostic report without secrets", () => {
     const hint = buildAiProviderSetupHint({
       providerType: "openai-responses",
