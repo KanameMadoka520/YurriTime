@@ -41,6 +41,7 @@ export type UserImportPreview = {
   warnings: string[];
   riskLevel: UserImportPreviewRisk;
   summary: string;
+  decisionHint: string;
   modeWarning: string;
   error: string | null;
 };
@@ -122,6 +123,8 @@ function buildInvalidPreview(error: string): UserImportPreview {
     warnings: [error],
     riskLevel: "danger",
     summary: "这不是受支持的 YurriTime 用户导出文件。",
+    decisionHint:
+      "无法导入：文件结构不受支持，请重新选择 YurriTime 导出的用户 JSON。",
     modeWarning: "请重新选择从 YurriTime 数据安全页导出的用户 JSON。",
     error,
   };
@@ -163,6 +166,38 @@ function buildSummary(
   }
 
   return parts.join(" · ");
+}
+
+function buildDecisionHint(input: {
+  mode: UserImportMode;
+  version: number;
+  counts: UserImportPreviewCounts;
+  attachments: UserImportPreviewAttachments;
+}) {
+  if (input.attachments.missingFiles > 0) {
+    return `不要直接导入：导出包有 ${input.attachments.missingFiles} 个附件缺少二进制内容，请从原设备重新导出完整包，或改用便携备份包恢复。`;
+  }
+
+  if (input.counts.userFiles > 0 && input.attachments.mode !== "embedded") {
+    return `不要直接导入：导出包包含 ${input.counts.userFiles} 个文件记录，但没有嵌入附件二进制；请重新导出包含附件的完整包。`;
+  }
+
+  if (input.version === 1) {
+    return "谨慎导入：这是旧版导出包，不会恢复附件二进制；如需要文件内容，请优先寻找 V2 完整导出。";
+  }
+
+  if (input.mode === "replace") {
+    return `谨慎导入：替换模式会覆盖当前用户数据。建议先创建本地快照，再导入 ${input.counts.totalStructuredRecords} 条结构化记录。`;
+  }
+
+  if (
+    input.counts.totalStructuredRecords === 0 &&
+    input.counts.userFiles === 0
+  ) {
+    return "可导入但内容很少：导出包没有结构化记录或文件记录，请确认是否选错文件。";
+  }
+
+  return `可合并导入：将追加 ${input.counts.totalStructuredRecords} 条结构化记录和 ${input.counts.userFiles} 个文件记录；重复导入同一文件可能产生重复记录。`;
 }
 
 export function buildUserImportPreview(
@@ -256,6 +291,12 @@ export function buildUserImportPreview(
     warnings,
     riskLevel,
     summary: buildSummary(counts, attachments),
+    decisionHint: buildDecisionHint({
+      mode,
+      version: parsed.data.version,
+      counts,
+      attachments,
+    }),
     modeWarning: buildModeWarning(mode, counts),
     error: null,
   };

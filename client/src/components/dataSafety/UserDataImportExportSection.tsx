@@ -94,7 +94,8 @@ export function UserDataImportExportSection({
             server 模式下会把附件二进制一并嵌入文件。
           </p>
           <p className="text-xs text-muted-foreground">
-            当前附件：{attachmentCount} 个，约 {formatBytes(attachmentTotalBytes)}
+            当前附件：{attachmentCount} 个，约{" "}
+            {formatBytes(attachmentTotalBytes)}
           </p>
           <Button onClick={onExport} disabled={isExporting}>
             <Download />
@@ -168,7 +169,8 @@ export function UserDataImportExportSection({
                     "未知"}
                 </p>
                 <p>
-                  附件：{formatAttachmentModeLabel(importPreview.attachments.mode)}
+                  附件：
+                  {formatAttachmentModeLabel(importPreview.attachments.mode)}
                 </p>
               </div>
 
@@ -192,6 +194,9 @@ export function UserDataImportExportSection({
               ) : null}
 
               <p className="mt-3 text-xs leading-relaxed">
+                导入建议：{importPreview.decisionHint}
+              </p>
+              <p className="mt-2 text-xs leading-relaxed">
                 {importPreview.modeWarning}
               </p>
               {importPreview.warnings.length > 0 ? (

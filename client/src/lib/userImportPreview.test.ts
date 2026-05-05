@@ -83,6 +83,9 @@ describe("user import preview", () => {
       error: null,
     });
     expect(preview.summary).toContain("6 条结构化记录");
+    expect(preview.decisionHint).toContain("可合并导入");
+    expect(preview.decisionHint).toContain("6 条结构化记录");
+    expect(preview.decisionHint).toContain("1 个文件记录");
     expect(preview.modeWarning).toContain("合并导入");
   });
 
@@ -91,6 +94,9 @@ describe("user import preview", () => {
 
     expect(preview.valid).toBe(true);
     expect(preview.riskLevel).toBe("caution");
+    expect(preview.decisionHint).toContain(
+      "谨慎导入：替换模式会覆盖当前用户数据"
+    );
     expect(preview.modeWarning).toContain("替换导入会先清空当前用户");
     expect(preview.warnings).toContain(
       "替换导入会覆盖当前用户数据，建议先创建本地快照。"
@@ -122,6 +128,7 @@ describe("user import preview", () => {
     expect(preview.warnings).toContain(
       "这是旧版 V1 导出，文件附件不会随用户导入恢复。"
     );
+    expect(preview.decisionHint).toContain("旧版导出包");
   });
 
   it("treats file records without embedded binaries as dangerous", () => {
@@ -143,6 +150,8 @@ describe("user import preview", () => {
     expect(preview.warnings).toContain(
       "导出包包含文件记录，但没有嵌入附件二进制。"
     );
+    expect(preview.decisionHint).toContain("不要直接导入");
+    expect(preview.decisionHint).toContain("没有嵌入附件二进制");
   });
 
   it("reports missing embedded attachment files", () => {
@@ -178,6 +187,7 @@ describe("user import preview", () => {
       missingFiles: 1,
     });
     expect(preview.warnings).toContain("有 1 个附件缺少二进制内容。");
+    expect(preview.decisionHint).toContain("有 1 个附件缺少二进制内容");
   });
 
   it("treats zero-byte embedded attachments as present", () => {
@@ -221,6 +231,7 @@ describe("user import preview", () => {
       missingFiles: 0,
       totalBytes: 0,
     });
+    expect(preview.decisionHint).toContain("可合并导入");
   });
 
   it("returns an invalid preview for unsupported objects", () => {
@@ -229,6 +240,7 @@ describe("user import preview", () => {
     expect(preview.valid).toBe(false);
     expect(preview.riskLevel).toBe("danger");
     expect(preview.error).toBe("文件结构不符合 YurriTime 用户导出格式。");
+    expect(preview.decisionHint).toContain("无法导入");
   });
 
   it("parses raw JSON text and rejects malformed JSON", () => {

@@ -52,7 +52,10 @@ const safePreview: UserImportPreview = {
   },
   warnings: ["导出包包含 1 条提醒。"],
   riskLevel: "safe",
-  summary: "28 条结构化记录 · 1 项设置 · 8 个文件记录 · 8 个附件二进制，约 1.5 KB",
+  summary:
+    "28 条结构化记录 · 1 项设置 · 8 个文件记录 · 8 个附件二进制，约 1.5 KB",
+  decisionHint:
+    "可合并导入：将追加 28 条结构化记录和 8 个文件记录；重复导入同一文件可能产生重复记录。",
   modeWarning: "合并导入会在现有数据上追加此包中的 28 条结构化记录。",
   error: null,
 };
@@ -79,6 +82,8 @@ const invalidPreview: UserImportPreview = {
   warnings: ["文件结构不符合 YurriTime 用户导出格式。"],
   riskLevel: "danger",
   summary: "这不是受支持的 YurriTime 用户导出文件。",
+  decisionHint:
+    "无法导入：文件结构不受支持，请重新选择 YurriTime 导出的用户 JSON。",
   modeWarning: "请重新选择从 YurriTime 数据安全页导出的用户 JSON。",
   error: "文件结构不符合 YurriTime 用户导出格式。",
 };
@@ -96,6 +101,8 @@ const dangerPreview: UserImportPreview = {
   warnings: ["导出包包含文件记录，但没有嵌入附件二进制。"],
   riskLevel: "danger",
   summary: "28 条结构化记录 · 1 项设置 · 8 个文件记录 · 附件二进制未嵌入",
+  decisionHint:
+    "不要直接导入：导出包包含 8 个文件记录，但没有嵌入附件二进制；请重新导出包含附件的完整包。",
 };
 
 function handlers() {
@@ -175,9 +182,7 @@ describe("UserDataImportExportSection", () => {
     const file = new File(["{}"], "next-export.json", {
       type: "application/json",
     });
-    const fileInput = screen.getByLabelText(
-      "选择导入文件"
-    ) as HTMLInputElement;
+    const fileInput = screen.getByLabelText("选择导入文件") as HTMLInputElement;
     fireEvent.change(fileInput, {
       target: { files: [file] },
     });
@@ -204,6 +209,7 @@ describe("UserDataImportExportSection", () => {
     expect(container.textContent).toContain("自定义记录：3");
     expect(container.textContent).toContain("日程/番茄/睡眠：5 / 6 / 7");
     expect(container.textContent).toContain("文件：8 个记录 / 8 个二进制");
+    expect(container.textContent).toContain("导入建议：可合并导入");
     expect(container.textContent).toContain("导出包包含 1 条提醒。");
 
     fireEvent.click(screen.getByRole("button", { name: "开始导入" }));
@@ -225,6 +231,7 @@ describe("UserDataImportExportSection", () => {
     expect(container.textContent).toContain(
       "文件结构不符合 YurriTime 用户导出格式。"
     );
+    expect(container.textContent).toContain("导入建议：无法导入");
     expect(
       screen.getByRole("button", { name: "开始导入" }).hasAttribute("disabled")
     ).toBe(true);
@@ -243,6 +250,7 @@ describe("UserDataImportExportSection", () => {
 
     expect(container.textContent).toContain("附件：未嵌入附件");
     expect(container.textContent).toContain("附件二进制未嵌入");
+    expect(container.textContent).toContain("导入建议：不要直接导入");
     expect(container.textContent).toContain(
       "导出包包含文件记录，但没有嵌入附件二进制。"
     );
