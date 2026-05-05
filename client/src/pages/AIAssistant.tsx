@@ -193,6 +193,7 @@ import {
   formatAiProviderSetupHintMarkdown,
   parseAiExtraHeadersInput,
   parseAiTemperatureInput,
+  validateAiConfigTextLimits,
   type AiProviderSetupPreset,
 } from "@/lib/aiProviderSetup";
 import { motion } from "framer-motion";
@@ -1893,6 +1894,11 @@ export default function AIAssistant() {
   };
 
   const handleConfigSubmit = async () => {
+    const textLimitIssues = validateAiConfigTextLimits(form);
+    if (textLimitIssues.length > 0) {
+      toast.error(textLimitIssues[0]);
+      return;
+    }
     const temperature = parseAiTemperatureInput(form.temperature);
     if (!temperature.ok) {
       toast.error(temperature.error);
@@ -1919,6 +1925,11 @@ export default function AIAssistant() {
   };
 
   const handleTestConnection = async () => {
+    const textLimitIssues = validateAiConfigTextLimits(form);
+    if (textLimitIssues.length > 0) {
+      toast.error(textLimitIssues[0]);
+      return;
+    }
     const temperature = parseAiTemperatureInput(form.temperature);
     if (!temperature.ok) {
       toast.error(temperature.error);

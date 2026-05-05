@@ -171,6 +171,39 @@ export function parseAiExtraHeadersInput(
   }
 }
 
+export function validateAiConfigTextLimits(input: {
+  providerLabel: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  anthropicVersion: string;
+  extraHeadersJson: string;
+  systemPrompt: string;
+}) {
+  const issues: string[] = [];
+  const checks = [
+    { label: "Provider 标签", value: input.providerLabel.trim(), max: 64 },
+    { label: "Base URL", value: input.baseUrl.trim(), max: 512 },
+    { label: "API Key", value: input.apiKey.trim(), max: 512 },
+    { label: "模型名", value: input.model.trim(), max: 128 },
+    {
+      label: "Anthropic Version",
+      value: input.anthropicVersion.trim(),
+      max: 32,
+    },
+    { label: "额外 Headers JSON", value: input.extraHeadersJson, max: 4000 },
+    { label: "附加系统提示词", value: input.systemPrompt, max: 4000 },
+  ];
+
+  for (const check of checks) {
+    if (check.value.length > check.max) {
+      issues.push(`${check.label} 不能超过 ${check.max} 个字符`);
+    }
+  }
+
+  return issues;
+}
+
 function trimBaseUrl(baseUrl: string) {
   return baseUrl.trim().replace(/\/+$/, "");
 }
