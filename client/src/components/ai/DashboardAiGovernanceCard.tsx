@@ -21,6 +21,7 @@ import {
   type DashboardAiGovernanceLevel,
   type DashboardAiGovernanceRecommendationSeverity,
   type DashboardAiGovernanceSummary,
+  buildDashboardAiGovernanceActionPlanRecordHref,
 } from "@/lib/dashboardAiGovernance";
 
 type DashboardAiGovernanceCardProps = {
@@ -96,6 +97,8 @@ export function DashboardAiGovernanceCard({
   const reviewHref = buildDashboardAiGovernanceReviewHref(summary);
   const snapshotRecordHref =
     buildDashboardAiGovernanceSnapshotRecordHref(summary);
+  const actionPlanRecordHref =
+    buildDashboardAiGovernanceActionPlanRecordHref(summary);
   const metrics = [
     {
       label: "失败运行",
@@ -386,6 +389,9 @@ export function DashboardAiGovernanceCard({
           </Button>
           <Button asChild size="sm" variant="outline">
             <a href={snapshotRecordHref}>保存治理快照</a>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <a href={actionPlanRecordHref}>保存处置计划</a>
           </Button>
         </div>
       </CardContent>

@@ -192,5 +192,19 @@ describe("DashboardAiGovernanceCard", () => {
       "ai-governance-snapshot"
     );
     expect(snapshotHref.searchParams.get("value")).toBe("42");
+
+    const actionPlanLink = screen.getByRole("link", {
+      name: /保存处置计划/,
+    });
+    const actionPlanHref = new URL(
+      String(actionPlanLink.getAttribute("href") ?? ""),
+      "https://example.test"
+    );
+    expect(actionPlanHref.pathname).toBe("/records");
+    expect(actionPlanHref.searchParams.get("new")).toBe("1");
+    expect(actionPlanHref.searchParams.get("type")).toBe(
+      "ai-governance-action-plan"
+    );
+    expect(actionPlanHref.searchParams.get("value")).toBe("2");
   });
 });

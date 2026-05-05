@@ -791,3 +791,42 @@ export function buildDashboardAiGovernanceSnapshotRecordHref(
     notes,
   });
 }
+
+export function buildDashboardAiGovernanceActionPlanRecordHref(
+  summary: DashboardAiGovernanceSummary
+) {
+  const date = formatGeneratedDate(summary.generatedAt);
+  const issueLines =
+    summary.issueQueue.length > 0
+      ? summary.issueQueue.map(
+          (item, index) =>
+            `${index + 1}. [${item.severity}] ${item.title}\n   - ${item.body}\n   - 入口：${item.href}`
+        )
+      : ["当前没有具体处置项。"];
+  const notes = [
+    `AI 治理处置计划：${summary.score}/100（${summary.levelLabel}）`,
+    summary.headline,
+    "",
+    "处置队列：",
+    ...issueLines,
+    "",
+    "优先建议：",
+    ...summary.recommendations.map(item => `- ${item.title}：${item.body}`),
+    "",
+    "验收标准：",
+    "- 高风险审批已人工确认或放弃。",
+    "- 失败运行已定位 provider、输入、解析或文件上下文问题。",
+    "- 资产体检中的重名和过期记忆已处理或延期并写明原因。",
+    "- 需要长期复用的结论已保存为记忆、配方或模板。",
+  ].join("\n");
+
+  return buildCustomRecordsHref({
+    createNew: true,
+    type: "ai-governance-action-plan",
+    title: `AI 治理处置计划 ${date}`,
+    value: summary.issueQueue.length,
+    unit: "items",
+    tags: ["ai", "governance", "action-plan", summary.level],
+    notes,
+  });
+}

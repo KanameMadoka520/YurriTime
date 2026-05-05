@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AiRunRecord } from "@shared/ai";
 import {
   buildDashboardAiGovernanceReviewHref,
+  buildDashboardAiGovernanceActionPlanRecordHref,
   buildDashboardAiGovernanceSnapshotTrend,
   buildDashboardAiGovernanceSnapshotRecordHref,
   buildDashboardAiGovernanceSummary,
@@ -273,6 +274,10 @@ describe("dashboardAiGovernance", () => {
       buildDashboardAiGovernanceSnapshotRecordHref(summary),
       "https://example.test"
     );
+    const actionPlanHref = new URL(
+      buildDashboardAiGovernanceActionPlanRecordHref(summary),
+      "https://example.test"
+    );
 
     expect(markdown).toContain("# YurriTime Dashboard AI 治理概览");
     expect(markdown).toContain("失败运行：1");
@@ -300,5 +305,15 @@ describe("dashboardAiGovernance", () => {
     expect(recordHref.searchParams.get("unit")).toBe("score");
     expect(recordHref.searchParams.get("tags")).toContain("governance");
     expect(recordHref.searchParams.get("notes")).toContain("失败运行：1");
+    expect(actionPlanHref.pathname).toBe("/records");
+    expect(actionPlanHref.searchParams.get("new")).toBe("1");
+    expect(actionPlanHref.searchParams.get("type")).toBe(
+      "ai-governance-action-plan"
+    );
+    expect(actionPlanHref.searchParams.get("value")).toBe(
+      String(summary.issueQueue.length)
+    );
+    expect(actionPlanHref.searchParams.get("unit")).toBe("items");
+    expect(actionPlanHref.searchParams.get("notes")).toContain("处置队列");
   });
 });
