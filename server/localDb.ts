@@ -383,6 +383,44 @@ function summarizeLocalStoreForBackup(store: LocalStore) {
   };
 }
 
+function countUserRecords<T extends { userId: number }>(
+  records: T[],
+  userId: number
+) {
+  return records.filter(item => item.userId === userId).length;
+}
+
+function summarizeLocalStoreForUserImport(store: LocalStore, userId: number) {
+  const contests = countUserRecords(store.contests, userId);
+  const problems = countUserRecords(store.problems, userId);
+  const customRecords = countUserRecords(store.customRecords, userId);
+  const dailyGoals = countUserRecords(store.dailyGoals, userId);
+  const scheduleBlocks = countUserRecords(store.scheduleBlocks, userId);
+  const pomodoroSessions = countUserRecords(store.pomodoroSessions, userId);
+  const sleepRecords = countUserRecords(store.sleepRecords, userId);
+  const totalStructuredRecords =
+    contests +
+    problems +
+    customRecords +
+    dailyGoals +
+    scheduleBlocks +
+    pomodoroSessions +
+    sleepRecords;
+
+  return {
+    contests,
+    problems,
+    customRecords,
+    dailyGoals,
+    scheduleBlocks,
+    pomodoroSessions,
+    sleepRecords,
+    userSettings: countUserRecords(store.userSettings, userId),
+    userFiles: countUserRecords(store.userFiles, userId),
+    totalStructuredRecords,
+  };
+}
+
 function diffLocalBackupCounts(
   backupCounts: LocalBackupCountSummary,
   currentCounts: LocalBackupCountSummary
@@ -1433,7 +1471,10 @@ function assertSafeImportedUserDataFileKeys(data: NormalizedImportedUserData) {
       fileKey,
       `import attachment ${file.filename}`
     );
-    assertSafeEmbeddedAttachmentContent(file, `import attachment ${file.filename}`);
+    assertSafeEmbeddedAttachmentContent(
+      file,
+      `import attachment ${file.filename}`
+    );
   }
 }
 
@@ -2478,6 +2519,10 @@ export async function exportUserData(userId: number): Promise<UserDataExport> {
       warnings: attachmentWarnings,
     };
   });
+}
+
+export async function getUserImportCounts(userId: number) {
+  return readOnly(store => summarizeLocalStoreForUserImport(store, userId));
 }
 
 export function validateUserDataImportPayload(payload: unknown) {

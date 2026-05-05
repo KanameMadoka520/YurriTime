@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatBytes } from "@/lib/formatBytes";
+import type { UserImportImpactPreview } from "@/lib/userImportImpactPreview";
 import type { UserImportReceipt } from "@/lib/userImportReceipt";
 import type {
   UserImportMode,
@@ -19,6 +20,7 @@ export type UserDataImportExportSectionProps = {
   importFilename: string | null;
   importMode: UserImportMode;
   importPreview: UserImportPreview | null;
+  importImpactPreview?: UserImportImpactPreview | null;
   lastImportReceipt?: UserImportReceipt | null;
   isExporting: boolean;
   isImporting: boolean;
@@ -115,12 +117,18 @@ function getReceiptImportedTotal(receipt: UserImportReceipt) {
   );
 }
 
+function formatImpactDelta(value: number) {
+  if (value > 0) return `+${value}`;
+  return String(value);
+}
+
 export function UserDataImportExportSection({
   attachmentCount,
   attachmentTotalBytes,
   importFilename,
   importMode,
   importPreview,
+  importImpactPreview,
   lastImportReceipt,
   isExporting,
   isImporting,
@@ -256,6 +264,76 @@ export function UserDataImportExportSection({
                     文件：{importPreview.counts.userFiles} 个记录 /{" "}
                     {importPreview.attachments.embeddedFiles} 个二进制
                   </p>
+                </div>
+              ) : null}
+
+              {importImpactPreview ? (
+                <div className="mt-3 rounded-xl border border-cyan-300/60 bg-cyan-50/80 p-3 text-xs leading-relaxed text-cyan-950 dark:border-cyan-900/60 dark:bg-cyan-950/20 dark:text-cyan-100">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="font-medium">当前账号影响</p>
+                      <p className="mt-1">{importImpactPreview.summary}</p>
+                      {importImpactPreview.replacementNote ? (
+                        <p className="mt-1">
+                          {importImpactPreview.replacementNote}
+                        </p>
+                      ) : null}
+                      <p className="mt-1">{importImpactPreview.settingsNote}</p>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className="border-cyan-300/60 bg-cyan-100/80 text-cyan-800 dark:border-cyan-900/60 dark:bg-cyan-950/40 dark:text-cyan-200"
+                    >
+                      {importImpactPreview.mode === "replace"
+                        ? "替换影响"
+                        : "合并影响"}
+                    </Badge>
+                  </div>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                    <div className="rounded-lg bg-background/60 p-2">
+                      <p className="text-muted-foreground">当前账号</p>
+                      <p className="mt-1 font-medium">
+                        {
+                          importImpactPreview.currentCounts
+                            .totalStructuredRecords
+                        }{" "}
+                        条结构化 / {importImpactPreview.currentCounts.userFiles}{" "}
+                        个文件
+                      </p>
+                    </div>
+                    <div className="rounded-lg bg-background/60 p-2">
+                      <p className="text-muted-foreground">预计导入</p>
+                      <p className="mt-1 font-medium">
+                        {
+                          importImpactPreview.incomingCounts
+                            .totalStructuredRecords
+                        }{" "}
+                        条结构化 / {importImpactPreview.restorableUserFiles}{" "}
+                        个可恢复文件
+                      </p>
+                    </div>
+                    <div className="rounded-lg bg-background/60 p-2">
+                      <p className="text-muted-foreground">导入后</p>
+                      <p className="mt-1 font-medium">
+                        {importImpactPreview.afterCounts.totalStructuredRecords}{" "}
+                        条结构化（
+                        {formatImpactDelta(
+                          importImpactPreview.countDeltas.totalStructuredRecords
+                        )}
+                        ）/ {importImpactPreview.afterCounts.userFiles} 个文件（
+                        {formatImpactDelta(
+                          importImpactPreview.countDeltas.userFiles
+                        )}
+                        ）
+                      </p>
+                    </div>
+                  </div>
+                  {importImpactPreview.skippedUserFiles > 0 ? (
+                    <p className="mt-2">
+                      有 {importImpactPreview.skippedUserFiles}{" "}
+                      个文件记录缺少可恢复二进制， 本次不会写入这些文件内容。
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
 

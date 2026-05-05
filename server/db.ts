@@ -220,6 +220,10 @@ export async function exportUserData(userId: number) {
   return localDb.exportUserData(userId);
 }
 
+export async function getUserImportCounts(userId: number) {
+  return localDb.getUserImportCounts(userId);
+}
+
 export function validateUserDataImportPayload(payload: unknown) {
   return localDb.validateUserDataImportPayload(payload);
 }
@@ -244,7 +248,10 @@ export async function exportLocalBackupPayload(filename: string) {
   return localDb.exportLocalBackupPayload(filename);
 }
 
-export async function importLocalBackupPayload(payload: unknown, label?: string) {
+export async function importLocalBackupPayload(
+  payload: unknown,
+  label?: string
+) {
   return localDb.importLocalBackupPayload(payload, label);
 }
 

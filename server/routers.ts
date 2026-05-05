@@ -59,6 +59,17 @@ export const appRouter = router({
 
       return db.exportUserData(ctx.user.id);
     }),
+    currentUserImportCounts: protectedProcedure.query(async ({ ctx }) => {
+      if (!ENV.useLocalServerData) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            "Data safety tools are currently available in local server mode only",
+        });
+      }
+
+      return db.getUserImportCounts(ctx.user.id);
+    }),
     importMine: protectedProcedure
       .input(
         z.object({

@@ -5,6 +5,7 @@ import {
   UserDataImportExportSection,
   type UserDataImportExportSectionProps,
 } from "./UserDataImportExportSection";
+import type { UserImportImpactPreview } from "@/lib/userImportImpactPreview";
 import type { UserImportReceipt } from "@/lib/userImportReceipt";
 import type { UserImportPreview } from "@/lib/userImportPreview";
 
@@ -221,6 +222,77 @@ const lastImportReceipt: UserImportReceipt = {
   },
 };
 
+const importImpactPreview: UserImportImpactPreview = {
+  mode: "replace",
+  currentCounts: {
+    contests: 2,
+    problems: 10,
+    customRecords: 4,
+    dailyGoals: 3,
+    scheduleBlocks: 5,
+    pomodoroSessions: 8,
+    sleepRecords: 6,
+    userSettings: 2,
+    userFiles: 3,
+    totalStructuredRecords: 38,
+  },
+  incomingCounts: {
+    contests: 1,
+    problems: 2,
+    customRecords: 3,
+    dailyGoals: 4,
+    scheduleBlocks: 5,
+    pomodoroSessions: 6,
+    sleepRecords: 7,
+    userSettings: 1,
+    userFiles: 6,
+    totalStructuredRecords: 28,
+  },
+  afterCounts: {
+    contests: 1,
+    problems: 2,
+    customRecords: 3,
+    dailyGoals: 4,
+    scheduleBlocks: 5,
+    pomodoroSessions: 6,
+    sleepRecords: 7,
+    userSettings: 1,
+    userFiles: 6,
+    totalStructuredRecords: 28,
+  },
+  countDeltas: {
+    contests: -1,
+    problems: -8,
+    customRecords: -1,
+    dailyGoals: 1,
+    scheduleBlocks: 0,
+    pomodoroSessions: -2,
+    sleepRecords: 1,
+    userSettings: -1,
+    userFiles: 3,
+    totalStructuredRecords: -10,
+  },
+  replacedCounts: {
+    contests: 2,
+    problems: 10,
+    customRecords: 4,
+    dailyGoals: 3,
+    scheduleBlocks: 5,
+    pomodoroSessions: 8,
+    sleepRecords: 6,
+    userSettings: 2,
+    userFiles: 3,
+    totalStructuredRecords: 38,
+  },
+  restorableUserFiles: 6,
+  skippedUserFiles: 2,
+  settingProjectionExact: true,
+  summary: "替换后预计保留 28 条结构化记录、6 个可恢复文件记录和 1 项设置。",
+  settingsNote: "替换导入会先清空当前 2 项设置，再写入 1 项设置。",
+  replacementNote:
+    "替换导入会先移除当前 38 条结构化记录、3 个文件记录和 2 项设置。",
+};
+
 function handlers() {
   return {
     onExport: vi.fn(),
@@ -363,6 +435,25 @@ describe("UserDataImportExportSection", () => {
     expect(callbacks.onCopyImportPreviewAiPrompt).toHaveBeenCalledTimes(1);
     expect(callbacks.onExportImportPreview).toHaveBeenCalledTimes(1);
     expect(callbacks.onExportImportPreviewJson).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders current account import impact when available", () => {
+    const { container } = renderSection({
+      importFilename: "safe-export.json",
+      importPreview: safePreview,
+      importImpactPreview,
+      isImportBlocked: false,
+    });
+
+    expect(screen.getByText("当前账号影响")).toBeTruthy();
+    expect(container.textContent).toContain(
+      "替换后预计保留 28 条结构化记录、6 个可恢复文件记录"
+    );
+    expect(container.textContent).toContain(
+      "替换导入会先移除当前 38 条结构化记录"
+    );
+    expect(container.textContent).toContain("有 2 个文件记录缺少可恢复二进制");
+    expect(container.textContent).toContain("28 条结构化（-10）");
   });
 
   it("renders the last import receipt after preview clears and wires receipt actions", () => {

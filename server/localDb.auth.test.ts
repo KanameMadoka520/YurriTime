@@ -668,6 +668,57 @@ describe("local multi-user auth", () => {
     );
   }, 20000);
 
+  it("reports current-user import impact counts", async () => {
+    const localDb = await localDbPromise;
+    const appRouter = await appRouterPromise;
+    const { user: source } = await localDb.registerLocalAuthUser({
+      username: "counts-source",
+      name: "Counts Source",
+      password: "secret789",
+    });
+    await localDb.addProblem({
+      userId: source.id,
+      date: "2026-05-05",
+      title: "impact count problem",
+      difficulty: 1200,
+      status: "AC",
+    });
+    await localDb.addCustomRecord({
+      userId: source.id,
+      date: "2026-05-05",
+      recordType: "note",
+      title: "impact count note",
+      value: 1,
+      unit: "item",
+      tags: null,
+      notes: null,
+    });
+    await localDb.setUserSetting(source.id, "theme", "dark");
+    const impactFileKey = `${source.id}-files/impact-count.txt`;
+    writeUpload(impactFileKey, "impact count");
+    await localDb.addUserFile({
+      userId: source.id,
+      filename: "impact-count.txt",
+      fileKey: impactFileKey,
+      url: `/uploads/${impactFileKey}`,
+      mimeType: "text/plain",
+      size: 12,
+      category: "note",
+      notes: null,
+    });
+
+    const caller = appRouter.createCaller(
+      createProtectedContext(source as NonNullable<TrpcContext["user"]>)
+    );
+    const counts = await caller.dataSafety.currentUserImportCounts();
+
+    expect(counts.problems).toBe(1);
+    expect(counts.customRecords).toBe(1);
+    expect(counts.userSettings).toBe(1);
+    expect(counts.userFiles).toBe(1);
+    expect(counts.totalStructuredRecords).toBe(2);
+  }, 20000);
+
   it("returns a traceable user import receipt with the pre-import backup", async () => {
     const localDb = await localDbPromise;
     const appRouter = await appRouterPromise;

@@ -84,6 +84,10 @@ import {
   type UserImportPreview,
 } from "@/lib/userImportPreview";
 import {
+  buildUserImportImpactPreview,
+  type UserImportImpactPreview,
+} from "@/lib/userImportImpactPreview";
+import {
   formatUserImportReceiptJson,
   formatUserImportReceiptMarkdown,
   type UserImportReceipt,
@@ -283,6 +287,12 @@ export default function DataSafety() {
       refetchOnWindowFocus: false,
     }).data ?? [];
   const localMode = authMode?.localServerMode ?? false;
+  const currentUserImportCountsQuery =
+    trpc.dataSafety.currentUserImportCounts.useQuery(undefined, {
+      enabled: localMode && Boolean(user),
+      retry: false,
+      refetchOnWindowFocus: false,
+    });
   const [backupLabel, setBackupLabel] = useState("");
   const [selectedBackupPreviewFilename, setSelectedBackupPreviewFilename] =
     useState<string | null>(null);
@@ -370,6 +380,7 @@ export default function DataSafety() {
         utils.sleep.list.invalidate(),
         utils.file.list.invalidate(),
         utils.settings.get.invalidate(),
+        utils.dataSafety.currentUserImportCounts.invalidate(),
       ]);
     },
     onError: error => toast.error(error.message),
@@ -411,6 +422,7 @@ export default function DataSafety() {
         utils.settings.get.invalidate(),
         utils.auth.me.invalidate(),
         utils.auth.localUsers.invalidate(),
+        utils.dataSafety.currentUserImportCounts.invalidate(),
       ]);
     },
     onError: error => toast.error(error.message),
@@ -596,6 +608,17 @@ export default function DataSafety() {
         ? importPreview
         : buildUserImportPreview(importPayload, importMode),
     [importMode, importPayload, importPreview]
+  );
+  const importImpactPreview = useMemo<UserImportImpactPreview | null>(
+    () =>
+      currentImportPreview && currentUserImportCountsQuery.data
+        ? buildUserImportImpactPreview({
+            currentCounts: currentUserImportCountsQuery.data,
+            preview: currentImportPreview,
+            mode: importMode,
+          })
+        : null,
+    [currentImportPreview, currentUserImportCountsQuery.data, importMode]
   );
   const importPreviewHasBlockingIssues = currentImportPreview
     ? hasBlockingUserImportPreviewIssues(currentImportPreview)
@@ -2071,6 +2094,7 @@ export default function DataSafety() {
           importFilename={importFile?.name ?? null}
           importMode={importMode}
           importPreview={currentImportPreview}
+          importImpactPreview={importImpactPreview}
           isExporting={exportMutation.isPending}
           isImporting={importMutation.isPending}
           isImportBlocked={importBlocked}

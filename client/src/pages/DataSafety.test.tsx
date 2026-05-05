@@ -45,6 +45,18 @@ const mocks = vi.hoisted(() => {
     userFiles: 3,
     totalStructuredRecords: 4,
   };
+  const userImportCounts = {
+    contests: 2,
+    problems: 10,
+    customRecords: 4,
+    dailyGoals: 3,
+    scheduleBlocks: 5,
+    pomodoroSessions: 8,
+    sleepRecords: 6,
+    userSettings: 2,
+    userFiles: 3,
+    totalStructuredRecords: 38,
+  };
   const createImportMineResult = (mode: "merge" | "replace" = "replace") => ({
     mode,
     importedAt: "2026-05-05T10:00:00.000Z",
@@ -74,6 +86,7 @@ const mocks = vi.hoisted(() => {
     createMutation,
     createMutationWithSuccess,
     createImportMineResult,
+    userImportCounts,
     listBackupsRefetch: vi.fn(async () => undefined),
     inspectBackupUseQuery: vi.fn(),
     createBackupMutateAsync: vi.fn(async () => ({ filename: backupFilename })),
@@ -100,6 +113,7 @@ const mocks = vi.hoisted(() => {
     invalidateSleepList: vi.fn(),
     invalidateFileList: vi.fn(),
     invalidateSettingsGet: vi.fn(),
+    invalidateCurrentUserImportCounts: vi.fn(),
     invalidateAuthMe: vi.fn(),
     invalidateAuthLocalUsers: vi.fn(),
     settingsGetSetData: vi.fn(),
@@ -225,6 +239,11 @@ vi.mock("@/lib/trpc", () => ({
       pomodoro: { list: { invalidate: mocks.invalidatePomodoroList } },
       sleep: { list: { invalidate: mocks.invalidateSleepList } },
       file: { list: { invalidate: mocks.invalidateFileList } },
+      dataSafety: {
+        currentUserImportCounts: {
+          invalidate: mocks.invalidateCurrentUserImportCounts,
+        },
+      },
       auth: {
         me: { invalidate: mocks.invalidateAuthMe },
         localUsers: { invalidate: mocks.invalidateAuthLocalUsers },
@@ -285,6 +304,13 @@ vi.mock("@/lib/trpc", () => ({
       },
     },
     dataSafety: {
+      currentUserImportCounts: {
+        useQuery: () => ({
+          data: mocks.userImportCounts,
+          isPending: false,
+          isFetching: false,
+        }),
+      },
       listBackups: {
         useQuery: () => ({
           data: [
@@ -406,6 +432,7 @@ function expectNoUserImportMutation() {
   expect(mocks.invalidateSleepList).not.toHaveBeenCalled();
   expect(mocks.invalidateFileList).not.toHaveBeenCalled();
   expect(mocks.invalidateSettingsGet).not.toHaveBeenCalled();
+  expect(mocks.invalidateCurrentUserImportCounts).not.toHaveBeenCalled();
 }
 
 function resetBackupMocks() {
@@ -517,6 +544,7 @@ function expectNoBackupRestoreInvalidation() {
   expect(mocks.invalidateSleepList).not.toHaveBeenCalled();
   expect(mocks.invalidateFileList).not.toHaveBeenCalled();
   expect(mocks.invalidateSettingsGet).not.toHaveBeenCalled();
+  expect(mocks.invalidateCurrentUserImportCounts).not.toHaveBeenCalled();
   expect(mocks.invalidateAuthMe).not.toHaveBeenCalled();
   expect(mocks.invalidateAuthLocalUsers).not.toHaveBeenCalled();
 }
@@ -531,6 +559,7 @@ function expectBackupRestoreInvalidation() {
   expect(mocks.invalidateSleepList).toHaveBeenCalledTimes(1);
   expect(mocks.invalidateFileList).toHaveBeenCalledTimes(1);
   expect(mocks.invalidateSettingsGet).toHaveBeenCalledTimes(1);
+  expect(mocks.invalidateCurrentUserImportCounts).toHaveBeenCalledTimes(1);
   expect(mocks.invalidateAuthMe).toHaveBeenCalledTimes(1);
   expect(mocks.invalidateAuthLocalUsers).toHaveBeenCalledTimes(1);
 }
@@ -1115,6 +1144,8 @@ describe("DataSafety user import integration", () => {
     expect(container.textContent).toContain("来源用户：Alice");
     expect(container.textContent).toContain("附件：已嵌入附件");
     expect(container.textContent).toContain("算法：1 场 / 1 题");
+    expect(screen.getByText("当前账号影响")).toBeTruthy();
+    expect(container.textContent).toContain("当前账号最多变为 43 条结构化记录");
 
     fireEvent.click(screen.getByRole("button", { name: "替换导入" }));
 
@@ -1141,6 +1172,7 @@ describe("DataSafety user import integration", () => {
       expect(mocks.invalidateSleepList).toHaveBeenCalledTimes(1);
       expect(mocks.invalidateFileList).toHaveBeenCalledTimes(1);
       expect(mocks.invalidateSettingsGet).toHaveBeenCalledTimes(1);
+      expect(mocks.invalidateCurrentUserImportCounts).toHaveBeenCalledTimes(1);
     });
 
     await waitFor(() => {
