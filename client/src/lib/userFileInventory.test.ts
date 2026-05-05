@@ -41,6 +41,15 @@ describe("userFileInventory", () => {
     expect(markdown).toContain('review "notes".md');
   });
 
+  it("can redact attachment notes from markdown diagnostics", () => {
+    const markdown = formatUserFileInventoryMarkdown(files, {
+      includeNotes: false,
+    });
+
+    expect(markdown).toContain("有备注");
+    expect(markdown).not.toContain("周复盘附件");
+  });
+
   it("formats attachment inventory as JSON without full notes", () => {
     const json = JSON.parse(
       formatUserFileInventoryJson(files, {

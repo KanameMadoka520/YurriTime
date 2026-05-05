@@ -250,6 +250,15 @@ describe("localDiagnosticsBundle", () => {
     expect(
       json.sections.attachmentRestoreHistory.records[0].restoredFilesPreview
     ).toHaveLength(5);
+    expect(json.sections.attachmentRestoreHistory.records[0]).not.toHaveProperty(
+      "id"
+    );
+    expect(json.sections.attachmentRestoreHistory.records[0]).not.toHaveProperty(
+      "restoredFingerprints"
+    );
+    expect(json.sections.attachmentRestoreHistory.records[0]).not.toHaveProperty(
+      "restoredFiles"
+    );
     expect(JSON.stringify(json)).not.toContain("private note body");
     expect(JSON.stringify(json)).not.toContain("private-note-context");
     expect(JSON.stringify(json)).not.toContain("0123456789abcdef");
@@ -260,7 +269,16 @@ describe("localDiagnosticsBundle", () => {
       localReadiness: readiness,
       services,
       backupRetention,
-      attachmentFiles: [],
+      attachmentFiles: [
+        {
+          filename: "private-note.md",
+          mimeType: "text/markdown",
+          size: 12,
+          category: "notes",
+          notes: "markdown private note",
+          createdAt: "2026-05-04T11:00:00.000Z",
+        },
+      ],
       localSetupGuide,
       attachmentRestoreHistory,
       generatedAt: "2026-05-05T00:00:00.000Z",
@@ -274,5 +292,9 @@ describe("localDiagnosticsBundle", () => {
     expect(markdown).toContain("# YurriTime 附件清单");
     expect(markdown).toContain("# YurriTime 附件恢复演练历史");
     expect(markdown).toContain("理解附件恢复");
+    expect(markdown).toContain("private-note.md");
+    expect(markdown).toContain("有备注");
+    expect(markdown).not.toContain("markdown private note");
+    expect(markdown).not.toContain("private-note-context");
   });
 });

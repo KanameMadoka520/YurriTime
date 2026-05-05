@@ -11,6 +11,10 @@ export type UserFileInventoryItem = {
   createdAt?: string | Date | null;
 };
 
+export type UserFileInventoryMarkdownOptions = {
+  includeNotes?: boolean;
+};
+
 function escapeCsvCell(value: string | number | null | undefined) {
   const text = String(value ?? "");
   return `"${text.replaceAll('"', '""')}"`;
@@ -65,9 +69,11 @@ export function formatUserFileInventoryCsv(
 }
 
 export function formatUserFileInventoryMarkdown(
-  files: readonly UserFileInventoryItem[]
+  files: readonly UserFileInventoryItem[],
+  options: UserFileInventoryMarkdownOptions = {}
 ) {
   const summary = summarizeInventory(files);
+  const includeNotes = options.includeNotes ?? true;
 
   return [
     "# YurriTime 附件清单",
@@ -87,7 +93,11 @@ export function formatUserFileInventoryMarkdown(
       ? files.slice(0, 20).map(file => {
           const size = formatBytes(file.size ?? 0);
           const category = file.category?.trim() || "未分类";
-          const note = file.notes?.trim() ? ` · ${file.notes.trim()}` : "";
+          const note = file.notes?.trim()
+            ? includeNotes
+              ? ` · ${file.notes.trim()}`
+              : " · 有备注"
+            : "";
           return `- ${file.filename} · ${category} · ${file.mimeType ?? "application/octet-stream"} · ${size}${note}`;
         })
       : ["- 当前没有附件。"]),

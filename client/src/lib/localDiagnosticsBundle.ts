@@ -345,7 +345,9 @@ export function formatLocalDiagnosticsBundleMarkdown(
     "",
     "---",
     "",
-    formatUserFileInventoryMarkdown(input.attachmentFiles),
+    formatUserFileInventoryMarkdown(input.attachmentFiles, {
+      includeNotes: false,
+    }),
     "",
     "---",
     "",
