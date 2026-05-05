@@ -340,6 +340,62 @@ describe("user import preview", () => {
     expect(preview.decisionHint).toContain("附件条目结构异常");
   });
 
+  it("treats malformed attachment content and fingerprints as dangerous", () => {
+    const preview = buildUserImportPreview(
+      {
+        ...baseExport,
+        data: {
+          ...baseExport.data,
+          userFiles: [
+            {
+              filename: "bad-base64.txt",
+              fileKey: "1-files/bad-base64.txt",
+              mimeType: "text/plain",
+              size: 4,
+            },
+            {
+              filename: "bad-sha.txt",
+              fileKey: "1-files/bad-sha.txt",
+              mimeType: "text/plain",
+              size: 4,
+            },
+          ],
+        },
+        attachments: {
+          mode: "embedded",
+          totalFiles: 2,
+          totalBytes: 8,
+          files: [
+            {
+              fileKey: "1-files/bad-base64.txt",
+              filename: "bad-base64.txt",
+              contentBase64: "not base64",
+              size: 4,
+            },
+            {
+              fileKey: "1-files/bad-sha.txt",
+              filename: "bad-sha.txt",
+              contentBase64: "dGVzdA==",
+              sha256: "not-a-sha",
+              size: 4,
+            },
+          ],
+        },
+      },
+      "merge"
+    );
+
+    expect(preview.riskLevel).toBe("danger");
+    expect(preview.attachments).toMatchObject({
+      embeddedFiles: 0,
+      missingFiles: 2,
+    });
+    expect(preview.warnings).toContain(
+      "有 2 个附件条目结构异常，已按缺失二进制处理。"
+    );
+    expect(preview.decisionHint).toContain("附件条目结构异常");
+  });
+
   it("treats unsafe portable file keys as dangerous", () => {
     const preview = buildUserImportPreview(
       {

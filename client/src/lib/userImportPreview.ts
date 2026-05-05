@@ -295,6 +295,14 @@ function readNonNegativeFiniteNumber(value: unknown) {
     : null;
 }
 
+function isValidPreviewBase64(value: string) {
+  return value.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(value);
+}
+
+function isValidPreviewSha256(value: unknown) {
+  return typeof value === "string" && /^[a-f0-9]{64}$/i.test(value);
+}
+
 function summarizePreviewAttachments(input: {
   version: number;
   userFileKeys: string[];
@@ -345,6 +353,7 @@ function summarizePreviewAttachments(input: {
       fileKey?: unknown;
       contentBase64?: unknown;
       missing?: unknown;
+      sha256?: unknown;
     };
     const fileKey = normalizePreviewFileKey(candidate.fileKey);
 
@@ -365,6 +374,14 @@ function summarizePreviewAttachments(input: {
     }
 
     if (typeof candidate.contentBase64 !== "string") {
+      invalidAttachmentEntries += 1;
+      continue;
+    }
+    if (!isValidPreviewBase64(candidate.contentBase64)) {
+      invalidAttachmentEntries += 1;
+      continue;
+    }
+    if (candidate.sha256 != null && !isValidPreviewSha256(candidate.sha256)) {
       invalidAttachmentEntries += 1;
       continue;
     }
