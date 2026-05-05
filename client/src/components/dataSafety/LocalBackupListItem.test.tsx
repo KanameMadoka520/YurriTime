@@ -145,9 +145,7 @@ describe("LocalBackupListItem", () => {
     const { callbacks } = renderItem();
 
     expect(screen.getByText(backup.filename)).toBeTruthy();
-    expect(
-      screen.getByText("2026-04-26T15:00:00.000Z · 4.0 KB")
-    ).toBeTruthy();
+    expect(screen.getByText("2026-04-26T15:00:00.000Z · 4.0 KB")).toBeTruthy();
 
     const gatedButtons = screen.getAllByRole("button", { name: "先预览" });
     expect(gatedButtons).toHaveLength(3);
@@ -194,6 +192,7 @@ describe("LocalBackupListItem", () => {
     ).toBeTruthy();
 
     expect(screen.getByText("完整快照包")).toBeTruthy();
+    expect(screen.getByText("附件低风险")).toBeTruthy();
     expect(screen.getByText("恢复影响预估")).toBeTruthy();
     expect(screen.getByText("记录级差异摘要")).toBeTruthy();
     expect(screen.getByText("附件二进制指纹差异")).toBeTruthy();
@@ -227,15 +226,61 @@ describe("LocalBackupListItem", () => {
       screen.getByRole("button", { name: "恢复" }).hasAttribute("disabled")
     ).toBe(true);
     expect(
-      screen
-        .getByRole("button", { name: "下载中..." })
-        .hasAttribute("disabled")
+      screen.getByRole("button", { name: "下载中..." }).hasAttribute("disabled")
     ).toBe(true);
     expect(
-      screen
-        .getByRole("button", { name: "删除中..." })
-        .hasAttribute("disabled")
+      screen.getByRole("button", { name: "删除中..." }).hasAttribute("disabled")
     ).toBe(true);
+  });
+
+  it("shows compact attachment restore risk badges after inspection", () => {
+    const { rerender } = render(
+      <LocalBackupListItem
+        backup={backup}
+        isSelected={true}
+        inspection={{
+          ...inspection,
+          attachmentDiff: {
+            ...inspection.attachmentDiff,
+            totals: {
+              ...inspection.attachmentDiff.totals,
+              changed: 1,
+            },
+          },
+        }}
+        isInspecting={false}
+        isRestoring={false}
+        isExportingPackage={false}
+        isDeleting={false}
+        {...handlers()}
+      />
+    );
+
+    expect(screen.getByText("附件需确认")).toBeTruthy();
+
+    rerender(
+      <LocalBackupListItem
+        backup={backup}
+        isSelected={true}
+        inspection={{
+          ...inspection,
+          attachmentDiff: {
+            ...inspection.attachmentDiff,
+            totals: {
+              ...inspection.attachmentDiff.totals,
+              missingOnCurrentDisk: 1,
+            },
+          },
+        }}
+        isInspecting={false}
+        isRestoring={false}
+        isExportingPackage={false}
+        isDeleting={false}
+        {...handlers()}
+      />
+    );
+
+    expect(screen.getByText("附件高风险")).toBeTruthy();
   });
 
   it("does not render inspection errors for unselected rows", () => {
@@ -295,9 +340,9 @@ describe("LocalBackupListItem", () => {
       </>
     );
 
-    const rows = screen.getAllByText(/\.json$/).map(node =>
-      node.closest(".rounded-xl")
-    );
+    const rows = screen
+      .getAllByText(/\.json$/)
+      .map(node => node.closest(".rounded-xl"));
     expect(rows).toHaveLength(2);
     expect(within(rows[0] as HTMLElement).getByText("恢复")).toBeTruthy();
     expect(within(rows[1] as HTMLElement).getAllByText("先预览")).toHaveLength(

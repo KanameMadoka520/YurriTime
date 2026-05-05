@@ -85,6 +85,21 @@ function formatBackupRecommendationTone(
   }
 }
 
+function formatAttachmentRestoreRiskBadge(diff: BackupAttachmentDiff) {
+  if (!diff.supported) return "附件不可验证";
+  if (
+    diff.totals.missingInBackupBundle > 0 ||
+    diff.totals.missingOnCurrentDisk > 0
+  ) {
+    return "附件高风险";
+  }
+  if (diff.totals.missingFromBackup > 0 || diff.totals.changed > 0) {
+    return "附件需确认";
+  }
+  if (diff.totals.addedInBackup > 0) return "会带回附件";
+  return "附件低风险";
+}
+
 export function LocalBackupListItem({
   backup,
   retentionItem,
@@ -133,6 +148,13 @@ export function LocalBackupListItem({
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
+          {matchingInspection ? (
+            <Badge variant="outline">
+              {formatAttachmentRestoreRiskBadge(
+                matchingInspection.attachmentDiff
+              )}
+            </Badge>
+          ) : null}
           <Button
             size="sm"
             variant="outline"
