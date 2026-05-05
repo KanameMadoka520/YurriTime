@@ -523,6 +523,14 @@ describe("GlobalCommandPalette AI route flows", () => {
     expectClosedBeforeNavigation();
   });
 
+  it("routes AI governance overview shortcut to the dashboard anchor", () => {
+    const href = clickQuickAction(/打开 AI 治理概览/);
+
+    expect(href.pathname).toBe("/");
+    expect(href.hash).toBe("#dashboard-ai-governance");
+    expectClosedBeforeNavigation();
+  });
+
   it("routes AI governance shortcut to workspace inventory", () => {
     const href = clickQuickAction(/打开 AI 资产体检/);
     expectAiRouteParams(
