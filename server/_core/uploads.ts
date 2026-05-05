@@ -1,0 +1,91 @@
+import path from "node:path";
+import express, {
+  type Express,
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
+import type { User } from "../../drizzle/schema";
+import { authenticateIncomingRequest } from "./context";
+
+function decodeUploadRequestPath(requestPath: string): string | null {
+  const rawPath = requestPath.split("?")[0]?.replace(/^\/+/, "") ?? "";
+  if (!rawPath) return null;
+
+  try {
+    return decodeURIComponent(rawPath);
+  } catch {
+    return null;
+  }
+}
+
+export function getLocalUploadKeyFromRequestPath(
+  requestPath: string
+): string | null {
+  const decodedPath = decodeUploadRequestPath(requestPath);
+  if (!decodedPath) return null;
+
+  const normalizedSeparators = decodedPath
+    .replace(/\\/g, "/")
+    .replace(/^\/+/, "");
+  if (!normalizedSeparators || normalizedSeparators.includes("\0")) {
+    return null;
+  }
+
+  const collapsedSeparators = normalizedSeparators.replace(/\/+/g, "/");
+  const normalized = path.posix.normalize(collapsedSeparators);
+  if (
+    normalized === "." ||
+    normalized === ".." ||
+    normalized.startsWith("../") ||
+    normalized.includes("/../") ||
+    path.posix.isAbsolute(normalized)
+  ) {
+    return null;
+  }
+
+  if (normalized !== collapsedSeparators) {
+    return null;
+  }
+
+  return normalized;
+}
+
+export function canAccessLocalUpload(
+  user: Pick<User, "id"> | null,
+  requestPath: string
+) {
+  if (!user) return false;
+
+  const uploadKey = getLocalUploadKeyFromRequestPath(requestPath);
+  if (!uploadKey) return false;
+
+  return uploadKey.startsWith(`${user.id}-files/`);
+}
+
+export async function requireLocalUploadAccess(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  const user = await authenticateIncomingRequest(req);
+  if (!user) {
+    res.status(401).end();
+    return;
+  }
+
+  if (!canAccessLocalUpload(user, req.path)) {
+    res.status(403).end();
+    return;
+  }
+
+  next();
+}
+
+export function registerLocalUploadRoutes(app: Express, localDir: string) {
+  app.use("/uploads", requireLocalUploadAccess);
+  app.use(
+    "/uploads",
+    express.static(localDir, { dotfiles: "deny", fallthrough: false })
+  );
+}
