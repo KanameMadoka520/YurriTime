@@ -43,6 +43,10 @@ import {
   CUSTOM_RECORD_TEMPLATES_KEY,
   parseCustomRecordTemplates,
 } from "@/lib/customRecordTemplates";
+import {
+  buildTemplateFieldBucketTrend,
+  countStructuredTemplateRecords,
+} from "@/lib/customRecordFieldAnalytics";
 import { summarizeCustomRecordTemplateQuality } from "@/lib/customRecordTemplateQuality";
 import { buildCustomRecordTemplateOptimizationHref } from "@/lib/customRecordTemplateOptimization";
 import { Link } from "wouter";
@@ -168,6 +172,8 @@ export default function ReviewTrends() {
   } as const;
   const [period, setPeriod] = useState<ReviewPeriod>("week");
   const [selectedRecordType, setSelectedRecordType] = useState<string>("all");
+  const [selectedCustomFieldTrendId, setSelectedCustomFieldTrendId] =
+    useState<string>("");
 
   const contests =
     trpc.contest.list.useQuery(undefined, queryOptions).data ?? [];
@@ -208,6 +214,56 @@ export default function ReviewTrends() {
     if (recordTypes.includes(selectedRecordType)) return;
     setSelectedRecordType(recordTypes[0] ?? "all");
   }, [recordTypes, selectedRecordType]);
+
+  const customFieldTrendOptions = useMemo(() => {
+    const structuredCounts = countStructuredTemplateRecords(customRecords);
+
+    return customRecordTemplates
+      .filter(template =>
+        selectedRecordType === "all"
+          ? true
+          : template.recordType === selectedRecordType
+      )
+      .flatMap(template => {
+        const recordCount = structuredCounts.get(template.id) ?? 0;
+        if (recordCount === 0) return [];
+
+        return template.fields.map(field => ({
+          id: `${template.id}::${field.key}`,
+          templateId: template.id,
+          fieldKey: field.key,
+          templateName: template.name,
+          fieldLabel: field.label,
+          fieldType: field.type,
+          recordCount,
+          label: `${template.name} / ${field.label}`,
+        }));
+      })
+      .sort((left, right) => {
+        if (right.recordCount !== left.recordCount) {
+          return right.recordCount - left.recordCount;
+        }
+        if (left.fieldType !== right.fieldType) {
+          return left.fieldType === "number" ? -1 : 1;
+        }
+        return left.label.localeCompare(right.label);
+      });
+  }, [customRecordTemplates, customRecords, selectedRecordType]);
+
+  useEffect(() => {
+    if (customFieldTrendOptions.length === 0) {
+      if (selectedCustomFieldTrendId) setSelectedCustomFieldTrendId("");
+      return;
+    }
+    if (
+      customFieldTrendOptions.some(
+        option => option.id === selectedCustomFieldTrendId
+      )
+    ) {
+      return;
+    }
+    setSelectedCustomFieldTrendId(customFieldTrendOptions[0].id);
+  }, [customFieldTrendOptions, selectedCustomFieldTrendId]);
 
   const algorithmSeries = useMemo(() => {
     const rows = buckets.map(bucket => ({
@@ -340,6 +396,41 @@ export default function ReviewTrends() {
       selectedRecordType
     );
   }, [buckets, customRecords, selectedRecordType]);
+  const selectedCustomFieldTrendOption =
+    customFieldTrendOptions.find(
+      option => option.id === selectedCustomFieldTrendId
+    ) ??
+    customFieldTrendOptions[0] ??
+    null;
+  const customFieldTrend = useMemo(() => {
+    if (!selectedCustomFieldTrendOption) return null;
+    const template = customRecordTemplates.find(
+      item => item.id === selectedCustomFieldTrendOption.templateId
+    );
+    if (!template) return null;
+    const bucketsTrend = buildTemplateFieldBucketTrend(
+      customRecords,
+      template,
+      selectedCustomFieldTrendOption.fieldKey,
+      buckets
+    );
+    if (!bucketsTrend) return null;
+
+    return {
+      option: selectedCustomFieldTrendOption,
+      buckets: bucketsTrend,
+      current: bucketsTrend[bucketsTrend.length - 1] ?? null,
+      previous:
+        bucketsTrend[bucketsTrend.length - 2] ??
+        bucketsTrend[bucketsTrend.length - 1] ??
+        null,
+    };
+  }, [
+    buckets,
+    customRecordTemplates,
+    customRecords,
+    selectedCustomFieldTrendOption,
+  ]);
 
   const currentCustomTypeDistribution = useMemo(() => {
     return buildCurrentCustomTypeDistribution(customRecords, buckets);
@@ -1274,6 +1365,12 @@ export default function ReviewTrends() {
             goalSeries={goalSeries}
             sleepSeries={sleepSeries}
             customSeries={customSeries}
+            customFieldTrendOptions={customFieldTrendOptions}
+            selectedCustomFieldTrendId={
+              selectedCustomFieldTrendOption?.id ?? ""
+            }
+            onSelectCustomFieldTrend={setSelectedCustomFieldTrendId}
+            customFieldTrend={customFieldTrend}
             customNumericActive={customNumericActive}
             aiInsightSeries={aiInsightSeries}
             recordTypes={recordTypes}

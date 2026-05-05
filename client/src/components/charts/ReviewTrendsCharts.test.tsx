@@ -151,6 +151,82 @@ const baseProps: React.ComponentProps<typeof ReviewTrendsCharts> = {
   customSeries: [],
   aiInsightSeries: [],
   customNumericActive: false,
+  customFieldTrendOptions: [
+    {
+      id: "template_workout::distance",
+      templateId: "template_workout",
+      fieldKey: "distance",
+      templateName: "训练记录",
+      fieldLabel: "距离",
+      fieldType: "number",
+      recordCount: 3,
+      label: "训练记录 / 距离",
+    },
+  ],
+  selectedCustomFieldTrendId: "template_workout::distance",
+  onSelectCustomFieldTrend: vi.fn(),
+  customFieldTrend: {
+    option: {
+      id: "template_workout::distance",
+      templateId: "template_workout",
+      fieldKey: "distance",
+      templateName: "训练记录",
+      fieldLabel: "距离",
+      fieldType: "number",
+      recordCount: 3,
+      label: "训练记录 / 距离",
+    },
+    buckets: [
+      {
+        label: "04/20",
+        rangeLabel: "04/20 - 04/26",
+        totalRecords: 1,
+        filledCount: 1,
+        coverageRate: 100,
+        numericCount: 1,
+        numericTotal: 5,
+        averageValue: 5,
+        topDistribution: [],
+        latestValueText: "5",
+      },
+      {
+        label: "04/27",
+        rangeLabel: "04/27 - 05/03",
+        totalRecords: 2,
+        filledCount: 2,
+        coverageRate: 100,
+        numericCount: 2,
+        numericTotal: 16,
+        averageValue: 8,
+        topDistribution: [],
+        latestValueText: "9",
+      },
+    ],
+    current: {
+      label: "04/27",
+      rangeLabel: "04/27 - 05/03",
+      totalRecords: 2,
+      filledCount: 2,
+      coverageRate: 100,
+      numericCount: 2,
+      numericTotal: 16,
+      averageValue: 8,
+      topDistribution: [],
+      latestValueText: "9",
+    },
+    previous: {
+      label: "04/20",
+      rangeLabel: "04/20 - 04/26",
+      totalRecords: 1,
+      filledCount: 1,
+      coverageRate: 100,
+      numericCount: 1,
+      numericTotal: 5,
+      averageValue: 5,
+      topDistribution: [],
+      latestValueText: "5",
+    },
+  },
   recordTypes: ["all"],
   selectedRecordType: "all",
   onSelectRecordType: vi.fn(),
@@ -431,6 +507,54 @@ describe("ReviewTrendsCharts", () => {
           component: "Line",
           dataKey: "completionRate",
           name: "兑现率",
+          yAxisId: "rate",
+        }),
+      ])
+    );
+  });
+
+  it("renders custom record template field trends", () => {
+    render(<ReviewTrendsCharts {...baseProps} />);
+
+    const card = screen.getByTestId("custom-record-field-trend");
+    expect(card.textContent).toContain("模板字段周/月趋势");
+    expect(card.textContent).toContain("训练记录 · 距离");
+    expect(card.textContent).toContain("字段覆盖率");
+    expect(card.textContent).toContain("填写样本");
+    expect(card.textContent).toContain("字段均值");
+    expect(card.textContent).toContain("8.0");
+
+    expect(
+      rechartsMocks.charts.some(
+        chart =>
+          chart.component === "ComposedChart" &&
+          chart.data === baseProps.customFieldTrend?.buckets
+      )
+    ).toBe(true);
+    expect(rechartsMocks.series).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          component: "Bar",
+          dataKey: "totalRecords",
+          name: "模板记录",
+          yAxisId: "count",
+        }),
+        expect.objectContaining({
+          component: "Bar",
+          dataKey: "filledCount",
+          name: "已填写",
+          yAxisId: "count",
+        }),
+        expect.objectContaining({
+          component: "Line",
+          dataKey: "coverageRate",
+          name: "覆盖率",
+          yAxisId: "rate",
+        }),
+        expect.objectContaining({
+          component: "Line",
+          dataKey: "averageValue",
+          name: "字段均值",
           yAxisId: "rate",
         }),
       ])

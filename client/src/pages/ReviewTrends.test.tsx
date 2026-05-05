@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   customRecords: [] as unknown[],
   dailyGoals: [] as unknown[],
   scheduleBlocks: [] as unknown[],
+  customRecordTemplates: [] as CustomRecordTemplate[],
   chartProps: [] as ReviewTrendsChartProps[],
 }));
 
@@ -145,9 +146,7 @@ vi.mock("@/lib/trpc", () => ({
         useQuery: ({ key }: { key: string }) => ({
           data:
             key === CUSTOM_RECORD_TEMPLATES_KEY
-              ? serializeCustomRecordTemplates(
-                  getStarterCustomRecordTemplates()
-                )
+              ? serializeCustomRecordTemplates(mocks.customRecordTemplates)
               : null,
         }),
       },
@@ -163,7 +162,19 @@ const moodTemplate: CustomRecordTemplate = {
   defaultTitle: "",
   defaultUnit: "",
   defaultTags: ["journal"],
-  fields: [],
+  fields: [
+    {
+      id: "field_mood",
+      key: "mood",
+      label: "心情",
+      type: "select",
+      slot: "meta",
+      required: false,
+      placeholder: "",
+      defaultValue: "",
+      options: ["good", "normal", "bad"],
+    },
+  ],
 };
 
 const aiReviewTemplate: CustomRecordTemplate = {
@@ -185,6 +196,10 @@ function latestChartProps() {
 
 function resetReviewMocks() {
   mocks.chartProps = [];
+  mocks.customRecordTemplates = [
+    ...getStarterCustomRecordTemplates(),
+    moodTemplate,
+  ];
   mocks.contests = [
     {
       id: 1,
@@ -500,6 +515,32 @@ describe("ReviewTrends", () => {
       freeformEntries: 1,
     });
     expect(props.customNumericActive).toBe(true);
+    expect(props.customFieldTrendOptions).toContainEqual(
+      expect.objectContaining({
+        id: "template_mood::mood",
+        label: "心情签到 / 心情",
+        recordCount: 1,
+      })
+    );
+    expect(props.customFieldTrendOptions[0]).toMatchObject({
+      recordCount: 1,
+    });
+    expect(props.customFieldTrend).toMatchObject({
+      option: {
+        id: props.customFieldTrendOptions[0]?.id,
+      },
+      current: {
+        totalRecords: 1,
+      },
+    });
+    const moodFieldTrend = props.customFieldTrendOptions.find(
+      option => option.id === "template_mood::mood"
+    );
+    expect(moodFieldTrend).toMatchObject({
+      id: "template_mood::mood",
+      label: "心情签到 / 心情",
+      recordCount: 1,
+    });
     expect(props.currentAiInsight).toMatchObject({
       reviewEntries: 1,
       planEntries: 1,
@@ -1154,6 +1195,18 @@ describe("ReviewTrends", () => {
     expect(props.customReviewInsights.suggestedFocuses.join("\n")).toContain(
       "AI 复盘关注点"
     );
+    expect(props.customFieldTrend).toMatchObject({
+      option: {
+        id: "template_mood::mood",
+        fieldLabel: "心情",
+      },
+      current: {
+        totalRecords: 1,
+        filledCount: 1,
+        coverageRate: 100,
+        latestValueText: "good",
+      },
+    });
   });
 
   it("switches the page from weekly to monthly trend buckets", async () => {

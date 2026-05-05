@@ -4,6 +4,7 @@ import type {
   TemplateRecordValue,
 } from "./customRecordTemplates";
 import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
+import { getBucketIndexForDateKey, type TimeBucket } from "./review";
 
 export type CustomRecordFieldAnalyticsRecord = {
   id: number;
@@ -61,6 +62,19 @@ export type TemplateFieldAnalytics = {
   distribution: TemplateFieldDistributionItem[];
   recentEntries: TemplateFieldRecentEntry[];
   missingEntries: TemplateFieldMissingEntry[];
+};
+
+export type TemplateFieldTrendBucket = {
+  label: string;
+  rangeLabel: string;
+  totalRecords: number;
+  filledCount: number;
+  coverageRate: number;
+  numericCount: number;
+  numericTotal: number;
+  averageValue: number | null;
+  topDistribution: TemplateFieldDistributionItem[];
+  latestValueText: string | null;
 };
 
 function isValueEmpty(value: TemplateRecordValue) {
@@ -326,4 +340,97 @@ export function buildTemplateFieldAnalytics(
       title: record.title,
     })),
   };
+}
+
+export function buildTemplateFieldBucketTrend(
+  records: CustomRecordFieldAnalyticsRecord[],
+  template: CustomRecordTemplate,
+  fieldKey: string,
+  buckets: TimeBucket[]
+): TemplateFieldTrendBucket[] | null {
+  const field = template.fields.find(item => item.key === fieldKey);
+  if (!field) return null;
+
+  const rows = buckets.map(bucket => ({
+    label: bucket.label,
+    rangeLabel: bucket.rangeLabel,
+    totalRecords: 0,
+    filledCount: 0,
+    coverageRate: 0,
+    numericCount: 0,
+    numericTotal: 0,
+    averageValue: null as number | null,
+    topDistribution: [] as TemplateFieldDistributionItem[],
+    latestValueText: null as string | null,
+    latestDate: null as string | null,
+    distributionCounts: new Map<string, number>(),
+  }));
+
+  for (const record of records) {
+    const parsed = parseStructuredCustomRecordNotes(record.notes);
+    if (parsed.meta?.templateId !== template.id) continue;
+
+    const idx = getBucketIndexForDateKey(record.date, buckets);
+    if (idx === -1) continue;
+
+    const row = rows[idx];
+    const rawValue =
+      (parsed.meta.fieldValues[field.key] as TemplateRecordValue) ?? null;
+    row.totalRecords += 1;
+
+    if (isValueEmpty(rawValue)) continue;
+
+    row.filledCount += 1;
+    if (!row.latestDate || record.date >= row.latestDate) {
+      row.latestDate = record.date;
+      row.latestValueText = formatFieldValueText(field, rawValue);
+    }
+
+    if (
+      field.type === "number" &&
+      typeof rawValue === "number" &&
+      Number.isFinite(rawValue)
+    ) {
+      row.numericCount += 1;
+      row.numericTotal += rawValue;
+      continue;
+    }
+
+    if (field.type === "tags") {
+      const values = Array.isArray(rawValue) ? rawValue : [String(rawValue)];
+      for (const value of values) {
+        const label = value.trim();
+        if (!label) continue;
+        row.distributionCounts.set(
+          label,
+          (row.distributionCounts.get(label) ?? 0) + 1
+        );
+      }
+      continue;
+    }
+
+    const label = toDistributionLabel(field, rawValue);
+    if (!label || label === "空") continue;
+    row.distributionCounts.set(
+      label,
+      (row.distributionCounts.get(label) ?? 0) + 1
+    );
+  }
+
+  return rows.map(
+    ({ distributionCounts, latestDate: _latestDate, ...row }) => ({
+      ...row,
+      coverageRate:
+        row.totalRecords === 0 ? 0 : (row.filledCount / row.totalRecords) * 100,
+      averageValue:
+        row.numericCount === 0 ? null : row.numericTotal / row.numericCount,
+      topDistribution: Array.from(distributionCounts.entries())
+        .map(([label, count]) => ({ label, count }))
+        .sort((left, right) => {
+          if (right.count !== left.count) return right.count - left.count;
+          return left.label.localeCompare(right.label);
+        })
+        .slice(0, 5),
+    })
+  );
 }

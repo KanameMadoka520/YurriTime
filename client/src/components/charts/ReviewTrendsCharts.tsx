@@ -53,8 +53,27 @@ import {
   buildAiGovernanceTrendReviewHref,
   buildCustomRecordReviewAiReviewHref,
 } from "@/lib/customRecordReview";
+import type { TemplateFieldTrendBucket } from "@/lib/customRecordFieldAnalytics";
 import { buildSearchCenterHref } from "@/lib/searchRoute";
 import { Link } from "wouter";
+
+type CustomFieldTrendOption = {
+  id: string;
+  templateId: string;
+  fieldKey: string;
+  templateName: string;
+  fieldLabel: string;
+  fieldType: string;
+  recordCount: number;
+  label: string;
+};
+
+type CustomFieldTrendSummary = {
+  option: CustomFieldTrendOption;
+  buckets: TemplateFieldTrendBucket[];
+  current: TemplateFieldTrendBucket | null;
+  previous: TemplateFieldTrendBucket | null;
+};
 
 type NumberSummary = {
   problems?: number;
@@ -225,6 +244,10 @@ type ReviewTrendsChartsProps = {
     activeDays: number;
   }>;
   customNumericActive: boolean;
+  customFieldTrendOptions: CustomFieldTrendOption[];
+  selectedCustomFieldTrendId: string;
+  onSelectCustomFieldTrend: (value: string) => void;
+  customFieldTrend: CustomFieldTrendSummary | null;
   recordTypes: string[];
   selectedRecordType: string;
   onSelectRecordType: (value: string) => void;
@@ -591,6 +614,10 @@ export default function ReviewTrendsCharts({
   customSeries,
   aiInsightSeries,
   customNumericActive,
+  customFieldTrendOptions,
+  selectedCustomFieldTrendId,
+  onSelectCustomFieldTrend,
+  customFieldTrend,
   recordTypes,
   selectedRecordType,
   onSelectRecordType,
@@ -615,6 +642,15 @@ export default function ReviewTrendsCharts({
   const currentTopTag = currentCustomTagDistribution[0] ?? null;
   const currentTopTemplate = currentCustomTemplateDistribution[0] ?? null;
   const currentAiFocus = currentAiFocusDistribution[0] ?? null;
+  const currentCustomFieldTrend = customFieldTrend?.current ?? null;
+  const previousCustomFieldTrend =
+    customFieldTrend?.previous ?? currentCustomFieldTrend;
+  const currentCustomFieldAverage =
+    currentCustomFieldTrend?.averageValue ?? null;
+  const previousCustomFieldAverage =
+    previousCustomFieldTrend?.averageValue ?? currentCustomFieldAverage;
+  const currentCustomFieldTopValue =
+    currentCustomFieldTrend?.topDistribution[0] ?? null;
   const currentScheduleExecution = scheduleOverview.executionTrendRows.at(
     -1
   ) ?? {
@@ -2107,6 +2143,184 @@ export default function ReviewTrendsCharts({
                   <Link href={customRecordAiReviewHref}>AI 生成记录复盘</Link>
                 </Button>
               </div>
+            </div>
+
+            <div
+              className="rounded-xl border border-teal-500/20 bg-teal-500/5 p-4"
+              data-testid="custom-record-field-trend"
+            >
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                  <p className="text-sm font-medium">模板字段周/月趋势</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {customFieldTrend
+                      ? `${customFieldTrend.option.templateName} · ${customFieldTrend.option.fieldLabel}`
+                      : "暂无可分析的结构化模板字段"}
+                  </p>
+                </div>
+                {customFieldTrendOptions.length > 0 ? (
+                  <Select
+                    value={selectedCustomFieldTrendId}
+                    onValueChange={onSelectCustomFieldTrend}
+                  >
+                    <SelectTrigger className="w-full lg:w-[260px]">
+                      <SelectValue placeholder="选择模板字段" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {customFieldTrendOptions.map(option => (
+                        <SelectItem key={option.id} value={option.id}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : null}
+              </div>
+
+              {customFieldTrend && currentCustomFieldTrend ? (
+                <>
+                  <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <SummaryCard
+                      title="字段覆盖率"
+                      value={`${currentCustomFieldTrend.coverageRate.toFixed(0)}%`}
+                      detail={getDeltaText(
+                        currentCustomFieldTrend.coverageRate,
+                        previousCustomFieldTrend?.coverageRate ?? 0,
+                        "%",
+                        0
+                      )}
+                      icon={<Target size={16} />}
+                      accentClassName="text-teal-500"
+                      bgClassName="bg-teal-50 dark:bg-teal-950/30"
+                    />
+                    <SummaryCard
+                      title="填写样本"
+                      value={`${currentCustomFieldTrend.filledCount}/${currentCustomFieldTrend.totalRecords}`}
+                      detail="当前周期已填写 / 模板记录"
+                      icon={<FileText size={16} />}
+                      accentClassName="text-cyan-500"
+                      bgClassName="bg-cyan-50 dark:bg-cyan-950/30"
+                    />
+                    <SummaryCard
+                      title="字段均值"
+                      value={
+                        currentCustomFieldAverage == null
+                          ? "暂无"
+                          : currentCustomFieldAverage.toFixed(1)
+                      }
+                      detail={
+                        currentCustomFieldAverage == null
+                          ? "非数值字段看分布"
+                          : getDeltaText(
+                              currentCustomFieldAverage,
+                              previousCustomFieldAverage ?? 0,
+                              "",
+                              1
+                            )
+                      }
+                      icon={<TrendingUp size={16} />}
+                      accentClassName="text-emerald-500"
+                      bgClassName="bg-emerald-50 dark:bg-emerald-950/30"
+                    />
+                    <SummaryCard
+                      title="高频值"
+                      value={currentCustomFieldTopValue?.label ?? "暂无"}
+                      detail={
+                        currentCustomFieldTopValue
+                          ? `当前周期出现 ${currentCustomFieldTopValue.count} 次`
+                          : "当前周期没有分布数据"
+                      }
+                      icon={<GitBranchPlus size={16} />}
+                      accentClassName="text-violet-500"
+                      bgClassName="bg-violet-50 dark:bg-violet-950/30"
+                    />
+                  </div>
+
+                  <div className="mt-4 h-[240px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <ComposedChart data={customFieldTrend.buckets}>
+                        <CartesianGrid
+                          strokeDasharray="3 3"
+                          stroke="var(--border)"
+                          vertical={false}
+                        />
+                        <XAxis
+                          dataKey="label"
+                          tick={{ fontSize: 11 }}
+                          stroke="var(--muted-foreground)"
+                          axisLine={false}
+                          tickLine={false}
+                        />
+                        <YAxis
+                          yAxisId="count"
+                          tick={{ fontSize: 11 }}
+                          stroke="var(--muted-foreground)"
+                          axisLine={false}
+                          tickLine={false}
+                          width={32}
+                          allowDecimals={false}
+                        />
+                        <YAxis
+                          yAxisId="rate"
+                          orientation="right"
+                          tick={{ fontSize: 11 }}
+                          stroke="var(--muted-foreground)"
+                          axisLine={false}
+                          tickLine={false}
+                          width={34}
+                        />
+                        <Tooltip
+                          contentStyle={{
+                            background: "var(--popover)",
+                            border: "1px solid var(--border)",
+                            borderRadius: "10px",
+                            fontSize: "12px",
+                          }}
+                        />
+                        <Legend />
+                        <Bar
+                          yAxisId="count"
+                          dataKey="totalRecords"
+                          name="模板记录"
+                          fill="#99f6e4"
+                          radius={[4, 4, 0, 0]}
+                        />
+                        <Bar
+                          yAxisId="count"
+                          dataKey="filledCount"
+                          name="已填写"
+                          fill="#14b8a6"
+                          radius={[4, 4, 0, 0]}
+                        />
+                        <Line
+                          yAxisId="rate"
+                          type="monotone"
+                          dataKey="coverageRate"
+                          name="覆盖率"
+                          stroke="#0f766e"
+                          strokeWidth={2.5}
+                          dot={{ r: 3 }}
+                        />
+                        {customFieldTrend.option.fieldType === "number" ? (
+                          <Line
+                            yAxisId="rate"
+                            type="monotone"
+                            dataKey="averageValue"
+                            name="字段均值"
+                            stroke="#f59e0b"
+                            strokeWidth={2.5}
+                            dot={{ r: 3 }}
+                          />
+                        ) : null}
+                      </ComposedChart>
+                    </ResponsiveContainer>
+                  </div>
+                </>
+              ) : (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  使用自定义记录模板并填写字段后，这里会按周/月展示字段覆盖率、填写量和数值均值。
+                </p>
+              )}
             </div>
 
             <div className="h-[280px]">
