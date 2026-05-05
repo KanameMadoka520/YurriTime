@@ -414,6 +414,28 @@ describe("aiProviderSetup", () => {
     );
   });
 
+  it("flags unsafe Base URL structures before submit", () => {
+    expect(
+      buildAiProviderSetupHint({
+        providerType: "openai-responses",
+        baseUrl: "https://user:pass@api.openai.com/v1?debug=true",
+        model: "gpt-4o-mini",
+        apiKey: "sk-test",
+      }).validationChecks
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "base-url-credentials",
+          status: "action",
+        }),
+        expect.objectContaining({
+          key: "base-url-query",
+          status: "action",
+        }),
+      ])
+    );
+  });
+
   it("formats a provider setup diagnostic report without secrets", () => {
     const hint = buildAiProviderSetupHint({
       providerType: "openai-responses",

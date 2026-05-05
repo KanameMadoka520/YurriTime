@@ -814,6 +814,45 @@ function detectEndpointPathFamily(baseUrl: string) {
   return null;
 }
 
+function buildBaseUrlStructureChecks(
+  baseUrl: string
+): AiProviderSetupValidationCheck[] {
+  if (!baseUrl || !/^https?:\/\//i.test(baseUrl)) {
+    return [];
+  }
+
+  try {
+    const parsed = new URL(baseUrl);
+    const checks: AiProviderSetupValidationCheck[] = [];
+    if (parsed.username || parsed.password) {
+      checks.push({
+        key: "base-url-credentials",
+        label: "Base URL 密钥",
+        status: "action",
+        detail: "Base URL 不应包含用户名或密码，请改用 API Key 字段。",
+      });
+    }
+    if (parsed.search || parsed.hash) {
+      checks.push({
+        key: "base-url-query",
+        label: "Base URL 参数",
+        status: "action",
+        detail: "Base URL 不应包含查询参数或片段，避免最终请求端点不可预测。",
+      });
+    }
+    return checks;
+  } catch {
+    return [
+      {
+        key: "base-url-parse",
+        label: "Base URL 格式",
+        status: "action",
+        detail: "Base URL 需要是可解析的完整 http(s) 地址。",
+      },
+    ];
+  }
+}
+
 function buildAiProviderValidationChecks(input: {
   providerType: AiProviderType;
   baseUrl: string;
@@ -845,6 +884,7 @@ function buildAiProviderValidationChecks(input: {
       detail: input.model ? "模型名已填写。" : "需要填写要调用的模型名。",
     },
   ];
+  checks.push(...buildBaseUrlStructureChecks(input.baseUrl));
 
   if (input.apiKeyRequirement === "required") {
     checks.push({

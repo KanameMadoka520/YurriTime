@@ -269,6 +269,63 @@ describe("ai provider adapters", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   }, 30000);
 
+  it("rejects unsafe base URL variants before fetch", async () => {
+    const ai = await aiPromise;
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const fileUrlResult = await ai.testAiConnection(userId, {
+      enabled: true,
+      providerType: "openai-responses",
+      providerLabel: "OpenAI",
+      baseUrl: "file:///tmp/model",
+      apiKey: "test-key",
+      model: "gpt-4o-mini",
+      anthropicVersion: "2023-06-01",
+      temperature: 0.2,
+      systemPrompt: "",
+      extraHeadersJson: "",
+    });
+    const credentialUrlResult = await ai.testAiConnection(userId, {
+      enabled: true,
+      providerType: "openai-responses",
+      providerLabel: "OpenAI",
+      baseUrl: "https://user:pass@api.openai.com/v1",
+      apiKey: "test-key",
+      model: "gpt-4o-mini",
+      anthropicVersion: "2023-06-01",
+      temperature: 0.2,
+      systemPrompt: "",
+      extraHeadersJson: "",
+    });
+    const queryUrlResult = await ai.testAiConnection(userId, {
+      enabled: true,
+      providerType: "openai-responses",
+      providerLabel: "OpenAI",
+      baseUrl: "https://api.openai.com/v1?debug=true",
+      apiKey: "test-key",
+      model: "gpt-4o-mini",
+      anthropicVersion: "2023-06-01",
+      temperature: 0.2,
+      systemPrompt: "",
+      extraHeadersJson: "",
+    });
+
+    expect(fileUrlResult).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("仅支持 http:// 或 https://"),
+    });
+    expect(credentialUrlResult).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("不应包含用户名或密码"),
+    });
+    expect(queryUrlResult).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("不应包含查询参数或片段"),
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  }, 30000);
+
   it("rejects unsafe extra headers before fetch", async () => {
     const ai = await aiPromise;
     const fetchMock = vi.fn();

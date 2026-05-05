@@ -267,6 +267,27 @@ function buildOllamaChatUrl(baseUrl: string) {
   return `${trimmed}/api/chat`;
 }
 
+function assertSafeAiBaseUrl(baseUrl: string) {
+  const trimmed = baseUrl.trim();
+  let parsed: URL;
+
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error("AI Base URL 格式无效，需要填写完整 http(s) 地址");
+  }
+
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new Error("AI Base URL 仅支持 http:// 或 https://");
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error("AI Base URL 不应包含用户名或密码，请改用 API Key 字段");
+  }
+  if (parsed.search || parsed.hash) {
+    throw new Error("AI Base URL 不应包含查询参数或片段");
+  }
+}
+
 function normalizeConversation(
   messages: Array<{ role: "system" | "user" | "assistant"; content: string }>
 ) {
@@ -684,6 +705,7 @@ function ensureAiConfigUsable(
   if (!config.baseUrl.trim()) {
     throw new Error("请先填写 AI Base URL");
   }
+  assertSafeAiBaseUrl(config.baseUrl);
   if (!config.model.trim()) {
     throw new Error("请先填写模型名称");
   }
