@@ -77,6 +77,9 @@ describe("BackupRestoreImpactPanel", () => {
     expect(container.textContent).toContain("结构化记录：7 -> 4 (-3)");
     expect(container.textContent).toContain("自定义记录：5 -> 5 (0)");
     expect(container.textContent).toContain("文件记录：3 -> 1 (-2)");
+    expect(container.textContent).toContain(
+      "恢复建议：需确认：恢复后 结构化记录 3、文件记录 2 会减少"
+    );
     expect(screen.getByText("(+1)").className).toContain("text-emerald-700");
     expect(screen.getByText("(-3)").className).toContain("text-amber-700");
     expect(screen.getAllByText("(0)")[0].className).toContain(
@@ -103,6 +106,9 @@ describe("BackupRestoreImpactPanel", () => {
     );
 
     expect(container.textContent).toContain("算法记录：5 -> 10 (+5)");
+    expect(container.textContent).toContain(
+      "恢复建议：低风险：恢复主要会增加 算法记录 5"
+    );
   });
 
   it("renders category-level losses even when total structured delta nets to zero", () => {
@@ -140,5 +146,22 @@ describe("BackupRestoreImpactPanel", () => {
     expect(container.textContent).toContain("日程：4 -> 2 (-2)");
     expect(container.textContent).toContain("番茄：3 -> 6 (+3)");
     expect(container.textContent).toContain("睡眠：2 -> 1 (-1)");
+    expect(container.textContent).toContain(
+      "恢复建议：需确认：恢复后 每日目标 5、日程 2、睡眠 1 会减少"
+    );
+  });
+
+  it("renders low-risk summary when counts are unchanged", () => {
+    const { container } = render(
+      React.createElement(BackupRestoreImpactPanel, {
+        currentCounts: counts(),
+        backupCounts: counts(),
+        countDeltas: deltas(),
+      })
+    );
+
+    expect(container.textContent).toContain(
+      "恢复建议：低风险：快照数量与当前数据一致"
+    );
   });
 });
