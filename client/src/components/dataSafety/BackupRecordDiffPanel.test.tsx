@@ -80,6 +80,11 @@ describe("BackupRecordDiffPanel", () => {
     expect(
       screen.getByText("记录级对比未发现新增、移除或内容覆盖风险。")
     ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "恢复风险：低风险：记录级对比未发现新增、移除或内容覆盖风险。"
+      )
+    ).toBeTruthy();
     expect(container.textContent).toMatch(/快照会新增\s*0/);
     expect(container.textContent).toMatch(/当前会移除\s*0/);
     expect(container.textContent).toMatch(/内容会覆盖\s*0/);
@@ -134,6 +139,11 @@ describe("BackupRecordDiffPanel", () => {
     expect(screen.getByText("文件记录")).toBeTruthy();
     expect(screen.getByText("题目记录")).toBeTruthy();
     expect(screen.getByText("恢复会从快照带回：")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "恢复风险：需确认：恢复会移除 1 条当前记录并覆盖 1 条记录，建议先下载便携备份包再恢复。"
+      )
+    ).toBeTruthy();
     expect(screen.getByText("恢复会移除当前数据：")).toBeTruthy();
     expect(screen.getByText("恢复会用快照版本覆盖：")).toBeTruthy();
     expect(screen.getByText("- 2026-04-26 · admin · 晨间记录")).toBeTruthy();
@@ -191,6 +201,11 @@ describe("BackupRecordDiffPanel", () => {
     expect(
       screen.getByText(
         "差异示例已截断；如需完整核查，请先下载便携备份包再离线对比。"
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "恢复风险：低风险：恢复会从快照带回 1 条记录，当前未发现会被移除或覆盖的记录。"
       )
     ).toBeTruthy();
   });

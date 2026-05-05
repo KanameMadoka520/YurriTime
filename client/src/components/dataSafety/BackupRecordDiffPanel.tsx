@@ -92,6 +92,18 @@ function formatBackupRecordDiffChangedExample(
   return prefix ? `${prefix} · ${diffLabel}` : diffLabel;
 }
 
+function summarizeBackupRecordRestoreRisk(diff: BackupRecordDiff) {
+  if (diff.totals.missingFromBackup > 0 || diff.totals.changed > 0) {
+    return `需确认：恢复会移除 ${diff.totals.missingFromBackup} 条当前记录并覆盖 ${diff.totals.changed} 条记录，建议先下载便携备份包再恢复。`;
+  }
+
+  if (diff.totals.addedInBackup > 0) {
+    return `低风险：恢复会从快照带回 ${diff.totals.addedInBackup} 条记录，当前未发现会被移除或覆盖的记录。`;
+  }
+
+  return "低风险：记录级对比未发现新增、移除或内容覆盖风险。";
+}
+
 export function BackupRecordDiffPanel({ diff }: BackupRecordDiffPanelProps) {
   return (
     <div className="mt-4 rounded-lg border border-border/60 bg-background/70 p-3">
@@ -113,6 +125,9 @@ export function BackupRecordDiffPanel({ diff }: BackupRecordDiffPanelProps) {
           <Badge variant="outline">内容会覆盖 {diff.totals.changed}</Badge>
         </div>
       </div>
+      <p className="mt-3 text-xs text-muted-foreground">
+        恢复风险：{summarizeBackupRecordRestoreRisk(diff)}
+      </p>
       {!hasBackupRecordDiffChanges(diff) ? (
         <p className="mt-3 text-xs text-emerald-700 dark:text-emerald-300">
           记录级对比未发现新增、移除或内容覆盖风险。
