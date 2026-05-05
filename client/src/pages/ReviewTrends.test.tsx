@@ -29,6 +29,14 @@ const mocks = vi.hoisted(() => ({
   scheduleBlocks: [] as unknown[],
   customRecordTemplates: [] as CustomRecordTemplate[],
   chartProps: [] as ReviewTrendsChartProps[],
+  setLocation: vi.fn((href: string, options?: { replace?: boolean }) => {
+    if (options?.replace) {
+      window.history.replaceState({}, "", href);
+    } else {
+      window.history.pushState({}, "", href);
+    }
+  }),
+  clipboardWriteText: vi.fn(async (_value: string) => undefined),
 }));
 
 function omitMotionProps(
@@ -64,6 +72,7 @@ vi.mock("framer-motion", () => ({
 
 vi.mock("wouter", () => ({
   useSearch: () => window.location.search,
+  useLocation: () => [window.location.pathname, mocks.setLocation] as const,
   Link: ({
     href,
     children,
@@ -99,6 +108,12 @@ vi.mock("@/components/charts/ReviewTrendsCharts", () => ({
         </p>
         <button type="button" onClick={() => props.onSelectRecordType("mood")}>
           filter mood records
+        </button>
+        <button
+          type="button"
+          onClick={() => props.onSelectCustomFieldTrend("template_mood::mood")}
+        >
+          select mood field trend
         </button>
       </div>
     );
@@ -436,6 +451,10 @@ describe("ReviewTrends", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-04-27T12:00:00.000Z"));
     window.history.pushState({}, "", "/review");
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: mocks.clipboardWriteText },
+      configurable: true,
+    });
     resetReviewMocks();
   });
 
@@ -1233,6 +1252,43 @@ describe("ReviewTrends", () => {
         id: "template_mood::mood",
       },
     });
+  });
+
+  it("syncs selected review state back to a canonical URL", async () => {
+    render(<ReviewTrends />);
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    fireEvent.click(screen.getByRole("button", { name: "月趋势" }));
+    expect(latestChartProps().period).toBe("month");
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      expect.stringContaining("/review?period=month"),
+      { replace: true }
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "filter mood records" })
+    );
+    expect(latestChartProps().selectedRecordType).toBe("mood");
+
+    const syncedHref = mocks.setLocation.mock.calls.at(-1)?.[0] ?? "";
+    expect(syncedHref).toContain("period=month");
+    expect(syncedHref).toContain("recordType=mood");
+  });
+
+  it("copies the current review view link", async () => {
+    render(<ReviewTrends />);
+    await screen.findByTestId("review-trends-chart-boundary");
+    fireEvent.click(
+      screen.getByRole("button", { name: "select mood field trend" })
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "复制当前视图链接" }));
+    await Promise.resolve();
+
+    expect(mocks.clipboardWriteText).toHaveBeenCalled();
+    const copied = mocks.clipboardWriteText.mock.calls.at(-1)?.[0] ?? "";
+    expect(copied).toContain("/review?period=week");
+    expect(copied).toContain("fieldTrend=template_mood%3A%3Amood");
   });
 
   it("switches the page from weekly to monthly trend buckets", async () => {

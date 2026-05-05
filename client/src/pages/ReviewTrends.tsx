@@ -49,7 +49,8 @@ import {
 } from "@/lib/customRecordFieldAnalytics";
 import { summarizeCustomRecordTemplateQuality } from "@/lib/customRecordTemplateQuality";
 import { buildCustomRecordTemplateOptimizationHref } from "@/lib/customRecordTemplateOptimization";
-import { Link, useSearch } from "wouter";
+import { buildReviewHref, parseReviewRoute } from "@/lib/reviewRoute";
+import { Link, useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
 
 const ReviewTrendsCharts = lazy(
@@ -167,27 +168,24 @@ function downloadMarkdownFile(filename: string, content: string) {
 
 export default function ReviewTrends() {
   const routeSearch = useSearch();
-  const routeParams = useMemo(
-    () => new URLSearchParams(routeSearch),
+  const [, setLocation] = useLocation();
+  const routeState = useMemo(
+    () => parseReviewRoute(routeSearch),
     [routeSearch]
   );
-  const requestedPeriod = routeParams.get("period");
-  const requestedRecordType =
-    routeParams.get("recordType") ?? routeParams.get("type");
-  const requestedCustomFieldTrendId =
-    routeParams.get("fieldTrend") ?? routeParams.get("templateField");
+  const requestedPeriod = routeState.period;
+  const requestedRecordType = routeState.recordType;
+  const requestedCustomFieldTrendId = routeState.fieldTrend;
   const queryOptions = {
     retry: false,
     refetchOnWindowFocus: false,
   } as const;
-  const [period, setPeriod] = useState<ReviewPeriod>(
-    requestedPeriod === "month" ? "month" : "week"
-  );
+  const [period, setPeriod] = useState<ReviewPeriod>(routeState.period);
   const [selectedRecordType, setSelectedRecordType] = useState<string>(
-    requestedRecordType || "all"
+    routeState.recordType
   );
   const [selectedCustomFieldTrendId, setSelectedCustomFieldTrendId] =
-    useState<string>(requestedCustomFieldTrendId ?? "");
+    useState<string>(routeState.fieldTrend);
 
   const contests =
     trpc.contest.list.useQuery(undefined, queryOptions).data ?? [];
@@ -311,6 +309,57 @@ export default function ReviewTrends() {
     requestedCustomFieldTrendId,
     selectedCustomFieldTrendId,
   ]);
+
+  const currentReviewHref = useMemo(
+    () =>
+      buildReviewHref({
+        period,
+        recordType: selectedRecordType,
+        fieldTrend: selectedCustomFieldTrendId,
+      }),
+    [period, selectedCustomFieldTrendId, selectedRecordType]
+  );
+
+  const replaceReviewLocation = (href: string) => {
+    if (typeof window === "undefined") return;
+    const currentPath = `${window.location.pathname}${window.location.search}`;
+    if (currentPath !== href) {
+      setLocation(href, { replace: true });
+    }
+  };
+
+  const handlePeriodChange = (nextPeriod: ReviewPeriod) => {
+    replaceReviewLocation(
+      buildReviewHref({
+        period: nextPeriod,
+        recordType: selectedRecordType,
+        fieldTrend: selectedCustomFieldTrendId,
+      })
+    );
+    setPeriod(nextPeriod);
+  };
+
+  const handleRecordTypeChange = (nextRecordType: string) => {
+    replaceReviewLocation(
+      buildReviewHref({
+        period,
+        recordType: nextRecordType,
+        fieldTrend: selectedCustomFieldTrendId,
+      })
+    );
+    setSelectedRecordType(nextRecordType);
+  };
+
+  const handleCustomFieldTrendChange = (nextFieldTrend: string) => {
+    replaceReviewLocation(
+      buildReviewHref({
+        period,
+        recordType: selectedRecordType,
+        fieldTrend: nextFieldTrend,
+      })
+    );
+    setSelectedCustomFieldTrendId(nextFieldTrend);
+  };
 
   const algorithmSeries = useMemo(() => {
     const rows = buckets.map(bucket => ({
@@ -877,6 +926,16 @@ export default function ReviewTrends() {
     () => buildAiPlanEvidenceGapSprintHref(currentAiPlanEvidenceGapQueue),
     [currentAiPlanEvidenceGapQueue]
   );
+  const handleCopyCurrentReviewLink = async () => {
+    try {
+      const origin =
+        typeof window === "undefined" ? "" : window.location.origin;
+      await copyTextToClipboard(`${origin}${currentReviewHref}`);
+      toast.success("已复制当前复盘视图链接");
+    } catch {
+      toast.error("复制当前复盘视图链接失败");
+    }
+  };
   const handleCopyCustomReviewSummary = async () => {
     try {
       await copyTextToClipboard(customRecordReviewMarkdown);
@@ -984,14 +1043,14 @@ export default function ReviewTrends() {
               <Button
                 size="sm"
                 variant={period === "week" ? "default" : "ghost"}
-                onClick={() => setPeriod("week")}
+                onClick={() => handlePeriodChange("week")}
               >
                 周趋势
               </Button>
               <Button
                 size="sm"
                 variant={period === "month" ? "default" : "ghost"}
-                onClick={() => setPeriod("month")}
+                onClick={() => handlePeriodChange("month")}
               >
                 月趋势
               </Button>
@@ -1030,6 +1089,16 @@ export default function ReviewTrends() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  void handleCopyCurrentReviewLink();
+                }}
+              >
+                复制当前视图链接
+              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -1137,7 +1206,7 @@ export default function ReviewTrends() {
                     size="sm"
                     variant="outline"
                     onClick={() =>
-                      setSelectedRecordType("ai-governance-snapshot")
+                      handleRecordTypeChange("ai-governance-snapshot")
                     }
                   >
                     只看快照
@@ -1149,7 +1218,7 @@ export default function ReviewTrends() {
                     size="sm"
                     variant="outline"
                     onClick={() =>
-                      setSelectedRecordType("ai-governance-action-plan")
+                      handleRecordTypeChange("ai-governance-action-plan")
                     }
                   >
                     只看处置计划
@@ -1161,7 +1230,7 @@ export default function ReviewTrends() {
                     size="sm"
                     variant="outline"
                     onClick={() =>
-                      setSelectedRecordType("ai-provider-health-report")
+                      handleRecordTypeChange("ai-provider-health-report")
                     }
                   >
                     只看 Provider
@@ -1416,13 +1485,13 @@ export default function ReviewTrends() {
             selectedCustomFieldTrendId={
               selectedCustomFieldTrendOption?.id ?? ""
             }
-            onSelectCustomFieldTrend={setSelectedCustomFieldTrendId}
+            onSelectCustomFieldTrend={handleCustomFieldTrendChange}
             customFieldTrend={customFieldTrend}
             customNumericActive={customNumericActive}
             aiInsightSeries={aiInsightSeries}
             recordTypes={recordTypes}
             selectedRecordType={selectedRecordType}
-            onSelectRecordType={setSelectedRecordType}
+            onSelectRecordType={handleRecordTypeChange}
             currentCustomTypeDistribution={currentCustomTypeDistribution}
             currentCustomTagDistribution={currentCustomTagDistribution}
             currentCustomTemplateDistribution={
