@@ -50,6 +50,7 @@ import {
   buildAiPlanRefinementGoal,
 } from "@/lib/aiInsightReview";
 import { buildCustomRecordReviewAiReviewHref } from "@/lib/customRecordReview";
+import { buildSearchCenterHref } from "@/lib/searchRoute";
 import { Link } from "wouter";
 
 type NumberSummary = {
@@ -230,6 +231,24 @@ type ReviewTrendsChartsProps = {
       missingVerification: number;
       missingArtifact: number;
     };
+    aiGovernanceReview: {
+      totalRecords: number;
+      snapshotRecords: number;
+      actionPlanRecords: number;
+      providerHealthReports: number;
+      latestScore: number | null;
+      averageScore: number | null;
+      previousAverageScore: number | null;
+      scoreTrendDelta: number | null;
+      openActionPlans: number;
+      plannedActionItems: number;
+      unstableProviderReports: number;
+      unstableProviderCount: number;
+      riskLevelCounts: Record<
+        "critical" | "watch" | "stable" | "empty" | "unknown",
+        number
+      >;
+    };
     suggestedFocuses: string[];
   };
   currentAiFocusDistribution: Array<{ tag: string; count: number }>;
@@ -331,6 +350,15 @@ function getDeltaText(
 ) {
   if (previous === 0 && current === 0) return "与上一周期持平";
   return `较上一周期 ${formatDelta(current - previous, digits)}${unit}`;
+}
+
+function formatOptionalScore(value: number | null) {
+  return value == null ? "暂无" : value.toFixed(0);
+}
+
+function formatOptionalScoreDelta(value: number | null) {
+  if (value == null) return "暂无";
+  return `${value >= 0 ? "+" : ""}${value.toFixed(0)}`;
 }
 
 function formatAiInsightRecordTypeLabel(recordType: string) {
@@ -511,6 +539,10 @@ export default function ReviewTrendsCharts({
     insights: customReviewInsights,
     selectedRecordType,
     periodLabel: period === "week" ? "当前周" : "当前月",
+  });
+  const aiGovernanceReview = customReviewInsights.aiGovernanceReview;
+  const aiGovernanceSearchHref = buildSearchCenterHref({
+    query: "AI 治理",
   });
   const aiFollowThroughQuestion = buildAiPlanFollowThroughQuestion(
     aiInsightLoopInsights
@@ -1675,6 +1707,51 @@ export default function ReviewTrendsCharts({
                   </p>
                 ))}
               </div>
+              {aiGovernanceReview.totalRecords > 0 ? (
+                <div
+                  className="mt-3 rounded-lg border border-sky-500/25 bg-sky-500/10 p-3"
+                  data-testid="custom-record-ai-governance-review"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-foreground">
+                      AI 治理复盘
+                    </p>
+                    <span className="rounded-full bg-background/70 px-2 py-1 text-[11px] text-muted-foreground">
+                      {aiGovernanceReview.totalRecords} 条治理记录
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    快照 {aiGovernanceReview.snapshotRecords} 条 / 处置计划{" "}
+                    {aiGovernanceReview.actionPlanRecords} 条 / Provider 健康{" "}
+                    {aiGovernanceReview.providerHealthReports} 条。
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    治理评分：最新{" "}
+                    {formatOptionalScore(aiGovernanceReview.latestScore)}，均值{" "}
+                    {formatOptionalScore(aiGovernanceReview.averageScore)}
+                    ，较上一周期{" "}
+                    {formatOptionalScoreDelta(
+                      aiGovernanceReview.scoreTrendDelta
+                    )}
+                    。
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Provider 关注接口 {aiGovernanceReview.unstableProviderCount}{" "}
+                    个；仍有处置项的计划 {aiGovernanceReview.openActionPlans}{" "}
+                    条，共 {aiGovernanceReview.plannedActionItems} 项。
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={aiGovernanceSearchHref}>查看治理记录</Link>
+                    </Button>
+                    <Button asChild size="sm" variant="secondary">
+                      <Link href={customRecordAiReviewHref}>
+                        AI 复盘治理记录
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
               <div className="mt-3">
                 <Button asChild size="sm" variant="outline">
                   <Link href={customRecordAiReviewHref}>AI 生成记录复盘</Link>

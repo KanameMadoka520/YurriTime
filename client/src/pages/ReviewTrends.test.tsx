@@ -14,222 +14,10 @@ import {
   serializeCustomRecordTemplates,
   CUSTOM_RECORD_TEMPLATES_KEY,
 } from "@/lib/customRecordTemplates";
+import type ReviewTrendsCharts from "@/components/charts/ReviewTrendsCharts";
 import ReviewTrends from "./ReviewTrends";
 
-type NumericSummary = {
-  problems?: number;
-  acRate?: number;
-  contests?: number;
-  ratingChange?: number;
-  sessions?: number;
-  minutes?: number;
-  avgHours?: number;
-  avgQuality?: number;
-  days?: number;
-  entries?: number;
-  numericCount?: number;
-  numericTotal?: number;
-  avgValue?: number;
-  activeDays?: number;
-  templateEntries?: number;
-  freeformEntries?: number;
-  reviewEntries?: number;
-  planEntries?: number;
-  evidenceEntries?: number;
-  totalEntries?: number;
-};
-
-type ReviewTrendsChartProps = {
-  period: "week" | "month";
-  currentAlgorithm: Required<
-    Pick<NumericSummary, "problems" | "acRate" | "contests" | "ratingChange">
-  >;
-  previousAlgorithm: Required<
-    Pick<NumericSummary, "problems" | "acRate" | "contests" | "ratingChange">
-  >;
-  currentFocus: Required<Pick<NumericSummary, "sessions" | "minutes">>;
-  previousFocus: Required<Pick<NumericSummary, "sessions" | "minutes">>;
-  currentSleep: Required<
-    Pick<NumericSummary, "avgHours" | "avgQuality" | "days">
-  >;
-  previousSleep: Required<
-    Pick<NumericSummary, "avgHours" | "avgQuality" | "days">
-  >;
-  currentCustom: Required<
-    Pick<
-      NumericSummary,
-      | "entries"
-      | "numericCount"
-      | "numericTotal"
-      | "avgValue"
-      | "activeDays"
-      | "templateEntries"
-      | "freeformEntries"
-    >
-  >;
-  previousCustom: Required<
-    Pick<
-      NumericSummary,
-      | "entries"
-      | "numericCount"
-      | "numericTotal"
-      | "avgValue"
-      | "activeDays"
-      | "templateEntries"
-      | "freeformEntries"
-    >
-  >;
-  currentAiInsight: Required<
-    Pick<
-      NumericSummary,
-      | "reviewEntries"
-      | "planEntries"
-      | "evidenceEntries"
-      | "totalEntries"
-      | "activeDays"
-    >
-  >;
-  overviewSeries: Array<{
-    label: string;
-    rangeLabel: string;
-    problems: number;
-    focusSessions: number;
-    customEntries: number;
-    avgSleepHours: number;
-  }>;
-  algorithmSeries: Array<{ label: string; problems: number }>;
-  focusSeries: Array<{ label: string; minutes: number }>;
-  sleepSeries: Array<{ label: string; avgHours: number }>;
-  customSeries: Array<{ label: string; entries: number }>;
-  aiInsightSeries: Array<{
-    label: string;
-    totalEntries: number;
-    evidenceEntries: number;
-  }>;
-  customNumericActive: boolean;
-  recordTypes: string[];
-  selectedRecordType: string;
-  onSelectRecordType: (value: string) => void;
-  currentCustomTagDistribution: Array<{ tag: string; count: number }>;
-  currentCustomTemplateDistribution: Array<{
-    templateName: string;
-    count: number;
-  }>;
-  customReviewInsights: {
-    currentTemplateCoverage: number;
-    previousTemplateCoverage: number;
-    templateCoverageDelta: number;
-    freeformEntries: number;
-    templateEntries: number;
-    topRecordType: { recordType: string; count: number } | null;
-    topTag: { tag: string; count: number } | null;
-    topTemplate: { templateName: string; count: number } | null;
-    momentum: {
-      level: "empty" | "rising" | "steady" | "falling";
-      label: string;
-      summary: string;
-      entryDelta: number;
-      activeDayDelta: number;
-      activeDayCoverage: number;
-      numericCoverage: number;
-      suggestedAction: string;
-    };
-    aiPlanEvidenceSupportGap: {
-      currentRecords: number;
-      incompleteRecords: number;
-      missingVerification: number;
-      missingArtifact: number;
-    };
-    suggestedFocuses: string[];
-  };
-  currentAiFocusDistribution: Array<{ tag: string; count: number }>;
-  recentAiInsightRecords: Array<{
-    id: number;
-    date: string;
-    title: string;
-    recordType: string;
-    summary: string;
-  }>;
-  aiInsightLoopInsights: {
-    status: "empty" | "needs-plan" | "needs-review" | "balanced";
-    reviewEntries: number;
-    planFollowUpReviewEntries: number;
-    planEntries: number;
-    evidenceEntries: number;
-    totalEntries: number;
-    structuredEntries: number;
-    freeformEntries: number;
-    structuredCoverage: number;
-    topFocus: { tag: string; count: number } | null;
-    latestReview: {
-      id: number;
-      date: string;
-      title: string;
-      recordType: string;
-      summary: string;
-    } | null;
-    latestPlanFollowUpReview: {
-      id: number;
-      date: string;
-      title: string;
-      recordType: string;
-      summary: string;
-    } | null;
-    latestPlanEvidence: {
-      id: number;
-      date: string;
-      title: string;
-      recordType: string;
-      summary: string;
-      verificationMethod?: string;
-      artifactRef?: string;
-    } | null;
-    latestPlan: {
-      id: number;
-      date: string;
-      title: string;
-      recordType: string;
-      summary: string;
-    } | null;
-    planFollowThrough: {
-      status: "no-plan" | "waiting" | "active" | "stale";
-      planAgeDays: number | null;
-      followUpRecords: number;
-      followUpActiveDays: number;
-      alignedFollowUpRecords: number;
-      unmatchedFollowUpRecords: number;
-      explicitEvidenceRecords: number;
-      verifiedEvidenceRecords: number;
-      artifactEvidenceRecords: number;
-      evidenceSupportLevel:
-        | "none"
-        | "described"
-        | "verified"
-        | "artifact-backed";
-      alignmentRate: number;
-      evidenceScore: number;
-      evidenceQuality: "none" | "weak" | "partial" | "strong";
-      planSignals: string[];
-      matchingTags: string[];
-      latestFollowUp: {
-        id: number;
-        date: string;
-        title: string;
-        recordType: string;
-        tags: string[];
-      } | null;
-    };
-    suggestedFollowUps: string[];
-  };
-  scheduleOverview: {
-    dayRows: Array<{ day: string; hours: number }>;
-    categoryRows: Array<{ category: string; label: string; hours: number }>;
-    totalHours: number;
-    categoryCount: number;
-    longestBlockHours: number;
-    todayBlocks: number;
-  };
-};
+type ReviewTrendsChartProps = React.ComponentProps<typeof ReviewTrendsCharts>;
 
 const mocks = vi.hoisted(() => ({
   contests: [] as unknown[],
@@ -754,6 +542,158 @@ describe("ReviewTrends", () => {
     expect(optimizeHref.searchParams.get("action")).toBe("inbox-preview");
     expect(optimizeHref.searchParams.get("draftText")).toContain(
       "优化 YurriTime 自定义记录模板"
+    );
+  });
+
+  it("passes AI governance review summary into custom review insights", async () => {
+    const aiGovernanceSnapshotTemplate = getStarterCustomRecordTemplates().find(
+      template => template.id === "starter_ai_governance_snapshot"
+    ) as CustomRecordTemplate;
+    const aiGovernanceActionPlanTemplate =
+      getStarterCustomRecordTemplates().find(
+        template => template.id === "starter_ai_governance_action_plan"
+      ) as CustomRecordTemplate;
+    const aiProviderHealthTemplate = getStarterCustomRecordTemplates().find(
+      template => template.id === "starter_ai_provider_health_report"
+    ) as CustomRecordTemplate;
+
+    mocks.customRecords = [
+      ...mocks.customRecords,
+      {
+        id: 7,
+        date: "2026-04-20",
+        createdAt: "2026-04-20T08:00:00.000Z",
+        title: "上一周 AI 治理快照",
+        recordType: "ai-governance-snapshot",
+        value: 55,
+        unit: "score",
+        tags: ["ai", "governance", "critical"],
+        notes: buildStructuredCustomRecordNotes(
+          aiGovernanceSnapshotTemplate,
+          {
+            snapshot_title: "上一周 AI 治理快照",
+            governance_score: 55,
+            governance_level: "critical",
+            risk_summary: "上一周失败运行较多。",
+            issue_count: 4,
+          },
+          ""
+        ),
+      },
+      {
+        id: 8,
+        date: "2026-04-26",
+        createdAt: "2026-04-26T08:00:00.000Z",
+        title: "本周 AI 治理快照",
+        recordType: "ai-governance-snapshot",
+        value: 78,
+        unit: "score",
+        tags: ["ai", "governance", "watch"],
+        notes: buildStructuredCustomRecordNotes(
+          aiGovernanceSnapshotTemplate,
+          {
+            snapshot_title: "本周 AI 治理快照",
+            governance_score: 78,
+            governance_level: "watch",
+            risk_summary: "审批和 Provider 风险下降。",
+            issue_count: 2,
+          },
+          ""
+        ),
+      },
+      {
+        id: 9,
+        date: "2026-04-27",
+        createdAt: "2026-04-27T08:30:00.000Z",
+        title: "AI 治理处置计划",
+        recordType: "ai-governance-action-plan",
+        value: 2,
+        unit: "items",
+        tags: ["ai", "governance", "action-plan", "watch"],
+        notes: buildStructuredCustomRecordNotes(
+          aiGovernanceActionPlanTemplate,
+          {
+            plan_title: "AI 治理处置计划",
+            issue_count: 2,
+            priority: "watch",
+            action_items: "1. 复盘失败运行\n2. 补齐证据",
+            acceptance_criteria: "失败运行已定位。",
+          },
+          ""
+        ),
+      },
+      {
+        id: 10,
+        date: "2026-04-27",
+        createdAt: "2026-04-27T09:30:00.000Z",
+        title: "AI Provider 健康报告",
+        recordType: "ai-provider-health-report",
+        value: 1,
+        unit: "providers",
+        tags: ["ai", "provider", "governance", "health", "watch"],
+        notes: buildStructuredCustomRecordNotes(
+          aiProviderHealthTemplate,
+          {
+            report_title: "AI Provider 健康报告",
+            unstable_providers: 1,
+            provider_status: "watch",
+            health_summary: "Ollama 最近一次失败需关注。",
+            baseline_context: "模型参数变更前基线。",
+          },
+          ""
+        ),
+      },
+    ];
+
+    render(<ReviewTrends />);
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    const card = screen.getByTestId("review-ai-governance-card");
+    expect(card.textContent).toContain("AI 治理记录已纳入复盘");
+    expect(card.textContent).toContain("当前周有 3 条治理记录");
+    expect(card.textContent).toContain("Provider 关注接口 1 个");
+    expect(card.textContent).toContain("待检查处置项 2 项");
+
+    const searchHref = new URL(
+      within(card)
+        .getByRole("link", { name: "查看治理记录" })
+        .getAttribute("href") ?? "/search",
+      "https://example.test"
+    );
+    expect(searchHref.pathname).toBe("/search");
+    expect(searchHref.searchParams.get("q")).toBe("AI 治理");
+
+    const reviewHref = new URL(
+      within(card)
+        .getByRole("link", { name: "AI 复盘治理记录" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(reviewHref.pathname).toBe("/ai");
+    expect(reviewHref.searchParams.get("memoryQuestion")).toContain(
+      "AI 治理记录"
+    );
+
+    const props = latestChartProps();
+    expect(props.customReviewInsights.aiGovernanceReview).toMatchObject({
+      totalRecords: 3,
+      snapshotRecords: 1,
+      actionPlanRecords: 1,
+      providerHealthReports: 1,
+      latestScore: 78,
+      averageScore: 78,
+      previousAverageScore: 55,
+      scoreTrendDelta: 23,
+      openActionPlans: 1,
+      plannedActionItems: 2,
+      unstableProviderReports: 1,
+      unstableProviderCount: 1,
+    });
+    expect(props.customReviewInsights.suggestedFocuses.join("\n")).toContain(
+      "AI 治理记录"
+    );
+    expect(props.customReviewInsights.suggestedFocuses.join("\n")).toContain(
+      "Provider 健康报告提示 1 个接口需关注"
     );
   });
 

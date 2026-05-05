@@ -5,6 +5,7 @@ import {
   getStarterCustomRecordTemplates,
 } from "./customRecordTemplates";
 import {
+  buildCurrentAiGovernanceReviewSummary,
   buildCurrentAiPlanEvidenceSupportGap,
   buildCurrentCustomTagDistribution,
   buildCurrentCustomTemplateDistribution,
@@ -194,6 +195,219 @@ describe("custom record review analytics", () => {
     });
     expect(insights.suggestedFocuses.join("\n")).toContain("模板覆盖率");
     expect(insights.suggestedFocuses.join("\n")).toContain("热门标签");
+  });
+
+  it("builds AI governance review summary and markdown", () => {
+    const aiGovernanceSnapshotTemplate = getStarterCustomRecordTemplates().find(
+      template => template.id === "starter_ai_governance_snapshot"
+    ) as CustomRecordTemplate;
+    const aiGovernanceActionPlanTemplate =
+      getStarterCustomRecordTemplates().find(
+        template => template.id === "starter_ai_governance_action_plan"
+      ) as CustomRecordTemplate;
+    const aiProviderHealthTemplate = getStarterCustomRecordTemplates().find(
+      template => template.id === "starter_ai_provider_health_report"
+    ) as CustomRecordTemplate;
+
+    const records = [
+      {
+        date: "2026-04-03",
+        recordType: "ai-governance-snapshot",
+        value: 60,
+        tags: ["ai", "governance", "critical"],
+        notes: buildStructuredCustomRecordNotes(
+          aiGovernanceSnapshotTemplate,
+          {
+            snapshot_title: "旧治理快照",
+            governance_score: 60,
+            governance_level: "critical",
+            risk_summary: "旧周期存在明显风险。",
+            issue_count: 4,
+          },
+          ""
+        ),
+      },
+      {
+        date: "2026-04-09",
+        recordType: "ai-governance-snapshot",
+        value: 72,
+        tags: ["ai", "governance", "watch"],
+        notes: buildStructuredCustomRecordNotes(
+          aiGovernanceSnapshotTemplate,
+          {
+            snapshot_title: "当前治理快照",
+            governance_score: 72,
+            governance_level: "watch",
+            risk_summary: "当前周期部分问题已缓解。",
+            issue_count: 3,
+          },
+          ""
+        ),
+      },
+      {
+        date: "2026-04-10",
+        recordType: "ai-governance-action-plan",
+        value: 3,
+        tags: ["ai", "governance", "action-plan", "critical"],
+        notes: buildStructuredCustomRecordNotes(
+          aiGovernanceActionPlanTemplate,
+          {
+            plan_title: "治理处置计划",
+            issue_count: 3,
+            priority: "critical",
+            action_items: "1. 处理高风险审批\n2. 复盘失败运行\n3. 补齐证据",
+            acceptance_criteria: "高风险审批已确认。",
+          },
+          ""
+        ),
+      },
+      {
+        date: "2026-04-11",
+        recordType: "ai-provider-health-report",
+        value: 2,
+        tags: ["ai", "provider", "governance", "health", "watch"],
+        notes: buildStructuredCustomRecordNotes(
+          aiProviderHealthTemplate,
+          {
+            report_title: "Provider 健康报告",
+            unstable_providers: 2,
+            provider_status: "watch",
+            health_summary: "OpenAI 与 Ollama 各有一个需关注接口。",
+            baseline_context: "变更前基线。",
+          },
+          ""
+        ),
+      },
+    ];
+
+    const summary = buildCurrentAiGovernanceReviewSummary(
+      records,
+      buckets,
+      "all"
+    );
+    const insights = buildCustomRecordReviewInsights(records, buckets, "all");
+    const markdown = formatCustomRecordReviewInsightMarkdown({
+      insights,
+      periodLabel: "当前周",
+    });
+    const question = buildCustomRecordReviewAiReviewQuestion({
+      insights,
+      periodLabel: "当前周",
+    });
+
+    expect(summary).toMatchObject({
+      totalRecords: 3,
+      snapshotRecords: 1,
+      actionPlanRecords: 1,
+      providerHealthReports: 1,
+      latestScore: 72,
+      averageScore: 72,
+      previousAverageScore: 60,
+      scoreTrendDelta: 12,
+      openActionPlans: 1,
+      plannedActionItems: 3,
+      unstableProviderReports: 1,
+      unstableProviderCount: 2,
+    });
+    expect(summary.riskLevelCounts).toMatchObject({
+      critical: 1,
+      watch: 2,
+      stable: 0,
+      empty: 0,
+      unknown: 0,
+    });
+    expect(insights.aiGovernanceReview).toEqual(summary);
+    expect(insights.suggestedFocuses.join("\n")).toContain("AI 治理记录");
+    expect(insights.suggestedFocuses.join("\n")).toContain(
+      "Provider 健康报告提示 2 个接口需关注"
+    );
+    expect(insights.suggestedFocuses.join("\n")).toContain("治理处置计划");
+    expect(markdown).toContain("- AI 治理记录：共 3 条");
+    expect(markdown).toContain(
+      "- AI 治理评分：最新 72，均值 72，较上一周期 +12"
+    );
+    expect(markdown).toContain(
+      "- AI 治理风险分布：critical 1、watch 2、stable 0、empty 0、unknown 0"
+    );
+    expect(markdown).toContain(
+      "- Provider 健康：1 份报告提示不稳定，共 2 个接口需关注"
+    );
+    expect(markdown).toContain("- 治理处置计划：1 条仍有处置项，共 3 项");
+    expect(question).toContain("如果包含 AI 治理记录");
+  });
+
+  it("keeps governance review robust for manual action lists, tag casing, and selected types", () => {
+    const aiGovernanceActionPlanTemplate =
+      getStarterCustomRecordTemplates().find(
+        template => template.id === "starter_ai_governance_action_plan"
+      ) as CustomRecordTemplate;
+    const moodRecords = [
+      {
+        date: "2026-04-10",
+        recordType: "mood",
+        value: 3,
+        tags: ["journal"],
+        notes: "非治理记录",
+      },
+      {
+        date: "2026-04-10",
+        recordType: "mood",
+        value: 4,
+        tags: ["journal"],
+        notes: "另一条非治理记录",
+      },
+    ];
+    const governanceRecords = [
+      {
+        date: "2026-04-10",
+        recordType: "ai-governance-action-plan",
+        value: null,
+        tags: ["ai", "governance", " Critical "],
+        notes: buildStructuredCustomRecordNotes(
+          aiGovernanceActionPlanTemplate,
+          {
+            plan_title: "手写治理处置计划",
+            issue_count: "",
+            action_items: "1. 处理失败运行\n2. 补齐证据产物",
+            acceptance_criteria: "两项都要写回记录。",
+          },
+          ""
+        ),
+      },
+    ];
+
+    const insights = buildCustomRecordReviewInsights(
+      [...moodRecords, ...governanceRecords],
+      buckets,
+      "ai-governance-action-plan"
+    );
+    const markdown = formatCustomRecordReviewInsightMarkdown({
+      insights,
+      selectedRecordType: "ai-governance-action-plan",
+    });
+
+    expect(insights.topRecordType).toEqual({
+      recordType: "ai-governance-action-plan",
+      count: 1,
+    });
+    expect(insights.aiGovernanceReview).toMatchObject({
+      totalRecords: 1,
+      actionPlanRecords: 1,
+      openActionPlans: 1,
+      plannedActionItems: 2,
+    });
+    expect(insights.aiGovernanceReview.riskLevelCounts).toMatchObject({
+      critical: 1,
+      watch: 0,
+      stable: 0,
+      empty: 0,
+      unknown: 0,
+    });
+    expect(markdown).toContain("- 高频类型：ai-governance-action-plan（1 条）");
+    expect(markdown).toContain(
+      "- AI 治理风险分布：critical 1、watch 0、stable 0、empty 0、unknown 0"
+    );
+    expect(markdown).toContain("- 治理处置计划：1 条仍有处置项，共 2 项");
   });
 
   it("builds custom record momentum and AI review draft helpers", () => {

@@ -61,6 +61,9 @@ const SCHEDULE_CATEGORY_LABELS: Record<string, string> = {
 const AI_PLAN_EVIDENCE_GAP_SEARCH_HREF = buildSearchCenterHref({
   query: "证据缺口",
 });
+const AI_GOVERNANCE_RECORD_SEARCH_HREF = buildSearchCenterHref({
+  query: "AI 治理",
+});
 
 function formatBlockHours(block: {
   startHour: number;
@@ -463,6 +466,7 @@ export default function ReviewTrends() {
   const customNumericActive = customSeries.some(row => row.numericCount > 0);
   const aiPlanEvidenceSupportGap =
     customReviewInsights.aiPlanEvidenceSupportGap;
+  const aiGovernanceReview = customReviewInsights.aiGovernanceReview;
   const currentAiPlanEvidenceGapQueue = useMemo(() => {
     const currentBucketIndex = buckets.length - 1;
     if (currentBucketIndex < 0) return buildAiPlanEvidenceGapQueue([]);
@@ -633,6 +637,51 @@ export default function ReviewTrends() {
           </CardContent>
         </Card>
       </div>
+
+      {aiGovernanceReview.totalRecords > 0 ? (
+        <div className="px-4 lg:px-8 mb-6">
+          <Card
+            className="glass-card border-0 border-l-4 border-l-sky-500"
+            data-testid="review-ai-governance-card"
+          >
+            <CardContent className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="space-y-1">
+                <p className="text-sm font-semibold">AI 治理记录已纳入复盘</p>
+                <p className="text-xs text-muted-foreground">
+                  当前
+                  {period === "week" ? "周" : "月"}有{" "}
+                  {aiGovernanceReview.totalRecords} 条治理记录：快照{" "}
+                  {aiGovernanceReview.snapshotRecords} 条，处置计划{" "}
+                  {aiGovernanceReview.actionPlanRecords} 条，Provider 健康{" "}
+                  {aiGovernanceReview.providerHealthReports} 条。
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  治理评分最新{" "}
+                  {aiGovernanceReview.latestScore == null
+                    ? "暂无"
+                    : aiGovernanceReview.latestScore.toFixed(0)}
+                  ，较上一周期{" "}
+                  {aiGovernanceReview.scoreTrendDelta == null
+                    ? "暂无"
+                    : `${aiGovernanceReview.scoreTrendDelta >= 0 ? "+" : ""}${aiGovernanceReview.scoreTrendDelta.toFixed(0)}`}
+                  ；Provider 关注接口 {aiGovernanceReview.unstableProviderCount}{" "}
+                  个，待检查处置项 {aiGovernanceReview.plannedActionItems} 项。
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild size="sm" variant="outline">
+                  <Link href={AI_GOVERNANCE_RECORD_SEARCH_HREF}>
+                    查看治理记录
+                  </Link>
+                </Button>
+                <Button asChild size="sm" variant="secondary">
+                  <Link href={customRecordReviewAiHref}>AI 复盘治理记录</Link>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
 
       {aiPlanEvidenceSupportGap.incompleteRecords > 0 &&
       nextAiPlanEvidenceGap ? (

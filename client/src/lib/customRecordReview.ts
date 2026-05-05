@@ -22,6 +22,29 @@ export type AiPlanEvidenceSupportGap = {
   missingArtifact: number;
 };
 
+export type AiGovernanceRiskLevel =
+  | "critical"
+  | "watch"
+  | "stable"
+  | "empty"
+  | "unknown";
+
+export type AiGovernanceReviewSummary = {
+  totalRecords: number;
+  snapshotRecords: number;
+  actionPlanRecords: number;
+  providerHealthReports: number;
+  latestScore: number | null;
+  averageScore: number | null;
+  previousAverageScore: number | null;
+  scoreTrendDelta: number | null;
+  openActionPlans: number;
+  plannedActionItems: number;
+  unstableProviderReports: number;
+  unstableProviderCount: number;
+  riskLevelCounts: Record<AiGovernanceRiskLevel, number>;
+};
+
 export type CustomRecordReviewRow = {
   label: string;
   rangeLabel: string;
@@ -62,11 +85,154 @@ export type CustomRecordReviewInsight = {
   topTemplate: { templateName: string; count: number } | null;
   momentum: CustomRecordReviewMomentum;
   aiPlanEvidenceSupportGap: AiPlanEvidenceSupportGap;
+  aiGovernanceReview: AiGovernanceReviewSummary;
   suggestedFocuses: string[];
 };
 
 const AI_PLAN_EVIDENCE_TEMPLATE_ID = "starter_ai_plan_evidence";
 const AI_PLAN_EVIDENCE_RECORD_TYPE = "ai-plan-evidence";
+const AI_GOVERNANCE_SNAPSHOT_RECORD_TYPE = "ai-governance-snapshot";
+const AI_GOVERNANCE_ACTION_PLAN_RECORD_TYPE = "ai-governance-action-plan";
+const AI_PROVIDER_HEALTH_REPORT_RECORD_TYPE = "ai-provider-health-report";
+const AI_GOVERNANCE_RECORD_TYPES = new Set([
+  AI_GOVERNANCE_SNAPSHOT_RECORD_TYPE,
+  AI_GOVERNANCE_ACTION_PLAN_RECORD_TYPE,
+  AI_PROVIDER_HEALTH_REPORT_RECORD_TYPE,
+]);
+const AI_GOVERNANCE_RISK_LEVELS = [
+  "critical",
+  "watch",
+  "stable",
+  "empty",
+] as const;
+
+function createEmptyAiGovernanceReviewSummary(): AiGovernanceReviewSummary {
+  return {
+    totalRecords: 0,
+    snapshotRecords: 0,
+    actionPlanRecords: 0,
+    providerHealthReports: 0,
+    latestScore: null,
+    averageScore: null,
+    previousAverageScore: null,
+    scoreTrendDelta: null,
+    openActionPlans: 0,
+    plannedActionItems: 0,
+    unstableProviderReports: 0,
+    unstableProviderCount: 0,
+    riskLevelCounts: {
+      critical: 0,
+      watch: 0,
+      stable: 0,
+      empty: 0,
+      unknown: 0,
+    },
+  };
+}
+
+function isSelectedCustomReviewRecord(
+  record: Pick<CustomReviewRecord, "recordType">,
+  selectedRecordType: string
+) {
+  return (
+    selectedRecordType === "all" || record.recordType === selectedRecordType
+  );
+}
+
+function isAiGovernanceRecord(recordType: string) {
+  return AI_GOVERNANCE_RECORD_TYPES.has(recordType);
+}
+
+function getStructuredFieldValue(record: CustomReviewRecord, key: string) {
+  return parseStructuredCustomRecordNotes(record.notes).meta?.fieldValues[key];
+}
+
+function getRecordMetricNumber(record: CustomReviewRecord, fieldKey: string) {
+  if (typeof record.value === "number" && Number.isFinite(record.value)) {
+    return record.value;
+  }
+
+  const fieldValue = getStructuredFieldValue(record, fieldKey);
+  if (typeof fieldValue === "number" && Number.isFinite(fieldValue)) {
+    return fieldValue;
+  }
+  if (typeof fieldValue === "string" && fieldValue.trim()) {
+    const parsed = Number(fieldValue);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  return null;
+}
+
+function countActionItemLines(value: unknown) {
+  if (typeof value !== "string") return 0;
+
+  const lines = value
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean);
+
+  return lines.length;
+}
+
+function getGovernanceActionItemCount(record: CustomReviewRecord) {
+  return (
+    getRecordMetricNumber(record, "issue_count") ??
+    countActionItemLines(getStructuredFieldValue(record, "action_items"))
+  );
+}
+
+function normalizeAiGovernanceRiskLevel(
+  value: unknown
+): AiGovernanceRiskLevel | null {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toLowerCase();
+  if ((AI_GOVERNANCE_RISK_LEVELS as readonly string[]).includes(normalized)) {
+    return normalized as AiGovernanceRiskLevel;
+  }
+  if (normalized === "routine") return "stable";
+  return null;
+}
+
+function getAiGovernanceRiskLevel(
+  record: CustomReviewRecord
+): AiGovernanceRiskLevel {
+  const fromFields =
+    normalizeAiGovernanceRiskLevel(
+      getStructuredFieldValue(record, "governance_level")
+    ) ??
+    normalizeAiGovernanceRiskLevel(
+      getStructuredFieldValue(record, "provider_status")
+    ) ??
+    normalizeAiGovernanceRiskLevel(getStructuredFieldValue(record, "priority"));
+  if (fromFields) return fromFields;
+
+  const fromTags =
+    record.tags.map(tag => normalizeAiGovernanceRiskLevel(tag)).find(Boolean) ??
+    null;
+
+  return fromTags ?? "unknown";
+}
+
+function averageNullable(values: number[]) {
+  if (values.length === 0) return null;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function formatNullableScore(value: number | null) {
+  return value == null ? "暂无" : value.toFixed(0);
+}
+
+function formatNullableScoreDelta(value: number | null) {
+  if (value == null) return "暂无";
+  return `${value >= 0 ? "+" : ""}${value.toFixed(0)}`;
+}
+
+function formatAiGovernanceRiskCounts(
+  counts: AiGovernanceReviewSummary["riskLevelCounts"]
+) {
+  return `critical ${counts.critical}、watch ${counts.watch}、stable ${counts.stable}、empty ${counts.empty}、unknown ${counts.unknown}`;
+}
 
 export function buildCustomRecordReviewSeries(
   records: CustomReviewRecord[],
@@ -374,6 +540,79 @@ export function buildCurrentAiPlanEvidenceSupportGap(
   }, emptyGap);
 }
 
+export function buildCurrentAiGovernanceReviewSummary(
+  records: CustomReviewRecord[],
+  buckets: TimeBucket[],
+  selectedRecordType: string
+): AiGovernanceReviewSummary {
+  const summary = createEmptyAiGovernanceReviewSummary();
+  if (buckets.length === 0) return summary;
+
+  const currentBucketIndex = buckets.length - 1;
+  const previousBucketIndex = buckets.length - 2;
+  const currentScores: number[] = [];
+  const previousScores: number[] = [];
+  let latestSnapshot: {
+    date: string;
+    score: number;
+  } | null = null;
+
+  for (const record of records) {
+    if (!isSelectedCustomReviewRecord(record, selectedRecordType)) continue;
+    if (!isAiGovernanceRecord(record.recordType)) continue;
+
+    const bucketIndex = getBucketIndexForDateKey(record.date, buckets);
+
+    if (record.recordType === AI_GOVERNANCE_SNAPSHOT_RECORD_TYPE) {
+      const score = getRecordMetricNumber(record, "governance_score");
+      if (score != null && bucketIndex === currentBucketIndex) {
+        currentScores.push(score);
+        if (!latestSnapshot || record.date >= latestSnapshot.date) {
+          latestSnapshot = { date: record.date, score };
+        }
+      } else if (score != null && bucketIndex === previousBucketIndex) {
+        previousScores.push(score);
+      }
+    }
+
+    if (bucketIndex !== currentBucketIndex) continue;
+
+    summary.totalRecords += 1;
+    summary.riskLevelCounts[getAiGovernanceRiskLevel(record)] += 1;
+
+    if (record.recordType === AI_GOVERNANCE_SNAPSHOT_RECORD_TYPE) {
+      summary.snapshotRecords += 1;
+      continue;
+    }
+
+    if (record.recordType === AI_GOVERNANCE_ACTION_PLAN_RECORD_TYPE) {
+      const actionItems = getGovernanceActionItemCount(record);
+      summary.actionPlanRecords += 1;
+      summary.plannedActionItems += actionItems;
+      if (actionItems > 0) summary.openActionPlans += 1;
+      continue;
+    }
+
+    if (record.recordType === AI_PROVIDER_HEALTH_REPORT_RECORD_TYPE) {
+      const unstableProviders =
+        getRecordMetricNumber(record, "unstable_providers") ?? 0;
+      summary.providerHealthReports += 1;
+      summary.unstableProviderCount += unstableProviders;
+      if (unstableProviders > 0) summary.unstableProviderReports += 1;
+    }
+  }
+
+  summary.latestScore = latestSnapshot?.score ?? null;
+  summary.averageScore = averageNullable(currentScores);
+  summary.previousAverageScore = averageNullable(previousScores);
+  summary.scoreTrendDelta =
+    summary.averageScore == null || summary.previousAverageScore == null
+      ? null
+      : summary.averageScore - summary.previousAverageScore;
+
+  return summary;
+}
+
 export function buildCustomRecordReviewInsights(
   records: CustomReviewRecord[],
   buckets: TimeBucket[],
@@ -394,7 +633,11 @@ export function buildCustomRecordReviewInsights(
   const currentTemplateCoverage = calculateTemplateCoverage(current);
   const previousTemplateCoverage = calculateTemplateCoverage(previous);
   const topRecordType =
-    buildCurrentCustomTypeDistribution(records, buckets, 1)[0] ?? null;
+    selectedRecordType === "all"
+      ? (buildCurrentCustomTypeDistribution(records, buckets, 1)[0] ?? null)
+      : current.entries > 0
+        ? { recordType: selectedRecordType, count: current.entries }
+        : null;
   const topTag =
     buildCurrentCustomTagDistribution(
       records,
@@ -410,6 +653,11 @@ export function buildCustomRecordReviewInsights(
       1
     )[0] ?? null;
   const aiPlanEvidenceSupportGap = buildCurrentAiPlanEvidenceSupportGap(
+    records,
+    buckets,
+    selectedRecordType
+  );
+  const aiGovernanceReview = buildCurrentAiGovernanceReviewSummary(
     records,
     buckets,
     selectedRecordType
@@ -440,6 +688,24 @@ export function buildCustomRecordReviewInsights(
   if (currentTemplateCoverage < 50 && current.entries > 0) {
     suggestedFocuses.push(
       `模板覆盖率 ${currentTemplateCoverage.toFixed(0)}%，AI 复盘应优先识别哪些记录类型需要结构化。`
+    );
+  }
+
+  if (aiGovernanceReview.totalRecords > 0) {
+    suggestedFocuses.push(
+      `当前周期有 ${aiGovernanceReview.totalRecords} 条 AI 治理记录：快照 ${aiGovernanceReview.snapshotRecords} 条、处置计划 ${aiGovernanceReview.actionPlanRecords} 条、Provider 健康 ${aiGovernanceReview.providerHealthReports} 条。`
+    );
+  }
+
+  if (aiGovernanceReview.unstableProviderCount > 0) {
+    suggestedFocuses.push(
+      `Provider 健康报告提示 ${aiGovernanceReview.unstableProviderCount} 个接口需关注，复盘时应检查失败原因、模型切换和自动化降级策略。`
+    );
+  }
+
+  if (aiGovernanceReview.openActionPlans > 0) {
+    suggestedFocuses.push(
+      `有 ${aiGovernanceReview.openActionPlans} 条 AI 治理处置计划仍带处置项（共 ${aiGovernanceReview.plannedActionItems} 项），复盘时检查是否已完成或延期。`
     );
   }
 
@@ -480,7 +746,8 @@ export function buildCustomRecordReviewInsights(
     topTemplate,
     momentum,
     aiPlanEvidenceSupportGap,
-    suggestedFocuses: suggestedFocuses.slice(0, 5),
+    aiGovernanceReview,
+    suggestedFocuses,
   };
 }
 
@@ -516,6 +783,11 @@ export function formatCustomRecordReviewInsightMarkdown(input: {
       ? `- 常用模板：${insights.topTemplate.templateName}（${insights.topTemplate.count} 条）`
       : "- 常用模板：暂无",
     `- AI 计划证据缺口：${insights.aiPlanEvidenceSupportGap.incompleteRecords}/${insights.aiPlanEvidenceSupportGap.currentRecords} 条不完整，缺验证 ${insights.aiPlanEvidenceSupportGap.missingVerification} 条，缺产物 ${insights.aiPlanEvidenceSupportGap.missingArtifact} 条`,
+    `- AI 治理记录：共 ${insights.aiGovernanceReview.totalRecords} 条（快照 ${insights.aiGovernanceReview.snapshotRecords}、处置计划 ${insights.aiGovernanceReview.actionPlanRecords}、Provider 健康 ${insights.aiGovernanceReview.providerHealthReports}）`,
+    `- AI 治理评分：最新 ${formatNullableScore(insights.aiGovernanceReview.latestScore)}，均值 ${formatNullableScore(insights.aiGovernanceReview.averageScore)}，较上一周期 ${formatNullableScoreDelta(insights.aiGovernanceReview.scoreTrendDelta)}`,
+    `- AI 治理风险分布：${formatAiGovernanceRiskCounts(insights.aiGovernanceReview.riskLevelCounts)}`,
+    `- Provider 健康：${insights.aiGovernanceReview.unstableProviderReports} 份报告提示不稳定，共 ${insights.aiGovernanceReview.unstableProviderCount} 个接口需关注`,
+    `- 治理处置计划：${insights.aiGovernanceReview.openActionPlans} 条仍有处置项，共 ${insights.aiGovernanceReview.plannedActionItems} 项`,
     "",
     "## AI 复盘关注点",
     ...insights.suggestedFocuses.map(focus => `- ${focus}`),
@@ -537,7 +809,8 @@ export function buildCustomRecordReviewAiReviewQuestion(input: {
     "2. 哪些记录类型、标签或模板最值得保留或优化。",
     "3. 哪些自由记录应该沉淀为模板，哪些模板可能需要简化。",
     "4. 如果记录下滑或中断，给出 3 个降低摩擦的具体动作。",
-    "5. 不要臆造不存在的记录，只基于摘要中的数字和关注点给建议。",
+    "5. 如果包含 AI 治理记录，请检查治理快照、Provider 健康和处置计划是否形成闭环。",
+    "6. 不要臆造不存在的记录，只基于摘要中的数字和关注点给建议。",
   ].join("\n");
 }
 

@@ -123,6 +123,27 @@ const baseProps: React.ComponentProps<typeof ReviewTrendsCharts> = {
       missingVerification: 0,
       missingArtifact: 0,
     },
+    aiGovernanceReview: {
+      totalRecords: 0,
+      snapshotRecords: 0,
+      actionPlanRecords: 0,
+      providerHealthReports: 0,
+      latestScore: null,
+      averageScore: null,
+      previousAverageScore: null,
+      scoreTrendDelta: null,
+      openActionPlans: 0,
+      plannedActionItems: 0,
+      unstableProviderReports: 0,
+      unstableProviderCount: 0,
+      riskLevelCounts: {
+        critical: 0,
+        watch: 0,
+        stable: 0,
+        empty: 0,
+        unknown: 0,
+      },
+    },
     suggestedFocuses: [],
   },
   currentAiFocusDistribution: [],
@@ -305,5 +326,68 @@ describe("ReviewTrendsCharts", () => {
       "YurriTime 自定义记录复盘摘要"
     );
     expect(href.searchParams.get("memoryQuestion")).toContain("当前周 / mood");
+  });
+
+  it("surfaces AI governance review metrics inside custom record hints", () => {
+    render(
+      <ReviewTrendsCharts
+        {...baseProps}
+        customReviewInsights={{
+          ...baseProps.customReviewInsights,
+          aiGovernanceReview: {
+            ...baseProps.customReviewInsights.aiGovernanceReview,
+            totalRecords: 3,
+            snapshotRecords: 1,
+            actionPlanRecords: 1,
+            providerHealthReports: 1,
+            latestScore: 78,
+            averageScore: 78,
+            previousAverageScore: 55,
+            scoreTrendDelta: 23,
+            openActionPlans: 1,
+            plannedActionItems: 2,
+            unstableProviderReports: 1,
+            unstableProviderCount: 1,
+            riskLevelCounts: {
+              critical: 0,
+              watch: 3,
+              stable: 0,
+              empty: 0,
+              unknown: 0,
+            },
+          },
+          suggestedFocuses: ["当前周期有 3 条 AI 治理记录。"],
+        }}
+      />
+    );
+
+    const governance = screen.getByTestId("custom-record-ai-governance-review");
+    expect(governance.textContent).toContain("AI 治理复盘");
+    expect(governance.textContent).toContain("3 条治理记录");
+    expect(governance.textContent).toContain("快照 1 条 / 处置计划 1 条");
+    expect(governance.textContent).toContain(
+      "最新 78，均值 78，较上一周期 +23"
+    );
+    expect(governance.textContent).toContain("Provider 关注接口 1 个");
+
+    const searchHref = new URL(
+      within(governance)
+        .getByRole("link", { name: "查看治理记录" })
+        .getAttribute("href") ?? "/search",
+      "https://example.test"
+    );
+    expect(searchHref.pathname).toBe("/search");
+    expect(searchHref.searchParams.get("q")).toBe("AI 治理");
+
+    const reviewHref = new URL(
+      within(governance)
+        .getByRole("link", { name: "AI 复盘治理记录" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(reviewHref.pathname).toBe("/ai");
+    expect(reviewHref.searchParams.get("memoryQuestion")).toContain(
+      "AI 治理记录"
+    );
   });
 });
