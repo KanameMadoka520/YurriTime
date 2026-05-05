@@ -55,6 +55,7 @@ import {
 } from "@/lib/customRecordReview";
 import type { TemplateFieldTrendBucket } from "@/lib/customRecordFieldAnalytics";
 import { buildSearchCenterHref } from "@/lib/searchRoute";
+import { buildCrossModuleTrendDiagnosis } from "@/lib/reviewTrendDiagnostics";
 import { Link } from "wouter";
 
 type CustomFieldTrendOption = {
@@ -500,6 +501,19 @@ function getAiPlanEvidenceSupportBadgeClassName(label: string) {
     : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
 }
 
+function getCrossModuleDiagnosticClassName(level: string) {
+  switch (level) {
+    case "critical":
+      return "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300";
+    case "warning":
+      return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+    case "positive":
+      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+    default:
+      return "border-slate-500/30 bg-slate-500/10 text-slate-700 dark:text-slate-300";
+  }
+}
+
 function formatAiLoopStatusLabel(
   status: ReviewTrendsChartsProps["aiInsightLoopInsights"]["status"]
 ) {
@@ -761,6 +775,34 @@ export default function ReviewTrendsCharts({
           ],
         })
       : null;
+  const crossModuleTrendDiagnosis = buildCrossModuleTrendDiagnosis({
+    period,
+    current: {
+      algorithmProblems: currentAlgorithm.problems,
+      algorithmAcRate: currentAlgorithm.acRate,
+      focusMinutes: currentFocus.minutes,
+      goalCompletionRate: currentGoal.completionRate,
+      goalGap: currentGoal.gap,
+      sleepAvgHours: currentSleep.avgHours,
+      customEntries: currentCustom.entries,
+      scheduleCompletionRate: currentScheduleExecution.completionRate,
+      scheduleDeltaHours: currentScheduleExecution.deltaHours,
+    },
+    previous: {
+      algorithmProblems: previousAlgorithm.problems,
+      algorithmAcRate: previousAlgorithm.acRate,
+      focusMinutes: previousFocus.minutes,
+      goalCompletionRate: previousGoal.completionRate,
+      goalGap: previousGoal.gap,
+      sleepAvgHours: previousSleep.avgHours,
+      customEntries: previousCustom.entries,
+      scheduleCompletionRate: previousScheduleExecution.completionRate,
+      scheduleDeltaHours: previousScheduleExecution.deltaHours,
+    },
+    customMomentumLevel: customReviewInsights.momentum.level,
+    aiEvidenceQuality: aiInsightLoopInsights.planFollowThrough.evidenceQuality,
+    aiEvidenceScore: aiInsightLoopInsights.planFollowThrough.evidenceScore,
+  });
 
   return (
     <div className="px-4 lg:px-8 space-y-6">
@@ -829,6 +871,63 @@ export default function ReviewTrendsCharts({
           bgClassName="bg-cyan-50 dark:bg-cyan-950/30"
         />
       </div>
+
+      <Card
+        className="glass-card border-0"
+        data-testid="cross-module-trend-diagnostics"
+      >
+        <CardContent className="p-4">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`rounded-full border px-2 py-1 text-xs ${getCrossModuleDiagnosticClassName(
+                    crossModuleTrendDiagnosis.level === "warning"
+                      ? "warning"
+                      : crossModuleTrendDiagnosis.level === "balanced"
+                        ? "positive"
+                        : "neutral"
+                  )}`}
+                >
+                  趋势诊断条
+                </span>
+                <p className="text-sm font-semibold">
+                  {crossModuleTrendDiagnosis.title}
+                </p>
+              </div>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {crossModuleTrendDiagnosis.summary}
+              </p>
+            </div>
+            <div className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {crossModuleTrendDiagnosis.diagnostics.length > 0 ? (
+                crossModuleTrendDiagnosis.diagnostics.map(diagnostic => (
+                  <div
+                    key={diagnostic.id}
+                    className={`rounded-xl border p-3 ${getCrossModuleDiagnosticClassName(diagnostic.level)}`}
+                    data-level={diagnostic.level}
+                    data-testid={`cross-module-trend-diagnostic-${diagnostic.id}`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-sm font-medium">{diagnostic.title}</p>
+                      <span className="shrink-0 text-xs font-semibold">
+                        {diagnostic.value}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs opacity-85">
+                      {diagnostic.detail}
+                    </p>
+                  </div>
+                ))
+              ) : (
+                <div className="rounded-xl border border-border/60 bg-background/40 p-3 text-sm text-muted-foreground">
+                  暂无足够趋势信号
+                </div>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card className="glass-card border-0">
         <CardHeader className="pb-2">

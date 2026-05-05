@@ -513,6 +513,84 @@ describe("ReviewTrendsCharts", () => {
     );
   });
 
+  it("renders cross-module trend diagnostics for goal, schedule, and AI evidence risks", () => {
+    render(
+      <ReviewTrendsCharts
+        {...baseProps}
+        currentAlgorithm={{
+          problems: 3,
+          acRate: 70,
+          contests: 0,
+          ratingChange: 0,
+        }}
+        previousAlgorithm={{
+          problems: 4,
+          acRate: 80,
+          contests: 0,
+          ratingChange: 0,
+        }}
+        currentFocus={{ sessions: 6, minutes: 180 }}
+        previousFocus={{ sessions: 4, minutes: 120 }}
+        currentGoal={{
+          targetProblems: 10,
+          completedProblems: 4,
+          completionRate: 40,
+          gap: 6,
+        }}
+        previousGoal={{
+          targetProblems: 8,
+          completedProblems: 7,
+          completionRate: 85,
+          gap: 1,
+        }}
+        scheduleOverview={{
+          ...baseProps.scheduleOverview,
+          executionTrendRows: [
+            {
+              label: "04/20",
+              rangeLabel: "04/20 - 04/26",
+              plannedHours: 10,
+              actualHours: 8,
+              deltaHours: -2,
+              completionRate: 80,
+            },
+            {
+              label: "04/27",
+              rangeLabel: "04/27 - 05/03",
+              plannedHours: 10,
+              actualHours: 5,
+              deltaHours: -5,
+              completionRate: 50,
+            },
+          ],
+        }}
+        aiInsightLoopInsights={{
+          ...baseProps.aiInsightLoopInsights,
+          planFollowThrough: {
+            ...baseProps.aiInsightLoopInsights.planFollowThrough,
+            evidenceQuality: "weak",
+            evidenceScore: 40,
+          },
+        }}
+      />
+    );
+
+    const card = screen.getByTestId("cross-module-trend-diagnostics");
+    expect(card.textContent).toContain("趋势诊断条");
+    expect(card.textContent).toContain("跨模块趋势需要处理");
+    expect(card.textContent).toContain("目标缺口扩大");
+    expect(card.textContent).toContain("计划兑现偏低");
+    expect(card.textContent).toContain("AI 证据链偏弱");
+    expect(card.textContent).toContain("专注投入未转化");
+    expect(
+      screen
+        .getByTestId("cross-module-trend-diagnostic-schedule-execution")
+        .getAttribute("data-level")
+    ).toBe("warning");
+    expect(card.textContent).toContain("50% 兑现");
+    expect(card.textContent).toContain("40 分证据");
+  });
+
   it("renders custom record template field trends", () => {
     render(<ReviewTrendsCharts {...baseProps} />);
 
