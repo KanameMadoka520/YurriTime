@@ -595,3 +595,90 @@ export function buildLocalReadinessActionPlan(
       actionLabel: buildReadinessActionLabel(item),
     }));
 }
+
+function formatReadinessStatusLabel(status: LocalReadinessStatus) {
+  switch (status) {
+    case "ok":
+      return "就绪";
+    case "warning":
+      return "建议";
+    case "action":
+      return "需处理";
+    case "unknown":
+    default:
+      return "待确认";
+  }
+}
+
+function formatReadinessPriorityLabel(priority: LocalReadinessPriority) {
+  switch (priority) {
+    case "required":
+      return "必需";
+    case "recommended":
+      return "建议";
+    case "optional":
+    default:
+      return "可选";
+  }
+}
+
+export function formatLocalReadinessReportMarkdown(
+  report: LocalReadinessReport,
+  options: { generatedAt?: string | Date } = {}
+) {
+  const generatedAt =
+    options.generatedAt instanceof Date
+      ? options.generatedAt.toISOString()
+      : (options.generatedAt ?? new Date().toISOString());
+  const actionPlan = buildLocalReadinessActionPlan(report, 6);
+
+  return [
+    "# YurriTime 本地就绪检查报告",
+    "",
+    "## 摘要",
+    `- 生成时间：${generatedAt}`,
+    `- 状态：${formatReadinessStatusLabel(report.summary.status)}`,
+    `- 就绪分：${report.summary.score}`,
+    `- 结论：${report.summary.headline}`,
+    `- 统计：就绪 ${report.summary.okCount} / 建议 ${report.summary.warningCount} / 需处理 ${report.summary.actionCount} / 待确认 ${report.summary.unknownCount}`,
+    "",
+    "## 下一步",
+    ...(actionPlan.length > 0
+      ? actionPlan.map(
+          item =>
+            `- ${item.order}. ${item.title}（${item.actionLabel}）：${item.description}`
+        )
+      : ["- 暂无待处理项。"]),
+    "",
+    "## 检查项",
+    ...report.items.map(
+      item =>
+        `- ${item.title}（${formatReadinessStatusLabel(
+          item.status
+        )} / ${formatReadinessPriorityLabel(item.priority)}）：${item.description}`
+    ),
+    "",
+  ].join("\n");
+}
+
+export function formatLocalReadinessReportJson(
+  report: LocalReadinessReport,
+  options: { generatedAt?: string | Date } = {}
+) {
+  const generatedAt =
+    options.generatedAt instanceof Date
+      ? options.generatedAt.toISOString()
+      : (options.generatedAt ?? new Date().toISOString());
+
+  return JSON.stringify(
+    {
+      schema: "yurritime.localReadiness.v1",
+      generatedAt,
+      summary: report.summary,
+      actionPlan: buildLocalReadinessActionPlan(report, 6),
+      items: report.items,
+    },
+    null,
+    2
+  );
+}

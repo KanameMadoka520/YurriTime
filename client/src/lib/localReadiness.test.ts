@@ -6,6 +6,8 @@ import type {
 import {
   buildLocalReadinessActionPlan,
   buildLocalReadinessReport,
+  formatLocalReadinessReportJson,
+  formatLocalReadinessReportMarkdown,
 } from "./localReadiness";
 
 const healthyServices: SystemServicesHealth = {
@@ -320,5 +322,43 @@ describe("buildLocalReadinessReport", () => {
       { id: "lan-access", order: 3, actionLabel: "建议补齐" },
       { id: "pwa-install", order: 4, actionLabel: "建议补齐" },
     ]);
+  });
+
+  it("formats local readiness reports for copy and diagnostics", () => {
+    const report = buildLocalReadinessReport({
+      localServerMode: true,
+      isAdmin: true,
+      services: healthyServices,
+      localAccess: healthyLocalAccess,
+      backupCount: 0,
+      attachmentCount: 2,
+      attachmentBytes: 1024,
+    });
+    const markdown = formatLocalReadinessReportMarkdown(report, {
+      generatedAt: "2026-04-25T10:00:00.000Z",
+    });
+    const json = JSON.parse(
+      formatLocalReadinessReportJson(report, {
+        generatedAt: "2026-04-25T10:00:00.000Z",
+      })
+    );
+
+    expect(markdown).toContain("# YurriTime 本地就绪检查报告");
+    expect(markdown).toContain("- 状态：需处理");
+    expect(markdown).toContain("本地快照");
+    expect(markdown).toContain("附件导出覆盖");
+    expect(json).toMatchObject({
+      schema: "yurritime.localReadiness.v1",
+      generatedAt: "2026-04-25T10:00:00.000Z",
+      summary: {
+        status: "action",
+      },
+      actionPlan: expect.arrayContaining([
+        expect.objectContaining({
+          id: "local-backups",
+          actionLabel: "立即处理",
+        }),
+      ]),
+    });
   });
 });

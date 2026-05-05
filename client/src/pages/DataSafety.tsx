@@ -47,6 +47,8 @@ import { toast } from "sonner";
 import {
   buildLocalReadinessActionPlan,
   buildLocalReadinessReport,
+  formatLocalReadinessReportJson,
+  formatLocalReadinessReportMarkdown,
   type LocalReadinessStatus,
   type LocalReadinessPriority,
 } from "@/lib/localReadiness";
@@ -580,6 +582,31 @@ export default function DataSafety() {
       toast.success("已复制访问地址");
     } catch {
       toast.error("复制失败，请手动选择地址");
+    }
+  };
+
+  const handleCopyLocalReadinessReport = async () => {
+    try {
+      await copyTextToClipboard(
+        formatLocalReadinessReportMarkdown(localReadinessReport)
+      );
+      toast.success("已复制本地就绪报告");
+    } catch {
+      toast.error("复制本地就绪报告失败");
+    }
+  };
+
+  const handleDownloadLocalReadinessJson = () => {
+    try {
+      const datePart = new Date().toISOString().slice(0, 10);
+      downloadTextFile(
+        `yurritime-local-readiness-${datePart}.json`,
+        formatLocalReadinessReportJson(localReadinessReport),
+        "application/json;charset=utf-8"
+      );
+      toast.success("已下载本地就绪 JSON");
+    } catch {
+      toast.error("下载本地就绪 JSON 失败");
     }
   };
 
@@ -1245,6 +1272,28 @@ export default function DataSafety() {
                   localReadinessReport.summary.status
                 )}
               </Badge>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    void handleCopyLocalReadinessReport();
+                  }}
+                >
+                  <Copy size={14} />
+                  复制就绪报告
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDownloadLocalReadinessJson}
+                >
+                  <Archive size={14} />
+                  下载就绪 JSON
+                </Button>
+              </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-4 pb-5">
