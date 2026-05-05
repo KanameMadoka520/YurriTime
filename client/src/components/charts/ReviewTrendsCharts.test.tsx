@@ -50,7 +50,7 @@ vi.mock("recharts", async () => {
 
   return {
     Bar: createSeries("Bar"),
-    BarChart: Passthrough,
+    BarChart: createChart("BarChart"),
     CartesianGrid: Empty,
     ComposedChart: createChart("ComposedChart"),
     Legend: Empty,
@@ -264,6 +264,42 @@ const baseProps: React.ComponentProps<typeof ReviewTrendsCharts> = {
   scheduleOverview: {
     dayRows: [],
     categoryRows: [],
+    executionTrendRows: [
+      {
+        label: "04/20",
+        rangeLabel: "04/20 - 04/26",
+        plannedHours: 8,
+        actualHours: 4,
+        deltaHours: -4,
+        completionRate: 50,
+      },
+      {
+        label: "04/27",
+        rangeLabel: "04/27 - 05/03",
+        plannedHours: 10,
+        actualHours: 7.5,
+        deltaHours: -2.5,
+        completionRate: 75,
+      },
+    ],
+    categoryExecutionRows: [
+      {
+        category: "study",
+        label: "学习",
+        plannedHours: 6,
+        actualHours: 3.5,
+        deltaHours: -2.5,
+        completionRate: 58.3333333333,
+      },
+      {
+        category: "algorithm",
+        label: "算法",
+        plannedHours: 4,
+        actualHours: 4,
+        deltaHours: 0,
+        completionRate: 100,
+      },
+    ],
     totalHours: 0,
     categoryCount: 0,
     longestBlockHours: 0,
@@ -346,6 +382,55 @@ describe("ReviewTrendsCharts", () => {
           component: "Line",
           dataKey: "completionRate",
           name: "达成率",
+          yAxisId: "rate",
+        }),
+      ])
+    );
+  });
+
+  it("renders schedule plan versus actual execution trends", () => {
+    render(<ReviewTrendsCharts {...baseProps} />);
+
+    expect(screen.getByText("计划 vs 实际执行趋势")).toBeTruthy();
+    expect(screen.getByText("当前分类计划兑现")).toBeTruthy();
+    expect(screen.getByText("本周计划")).toBeTruthy();
+    expect(screen.getByText("实际完成")).toBeTruthy();
+    expect(screen.getByText("计划兑现率")).toBeTruthy();
+    expect(screen.getByText("最大缺口")).toBeTruthy();
+    expect(screen.getByText("学习 3.5h/6.0h")).toBeTruthy();
+
+    expect(
+      rechartsMocks.charts.some(
+        chart =>
+          chart.component === "ComposedChart" &&
+          chart.data === baseProps.scheduleOverview.executionTrendRows
+      )
+    ).toBe(true);
+    expect(
+      rechartsMocks.charts.some(
+        chart =>
+          chart.component === "BarChart" &&
+          chart.data === baseProps.scheduleOverview.categoryExecutionRows
+      )
+    ).toBe(true);
+    expect(rechartsMocks.series).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          component: "Bar",
+          dataKey: "plannedHours",
+          name: "计划小时",
+          yAxisId: "hours",
+        }),
+        expect.objectContaining({
+          component: "Bar",
+          dataKey: "actualHours",
+          name: "实际小时",
+          yAxisId: "hours",
+        }),
+        expect.objectContaining({
+          component: "Line",
+          dataKey: "completionRate",
+          name: "兑现率",
           yAxisId: "rate",
         }),
       ])

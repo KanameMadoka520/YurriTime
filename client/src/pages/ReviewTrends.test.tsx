@@ -560,6 +560,20 @@ describe("ReviewTrends", () => {
       label: "学习",
       hours: 2,
     });
+    expect(props.scheduleOverview.executionTrendRows.at(-1)).toMatchObject({
+      plannedHours: 4.5,
+      actualHours: 1.25,
+      deltaHours: -3.25,
+      completionRate: expect.closeTo(27.7777777778),
+    });
+    expect(props.scheduleOverview.categoryExecutionRows[0]).toMatchObject({
+      category: "study",
+      label: "学习",
+      plannedHours: 2,
+      actualHours: 0.42,
+      deltaHours: -1.58,
+      completionRate: 21,
+    });
   });
 
   it("exposes custom review export actions and weakest template optimization", () => {

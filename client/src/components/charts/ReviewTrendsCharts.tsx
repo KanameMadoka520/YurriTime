@@ -381,6 +381,22 @@ type ReviewTrendsChartsProps = {
   scheduleOverview: {
     dayRows: Array<{ day: string; hours: number }>;
     categoryRows: Array<{ category: string; label: string; hours: number }>;
+    executionTrendRows: Array<{
+      label: string;
+      rangeLabel: string;
+      plannedHours: number;
+      actualHours: number;
+      deltaHours: number;
+      completionRate: number;
+    }>;
+    categoryExecutionRows: Array<{
+      category: string;
+      label: string;
+      plannedHours: number;
+      actualHours: number;
+      deltaHours: number;
+      completionRate: number;
+    }>;
     totalHours: number;
     categoryCount: number;
     longestBlockHours: number;
@@ -599,6 +615,20 @@ export default function ReviewTrendsCharts({
   const currentTopTag = currentCustomTagDistribution[0] ?? null;
   const currentTopTemplate = currentCustomTemplateDistribution[0] ?? null;
   const currentAiFocus = currentAiFocusDistribution[0] ?? null;
+  const currentScheduleExecution = scheduleOverview.executionTrendRows.at(
+    -1
+  ) ?? {
+    plannedHours: 0,
+    actualHours: 0,
+    deltaHours: 0,
+    completionRate: 0,
+  };
+  const previousScheduleExecution =
+    scheduleOverview.executionTrendRows.at(-2) ?? currentScheduleExecution;
+  const topScheduleGapCategory =
+    scheduleOverview.categoryExecutionRows.find(
+      row => row.plannedHours > row.actualHours
+    ) ?? null;
   const customRecordAiReviewHref = buildCustomRecordReviewAiReviewHref({
     insights: customReviewInsights,
     selectedRecordType,
@@ -2248,45 +2278,94 @@ export default function ReviewTrendsCharts({
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Calendar size={18} className="text-amber-500" />
-              当前周计划分布
+              计划 vs 实际执行趋势
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <SummaryCard
-                title="计划总时长"
-                value={formatHours(scheduleOverview.totalHours)}
+                title={period === "week" ? "本周计划" : "本月计划"}
+                value={formatHours(currentScheduleExecution.plannedHours)}
                 detail={`今日安排 ${scheduleOverview.todayBlocks} 个时间块`}
                 icon={<Calendar size={16} />}
                 accentClassName="text-amber-500"
                 bgClassName="bg-amber-50 dark:bg-amber-950/30"
               />
               <SummaryCard
-                title="最长时间块"
-                value={formatHours(scheduleOverview.longestBlockHours)}
-                detail={`共 ${scheduleOverview.categoryCount} 个分类`}
+                title="实际完成"
+                value={formatHours(currentScheduleExecution.actualHours)}
+                detail={getDeltaText(
+                  currentScheduleExecution.actualHours,
+                  previousScheduleExecution.actualHours,
+                  "h"
+                )}
+                icon={<Timer size={16} />}
+                accentClassName="text-emerald-500"
+                bgClassName="bg-emerald-50 dark:bg-emerald-950/30"
+              />
+              <SummaryCard
+                title="计划兑现率"
+                value={`${currentScheduleExecution.completionRate.toFixed(0)}%`}
+                detail={getDeltaText(
+                  currentScheduleExecution.completionRate,
+                  previousScheduleExecution.completionRate,
+                  "%",
+                  0
+                )}
                 icon={<TrendingUp size={16} />}
                 accentClassName="text-violet-500"
                 bgClassName="bg-violet-50 dark:bg-violet-950/30"
+              />
+              <SummaryCard
+                title="最大缺口"
+                value={formatHours(
+                  topScheduleGapCategory
+                    ? Math.max(
+                        0,
+                        topScheduleGapCategory.plannedHours -
+                          topScheduleGapCategory.actualHours
+                      )
+                    : 0
+                )}
+                detail={
+                  topScheduleGapCategory
+                    ? `${topScheduleGapCategory.label} ${formatHours(
+                        topScheduleGapCategory.actualHours
+                      )}/${formatHours(topScheduleGapCategory.plannedHours)}`
+                    : "当前周期无计划缺口"
+                }
+                icon={<GitBranchPlus size={16} />}
+                accentClassName="text-rose-500"
+                bgClassName="bg-rose-50 dark:bg-rose-950/30"
               />
             </div>
 
             <div className="h-[260px]">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={scheduleOverview.dayRows}>
+                <ComposedChart data={scheduleOverview.executionTrendRows}>
                   <CartesianGrid
                     strokeDasharray="3 3"
                     stroke="var(--border)"
                     vertical={false}
                   />
                   <XAxis
-                    dataKey="day"
+                    dataKey="label"
                     tick={{ fontSize: 11 }}
                     stroke="var(--muted-foreground)"
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
+                    yAxisId="hours"
+                    tick={{ fontSize: 11 }}
+                    stroke="var(--muted-foreground)"
+                    axisLine={false}
+                    tickLine={false}
+                    width={32}
+                  />
+                  <YAxis
+                    yAxisId="rate"
+                    orientation="right"
                     tick={{ fontSize: 11 }}
                     stroke="var(--muted-foreground)"
                     axisLine={false}
@@ -2302,12 +2381,29 @@ export default function ReviewTrendsCharts({
                     }}
                   />
                   <Bar
-                    dataKey="hours"
+                    yAxisId="hours"
+                    dataKey="plannedHours"
                     name="计划小时"
                     fill="#f59e0b"
                     radius={[4, 4, 0, 0]}
                   />
-                </BarChart>
+                  <Bar
+                    yAxisId="hours"
+                    dataKey="actualHours"
+                    name="实际小时"
+                    fill="#10b981"
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Line
+                    yAxisId="rate"
+                    type="monotone"
+                    dataKey="completionRate"
+                    name="兑现率"
+                    stroke="#8b5cf6"
+                    strokeWidth={2.5}
+                    dot={{ r: 3 }}
+                  />
+                </ComposedChart>
               </ResponsiveContainer>
             </div>
           </CardContent>
@@ -2317,14 +2413,14 @@ export default function ReviewTrendsCharts({
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Target size={18} className="text-amber-500" />
-              当前分类投入
+              当前分类计划兑现
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="h-[360px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
-                  data={scheduleOverview.categoryRows}
+                  data={scheduleOverview.categoryExecutionRows}
                   layout="vertical"
                   margin={{ left: 12 }}
                 >
@@ -2358,9 +2454,15 @@ export default function ReviewTrendsCharts({
                     }}
                   />
                   <Bar
-                    dataKey="hours"
+                    dataKey="plannedHours"
                     name="计划小时"
                     fill="#fbbf24"
+                    radius={[0, 4, 4, 0]}
+                  />
+                  <Bar
+                    dataKey="actualHours"
+                    name="实际小时"
+                    fill="#34d399"
                     radius={[0, 4, 4, 0]}
                   />
                 </BarChart>

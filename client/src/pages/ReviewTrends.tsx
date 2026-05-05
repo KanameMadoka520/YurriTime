@@ -81,6 +81,24 @@ function formatBlockHours(block: {
   return Math.max(0, end - start) / 60;
 }
 
+function countWeekdayOccurrences(start: Date, end: Date, dayOfWeek: number) {
+  let count = 0;
+  const cursor = new Date(start);
+  cursor.setHours(12, 0, 0, 0);
+  const limit = end.getTime();
+
+  while (cursor.getTime() < limit) {
+    if (cursor.getDay() === dayOfWeek) count += 1;
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  return count;
+}
+
+function roundHours(value: number) {
+  return Math.round(value * 100) / 100;
+}
+
 function getReviewAiPlanEvidenceAdviceClassName(severity: string) {
   switch (severity) {
     case "critical":
@@ -490,15 +508,113 @@ export default function ReviewTrends() {
       block => block.dayOfWeek === new Date().getDay()
     ).length;
 
+    const executionTrendRows = buckets.map(bucket => ({
+      label: bucket.label,
+      rangeLabel: bucket.rangeLabel,
+      plannedHours: 0,
+      actualHours: 0,
+      deltaHours: 0,
+      completionRate: 0,
+    }));
+    const currentBucket = buckets[buckets.length - 1] ?? null;
+    const currentCategoryExecutionMap = new Map<
+      string,
+      {
+        category: string;
+        label: string;
+        plannedHours: number;
+        actualHours: number;
+      }
+    >();
+    const ensureCategoryExecutionRow = (category: string) => {
+      const existing = currentCategoryExecutionMap.get(category);
+      if (existing) return existing;
+      const row = {
+        category,
+        label: SCHEDULE_CATEGORY_LABELS[category] ?? category,
+        plannedHours: 0,
+        actualHours: 0,
+      };
+      currentCategoryExecutionMap.set(category, row);
+      return row;
+    };
+
+    for (const block of scheduleBlocks) {
+      const blockHours = formatBlockHours(block);
+      buckets.forEach((bucket, index) => {
+        const occurrences = countWeekdayOccurrences(
+          bucket.start,
+          bucket.end,
+          block.dayOfWeek
+        );
+        const plannedHours = blockHours * occurrences;
+        executionTrendRows[index].plannedHours += plannedHours;
+
+        if (bucket === currentBucket) {
+          ensureCategoryExecutionRow(block.category).plannedHours +=
+            plannedHours;
+        }
+      });
+    }
+
+    for (const session of pomodoros) {
+      if (!session.completed) continue;
+      const idx = getBucketIndexForDateKey(session.date, buckets);
+      if (idx === -1) continue;
+      const actualHours = session.duration / 60;
+      executionTrendRows[idx].actualHours += actualHours;
+
+      if (buckets[idx] === currentBucket) {
+        ensureCategoryExecutionRow(session.category).actualHours += actualHours;
+      }
+    }
+
+    const normalizedExecutionTrendRows = executionTrendRows.map(row => {
+      const plannedHours = roundHours(row.plannedHours);
+      const actualHours = roundHours(row.actualHours);
+      return {
+        ...row,
+        plannedHours,
+        actualHours,
+        deltaHours: roundHours(actualHours - plannedHours),
+        completionRate: clampPercent(
+          plannedHours === 0 ? 0 : (actualHours / plannedHours) * 100
+        ),
+      };
+    });
+    const categoryExecutionRows = Array.from(
+      currentCategoryExecutionMap.values()
+    )
+      .map(row => {
+        const plannedHours = roundHours(row.plannedHours);
+        const actualHours = roundHours(row.actualHours);
+        return {
+          ...row,
+          plannedHours,
+          actualHours,
+          deltaHours: roundHours(actualHours - plannedHours),
+          completionRate: clampPercent(
+            plannedHours === 0 ? 0 : (actualHours / plannedHours) * 100
+          ),
+        };
+      })
+      .sort((a, b) => {
+        const gapA = Math.max(0, a.plannedHours - a.actualHours);
+        const gapB = Math.max(0, b.plannedHours - b.actualHours);
+        return gapB - gapA || b.actualHours - a.actualHours;
+      });
+
     return {
       dayRows,
       categoryRows,
+      executionTrendRows: normalizedExecutionTrendRows,
+      categoryExecutionRows,
       totalHours,
       categoryCount: categoryRows.length,
       longestBlockHours: longestBlock ? formatBlockHours(longestBlock) : 0,
       todayBlocks,
     };
-  }, [scheduleBlocks]);
+  }, [buckets, pomodoros, scheduleBlocks]);
 
   const currentAlgorithm = algorithmSeries[algorithmSeries.length - 1] ?? {
     problems: 0,
