@@ -186,12 +186,194 @@ describe("user import preview", () => {
 
     expect(preview.riskLevel).toBe("danger");
     expect(preview.attachments).toMatchObject({
-      embeddedFiles: 1,
+      embeddedFiles: 0,
       missingFiles: 1,
     });
-    expect(preview.attachmentCoveragePercent).toBe(50);
-    expect(preview.warnings).toContain("有 1 个附件缺少二进制内容。");
-    expect(preview.decisionHint).toContain("有 1 个附件缺少二进制内容");
+    expect(preview.attachmentCoveragePercent).toBe(0);
+    expect(preview.warnings).toContain(
+      "有 1 个文件记录找不到匹配的可恢复附件二进制。"
+    );
+    expect(preview.warnings).toContain("有 1 个文件记录缺少可恢复附件二进制。");
+    expect(preview.decisionHint).toContain("文件记录找不到可恢复的附件二进制");
+  });
+
+  it("requires embedded binaries to match exported file records", () => {
+    const preview = buildUserImportPreview(
+      {
+        ...baseExport,
+        data: {
+          ...baseExport.data,
+          userFiles: [
+            {
+              filename: "a.txt",
+              fileKey: "1-files/a.txt",
+              mimeType: "text/plain",
+              size: 1,
+            },
+            {
+              filename: "b.txt",
+              fileKey: "1-files/b.txt",
+              mimeType: "text/plain",
+              size: 1,
+            },
+          ],
+        },
+        attachments: {
+          mode: "embedded",
+          totalFiles: 2,
+          totalBytes: 4,
+          files: [
+            {
+              fileKey: "1-files/other.txt",
+              filename: "other.txt",
+              contentBase64: "b2s=",
+              size: 2,
+            },
+          ],
+        },
+      },
+      "merge"
+    );
+
+    expect(preview.riskLevel).toBe("danger");
+    expect(preview.attachments).toMatchObject({
+      embeddedFiles: 0,
+      missingFiles: 2,
+    });
+    expect(preview.attachmentCoveragePercent).toBe(0);
+    expect(preview.warnings).toContain(
+      "有 2 个文件记录找不到匹配的可恢复附件二进制。"
+    );
+    expect(preview.decisionHint).toContain("不要直接导入");
+  });
+
+  it("ignores inconsistent declared attachment totals when coverage is complete", () => {
+    const preview = buildUserImportPreview(
+      {
+        ...baseExport,
+        data: {
+          ...baseExport.data,
+          userFiles: [
+            {
+              filename: "a.txt",
+              fileKey: "1-files/a.txt",
+              mimeType: "text/plain",
+              size: 1,
+            },
+            {
+              filename: "b.txt",
+              fileKey: "1-files/b.txt",
+              mimeType: "text/plain",
+              size: 1,
+            },
+          ],
+        },
+        attachments: {
+          mode: "embedded",
+          totalFiles: 1,
+          totalBytes: 2,
+          files: [
+            {
+              fileKey: "1-files/a.txt",
+              filename: "a.txt",
+              contentBase64: "YQ==",
+              size: 1,
+            },
+            {
+              fileKey: "1-files/b.txt",
+              filename: "b.txt",
+              contentBase64: "Yg==",
+              size: 1,
+            },
+          ],
+        },
+      },
+      "merge"
+    );
+
+    expect(preview.riskLevel).toBe("safe");
+    expect(preview.attachments).toMatchObject({
+      embeddedFiles: 2,
+      missingFiles: 0,
+    });
+    expect(preview.attachmentCoveragePercent).toBe(100);
+    expect(preview.warnings).toContain(
+      "附件声明数量为 1，实际附件条目为 2，覆盖率已改按文件记录匹配计算。"
+    );
+  });
+
+  it("treats malformed attachment entries as dangerous", () => {
+    const preview = buildUserImportPreview(
+      {
+        ...baseExport,
+        attachments: {
+          mode: "embedded",
+          totalFiles: 3,
+          totalBytes: 4,
+          files: [
+            null,
+            123,
+            {
+              fileKey: "1-files/a.txt",
+              filename: "note.txt",
+              contentBase64: 42,
+              size: 4,
+            },
+          ],
+        },
+      },
+      "merge"
+    );
+
+    expect(preview.riskLevel).toBe("danger");
+    expect(preview.attachments).toMatchObject({
+      embeddedFiles: 0,
+      missingFiles: 1,
+    });
+    expect(preview.attachmentCoveragePercent).toBe(0);
+    expect(preview.warnings).toContain(
+      "有 3 个附件条目结构异常，已按缺失二进制处理。"
+    );
+    expect(preview.decisionHint).toContain("附件条目结构异常");
+  });
+
+  it("keeps an empty V2 export importable with no attachment coverage", () => {
+    const preview = buildUserImportPreview(
+      {
+        version: 2,
+        exportedAt: "2026-04-26T00:00:00.000Z",
+        user: {
+          openId: "local:empty",
+          name: "Empty",
+          email: null,
+          role: "user",
+        },
+        data: {
+          contests: [],
+          problems: [],
+          customRecords: [],
+          dailyGoals: [],
+          scheduleBlocks: [],
+          pomodoroSessions: [],
+          sleepRecords: [],
+          userSettings: [],
+          userFiles: [],
+        },
+        attachments: {
+          mode: "embedded",
+          totalFiles: 0,
+          totalBytes: 0,
+          files: [],
+        },
+        warnings: [],
+      },
+      "merge"
+    );
+
+    expect(preview.valid).toBe(true);
+    expect(preview.riskLevel).toBe("safe");
+    expect(preview.attachmentCoveragePercent).toBeNull();
+    expect(preview.decisionHint).toContain("可导入但内容很少");
   });
 
   it("treats zero-byte embedded attachments as present", () => {

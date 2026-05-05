@@ -211,8 +211,8 @@ export function UserDataImportExportSection({
               </p>
               {importPreview.warnings.length > 0 ? (
                 <div className="mt-3 space-y-1 text-xs leading-relaxed">
-                  {importPreview.warnings.slice(0, 5).map(warning => (
-                    <p key={warning}>- {warning}</p>
+                  {importPreview.warnings.slice(0, 5).map((warning, index) => (
+                    <p key={`${index}-${warning}`}>- {warning}</p>
                   ))}
                   {importPreview.warnings.length > 5 ? (
                     <p>

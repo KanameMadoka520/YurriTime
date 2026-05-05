@@ -108,6 +108,30 @@ const dangerPreview: UserImportPreview = {
     "不要直接导入：导出包包含 8 个文件记录，但没有嵌入附件二进制；请重新导出包含附件的完整包。",
 };
 
+const cautionPreview: UserImportPreview = {
+  ...safePreview,
+  riskLevel: "caution",
+  decisionHint: "谨慎导入：替换模式会覆盖当前用户数据。建议先创建本地快照。",
+};
+
+const emptyValidPreview: UserImportPreview = {
+  ...safePreview,
+  counts: emptyCounts,
+  attachments: {
+    supported: true,
+    mode: "embedded",
+    totalFiles: 0,
+    totalBytes: 0,
+    embeddedFiles: 0,
+    missingFiles: 0,
+  },
+  attachmentCoveragePercent: null,
+  warnings: [],
+  summary: "0 条结构化记录 · 0 项设置 · 0 个文件记录 · 0 个附件二进制，约 0 B",
+  decisionHint:
+    "可导入但内容很少：导出包没有结构化记录或文件记录，请确认是否选错文件。",
+};
+
 function handlers() {
   return {
     onExport: vi.fn(),
@@ -266,6 +290,28 @@ describe("UserDataImportExportSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "开始导入" }));
 
     expect(callbacks.onImport).not.toHaveBeenCalled();
+  });
+
+  it("renders caution preview risk copy", () => {
+    const { container } = renderSection({
+      importFilename: "caution-export.json",
+      importPreview: cautionPreview,
+      isImportBlocked: false,
+    });
+
+    expect(screen.getByText("需要谨慎")).toBeTruthy();
+    expect(container.textContent).toContain("导入建议：谨慎导入");
+  });
+
+  it("renders empty preview attachment coverage as no file records", () => {
+    const { container } = renderSection({
+      importFilename: "empty-export.json",
+      importPreview: emptyValidPreview,
+      isImportBlocked: false,
+    });
+
+    expect(container.textContent).toContain("附件覆盖：无文件记录");
+    expect(container.textContent).toContain("导入建议：可导入但内容很少");
   });
 
   it("truncates long import warning lists with a remaining count", () => {

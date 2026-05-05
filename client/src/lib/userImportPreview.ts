@@ -132,12 +132,6 @@ function buildInvalidPreview(error: string): UserImportPreview {
   };
 }
 
-function isMissingAttachmentFile(value: unknown) {
-  if (!value || typeof value !== "object") return false;
-  const candidate = value as { missing?: unknown; contentBase64?: unknown };
-  return candidate.missing === true || candidate.contentBase64 == null;
-}
-
 function buildModeWarning(
   mode: UserImportMode,
   counts: UserImportPreviewCounts
@@ -175,13 +169,19 @@ function buildDecisionHint(input: {
   version: number;
   counts: UserImportPreviewCounts;
   attachments: UserImportPreviewAttachments;
+  invalidUserFileKeys: number;
+  invalidAttachmentEntries: number;
 }) {
-  if (input.attachments.missingFiles > 0) {
-    return `不要直接导入：导出包有 ${input.attachments.missingFiles} 个附件缺少二进制内容，请从原设备重新导出完整包，或改用便携备份包恢复。`;
+  if (input.invalidUserFileKeys > 0 || input.invalidAttachmentEntries > 0) {
+    return "不要直接导入：导出包中的文件记录或附件条目结构异常，可能导致文件内容无法恢复。请从原设备重新导出完整包。";
   }
 
   if (input.counts.userFiles > 0 && input.attachments.mode !== "embedded") {
     return `不要直接导入：导出包包含 ${input.counts.userFiles} 个文件记录，但没有嵌入附件二进制；请重新导出包含附件的完整包。`;
+  }
+
+  if (input.attachments.missingFiles > 0) {
+    return `不要直接导入：导出包有 ${input.attachments.missingFiles} 个文件记录找不到可恢复的附件二进制，请从原设备重新导出完整包，或改用便携备份包恢复。`;
   }
 
   if (input.version === 1) {
@@ -200,6 +200,194 @@ function buildDecisionHint(input: {
   }
 
   return `可合并导入：将追加 ${input.counts.totalStructuredRecords} 条结构化记录和 ${input.counts.userFiles} 个文件记录；重复导入同一文件可能产生重复记录。`;
+}
+
+function normalizePreviewFileKey(value: unknown) {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    return null;
+  }
+
+  return value.replace(/\\/g, "/").replace(/^\/+/, "");
+}
+
+function getPreviewUserFileKeys(userFiles: unknown[] | undefined) {
+  const keys: string[] = [];
+  let invalidKeys = 0;
+
+  for (const file of userFiles ?? []) {
+    if (!file || typeof file !== "object") {
+      invalidKeys += 1;
+      continue;
+    }
+
+    const key = normalizePreviewFileKey(
+      (file as { fileKey?: unknown }).fileKey
+    );
+    if (!key) {
+      invalidKeys += 1;
+      continue;
+    }
+
+    keys.push(key);
+  }
+
+  return { keys, invalidKeys };
+}
+
+function readNonNegativeFiniteNumber(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? value
+    : null;
+}
+
+function summarizePreviewAttachments(input: {
+  version: number;
+  userFileKeys: string[];
+  invalidUserFileKeys: number;
+  attachments?: {
+    mode?: "embedded" | "omitted";
+    totalFiles?: number;
+    totalBytes?: number;
+    files?: unknown[];
+  };
+}) {
+  const safetyWarnings: string[] = [];
+
+  if (input.version !== 2) {
+    return {
+      attachments: {
+        supported: false,
+        mode: "omitted" as const,
+        totalFiles: 0,
+        totalBytes: 0,
+        embeddedFiles: 0,
+        missingFiles: 0,
+      },
+      attachmentCoveragePercent: null,
+      safetyWarnings,
+      invalidAttachmentEntries: 0,
+      hasAttachmentIntegrityRisk: input.invalidUserFileKeys > 0,
+    };
+  }
+
+  const attachmentFiles = input.attachments?.files ?? [];
+  const usableAttachmentByKey = new Map<string, true>();
+  let missingAttachmentEntries = 0;
+  let invalidAttachmentEntries = 0;
+
+  for (const file of attachmentFiles) {
+    if (!file || typeof file !== "object") {
+      invalidAttachmentEntries += 1;
+      continue;
+    }
+
+    const candidate = file as {
+      fileKey?: unknown;
+      contentBase64?: unknown;
+      missing?: unknown;
+    };
+    const fileKey = normalizePreviewFileKey(candidate.fileKey);
+
+    if (!fileKey) {
+      invalidAttachmentEntries += 1;
+      continue;
+    }
+
+    if (candidate.missing === true || candidate.contentBase64 == null) {
+      missingAttachmentEntries += 1;
+      continue;
+    }
+
+    if (typeof candidate.contentBase64 !== "string") {
+      invalidAttachmentEntries += 1;
+      continue;
+    }
+
+    usableAttachmentByKey.set(fileKey, true);
+  }
+
+  const matchedUserFileRecords = input.userFileKeys.filter(key =>
+    usableAttachmentByKey.has(key)
+  ).length;
+  const missingFiles =
+    input.userFileKeys.length -
+    matchedUserFileRecords +
+    input.invalidUserFileKeys;
+  const declaredTotalFiles = readNonNegativeFiniteNumber(
+    input.attachments?.totalFiles
+  );
+  const totalFiles =
+    declaredTotalFiles ??
+    Math.max(input.userFileKeys.length, attachmentFiles.length);
+  const declaredTotalBytes = readNonNegativeFiniteNumber(
+    input.attachments?.totalBytes
+  );
+  const attachments: UserImportPreviewAttachments = {
+    supported: true,
+    mode: input.attachments?.mode ?? "omitted",
+    totalFiles,
+    totalBytes: declaredTotalBytes ?? 0,
+    embeddedFiles: matchedUserFileRecords,
+    missingFiles,
+  };
+  const attachmentCoveragePercent =
+    input.userFileKeys.length + input.invalidUserFileKeys === 0
+      ? null
+      : Math.min(
+          100,
+          Math.max(
+            0,
+            (matchedUserFileRecords /
+              (input.userFileKeys.length + input.invalidUserFileKeys)) *
+              100
+          )
+        );
+
+  if (input.invalidUserFileKeys > 0) {
+    safetyWarnings.push(
+      `有 ${input.invalidUserFileKeys} 个文件记录缺少有效 fileKey，导入时无法可靠恢复文件内容。`
+    );
+  }
+  if (invalidAttachmentEntries > 0) {
+    safetyWarnings.push(
+      `有 ${invalidAttachmentEntries} 个附件条目结构异常，已按缺失二进制处理。`
+    );
+  }
+  if (missingAttachmentEntries > 0) {
+    safetyWarnings.push(
+      `导出包内有 ${missingAttachmentEntries} 个附件条目标记为缺失或没有二进制内容。`
+    );
+  }
+  if (
+    declaredTotalFiles != null &&
+    declaredTotalFiles !== attachmentFiles.length
+  ) {
+    safetyWarnings.push(
+      `附件声明数量为 ${declaredTotalFiles}，实际附件条目为 ${attachmentFiles.length}，覆盖率已改按文件记录匹配计算。`
+    );
+  }
+  if (declaredTotalFiles == null && input.attachments?.totalFiles != null) {
+    safetyWarnings.push("附件声明数量无效，已忽略该字段并按文件记录重新计算。");
+  }
+  if (declaredTotalBytes == null && input.attachments?.totalBytes != null) {
+    safetyWarnings.push("附件声明体积无效，已忽略该字段。");
+  }
+  if (missingFiles > 0) {
+    safetyWarnings.push(
+      `有 ${missingFiles} 个文件记录找不到匹配的可恢复附件二进制。`
+    );
+  }
+
+  return {
+    attachments,
+    attachmentCoveragePercent,
+    safetyWarnings,
+    invalidAttachmentEntries,
+    hasAttachmentIntegrityRisk:
+      input.invalidUserFileKeys > 0 ||
+      invalidAttachmentEntries > 0 ||
+      missingFiles > 0,
+  };
 }
 
 export function buildUserImportPreview(
@@ -232,33 +420,18 @@ export function buildUserImportPreview(
       countArray(data.pomodoroSessions) +
       countArray(data.sleepRecords),
   };
-  const attachmentFiles = parsed.data.attachments?.files ?? [];
-  const missingFiles = attachmentFiles.filter(isMissingAttachmentFile).length;
-  const attachments: UserImportPreviewAttachments = {
-    supported: parsed.data.version === 2,
-    mode:
-      parsed.data.version === 2
-        ? (parsed.data.attachments?.mode ?? "omitted")
-        : "omitted",
-    totalFiles:
-      parsed.data.version === 2
-        ? (parsed.data.attachments?.totalFiles ?? attachmentFiles.length)
-        : 0,
-    totalBytes:
-      parsed.data.version === 2
-        ? (parsed.data.attachments?.totalBytes ?? 0)
-        : 0,
-    embeddedFiles:
-      parsed.data.version === 2 ? attachmentFiles.length - missingFiles : 0,
-    missingFiles,
-  };
-  const warnings = [...(parsed.data.warnings ?? [])];
-  const attachmentCoveragePercent =
-    counts.userFiles === 0 && attachments.totalFiles === 0
-      ? null
-      : attachments.totalFiles === 0
-        ? 0
-        : (attachments.embeddedFiles / attachments.totalFiles) * 100;
+  const userFileKeySummary = getPreviewUserFileKeys(data.userFiles);
+  const attachmentSummary = summarizePreviewAttachments({
+    version: parsed.data.version,
+    userFileKeys: userFileKeySummary.keys,
+    invalidUserFileKeys: userFileKeySummary.invalidKeys,
+    attachments: parsed.data.attachments,
+  });
+  const { attachments, attachmentCoveragePercent } = attachmentSummary;
+  const warnings = [
+    ...attachmentSummary.safetyWarnings,
+    ...(parsed.data.warnings ?? []),
+  ];
 
   if (parsed.data.version === 1) {
     warnings.push("这是旧版 V1 导出，文件附件不会随用户导入恢复。");
@@ -267,7 +440,9 @@ export function buildUserImportPreview(
     warnings.push("导出包包含文件记录，但没有嵌入附件二进制。");
   }
   if (attachments.missingFiles > 0) {
-    warnings.push(`有 ${attachments.missingFiles} 个附件缺少二进制内容。`);
+    warnings.push(
+      `有 ${attachments.missingFiles} 个文件记录缺少可恢复附件二进制。`
+    );
   }
   if (mode === "replace") {
     warnings.push("替换导入会覆盖当前用户数据，建议先创建本地快照。");
@@ -279,7 +454,7 @@ export function buildUserImportPreview(
   }
   if (
     (counts.userFiles > 0 && attachments.mode !== "embedded") ||
-    attachments.missingFiles > 0
+    attachmentSummary.hasAttachmentIntegrityRisk
   ) {
     riskLevel = "danger";
   }
@@ -305,6 +480,8 @@ export function buildUserImportPreview(
       version: parsed.data.version,
       counts,
       attachments,
+      invalidUserFileKeys: userFileKeySummary.invalidKeys,
+      invalidAttachmentEntries: attachmentSummary.invalidAttachmentEntries,
     }),
     modeWarning: buildModeWarning(mode, counts),
     error: null,
