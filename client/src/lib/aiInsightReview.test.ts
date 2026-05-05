@@ -124,6 +124,32 @@ describe("aiInsightReview", () => {
     ]);
   });
 
+  it("normalizes AI review focus tags before counting them", () => {
+    const records = [
+      {
+        id: 1,
+        date: "2026-04-09",
+        title: "AI 周复盘",
+        recordType: "ai-weekly-review",
+        tags: ["ai", "review", " Project ", "project", "PROJECT"],
+        notes: "项目推进复盘",
+      },
+      {
+        id: 2,
+        date: "2026-04-10",
+        title: "AI 月复盘",
+        recordType: "ai-monthly-review",
+        tags: ["project", "睡眠"],
+        notes: "项目和睡眠复盘",
+      },
+    ];
+
+    expect(buildCurrentAiFocusDistribution(records, buckets)).toEqual([
+      { tag: "Project", count: 4 },
+      { tag: "睡眠", count: 1 },
+    ]);
+  });
+
   it("lists recent ai insight records with plain summary", () => {
     const items = listRecentAiInsightRecords([
       {

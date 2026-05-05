@@ -220,7 +220,7 @@ export function buildCurrentAiFocusDistribution(
   if (buckets.length === 0) return [];
 
   const currentBucketIndex = buckets.length - 1;
-  const counts = new Map<string, number>();
+  const counts = new Map<string, { tag: string; count: number }>();
 
   for (const record of records) {
     if (!isAiReviewRecordType(record.recordType)) continue;
@@ -230,12 +230,16 @@ export function buildCurrentAiFocusDistribution(
     for (const tag of record.tags) {
       const normalizedTag = tag.trim().toLocaleLowerCase();
       if (!normalizedTag || AI_TAG_BLACKLIST.has(normalizedTag)) continue;
-      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      const existing = counts.get(normalizedTag);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        counts.set(normalizedTag, { tag: tag.trim(), count: 1 });
+      }
     }
   }
 
-  return Array.from(counts.entries())
-    .map(([tag, count]) => ({ tag, count }))
+  return Array.from(counts.values())
     .sort((left, right) => {
       if (right.count !== left.count) return right.count - left.count;
       return left.tag.localeCompare(right.tag);
