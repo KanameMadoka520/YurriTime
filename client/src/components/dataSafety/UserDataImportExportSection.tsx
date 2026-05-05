@@ -23,6 +23,7 @@ export type UserDataImportExportSectionProps = {
   onExport: () => void;
   onImportFileChange: (file: File | null) => void;
   onImportModeChange: (mode: UserImportMode) => void;
+  onExportImportPreview?: () => void;
   onImport: () => void;
 };
 
@@ -90,6 +91,7 @@ export function UserDataImportExportSection({
   onExport,
   onImportFileChange,
   onImportModeChange,
+  onExportImportPreview,
   onImport,
 }: UserDataImportExportSectionProps) {
   return (
@@ -228,6 +230,19 @@ export function UserDataImportExportSection({
               <p className="mt-2 text-xs leading-relaxed">
                 {importPreview.modeWarning}
               </p>
+              {onExportImportPreview ? (
+                <div className="mt-3">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={onExportImportPreview}
+                  >
+                    <FileSearch />
+                    导出预检报告
+                  </Button>
+                </div>
+              ) : null}
               {importPreview.warnings.length > 0 ? (
                 <div className="mt-3 space-y-1 text-xs leading-relaxed">
                   {importPreview.warnings.slice(0, 5).map((warning, index) => (

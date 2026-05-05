@@ -47,6 +47,12 @@ export type UserImportPreview = {
   error: string | null;
 };
 
+export type UserImportPreviewMarkdownOptions = {
+  filename?: string | null;
+  mode?: UserImportMode;
+  generatedAt?: string | Date;
+};
+
 const stringOrNullSchema = z.string().nullable().optional();
 
 const userImportExportSchema = z.object({
@@ -141,6 +147,22 @@ function buildModeWarning(
   }
 
   return `合并导入会在现有数据上追加此包中的 ${counts.totalStructuredRecords} 条结构化记录；如果重复导入同一文件，可能出现重复记录。`;
+}
+
+function formatImportModeLabel(mode: UserImportMode) {
+  return mode === "replace" ? "替换导入" : "合并导入";
+}
+
+function formatImportRiskLabel(risk: UserImportPreviewRisk) {
+  switch (risk) {
+    case "safe":
+      return "风险较低";
+    case "caution":
+      return "需要谨慎";
+    case "danger":
+    default:
+      return "高风险";
+  }
 }
 
 function buildSummary(
@@ -494,4 +516,71 @@ export function parseUserImportPreviewPayload(text: string) {
   } catch {
     throw new Error("JSON 解析失败，请确认选择的是有效 JSON 文件。");
   }
+}
+
+function normalizeMarkdownValue(value: string | number | null | undefined) {
+  if (value == null || value === "") {
+    return "未知";
+  }
+
+  return String(value).replace(/\s+/g, " ").trim();
+}
+
+function formatPreviewCoverage(value: number | null) {
+  return value == null ? "无文件记录" : `${value.toFixed(0)}%`;
+}
+
+export function formatUserImportPreviewMarkdown(
+  preview: UserImportPreview,
+  options: UserImportPreviewMarkdownOptions = {}
+) {
+  const generatedAt =
+    options.generatedAt instanceof Date
+      ? options.generatedAt.toISOString()
+      : (options.generatedAt ?? new Date().toISOString());
+  const restorableFiles = preview.attachments.embeddedFiles;
+  const skippedFiles = Math.max(0, preview.counts.userFiles - restorableFiles);
+  const warnings =
+    preview.warnings.length > 0
+      ? preview.warnings.map(warning => `- ${normalizeMarkdownValue(warning)}`)
+      : ["- 无"];
+
+  return [
+    "# YurriTime 用户导入预检报告",
+    "",
+    "## 基本信息",
+    `- 文件名：${normalizeMarkdownValue(options.filename)}`,
+    `- 生成时间：${normalizeMarkdownValue(generatedAt)}`,
+    `- 导入模式：${options.mode ? formatImportModeLabel(options.mode) : "未知"}`,
+    `- 风险等级：${formatImportRiskLabel(preview.riskLevel)}`,
+    `- 导出版本：${normalizeMarkdownValue(preview.version)}`,
+    `- 导出时间：${normalizeMarkdownValue(preview.exportedAt)}`,
+    `- 来源用户：${normalizeMarkdownValue(
+      preview.sourceUser.name ?? preview.sourceUser.openId
+    )}`,
+    "",
+    "## 数据概览",
+    `- 结构化记录：${preview.counts.totalStructuredRecords}`,
+    `- 设置项：${preview.counts.userSettings}`,
+    `- 文件记录：${preview.counts.userFiles}`,
+    `- 算法记录：${preview.counts.contests} 场 / ${preview.counts.problems} 题`,
+    `- 自定义记录：${preview.counts.customRecords}`,
+    `- 日程 / 番茄 / 睡眠：${preview.counts.scheduleBlocks} / ${preview.counts.pomodoroSessions} / ${preview.counts.sleepRecords}`,
+    "",
+    "## 附件恢复",
+    `- 附件模式：${preview.attachments.mode}`,
+    `- 附件覆盖：${formatPreviewCoverage(preview.attachmentCoveragePercent)}`,
+    `- 可恢复文件：${restorableFiles}`,
+    `- 可能跳过文件：${skippedFiles}`,
+    `- 声明附件数：${preview.attachments.totalFiles}`,
+    `- 声明附件体积：${formatBytes(preview.attachments.totalBytes)}`,
+    "",
+    "## 导入建议",
+    `- ${normalizeMarkdownValue(preview.decisionHint)}`,
+    `- ${normalizeMarkdownValue(preview.modeWarning)}`,
+    "",
+    "## 预检提醒",
+    ...warnings,
+    "",
+  ].join("\n");
 }

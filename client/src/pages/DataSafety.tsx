@@ -64,6 +64,7 @@ import {
 } from "@/lib/localSetupGuide";
 import {
   buildUserImportPreview,
+  formatUserImportPreviewMarkdown,
   parseUserImportPreviewPayload,
   type UserImportMode,
   type UserImportPreview,
@@ -701,6 +702,24 @@ export default function DataSafety() {
       setImportPreview(buildUserImportPreview(null, importMode));
       toast.error(message);
     }
+  };
+
+  const handleExportImportPreviewMarkdown = () => {
+    if (!currentImportPreview) {
+      toast.error("请先选择导入文件并生成预检");
+      return;
+    }
+
+    const datePart = new Date().toISOString().slice(0, 10);
+    downloadTextFile(
+      `yurritime-import-preview-${datePart}.md`,
+      formatUserImportPreviewMarkdown(currentImportPreview, {
+        filename: importFile?.name ?? null,
+        mode: importMode,
+      }),
+      "text/markdown;charset=utf-8"
+    );
+    toast.success("已导出导入预检报告");
   };
 
   const handleImport = async () => {
@@ -1591,6 +1610,7 @@ export default function DataSafety() {
           onExport={() => void handleExport()}
           onImportFileChange={file => void handleImportFileChange(file)}
           onImportModeChange={setImportMode}
+          onExportImportPreview={handleExportImportPreviewMarkdown}
           onImport={() => void handleImport()}
         />
 

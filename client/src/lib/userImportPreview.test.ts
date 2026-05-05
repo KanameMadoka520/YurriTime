@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildUserImportPreview,
+  formatUserImportPreviewMarkdown,
   parseUserImportPreviewPayload,
 } from "./userImportPreview";
 
@@ -439,5 +440,34 @@ describe("user import preview", () => {
     expect(() => parseUserImportPreviewPayload("{nope")).toThrow(
       "JSON 解析失败，请确认选择的是有效 JSON 文件。"
     );
+  });
+
+  it("formats a markdown report for review before importing", () => {
+    const preview = buildUserImportPreview(
+      {
+        ...baseExport,
+        attachments: {
+          mode: "omitted",
+          totalFiles: 0,
+          totalBytes: 0,
+          files: [],
+        },
+      },
+      "merge"
+    );
+    const markdown = formatUserImportPreviewMarkdown(preview, {
+      filename: "import.json",
+      mode: "merge",
+      generatedAt: "2026-04-26T12:00:00.000Z",
+    });
+
+    expect(markdown).toContain("# YurriTime 用户导入预检报告");
+    expect(markdown).toContain("- 文件名：import.json");
+    expect(markdown).toContain("- 导入模式：合并导入");
+    expect(markdown).toContain("- 风险等级：高风险");
+    expect(markdown).toContain("- 附件覆盖：0%");
+    expect(markdown).toContain("- 可恢复文件：0");
+    expect(markdown).toContain("- 可能跳过文件：1");
+    expect(markdown).toContain("## 预检提醒");
   });
 });

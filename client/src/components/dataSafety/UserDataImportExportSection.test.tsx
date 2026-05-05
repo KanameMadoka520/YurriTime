@@ -137,6 +137,7 @@ function handlers() {
     onExport: vi.fn(),
     onImportFileChange: vi.fn(),
     onImportModeChange: vi.fn(),
+    onExportImportPreview: vi.fn(),
     onImport: vi.fn(),
   };
 }
@@ -246,6 +247,18 @@ describe("UserDataImportExportSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "开始导入" }));
 
     expect(callbacks.onImport).toHaveBeenCalledTimes(1);
+  });
+
+  it("wires import preview report export", () => {
+    const { callbacks } = renderSection({
+      importFilename: "safe-export.json",
+      importPreview: safePreview,
+      isImportBlocked: false,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "导出预检报告" }));
+
+    expect(callbacks.onExportImportPreview).toHaveBeenCalledTimes(1);
   });
 
   it("renders invalid preview and keeps import blocked", () => {
