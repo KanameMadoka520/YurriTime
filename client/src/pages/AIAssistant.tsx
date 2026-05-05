@@ -191,6 +191,7 @@ import {
   AI_PROVIDER_SETUP_PRESETS,
   buildAiProviderSetupHint,
   formatAiProviderSetupHintMarkdown,
+  parseAiExtraHeadersInput,
   parseAiTemperatureInput,
   type AiProviderSetupPreset,
 } from "@/lib/aiProviderSetup";
@@ -1897,6 +1898,11 @@ export default function AIAssistant() {
       toast.error(temperature.error);
       return;
     }
+    const extraHeaders = parseAiExtraHeadersInput(form.extraHeadersJson);
+    if (!extraHeaders.ok) {
+      toast.error(extraHeaders.error);
+      return;
+    }
 
     await saveConfigMutation.mutateAsync({
       enabled: form.enabled,
@@ -1916,6 +1922,11 @@ export default function AIAssistant() {
     const temperature = parseAiTemperatureInput(form.temperature);
     if (!temperature.ok) {
       toast.error(temperature.error);
+      return;
+    }
+    const extraHeaders = parseAiExtraHeadersInput(form.extraHeadersJson);
+    if (!extraHeaders.ok) {
+      toast.error(extraHeaders.error);
       return;
     }
 

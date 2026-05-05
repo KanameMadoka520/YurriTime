@@ -110,6 +110,16 @@ export type AiTemperatureParseResult =
       error: string;
     };
 
+export type AiExtraHeadersParseResult =
+  | {
+      ok: true;
+      headers: Record<string, string>;
+    }
+  | {
+      ok: false;
+      error: string;
+    };
+
 export function parseAiTemperatureInput(
   value: string
 ): AiTemperatureParseResult {
@@ -124,6 +134,41 @@ export function parseAiTemperatureInput(
   }
 
   return { ok: true, value: temperature };
+}
+
+export function parseAiExtraHeadersInput(
+  value: string
+): AiExtraHeadersParseResult {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return { ok: true, headers: {} };
+  }
+
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return { ok: false, error: "额外 Headers JSON 必须是对象" };
+    }
+
+    return {
+      ok: true,
+      headers: Object.fromEntries(
+        Object.entries(parsed).map(([key, headerValue]) => [
+          key,
+          typeof headerValue === "string"
+            ? headerValue
+            : JSON.stringify(headerValue),
+        ])
+      ),
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: `额外 Headers JSON 解析失败: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    };
+  }
 }
 
 function trimBaseUrl(baseUrl: string) {

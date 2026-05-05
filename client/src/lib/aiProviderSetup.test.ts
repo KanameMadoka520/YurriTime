@@ -3,6 +3,7 @@ import {
   AI_PROVIDER_SETUP_PRESETS,
   buildAiProviderSetupHint,
   formatAiProviderSetupHintMarkdown,
+  parseAiExtraHeadersInput,
   parseAiTemperatureInput,
 } from "./aiProviderSetup";
 
@@ -54,6 +55,29 @@ describe("aiProviderSetup", () => {
     expect(parseAiTemperatureInput("2.1")).toEqual({
       ok: false,
       error: "温度需要在 0 到 2 之间",
+    });
+  });
+
+  it("parses extra headers JSON before sending config to the server", () => {
+    expect(parseAiExtraHeadersInput("")).toEqual({ ok: true, headers: {} });
+    expect(
+      parseAiExtraHeadersInput(
+        '{"HTTP-Referer":"http://localhost:18899","X-Retry":2}'
+      )
+    ).toEqual({
+      ok: true,
+      headers: {
+        "HTTP-Referer": "http://localhost:18899",
+        "X-Retry": "2",
+      },
+    });
+    expect(parseAiExtraHeadersInput("[]")).toEqual({
+      ok: false,
+      error: "额外 Headers JSON 必须是对象",
+    });
+    expect(parseAiExtraHeadersInput("{bad")).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("额外 Headers JSON 解析失败"),
     });
   });
 
