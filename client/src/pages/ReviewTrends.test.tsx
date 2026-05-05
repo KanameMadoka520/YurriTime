@@ -655,6 +655,8 @@ describe("ReviewTrends", () => {
     expect(card.textContent).toContain("较上一周期 +1");
     expect(card.textContent).toContain("待检查处置项 2 项");
     expect(card.textContent).toContain("较上一周期 +2");
+    expect(card.textContent).toContain("复制治理趋势摘要");
+    expect(card.textContent).toContain("下载治理趋势 Markdown");
 
     const searchHref = new URL(
       within(card)

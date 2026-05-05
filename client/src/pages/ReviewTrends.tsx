@@ -34,6 +34,7 @@ import {
   buildCustomRecordReviewAiReviewHref,
   buildCustomRecordReviewInsights,
   buildCustomRecordReviewSeries,
+  formatAiGovernanceTrendReviewMarkdown,
   formatCustomRecordReviewInsightMarkdown,
 } from "@/lib/customRecordReview";
 import {
@@ -311,6 +312,15 @@ export default function ReviewTrends() {
       }),
     [aiGovernanceSeries, customReviewInsights, customReviewPeriodLabel]
   );
+  const aiGovernanceTrendReviewMarkdown = useMemo(
+    () =>
+      formatAiGovernanceTrendReviewMarkdown({
+        summary: customReviewInsights.aiGovernanceReview,
+        series: aiGovernanceSeries,
+        periodLabel: customReviewPeriodLabel,
+      }),
+    [aiGovernanceSeries, customReviewInsights, customReviewPeriodLabel]
+  );
   const customRecordReviewMarkdown = useMemo(
     () =>
       formatCustomRecordReviewInsightMarkdown({
@@ -550,6 +560,26 @@ export default function ReviewTrends() {
       toast.error("下载记录复盘摘要失败");
     }
   };
+  const handleCopyAiGovernanceTrendSummary = async () => {
+    try {
+      await copyTextToClipboard(aiGovernanceTrendReviewMarkdown);
+      toast.success("已复制 AI 治理趋势摘要");
+    } catch {
+      toast.error("复制 AI 治理趋势摘要失败");
+    }
+  };
+  const handleDownloadAiGovernanceTrendSummary = () => {
+    try {
+      const datePart = new Date().toISOString().slice(0, 10);
+      downloadMarkdownFile(
+        `yurritime-ai-governance-trend-${datePart}.md`,
+        aiGovernanceTrendReviewMarkdown
+      );
+      toast.success("已下载 AI 治理趋势摘要");
+    } catch {
+      toast.error("下载 AI 治理趋势摘要失败");
+    }
+  };
 
   return (
     <div className="pb-24 lg:pb-8">
@@ -697,6 +727,24 @@ export default function ReviewTrends() {
                   <Link href={AI_GOVERNANCE_RECORD_SEARCH_HREF}>
                     查看治理记录
                   </Link>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    void handleCopyAiGovernanceTrendSummary();
+                  }}
+                >
+                  复制治理趋势摘要
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDownloadAiGovernanceTrendSummary}
+                >
+                  下载治理趋势 Markdown
                 </Button>
                 <Button asChild size="sm" variant="secondary">
                   <Link href={customRecordReviewAiHref}>AI 复盘治理记录</Link>
