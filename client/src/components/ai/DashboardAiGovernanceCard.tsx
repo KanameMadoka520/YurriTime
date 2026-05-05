@@ -15,6 +15,7 @@ import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import {
   buildDashboardAiGovernanceReviewHref,
   buildDashboardAiGovernanceSnapshotRecordHref,
+  buildDashboardAiProviderHealthRecordHref,
   formatDashboardAiGovernanceCsv,
   formatDashboardAiGovernanceIssueSource,
   formatDashboardAiGovernanceJson,
@@ -115,6 +116,8 @@ export function DashboardAiGovernanceCard({
     buildDashboardAiGovernanceSnapshotRecordHref(summary);
   const actionPlanRecordHref =
     buildDashboardAiGovernanceActionPlanRecordHref(summary);
+  const providerHealthRecordHref =
+    buildDashboardAiProviderHealthRecordHref(summary);
   const metrics = [
     {
       label: "失败运行",
@@ -469,6 +472,9 @@ export function DashboardAiGovernanceCard({
           </Button>
           <Button asChild size="sm" variant="outline">
             <a href={actionPlanRecordHref}>保存处置计划</a>
+          </Button>
+          <Button asChild size="sm" variant="outline">
+            <a href={providerHealthRecordHref}>保存 Provider 健康</a>
           </Button>
         </div>
       </CardContent>

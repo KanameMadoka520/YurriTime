@@ -233,5 +233,19 @@ describe("DashboardAiGovernanceCard", () => {
       "ai-governance-action-plan"
     );
     expect(actionPlanHref.searchParams.get("value")).toBe("2");
+
+    const providerHealthLink = screen.getByRole("link", {
+      name: /保存 Provider 健康/,
+    });
+    const providerHealthHref = new URL(
+      String(providerHealthLink.getAttribute("href") ?? ""),
+      "https://example.test"
+    );
+    expect(providerHealthHref.pathname).toBe("/records");
+    expect(providerHealthHref.searchParams.get("new")).toBe("1");
+    expect(providerHealthHref.searchParams.get("type")).toBe(
+      "ai-provider-health-report"
+    );
+    expect(providerHealthHref.searchParams.get("value")).toBe("1");
   });
 });

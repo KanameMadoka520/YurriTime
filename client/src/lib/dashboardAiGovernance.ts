@@ -1054,3 +1054,52 @@ export function buildDashboardAiGovernanceActionPlanRecordHref(
     notes,
   });
 }
+
+export function buildDashboardAiProviderHealthRecordHref(
+  summary: DashboardAiGovernanceSummary
+) {
+  const date = formatGeneratedDate(summary.generatedAt);
+  const unstableProviders = summary.providerHealth.filter(
+    provider => provider.healthLevel !== "stable"
+  );
+  const providerLines =
+    summary.providerHealth.length > 0
+      ? summary.providerHealth.map(
+          (provider, index) =>
+            `${index + 1}. ${provider.label} / ${provider.model}：${formatDashboardAiGovernanceProviderHealthLevel(
+              provider.healthLevel
+            )}\n   - 总运行：${provider.totalCount}；成功率：${Math.round(
+              provider.successRate * 100
+            )}%；失败：${provider.failedCount}；警告：${
+              provider.warningCount
+            }；待审批：${provider.previewReadyCount}${
+              provider.latestError
+                ? `\n   - 最近问题：${provider.latestError}`
+                : ""
+            }`
+        )
+      : ["暂无 Provider 运行数据。"];
+  const notes = [
+    `AI Provider 健康报告：${unstableProviders.length} 个需关注接口`,
+    "",
+    "Provider 健康：",
+    ...providerLines,
+    "",
+    "建议处理：",
+    unstableProviders.length > 0
+      ? "- 优先复盘不稳定 Provider 的失败运行，确认是模型输出、网络、解析还是文件上下文问题。"
+      : "- 当前 Provider 表现稳定，可继续沉淀成功运行的提示词和配方。",
+    "- 如果同一 Provider 连续失败，先降低自动化频率，改走 Inbox 预览再应用。",
+    "- 需要切换模型或 baseUrl 时，先保存本报告作为变更前基线。",
+  ].join("\n");
+
+  return buildCustomRecordsHref({
+    createNew: true,
+    type: "ai-provider-health-report",
+    title: `AI Provider 健康报告 ${date}`,
+    value: unstableProviders.length,
+    unit: "providers",
+    tags: ["ai", "provider", "governance", "health"],
+    notes,
+  });
+}
