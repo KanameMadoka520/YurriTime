@@ -350,6 +350,54 @@ describe("Dashboard", () => {
     expect(screen.getByText(/不会自动调用 AI/)).toBeTruthy();
   });
 
+  it("renders a weekly review trigger with trend and AI review links", () => {
+    mocks.problems = [{ id: 1, date: "2026-04-20" }];
+    mocks.contests = [{ id: 1, date: "2026-04-20" }];
+    mocks.pomodoros = [{ id: 1, date: "2026-04-20", completed: true }];
+    mocks.sleepRecords = [
+      { id: 1, date: "2026-04-20", bedTime: "01:00", wakeTime: "07:30" },
+    ];
+    mocks.dailyGoals = [
+      {
+        id: 1,
+        date: "2026-04-20",
+        targetProblems: 3,
+        completedProblems: 1,
+      },
+    ];
+
+    render(<Dashboard />);
+
+    const trigger = screen.getByTestId("dashboard-weekly-review-trigger");
+    expect(trigger.textContent).toContain("本周建议复盘");
+    expect(trigger.textContent).toContain("睡眠偏低");
+    expect(trigger.textContent).toContain("今日目标有缺口");
+    expect(trigger.textContent).toContain("专注启动偏慢");
+    expect(trigger.textContent).toContain("本周刷题 1 题");
+    expect(trigger.textContent).toContain("今日目标 1/3");
+    expect(trigger.textContent).toContain("今日番茄 1 轮");
+    expect(trigger.textContent).toContain("周均睡眠 6.5h");
+
+    expect(
+      within(trigger)
+        .getByRole("link", { name: "查看趋势" })
+        .getAttribute("href")
+    ).toBe("/review?period=week");
+
+    const aiHref = new URL(
+      within(trigger)
+        .getByRole("link", { name: "生成本周复盘" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(aiHref.pathname).toBe("/ai");
+    expect(aiHref.searchParams.get("action")).toBe("review");
+    expect(aiHref.searchParams.get("autoRun")).toBe("1");
+    expect(aiHref.searchParams.get("reviewPeriod")).toBe("week");
+    expect(aiHref.searchParams.get("reviewFocus")).toContain("睡眠偏低");
+    expect(aiHref.searchParams.get("reviewFocus")).toContain("今日目标有缺口");
+  });
+
   it("uses the custom record deep-link for recent activity items", () => {
     mocks.customRecords = [
       {

@@ -107,7 +107,9 @@ import {
   listRecentAiInsightRecords,
 } from "@/lib/aiInsightReview";
 import { getAiPlanEvidenceSupportBadges } from "@/lib/aiPlanEvidenceSupport";
+import { buildDashboardReviewSignals } from "@/lib/dashboardReviewSignals";
 import { createTimeBuckets } from "@/lib/review";
+import { buildReviewHref } from "@/lib/reviewRoute";
 
 const DashboardCharts = lazy(
   () => import("@/components/charts/DashboardCharts")
@@ -159,6 +161,17 @@ function getDashboardAiPlanEvidenceAdviceClassName(severity: string) {
       return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
     default:
       return "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300";
+  }
+}
+
+function getDashboardReviewSignalClassName(severity: string) {
+  switch (severity) {
+    case "critical":
+      return "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300";
+    case "watch":
+      return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+    default:
+      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
   }
 }
 
@@ -968,6 +981,24 @@ export default function Dashboard() {
           return sum + hours;
         }, 0) / weekSleep.length
       : 0;
+  const dashboardReviewSignals = useMemo(
+    () =>
+      buildDashboardReviewSignals({
+        now,
+        problems,
+        contests,
+        pomodoroSessions,
+        sleepRecords,
+        dailyGoals,
+      }),
+    [contests, dailyGoals, now, pomodoroSessions, problems, sleepRecords]
+  );
+  const dashboardReviewFocus =
+    dashboardReviewSignals.signals.length > 0
+      ? `请围绕本周触发信号复盘：${dashboardReviewSignals.signals
+          .map(signal => `${signal.label}：${signal.detail}`)
+          .join("；")}`
+      : "请复盘本周算法、目标、专注、睡眠和比赛节奏，提炼下一周期行动项。";
 
   // Rating chart data
   const ratingData = [...contests]
@@ -1213,6 +1244,92 @@ export default function Dashboard() {
             </motion.div>
           ))}
         </div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.22, duration: 0.4 }}
+        >
+          <Card
+            className="glass-card overflow-hidden border-0"
+            data-testid="dashboard-weekly-review-trigger"
+          >
+            <CardContent className="p-4 lg:p-5">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge
+                      variant="outline"
+                      className={getDashboardReviewSignalClassName(
+                        dashboardReviewSignals.severity
+                      )}
+                    >
+                      {dashboardReviewSignals.severity === "critical"
+                        ? "需要复盘"
+                        : dashboardReviewSignals.severity === "watch"
+                          ? "建议关注"
+                          : "节奏稳定"}
+                    </Badge>
+                    <p className="text-sm font-semibold">
+                      {dashboardReviewSignals.headline}
+                    </p>
+                  </div>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {dashboardReviewSignals.summary}
+                  </p>
+                  <div className="mt-3 grid gap-2 text-xs text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
+                    <span>
+                      本周刷题 {dashboardReviewSignals.metrics.weekProblems} 题
+                    </span>
+                    <span>
+                      今日目标{" "}
+                      {dashboardReviewSignals.metrics.todayCompletedProblems}/
+                      {dashboardReviewSignals.metrics.todayTargetProblems}
+                    </span>
+                    <span>
+                      今日番茄 {dashboardReviewSignals.metrics.todayPomodoros}{" "}
+                      轮
+                    </span>
+                    <span>
+                      周均睡眠{" "}
+                      {dashboardReviewSignals.metrics.avgSleepHours.toFixed(1)}h
+                    </span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {dashboardReviewSignals.signals.map(signal => (
+                      <span
+                        key={signal.id}
+                        className={`rounded-full border px-2 py-1 text-xs ${getDashboardReviewSignalClassName(signal.severity)}`}
+                      >
+                        {signal.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={buildReviewHref({ period: "week" })}>
+                      查看趋势
+                    </Link>
+                  </Button>
+                  <Button asChild size="sm" variant="secondary">
+                    <Link
+                      href={buildAiAssistantHref({
+                        action: "review",
+                        autoRun: true,
+                        reviewPeriod: "week",
+                        reviewFocus: dashboardReviewFocus,
+                      })}
+                    >
+                      生成本周复盘
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
 
         {/* Today Hub */}
         <div className="grid grid-cols-1 lg:grid-cols-[1.65fr_1fr] gap-4">
