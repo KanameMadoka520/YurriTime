@@ -2812,6 +2812,66 @@ export async function listLocalBackups(): Promise<BackupInfo[]> {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+export async function auditLocalBackups() {
+  const backups = await listLocalBackups();
+  const generatedAt = new Date().toISOString();
+  const items = [];
+
+  for (const backup of backups) {
+    try {
+      const inspection = await inspectLocalBackup(backup.filename);
+      const attachmentDiffWarnings = inspection.attachmentDiff.supported
+        ? inspection.attachmentDiff.totals.addedInBackup +
+          inspection.attachmentDiff.totals.missingFromBackup +
+          inspection.attachmentDiff.totals.changed +
+          inspection.attachmentDiff.totals.missingInBackupBundle +
+          inspection.attachmentDiff.totals.missingOnCurrentDisk
+        : 1;
+      const warningCount = inspection.warnings.length + attachmentDiffWarnings;
+      const status: "ok" | "warning" = warningCount > 0 ? "warning" : "ok";
+
+      items.push({
+        filename: backup.filename,
+        createdAt: backup.createdAt,
+        size: backup.size,
+        status,
+        statusLabel: status === "ok" ? "通过" : "需复核",
+        archiveType: inspection.archiveType,
+        storeVersion: inspection.storeVersion,
+        structuredRecords: inspection.counts.totalStructuredRecords,
+        userFiles: inspection.counts.userFiles,
+        attachmentMode: inspection.attachments.mode,
+        warningCount,
+        error: null,
+      });
+    } catch (error) {
+      items.push({
+        filename: backup.filename,
+        createdAt: backup.createdAt,
+        size: backup.size,
+        status: "failed" as const,
+        statusLabel: "审计失败",
+        archiveType: null,
+        storeVersion: null,
+        structuredRecords: null,
+        userFiles: null,
+        attachmentMode: null,
+        warningCount: 1,
+        error: error instanceof Error ? error.message : "Unknown backup error",
+      });
+    }
+  }
+
+  return {
+    generatedAt,
+    total: items.length,
+    okCount: items.filter(item => item.status === "ok").length,
+    warningCount: items.filter(item => item.status === "warning").length,
+    failedCount: items.filter(item => item.status === "failed").length,
+    items,
+  };
+}
+
 export async function exportLocalBackupPayload(filename: string) {
   return readLocalBackupPayload(filename);
 }

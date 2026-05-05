@@ -719,6 +719,44 @@ describe("local multi-user auth", () => {
     expect(counts.totalStructuredRecords).toBe(2);
   }, 20000);
 
+  it("audits local backups with per-file failures", async () => {
+    const localDb = await localDbPromise;
+    const appRouter = await appRouterPromise;
+    const alice = await localDb.getUserByOpenId("local:alice");
+
+    expect(alice).toBeTruthy();
+
+    const backup = await localDb.createLocalBackup("audit-ok");
+    const brokenFilename = "9999-01-01T00-00-00-000Z-broken-audit.json";
+    const brokenPath = path.join(tempDir, "backups", brokenFilename);
+    fs.writeFileSync(brokenPath, "{", "utf-8");
+
+    try {
+      const caller = appRouter.createCaller(
+        createProtectedContext(alice as NonNullable<TrpcContext["user"]>)
+      );
+      const report = await caller.dataSafety.auditBackups();
+      const okItem = report.items.find(
+        item => item.filename === backup.filename
+      );
+      const failedItem = report.items.find(
+        item => item.filename === brokenFilename
+      );
+
+      expect(report.total).toBeGreaterThanOrEqual(2);
+      expect(report.failedCount).toBeGreaterThanOrEqual(1);
+      expect(okItem?.status).not.toBe("failed");
+      expect(failedItem).toMatchObject({
+        filename: brokenFilename,
+        status: "failed",
+        statusLabel: "审计失败",
+      });
+      expect(failedItem?.error).toBeTruthy();
+    } finally {
+      fs.rmSync(brokenPath, { force: true });
+    }
+  }, 20000);
+
   it("returns a traceable user import receipt with the pre-import backup", async () => {
     const localDb = await localDbPromise;
     const appRouter = await appRouterPromise;

@@ -104,6 +104,16 @@ export const appRouter = router({
       if (!ENV.useLocalServerData) return [];
       return db.listLocalBackups();
     }),
+    auditBackups: adminProcedure.mutation(async () => {
+      if (!ENV.useLocalServerData) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Local backups are only available in local server mode",
+        });
+      }
+
+      return db.auditLocalBackups();
+    }),
     inspectBackup: adminProcedure
       .input(z.object({ filename: z.string().min(1) }))
       .query(async ({ input }) => {

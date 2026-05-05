@@ -296,6 +296,23 @@ export default function DataSafety() {
   const [backupLabel, setBackupLabel] = useState("");
   const [selectedBackupPreviewFilename, setSelectedBackupPreviewFilename] =
     useState<string | null>(null);
+  const [backupAuditReport, setBackupAuditReport] = useState<{
+    generatedAt: string;
+    total: number;
+    okCount: number;
+    warningCount: number;
+    failedCount: number;
+    items: Array<{
+      filename: string;
+      status: "ok" | "warning" | "failed";
+      statusLabel: string;
+      archiveType: string | null;
+      structuredRecords: number | null;
+      userFiles: number | null;
+      warningCount: number;
+      error: string | null;
+    }>;
+  } | null>(null);
   const backupsQuery = trpc.dataSafety.listBackups.useQuery(undefined, {
     enabled: localMode && user?.role === "admin",
     retry: false,
@@ -387,6 +404,7 @@ export default function DataSafety() {
   });
   const createBackupMutation = trpc.dataSafety.createBackup.useMutation({
     onSuccess: async () => {
+      setBackupAuditReport(null);
       await backupsQuery.refetch();
     },
     onError: error => toast.error(error.message),
@@ -396,6 +414,7 @@ export default function DataSafety() {
   });
   const importBackupPackageMutation = trpc.dataSafety.importBackup.useMutation({
     onSuccess: async backup => {
+      setBackupAuditReport(null);
       await backupsQuery.refetch();
       setSelectedBackupPreviewFilename(backup.filename);
     },
@@ -403,12 +422,20 @@ export default function DataSafety() {
   });
   const deleteBackupMutation = trpc.dataSafety.deleteBackup.useMutation({
     onSuccess: async () => {
+      setBackupAuditReport(null);
       await backupsQuery.refetch();
+    },
+    onError: error => toast.error(error.message),
+  });
+  const auditBackupsMutation = trpc.dataSafety.auditBackups.useMutation({
+    onSuccess: async report => {
+      setBackupAuditReport(report);
     },
     onError: error => toast.error(error.message),
   });
   const restoreBackupMutation = trpc.dataSafety.restoreBackup.useMutation({
     onSuccess: async () => {
+      setBackupAuditReport(null);
       await Promise.all([
         backupsQuery.refetch(),
         utils.contest.list.invalidate(),
@@ -1264,6 +1291,11 @@ export default function DataSafety() {
       setSelectedBackupPreviewFilename(null);
     }
     toast.success("已删除本地快照");
+  };
+
+  const handleAuditBackups = async () => {
+    await auditBackupsMutation.mutateAsync();
+    toast.success("已完成批量审计");
   };
 
   const persistAttachmentRestoreHistory = async (
@@ -2544,6 +2576,8 @@ export default function DataSafety() {
                     : null
                 }
                 inspectionError={backupInspectionQuery.error}
+                backupAuditReport={backupAuditReport}
+                isAuditingBackups={auditBackupsMutation.isPending}
                 isCreatingBackup={createBackupMutation.isPending}
                 isImportingBackupPackage={importBackupPackageMutation.isPending}
                 isInspectingBackup={backupInspectionQuery.isFetching}
@@ -2554,6 +2588,7 @@ export default function DataSafety() {
                   void handleCopyBackupRetentionReport()
                 }
                 onDownloadRetentionJson={handleDownloadBackupRetentionJson}
+                onAuditBackups={() => void handleAuditBackups()}
                 onImportBackupPackage={event =>
                   void handleImportBackupPackage(event)
                 }

@@ -102,6 +102,29 @@ const mocks = vi.hoisted(() => {
     }),
     deleteBackupMutateAsync: vi.fn(async () => undefined),
     restoreBackupMutateAsync: vi.fn(async () => undefined),
+    auditBackupsMutateAsync: vi.fn(async () => ({
+      generatedAt: "2026-05-05T10:00:00.000Z",
+      total: 1,
+      okCount: 1,
+      warningCount: 0,
+      failedCount: 0,
+      items: [
+        {
+          filename: backupFilename,
+          createdAt: "2026-04-26T15:00:00.000Z",
+          size: 4096,
+          status: "ok",
+          statusLabel: "通过",
+          archiveType: "archive",
+          storeVersion: 2,
+          structuredRecords: 4,
+          userFiles: 3,
+          attachmentMode: "embedded",
+          warningCount: 0,
+          error: null,
+        },
+      ],
+    })),
     importMineMutateAsync: vi.fn(async () => createImportMineResult()),
     files: [] as unknown[],
     invalidateContestList: vi.fn(),
@@ -366,6 +389,17 @@ vi.mock("@/lib/trpc", () => ({
         }) =>
           mocks.createMutationWithSuccess(mocks.importMineMutateAsync, options),
       },
+      auditBackups: {
+        useMutation: (options?: {
+          onSuccess?: (
+            result: Awaited<ReturnType<typeof mocks.auditBackupsMutateAsync>>
+          ) => Promise<void> | void;
+        }) =>
+          mocks.createMutationWithSuccess(
+            mocks.auditBackupsMutateAsync,
+            options
+          ),
+      },
       createBackup: {
         useMutation: (options?: {
           onSuccess?: (result: { filename: string }) => Promise<void> | void;
@@ -524,6 +558,29 @@ function resetBackupMocks() {
   });
   mocks.deleteBackupMutateAsync.mockResolvedValue(undefined);
   mocks.restoreBackupMutateAsync.mockResolvedValue(undefined);
+  mocks.auditBackupsMutateAsync.mockResolvedValue({
+    generatedAt: "2026-05-05T10:00:00.000Z",
+    total: 1,
+    okCount: 1,
+    warningCount: 0,
+    failedCount: 0,
+    items: [
+      {
+        filename: mocks.backupFilename,
+        createdAt: "2026-04-26T15:00:00.000Z",
+        size: 4096,
+        status: "ok",
+        statusLabel: "通过",
+        archiveType: "archive",
+        storeVersion: 2,
+        structuredRecords: 4,
+        userFiles: 3,
+        attachmentMode: "embedded",
+        warningCount: 0,
+        error: null,
+      },
+    ],
+  });
   mocks.createObjectURL.mockReturnValue("blob:yurritime-backup");
 }
 

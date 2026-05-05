@@ -161,6 +161,7 @@ function handlers() {
     onDeleteBackup: vi.fn(),
     onCopyRetentionReport: vi.fn(),
     onDownloadRetentionJson: vi.fn(),
+    onAuditBackups: vi.fn(),
   };
 }
 
@@ -184,6 +185,7 @@ function renderSection(
       inspectionError={null}
       isCreatingBackup={false}
       isImportingBackupPackage={false}
+      isAuditingBackups={false}
       isInspectingBackup={false}
       isRestoringBackup={false}
       isExportingBackupPackage={false}
@@ -206,9 +208,7 @@ describe("LocalBackupManagementSection", () => {
     fireEvent.change(labelInput, { target: { value: "before-import" } });
     fireEvent.click(screen.getByRole("button", { name: "创建快照" }));
 
-    expect(callbacks.onBackupLabelChange).toHaveBeenCalledWith(
-      "before-import"
-    );
+    expect(callbacks.onBackupLabelChange).toHaveBeenCalledWith("before-import");
     expect(callbacks.onCreateBackup).toHaveBeenCalledTimes(1);
     expect(
       screen.getByText("当前共 2 个快照，快照会同时保存本地 store 和上传附件")
@@ -227,9 +227,9 @@ describe("LocalBackupManagementSection", () => {
     expect(
       screen.getByRole("button", { name: "创建中..." }).hasAttribute("disabled")
     ).toBe(true);
-    expect(screen.getByLabelText("导入便携备份包").hasAttribute("disabled")).toBe(
-      true
-    );
+    expect(
+      screen.getByLabelText("导入便携备份包").hasAttribute("disabled")
+    ).toBe(true);
   });
 
   it("renders portable backup package import copy and wires file input", () => {
@@ -238,9 +238,7 @@ describe("LocalBackupManagementSection", () => {
 
     expect(screen.getByText("便携备份包")).toBeTruthy();
     expect(
-      screen.getByText(
-        /系统会先放入本地快照列表，预览后再决定是否恢复。/
-      )
+      screen.getByText(/系统会先放入本地快照列表，预览后再决定是否恢复。/)
     ).toBeTruthy();
     expect(fileInput.getAttribute("accept")).toBe(".json,application/json");
 
@@ -248,6 +246,59 @@ describe("LocalBackupManagementSection", () => {
     fireEvent.change(fileInput, { target: { files: [file] } });
 
     expect(callbacks.onImportBackupPackage).toHaveBeenCalledTimes(1);
+  });
+
+  it("wires batch backup audit and renders the latest audit report", () => {
+    const { callbacks, container } = renderSection({
+      backupAuditReport: {
+        generatedAt: "2026-05-05T10:00:00.000Z",
+        total: 2,
+        okCount: 1,
+        warningCount: 0,
+        failedCount: 1,
+        items: [
+          {
+            filename: currentBackup.filename,
+            status: "ok",
+            statusLabel: "通过",
+            archiveType: "archive",
+            structuredRecords: 30,
+            userFiles: 8,
+            warningCount: 0,
+            error: null,
+          },
+          {
+            filename: otherBackup.filename,
+            status: "failed",
+            statusLabel: "审计失败",
+            archiveType: null,
+            structuredRecords: null,
+            userFiles: null,
+            warningCount: 1,
+            error: "Unexpected token",
+          },
+        ],
+      },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "批量审计快照" }));
+
+    expect(callbacks.onAuditBackups).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("批量审计结果")).toBeTruthy();
+    expect(screen.getByText("总计 2")).toBeTruthy();
+    expect(screen.getByText("失败 1")).toBeTruthy();
+    expect(container.textContent).toContain("Unexpected token");
+    expect(container.textContent).toContain("archive · 30 条结构化记录");
+  });
+
+  it("disables batch backup audit while pending", () => {
+    renderSection({
+      isAuditingBackups: true,
+    });
+
+    expect(
+      screen.getByRole("button", { name: "审计中..." }).hasAttribute("disabled")
+    ).toBe(true);
   });
 
   it("renders retention summary, cleanup warning, and warning tone", () => {
@@ -287,8 +338,9 @@ describe("LocalBackupManagementSection", () => {
       }),
     });
 
-    expect(screen.getByText("还没有本地快照，建议先创建一个手动快照。"))
-      .toBeTruthy();
+    expect(
+      screen.getByText("还没有本地快照，建议先创建一个手动快照。")
+    ).toBeTruthy();
     expect(screen.getByText("还没有本地快照。")).toBeTruthy();
     expect(screen.getByText("0 个快照")).toBeTruthy();
     expect(screen.getByText("0 B")).toBeTruthy();
@@ -314,8 +366,9 @@ describe("LocalBackupManagementSection", () => {
     });
 
     expect(screen.getByText("恢复影响预估")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "恢复" }).hasAttribute("disabled"))
-      .toBe(false);
+    expect(
+      screen.getByRole("button", { name: "恢复" }).hasAttribute("disabled")
+    ).toBe(false);
     expect(screen.getAllByRole("button", { name: "先预览" })).toHaveLength(3);
 
     fireEvent.click(screen.getAllByRole("button", { name: "预览" })[0]);
@@ -357,9 +410,9 @@ describe("LocalBackupManagementSection", () => {
       inspection,
     });
 
-    const rows = screen.getAllByText(/\.json$/).map(node =>
-      node.closest(".rounded-xl")
-    );
+    const rows = screen
+      .getAllByText(/\.json$/)
+      .map(node => node.closest(".rounded-xl"));
     expect(rows).toHaveLength(2);
     expect(screen.queryByText("恢复影响预估")).toBeNull();
     expect(within(rows[1] as HTMLElement).getAllByText("先预览")).toHaveLength(

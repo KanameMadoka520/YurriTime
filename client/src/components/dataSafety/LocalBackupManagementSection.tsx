@@ -35,6 +35,25 @@ export type LocalBackupManagementSectionProps = {
   isDeletingBackup: boolean;
   onCopyRetentionReport?: () => void;
   onDownloadRetentionJson?: () => void;
+  backupAuditReport?: {
+    generatedAt: string;
+    total: number;
+    okCount: number;
+    warningCount: number;
+    failedCount: number;
+    items: readonly {
+      filename: string;
+      status: "ok" | "warning" | "failed";
+      statusLabel: string;
+      archiveType: string | null;
+      structuredRecords: number | null;
+      userFiles: number | null;
+      warningCount: number;
+      error: string | null;
+    }[];
+  } | null;
+  isAuditingBackups: boolean;
+  onAuditBackups: () => void;
   onImportBackupPackage: (event: ChangeEvent<HTMLInputElement>) => void;
   onInspectBackup: (filename: string) => void;
   onCopyBackupInspectionReport?: (
@@ -84,6 +103,9 @@ export function LocalBackupManagementSection({
   isDeletingBackup,
   onCopyRetentionReport,
   onDownloadRetentionJson,
+  backupAuditReport,
+  isAuditingBackups,
+  onAuditBackups,
   onImportBackupPackage,
   onInspectBackup,
   onCopyBackupInspectionReport,
@@ -127,6 +149,15 @@ export function LocalBackupManagementSection({
               JSON，系统会先放入本地快照列表，预览后再决定是否恢复。
             </p>
           </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={onAuditBackups}
+            disabled={isAuditingBackups}
+          >
+            {isAuditingBackups ? "审计中..." : "批量审计快照"}
+          </Button>
           <div className="flex min-w-[240px] items-center gap-2">
             <FileUp size={16} className="text-muted-foreground" />
             <Input
@@ -140,6 +171,61 @@ export function LocalBackupManagementSection({
           </div>
         </div>
       </div>
+
+      {backupAuditReport ? (
+        <div className="rounded-xl border border-cyan-300/60 bg-cyan-50/70 p-4 text-sm text-cyan-950 dark:border-cyan-900/60 dark:bg-cyan-950/20 dark:text-cyan-100">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="font-medium">批量审计结果</p>
+              <p className="mt-1 text-xs">
+                审计于{" "}
+                {new Date(backupAuditReport.generatedAt).toLocaleString(
+                  "zh-CN"
+                )}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="outline">总计 {backupAuditReport.total}</Badge>
+              <Badge variant="outline">通过 {backupAuditReport.okCount}</Badge>
+              <Badge variant="outline">
+                需复核 {backupAuditReport.warningCount}
+              </Badge>
+              <Badge variant="outline">
+                失败 {backupAuditReport.failedCount}
+              </Badge>
+            </div>
+          </div>
+          <div className="mt-3 grid gap-2 lg:grid-cols-2">
+            {backupAuditReport.items.slice(0, 6).map(item => (
+              <div
+                key={item.filename}
+                className="rounded-lg border border-border/50 bg-background/60 p-3 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-medium">{item.filename}</p>
+                  <Badge variant="outline">{item.statusLabel}</Badge>
+                </div>
+                <p className="mt-1 text-muted-foreground">
+                  {item.warningCount > 0
+                    ? `提醒 ${item.warningCount} 条`
+                    : "无提醒"}
+                </p>
+                {item.error ? (
+                  <p className="mt-1 text-rose-700 dark:text-rose-300">
+                    {item.error}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-muted-foreground">
+                    {item.archiveType ?? "unknown"} ·{" "}
+                    {item.structuredRecords ?? 0} 条结构化记录 ·{" "}
+                    {item.userFiles ?? 0} 个文件
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div
         className={`rounded-xl border p-4 text-sm ${formatBackupRetentionStatusTone(

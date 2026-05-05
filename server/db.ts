@@ -244,6 +244,10 @@ export async function listLocalBackups() {
   return localDb.listLocalBackups();
 }
 
+export async function auditLocalBackups() {
+  return localDb.auditLocalBackups();
+}
+
 export async function exportLocalBackupPayload(filename: string) {
   return localDb.exportLocalBackupPayload(filename);
 }
