@@ -5,6 +5,8 @@ export type AiProviderNetworkScope = "local" | "hosted" | "gateway";
 export type AiProviderSetupHint = {
   providerType: AiProviderType;
   label: string;
+  configuredModel: string | null;
+  configuredAnthropicVersion: string | null;
   endpointPreview: string;
   apiKeyRequirement: "required" | "optional" | "not-needed";
   networkScope: AiProviderNetworkScope;
@@ -539,6 +541,8 @@ export function buildAiProviderSetupHint(input: {
       | "privacyNote"
       | "setupChecklist"
       | "modelExamples"
+      | "configuredModel"
+      | "configuredAnthropicVersion"
     >
   ): AiProviderSetupHint => {
     const validationChecks = buildAiProviderValidationChecks({
@@ -560,6 +564,8 @@ export function buildAiProviderSetupHint(input: {
 
     return {
       ...hint,
+      configuredModel: model || null,
+      configuredAnthropicVersion: anthropicVersion || null,
       networkScope,
       networkScopeLabel: formatNetworkScopeLabel(networkScope),
       privacyNote: buildPrivacyNote(networkScope),
@@ -745,6 +751,8 @@ export function formatAiProviderSetupHintJson(hint: AiProviderSetupHint) {
       provider: {
         label: hint.label,
         providerType: hint.providerType,
+        configuredModel: hint.configuredModel,
+        configuredAnthropicVersion: hint.configuredAnthropicVersion,
         endpointPreview: hint.endpointPreview || null,
         apiKeyRequirement: hint.apiKeyRequirement,
         networkScope: hint.networkScope,
@@ -766,6 +774,143 @@ export function formatAiProviderSetupHintJson(hint: AiProviderSetupHint) {
     null,
     2
   );
+}
+
+function formatProviderTestHeaders(hint: AiProviderSetupHint) {
+  const headers = ["Content-Type: application/json"];
+
+  if (
+    hint.providerType === "openai-responses" ||
+    hint.providerType === "openai-chat-completions" ||
+    hint.providerType === "openai-completions" ||
+    hint.providerType === "openai-compatible-chat"
+  ) {
+    headers.push("Authorization: Bearer <API_KEY或网关占位符>");
+  }
+
+  if (hint.providerType === "ollama-openai-chat") {
+    headers.push("Authorization: Bearer ollama");
+  }
+
+  if (hint.providerType === "anthropic-messages") {
+    headers.push("x-api-key: <ANTHROPIC_API_KEY>");
+    headers.push(
+      `anthropic-version: ${hint.configuredAnthropicVersion ?? "2023-06-01"}`
+    );
+  }
+
+  return headers;
+}
+
+function buildProviderTestBody(hint: AiProviderSetupHint) {
+  const model = hint.configuredModel ?? "<MODEL_NAME>";
+
+  switch (hint.providerType) {
+    case "openai-responses":
+      return {
+        model,
+        instructions: "Reply with one short readiness sentence.",
+        input: "YurriTime provider test. Reply READY.",
+        temperature: 0.2,
+        max_output_tokens: 64,
+      };
+    case "openai-chat-completions":
+    case "openai-compatible-chat":
+    case "ollama-openai-chat":
+      return {
+        model,
+        temperature: 0.2,
+        max_tokens: 64,
+        messages: [
+          {
+            role: "system",
+            content: "Reply with one short readiness sentence.",
+          },
+          {
+            role: "user",
+            content: "YurriTime provider test. Reply READY.",
+          },
+        ],
+      };
+    case "openai-completions":
+      return {
+        model,
+        temperature: 0.2,
+        max_tokens: 64,
+        prompt:
+          "SYSTEM:\\nReply with one short readiness sentence.\\n\\nUSER:\\nYurriTime provider test. Reply READY.",
+      };
+    case "anthropic-messages":
+      return {
+        model,
+        system: "Reply with one short readiness sentence.",
+        max_tokens: 64,
+        temperature: 0.2,
+        messages: [
+          {
+            role: "user",
+            content: "YurriTime provider test. Reply READY.",
+          },
+        ],
+      };
+    case "ollama-chat":
+      return {
+        model,
+        stream: false,
+        messages: [
+          {
+            role: "system",
+            content: "Reply with one short readiness sentence.",
+          },
+          {
+            role: "user",
+            content: "YurriTime provider test. Reply READY.",
+          },
+        ],
+        options: {
+          temperature: 0.2,
+        },
+      };
+  }
+}
+
+export function formatAiProviderConnectionTestPlanMarkdown(
+  hint: AiProviderSetupHint
+) {
+  const endpoint = hint.endpointPreview || "<先填写 Base URL>";
+  const headers = formatProviderTestHeaders(hint);
+  const body = JSON.stringify(buildProviderTestBody(hint), null, 2);
+
+  return [
+    "# YurriTime AI Provider 安全测试计划",
+    "",
+    "## 目标",
+    `- Provider：${hint.label}`,
+    `- 协议：${hint.providerType}`,
+    `- 端点：${endpoint}`,
+    `- 网络边界：${hint.networkScopeLabel}`,
+    `- 模型：${hint.configuredModel ?? "未填写，请替换为当前模型名"}`,
+    "",
+    "## 安全约束",
+    "- 不要把真实 API Key、Cookie、Authorization header 原文粘贴给他人或 AI。",
+    "- 如果需要手工测试，把 <API_KEY或网关占位符> 替换为本机环境变量，不要写入记录正文。",
+    "- 本地 Docker / Debian 容器内的 localhost 指向容器自身；宿主机模型服务可能需要 host.docker.internal 或宿主机局域网 IP。",
+    "",
+    "## 请求头",
+    ...headers.map(header => `- ${header}`),
+    "",
+    "## 最小请求体",
+    "```json",
+    body,
+    "```",
+    "",
+    "## 检查顺序",
+    "- 先确认 YurriTime 页面中的校验项没有“需处理”。",
+    "- 再点击页面内“测试连接”，优先使用应用内测试而不是外部 curl。",
+    "- 如应用内失败，再根据端点、协议、模型名、网络边界逐项排查。",
+    "- 如果是本地 Ollama / LM Studio / vLLM，优先检查模型是否已加载、端口是否在容器内可达。",
+    "",
+  ].join("\n");
 }
 
 export function formatAiProviderTroubleshootingPrompt(

@@ -3,6 +3,7 @@ import {
   AI_PROVIDER_SETUP_PRESETS,
   buildAiProviderPresetFormPatch,
   buildAiProviderSetupHint,
+  formatAiProviderConnectionTestPlanMarkdown,
   formatAiProviderSetupHintJson,
   formatAiProviderSetupHintMarkdown,
   formatAiProviderTroubleshootingPrompt,
@@ -492,6 +493,26 @@ describe("aiProviderSetup", () => {
     expect(formatAiProviderSetupHintJson(hint)).not.toContain(
       "sk-local-secret"
     );
+  });
+
+  it("formats a sanitized provider connection test plan", () => {
+    const hint = buildAiProviderSetupHint({
+      providerType: "anthropic-messages",
+      baseUrl: "https://api.anthropic.com",
+      model: "claude-3-5-haiku-latest",
+      apiKey: "sk-ant-secret",
+      anthropicVersion: "2023-06-01",
+    });
+    const plan = formatAiProviderConnectionTestPlanMarkdown(hint);
+
+    expect(plan).toContain("# YurriTime AI Provider 安全测试计划");
+    expect(plan).toContain("- Provider：Anthropic Messages");
+    expect(plan).toContain("- 端点：https://api.anthropic.com/v1/messages");
+    expect(plan).toContain("- 模型：claude-3-5-haiku-latest");
+    expect(plan).toContain("- x-api-key: <ANTHROPIC_API_KEY>");
+    expect(plan).toContain('"max_tokens": 64');
+    expect(plan).toContain("Docker / Debian 容器");
+    expect(plan).not.toContain("sk-ant-secret");
   });
 
   it("formats an AI troubleshooting prompt for provider setup", () => {

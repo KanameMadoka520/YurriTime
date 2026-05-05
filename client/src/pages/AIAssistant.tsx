@@ -191,6 +191,7 @@ import {
   AI_PROVIDER_SETUP_PRESETS,
   buildAiProviderPresetFormPatch,
   buildAiProviderSetupHint,
+  formatAiProviderConnectionTestPlanMarkdown,
   formatAiProviderSetupHintJson,
   formatAiProviderSetupHintMarkdown,
   formatAiProviderTroubleshootingPrompt,
@@ -1977,6 +1978,17 @@ export default function AIAssistant() {
       toast.success("已复制 Provider 脱敏 JSON");
     } catch {
       toast.error("复制 Provider 脱敏 JSON 失败");
+    }
+  };
+
+  const handleCopyProviderConnectionTestPlan = async () => {
+    try {
+      await copyTextToClipboard(
+        formatAiProviderConnectionTestPlanMarkdown(providerSetupHint)
+      );
+      toast.success("已复制 Provider 测试计划");
+    } catch {
+      toast.error("复制 Provider 测试计划失败");
     }
   };
 
@@ -3933,6 +3945,15 @@ export default function AIAssistant() {
                 >
                   <Copy size={14} />
                   复制 JSON
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleCopyProviderConnectionTestPlan()}
+                >
+                  <Copy size={14} />
+                  复制测试计划
                 </Button>
                 <Button
                   type="button"
