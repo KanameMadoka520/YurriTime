@@ -671,7 +671,15 @@ export default function ReviewTrends() {
                     ? "暂无"
                     : `${aiGovernanceReview.scoreTrendDelta >= 0 ? "+" : ""}${aiGovernanceReview.scoreTrendDelta.toFixed(0)}`}
                   ；Provider 关注接口 {aiGovernanceReview.unstableProviderCount}{" "}
-                  个，待检查处置项 {aiGovernanceReview.plannedActionItems} 项。
+                  个（较上一周期{" "}
+                  {aiGovernanceReview.unstableProviderTrendDelta >= 0
+                    ? "+"
+                    : ""}
+                  {aiGovernanceReview.unstableProviderTrendDelta}{" "}
+                  个），待检查处置项 {aiGovernanceReview.plannedActionItems}{" "}
+                  项（较上一周期{" "}
+                  {aiGovernanceReview.actionItemTrendDelta >= 0 ? "+" : ""}
+                  {aiGovernanceReview.actionItemTrendDelta} 项）。
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">

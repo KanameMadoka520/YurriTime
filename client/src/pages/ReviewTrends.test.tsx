@@ -652,7 +652,9 @@ describe("ReviewTrends", () => {
     expect(card.textContent).toContain("AI 治理记录已纳入复盘");
     expect(card.textContent).toContain("当前周有 3 条治理记录");
     expect(card.textContent).toContain("Provider 关注接口 1 个");
+    expect(card.textContent).toContain("较上一周期 +1");
     expect(card.textContent).toContain("待检查处置项 2 项");
+    expect(card.textContent).toContain("较上一周期 +2");
 
     const searchHref = new URL(
       within(card)
@@ -686,8 +688,14 @@ describe("ReviewTrends", () => {
       scoreTrendDelta: 23,
       openActionPlans: 1,
       plannedActionItems: 2,
+      previousTotalRecords: 1,
+      recordTrendDelta: 2,
+      previousPlannedActionItems: 0,
+      actionItemTrendDelta: 2,
       unstableProviderReports: 1,
       unstableProviderCount: 1,
+      previousUnstableProviderCount: 0,
+      unstableProviderTrendDelta: 1,
     });
     expect(props.aiGovernanceSeries.at(-2)).toMatchObject({
       totalRecords: 1,

@@ -308,8 +308,14 @@ describe("custom record review analytics", () => {
       scoreTrendDelta: 12,
       openActionPlans: 1,
       plannedActionItems: 3,
+      previousTotalRecords: 1,
+      recordTrendDelta: 2,
+      previousPlannedActionItems: 0,
+      actionItemTrendDelta: 3,
       unstableProviderReports: 1,
       unstableProviderCount: 2,
+      previousUnstableProviderCount: 0,
+      unstableProviderTrendDelta: 2,
     });
     expect(summary.riskLevelCounts).toMatchObject({
       critical: 1,
@@ -365,15 +371,20 @@ describe("custom record review analytics", () => {
     expect(insights.suggestedFocuses.join("\n")).toContain("治理处置计划");
     expect(markdown).toContain("- AI 治理记录：共 3 条");
     expect(markdown).toContain(
+      "- AI 治理记录变化：较上一周期 +2 条（上一周期 1 条）"
+    );
+    expect(markdown).toContain(
       "- AI 治理评分：最新 72，均值 72，较上一周期 +12"
     );
     expect(markdown).toContain(
       "- AI 治理风险分布：critical 1、watch 2、stable 0、empty 0、unknown 0"
     );
     expect(markdown).toContain(
-      "- Provider 健康：1 份报告提示不稳定，共 2 个接口需关注"
+      "- Provider 健康：1 份报告提示不稳定，共 2 个接口需关注，较上一周期 +2 个"
     );
-    expect(markdown).toContain("- 治理处置计划：1 条仍有处置项，共 3 项");
+    expect(markdown).toContain(
+      "- 治理处置计划：1 条仍有处置项，共 3 项，较上一周期 +3 项"
+    );
     expect(question).toContain("如果包含 AI 治理记录");
   });
 

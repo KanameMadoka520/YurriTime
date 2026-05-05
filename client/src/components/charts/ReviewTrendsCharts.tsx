@@ -242,8 +242,14 @@ type ReviewTrendsChartsProps = {
       scoreTrendDelta: number | null;
       openActionPlans: number;
       plannedActionItems: number;
+      previousTotalRecords: number;
+      recordTrendDelta: number;
+      previousPlannedActionItems: number;
+      actionItemTrendDelta: number;
       unstableProviderReports: number;
       unstableProviderCount: number;
+      previousUnstableProviderCount: number;
+      unstableProviderTrendDelta: number;
       riskLevelCounts: Record<
         "critical" | "watch" | "stable" | "empty" | "unknown",
         number
@@ -371,6 +377,10 @@ function formatOptionalScore(value: number | null) {
 function formatOptionalScoreDelta(value: number | null) {
   if (value == null) return "暂无";
   return `${value >= 0 ? "+" : ""}${value.toFixed(0)}`;
+}
+
+function formatSignedWhole(value: number) {
+  return `${value >= 0 ? "+" : ""}${value}`;
 }
 
 function formatAiInsightRecordTypeLabel(recordType: string) {
@@ -1750,8 +1760,15 @@ export default function ReviewTrendsCharts({
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
                     Provider 关注接口 {aiGovernanceReview.unstableProviderCount}{" "}
-                    个；仍有处置项的计划 {aiGovernanceReview.openActionPlans}{" "}
-                    条，共 {aiGovernanceReview.plannedActionItems} 项。
+                    个（较上一周期{" "}
+                    {formatSignedWhole(
+                      aiGovernanceReview.unstableProviderTrendDelta
+                    )}{" "}
+                    个）；仍有处置项的计划 {aiGovernanceReview.openActionPlans}{" "}
+                    条，共 {aiGovernanceReview.plannedActionItems}{" "}
+                    项（较上一周期{" "}
+                    {formatSignedWhole(aiGovernanceReview.actionItemTrendDelta)}{" "}
+                    项）。
                   </p>
                   <div
                     className="mt-3 rounded-lg border border-background/70 bg-background/35 p-3"

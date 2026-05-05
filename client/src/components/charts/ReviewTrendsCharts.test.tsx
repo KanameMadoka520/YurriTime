@@ -161,8 +161,14 @@ const baseProps: React.ComponentProps<typeof ReviewTrendsCharts> = {
       scoreTrendDelta: null,
       openActionPlans: 0,
       plannedActionItems: 0,
+      previousTotalRecords: 0,
+      recordTrendDelta: 0,
+      previousPlannedActionItems: 0,
+      actionItemTrendDelta: 0,
       unstableProviderReports: 0,
       unstableProviderCount: 0,
+      previousUnstableProviderCount: 0,
+      unstableProviderTrendDelta: 0,
       riskLevelCounts: {
         critical: 0,
         watch: 0,
@@ -406,8 +412,14 @@ describe("ReviewTrendsCharts", () => {
             scoreTrendDelta: 23,
             openActionPlans: 1,
             plannedActionItems: 2,
+            previousTotalRecords: 1,
+            recordTrendDelta: 2,
+            previousPlannedActionItems: 0,
+            actionItemTrendDelta: 2,
             unstableProviderReports: 1,
             unstableProviderCount: 1,
+            previousUnstableProviderCount: 0,
+            unstableProviderTrendDelta: 1,
             riskLevelCounts: {
               critical: 0,
               watch: 3,
@@ -431,6 +443,8 @@ describe("ReviewTrendsCharts", () => {
       "最新 78，均值 78，较上一周期 +23"
     );
     expect(governance.textContent).toContain("Provider 关注接口 1 个");
+    expect(governance.textContent).toContain("较上一周期 +1 个");
+    expect(governance.textContent).toContain("较上一周期 +2 项");
     expect(trend.textContent).toContain("AI 治理趋势");
     expect(trend.textContent).toContain("周趋势");
     expect(trend.textContent).toContain(

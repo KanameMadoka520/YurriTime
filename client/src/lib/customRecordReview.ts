@@ -40,8 +40,14 @@ export type AiGovernanceReviewSummary = {
   scoreTrendDelta: number | null;
   openActionPlans: number;
   plannedActionItems: number;
+  previousTotalRecords: number;
+  recordTrendDelta: number;
+  previousPlannedActionItems: number;
+  actionItemTrendDelta: number;
   unstableProviderReports: number;
   unstableProviderCount: number;
+  previousUnstableProviderCount: number;
+  unstableProviderTrendDelta: number;
   riskLevelCounts: Record<AiGovernanceRiskLevel, number>;
 };
 
@@ -131,8 +137,14 @@ function createEmptyAiGovernanceReviewSummary(): AiGovernanceReviewSummary {
     scoreTrendDelta: null,
     openActionPlans: 0,
     plannedActionItems: 0,
+    previousTotalRecords: 0,
+    recordTrendDelta: 0,
+    previousPlannedActionItems: 0,
+    actionItemTrendDelta: 0,
     unstableProviderReports: 0,
     unstableProviderCount: 0,
+    previousUnstableProviderCount: 0,
+    unstableProviderTrendDelta: 0,
     riskLevelCounts: {
       critical: 0,
       watch: 0,
@@ -239,6 +251,10 @@ function formatNullableScore(value: number | null) {
 function formatNullableScoreDelta(value: number | null) {
   if (value == null) return "暂无";
   return `${value >= 0 ? "+" : ""}${value.toFixed(0)}`;
+}
+
+function formatSignedCount(value: number) {
+  return `${value >= 0 ? "+" : ""}${value}`;
 }
 
 function formatAiGovernanceRiskCounts(
@@ -588,6 +604,20 @@ export function buildCurrentAiGovernanceReviewSummary(
       }
     }
 
+    if (bucketIndex === previousBucketIndex) {
+      summary.previousTotalRecords += 1;
+
+      if (record.recordType === AI_GOVERNANCE_ACTION_PLAN_RECORD_TYPE) {
+        summary.previousPlannedActionItems +=
+          getGovernanceActionItemCount(record);
+      }
+
+      if (record.recordType === AI_PROVIDER_HEALTH_REPORT_RECORD_TYPE) {
+        summary.previousUnstableProviderCount +=
+          getRecordMetricNumber(record, "unstable_providers") ?? 0;
+      }
+    }
+
     if (bucketIndex !== currentBucketIndex) continue;
 
     summary.totalRecords += 1;
@@ -622,6 +652,12 @@ export function buildCurrentAiGovernanceReviewSummary(
     summary.averageScore == null || summary.previousAverageScore == null
       ? null
       : summary.averageScore - summary.previousAverageScore;
+  summary.recordTrendDelta =
+    summary.totalRecords - summary.previousTotalRecords;
+  summary.actionItemTrendDelta =
+    summary.plannedActionItems - summary.previousPlannedActionItems;
+  summary.unstableProviderTrendDelta =
+    summary.unstableProviderCount - summary.previousUnstableProviderCount;
 
   return summary;
 }
@@ -774,9 +810,21 @@ export function buildCustomRecordReviewInsights(
     );
   }
 
+  if (aiGovernanceReview.unstableProviderTrendDelta > 0) {
+    suggestedFocuses.push(
+      `Provider 关注接口较上一周期增加 ${aiGovernanceReview.unstableProviderTrendDelta} 个，建议先确认是否由模型、baseUrl、文件上下文或限流变化引起。`
+    );
+  }
+
   if (aiGovernanceReview.openActionPlans > 0) {
     suggestedFocuses.push(
       `有 ${aiGovernanceReview.openActionPlans} 条 AI 治理处置计划仍带处置项（共 ${aiGovernanceReview.plannedActionItems} 项），复盘时检查是否已完成或延期。`
+    );
+  }
+
+  if (aiGovernanceReview.actionItemTrendDelta > 0) {
+    suggestedFocuses.push(
+      `治理处置项较上一周期增加 ${aiGovernanceReview.actionItemTrendDelta} 项，应优先关闭高风险审批、失败运行和证据债务。`
     );
   }
 
@@ -855,10 +903,11 @@ export function formatCustomRecordReviewInsightMarkdown(input: {
       : "- 常用模板：暂无",
     `- AI 计划证据缺口：${insights.aiPlanEvidenceSupportGap.incompleteRecords}/${insights.aiPlanEvidenceSupportGap.currentRecords} 条不完整，缺验证 ${insights.aiPlanEvidenceSupportGap.missingVerification} 条，缺产物 ${insights.aiPlanEvidenceSupportGap.missingArtifact} 条`,
     `- AI 治理记录：共 ${insights.aiGovernanceReview.totalRecords} 条（快照 ${insights.aiGovernanceReview.snapshotRecords}、处置计划 ${insights.aiGovernanceReview.actionPlanRecords}、Provider 健康 ${insights.aiGovernanceReview.providerHealthReports}）`,
+    `- AI 治理记录变化：较上一周期 ${formatSignedCount(insights.aiGovernanceReview.recordTrendDelta)} 条（上一周期 ${insights.aiGovernanceReview.previousTotalRecords} 条）`,
     `- AI 治理评分：最新 ${formatNullableScore(insights.aiGovernanceReview.latestScore)}，均值 ${formatNullableScore(insights.aiGovernanceReview.averageScore)}，较上一周期 ${formatNullableScoreDelta(insights.aiGovernanceReview.scoreTrendDelta)}`,
     `- AI 治理风险分布：${formatAiGovernanceRiskCounts(insights.aiGovernanceReview.riskLevelCounts)}`,
-    `- Provider 健康：${insights.aiGovernanceReview.unstableProviderReports} 份报告提示不稳定，共 ${insights.aiGovernanceReview.unstableProviderCount} 个接口需关注`,
-    `- 治理处置计划：${insights.aiGovernanceReview.openActionPlans} 条仍有处置项，共 ${insights.aiGovernanceReview.plannedActionItems} 项`,
+    `- Provider 健康：${insights.aiGovernanceReview.unstableProviderReports} 份报告提示不稳定，共 ${insights.aiGovernanceReview.unstableProviderCount} 个接口需关注，较上一周期 ${formatSignedCount(insights.aiGovernanceReview.unstableProviderTrendDelta)} 个`,
+    `- 治理处置计划：${insights.aiGovernanceReview.openActionPlans} 条仍有处置项，共 ${insights.aiGovernanceReview.plannedActionItems} 项，较上一周期 ${formatSignedCount(insights.aiGovernanceReview.actionItemTrendDelta)} 项`,
     "",
     "## AI 复盘关注点",
     ...insights.suggestedFocuses.map(focus => `- ${focus}`),
