@@ -39,7 +39,7 @@ export type DashboardAiGovernanceIssue = {
   title: string;
   body: string;
   href: string;
-  source: "approval" | "run" | "evidence" | "asset" | "memory";
+  source: "approval" | "run" | "evidence" | "asset" | "memory" | "provider";
 };
 
 export function formatDashboardAiGovernanceIssueSource(
@@ -56,6 +56,8 @@ export function formatDashboardAiGovernanceIssueSource(
       return "资产";
     case "memory":
       return "记忆";
+    case "provider":
+      return "接口";
   }
 }
 
@@ -610,6 +612,7 @@ function buildRecommendations(input: {
 function buildIssueQueue(input: {
   runInsights: ReturnType<typeof buildAiRunLogInsights>;
   approvalRisks: ReturnType<typeof summarizeAiApprovalRisks>;
+  providerHealth: DashboardAiGovernanceProviderHealth[];
   duplicateAssetGroups: ReturnType<
     typeof buildAiWorkspaceInventory
   >["duplicateTitleGroups"];
@@ -619,6 +622,23 @@ function buildIssueQueue(input: {
   planEvidenceDebt: DashboardAiGovernancePlanEvidenceDebt | null;
 }) {
   const issues: DashboardAiGovernanceIssue[] = [];
+
+  for (const provider of input.providerHealth
+    .filter(item => item.healthLevel !== "stable")
+    .slice(0, 2)) {
+    issues.push({
+      id: `provider-${provider.key}`,
+      severity: provider.healthLevel === "critical" ? "critical" : "warning",
+      title: `复盘接口：${provider.label} / ${provider.model}`,
+      body: `成功率 ${Math.round(provider.successRate * 100)}%，失败 ${
+        provider.failedCount
+      }，警告 ${provider.warningCount}${
+        provider.latestError ? `。最近问题：${provider.latestError}` : ""
+      }`,
+      href: RUN_LOG_HREF,
+      source: "provider",
+    });
+  }
 
   for (const item of input.approvalRisks.highest.slice(0, 3)) {
     if (item.risk.level === "low") continue;
@@ -751,6 +771,7 @@ export function buildDashboardAiGovernanceSummary(
   const issueQueue = buildIssueQueue({
     runInsights,
     approvalRisks,
+    providerHealth,
     duplicateAssetGroups: workspaceInventory.duplicateTitleGroups,
     staleMemoryCards: workspaceInventory.staleMemoryCards,
     planEvidenceDebt,

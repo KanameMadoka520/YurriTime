@@ -104,6 +104,14 @@ const summary: DashboardAiGovernanceSummary = {
   ],
   issueQueue: [
     {
+      id: "provider-openai",
+      severity: "critical",
+      title: "复盘接口：OpenAI / gpt-4.1-mini",
+      body: "成功率 40%，失败 2，警告 2。最近问题：供应商超时",
+      href: "/ai?section=ai-run-log",
+      source: "provider",
+    },
+    {
       id: "approval-run_1",
       severity: "critical",
       title: "高风险审批：AI 工作流",
@@ -203,8 +211,10 @@ describe("DashboardAiGovernanceCard", () => {
       "dashboard-ai-governance-issue-queue"
     );
     expect(issueQueue.textContent).toContain("治理处置队列");
+    expect(issueQueue.textContent).toContain("复盘接口：OpenAI");
     expect(issueQueue.textContent).toContain("高风险审批：AI 工作流");
     expect(issueQueue.textContent).toContain("复盘运行：AI 复盘");
+    expect(issueQueue.textContent).toContain("接口");
     expect(issueQueue.textContent).toContain("审批");
     expect(issueQueue.textContent).toContain("运行");
 
@@ -250,7 +260,7 @@ describe("DashboardAiGovernanceCard", () => {
     expect(actionPlanHref.searchParams.get("type")).toBe(
       "ai-governance-action-plan"
     );
-    expect(actionPlanHref.searchParams.get("value")).toBe("2");
+    expect(actionPlanHref.searchParams.get("value")).toBe("3");
 
     const providerHealthLink = screen.getByRole("link", {
       name: /保存 Provider 健康/,

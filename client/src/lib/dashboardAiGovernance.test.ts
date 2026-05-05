@@ -281,10 +281,10 @@ describe("dashboardAiGovernance", () => {
       failedCount: 1,
     });
     expect(summary.issueQueue.map(item => item.source)).toEqual(
-      expect.arrayContaining(["approval", "run", "asset", "memory"])
+      expect.arrayContaining(["provider", "approval", "run", "asset", "memory"])
     );
     expect(summary.issueQueue[0]).toMatchObject({
-      source: "approval",
+      source: "provider",
       severity: "critical",
     });
     expect(summary.recommendations.map(item => item.id)).toContain(
@@ -342,7 +342,7 @@ describe("dashboardAiGovernance", () => {
     expect(markdown).toContain("处置队列");
     expect(csv.split("\n")[0]).toBe("metric,value");
     expect(csv).toContain("failedRuns,1");
-    expect(csv).toContain("issueQueueCount,1");
+    expect(csv).toContain("issueQueueCount,2");
     expect(csv).toContain("providerCount,1");
     expect(json).toMatchObject({
       type: "yurritime-dashboard-ai-governance-summary",
