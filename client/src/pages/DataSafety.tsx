@@ -74,7 +74,11 @@ import {
   type UserImportPreview,
 } from "@/lib/userImportPreview";
 import { formatBytes } from "@/lib/formatBytes";
-import { buildLocalBackupRetentionReport } from "@/lib/localBackupRetention";
+import {
+  buildLocalBackupRetentionReport,
+  formatLocalBackupRetentionReportJson,
+  formatLocalBackupRetentionReportMarkdown,
+} from "@/lib/localBackupRetention";
 import {
   buildUserFileInventoryAiBackupPlanHref,
   formatUserFileInventoryCsv,
@@ -630,6 +634,31 @@ export default function DataSafety() {
       toast.success("已导出附件清单 CSV");
     } catch {
       toast.error("导出附件清单 CSV 失败");
+    }
+  };
+
+  const handleCopyBackupRetentionReport = async () => {
+    try {
+      await copyTextToClipboard(
+        formatLocalBackupRetentionReportMarkdown(backupRetentionReport)
+      );
+      toast.success("已复制快照保留报告");
+    } catch {
+      toast.error("复制快照保留报告失败");
+    }
+  };
+
+  const handleDownloadBackupRetentionJson = () => {
+    try {
+      const datePart = new Date().toISOString().slice(0, 10);
+      downloadTextFile(
+        `yurritime-backup-retention-${datePart}.json`,
+        formatLocalBackupRetentionReportJson(backupRetentionReport),
+        "application/json;charset=utf-8"
+      );
+      toast.success("已下载快照保留 JSON");
+    } catch {
+      toast.error("下载快照保留 JSON 失败");
     }
   };
 
@@ -2103,6 +2132,10 @@ export default function DataSafety() {
                 isRestoringBackup={restoreBackupMutation.isPending}
                 isExportingBackupPackage={exportBackupPackageMutation.isPending}
                 isDeletingBackup={deleteBackupMutation.isPending}
+                onCopyRetentionReport={() =>
+                  void handleCopyBackupRetentionReport()
+                }
+                onDownloadRetentionJson={handleDownloadBackupRetentionJson}
                 onImportBackupPackage={event =>
                   void handleImportBackupPackage(event)
                 }

@@ -226,3 +226,60 @@ export function buildLocalBackupRetentionReport(
     items,
   };
 }
+
+export function formatLocalBackupRetentionReportMarkdown(
+  report: LocalBackupRetentionReport,
+  options: { generatedAt?: string | Date } = {}
+) {
+  const generatedAt =
+    options.generatedAt instanceof Date
+      ? options.generatedAt.toISOString()
+      : (options.generatedAt ?? new Date().toISOString());
+
+  return [
+    "# YurriTime 本地快照保留报告",
+    "",
+    "## 摘要",
+    `- 生成时间：${generatedAt}`,
+    `- 状态：${report.status}`,
+    `- 结论：${report.summary}`,
+    `- 快照总数：${report.totalCount}`,
+    `- 自动 / 手动 / 未知：${report.automaticCount} / ${report.manualCount} / ${report.unknownCount}`,
+    `- 建议复核：${report.reviewCount}`,
+    `- 可清理候选：${report.deleteCandidateCount}`,
+    `- 最新 / 最旧：${formatBackupAge(report.newestAgeDays)} / ${formatBackupAge(report.oldestAgeDays)}`,
+    "",
+    "## 快照明细",
+    ...(report.items.length > 0
+      ? report.items.map(
+          item =>
+            `- ${item.filename}：${formatBackupAge(
+              item.ageDays
+            )} · ${formatBackupRecommendationLabel(
+              item.recommendation
+            )} · ${item.reason}`
+        )
+      : ["- 暂无本地快照。"]),
+    "",
+  ].join("\n");
+}
+
+export function formatLocalBackupRetentionReportJson(
+  report: LocalBackupRetentionReport,
+  options: { generatedAt?: string | Date } = {}
+) {
+  const generatedAt =
+    options.generatedAt instanceof Date
+      ? options.generatedAt.toISOString()
+      : (options.generatedAt ?? new Date().toISOString());
+
+  return JSON.stringify(
+    {
+      schema: "yurritime.localBackupRetention.v1",
+      generatedAt,
+      report,
+    },
+    null,
+    2
+  );
+}

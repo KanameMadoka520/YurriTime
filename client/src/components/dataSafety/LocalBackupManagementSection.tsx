@@ -33,6 +33,8 @@ export type LocalBackupManagementSectionProps = {
   isRestoringBackup: boolean;
   isExportingBackupPackage: boolean;
   isDeletingBackup: boolean;
+  onCopyRetentionReport?: () => void;
+  onDownloadRetentionJson?: () => void;
   onImportBackupPackage: (event: ChangeEvent<HTMLInputElement>) => void;
   onInspectBackup: (filename: string) => void;
   onRestoreBackup: (filename: string) => void;
@@ -70,6 +72,8 @@ export function LocalBackupManagementSection({
   isRestoringBackup,
   isExportingBackupPackage,
   isDeletingBackup,
+  onCopyRetentionReport,
+  onDownloadRetentionJson,
   onImportBackupPackage,
   onInspectBackup,
   onRestoreBackup,
@@ -146,6 +150,26 @@ export function LocalBackupManagementSection({
             <Badge variant="outline">
               最旧 {formatBackupAge(retentionReport.oldestAgeDays)}
             </Badge>
+            {onCopyRetentionReport ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={onCopyRetentionReport}
+              >
+                复制保留报告
+              </Button>
+            ) : null}
+            {onDownloadRetentionJson ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={onDownloadRetentionJson}
+              >
+                下载保留 JSON
+              </Button>
+            ) : null}
           </div>
         </div>
         {retentionReport.deleteCandidateCount > 0 ? (

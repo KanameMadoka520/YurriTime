@@ -5,6 +5,8 @@ import {
   extractBackupLabel,
   formatBackupAge,
   formatBackupRecommendationLabel,
+  formatLocalBackupRetentionReportJson,
+  formatLocalBackupRetentionReportMarkdown,
 } from "./localBackupRetention";
 
 const now = new Date("2026-04-26T12:00:00.000Z");
@@ -132,5 +134,38 @@ describe("local backup retention helpers", () => {
     expect(formatBackupRecommendationLabel("delete-candidate")).toBe(
       "可预览后清理"
     );
+  });
+
+  it("formats retention reports for copy and diagnostics", () => {
+    const report = buildLocalBackupRetentionReport(
+      [
+        {
+          filename: "2026-04-01T08-00-00-000Z-pre-restore.json",
+          createdAt: "2026-04-01T08:00:00.000Z",
+          size: 1024,
+        },
+      ],
+      { now, automaticReviewDays: 14 }
+    );
+    const markdown = formatLocalBackupRetentionReportMarkdown(report, {
+      generatedAt: "2026-04-26T12:00:00.000Z",
+    });
+    const json = JSON.parse(
+      formatLocalBackupRetentionReportJson(report, {
+        generatedAt: "2026-04-26T12:00:00.000Z",
+      })
+    );
+
+    expect(markdown).toContain("# YurriTime 本地快照保留报告");
+    expect(markdown).toContain("- 可清理候选：1");
+    expect(markdown).toContain("2026-04-01T08-00-00-000Z-pre-restore.json");
+    expect(json).toMatchObject({
+      schema: "yurritime.localBackupRetention.v1",
+      generatedAt: "2026-04-26T12:00:00.000Z",
+      report: {
+        status: "warning",
+        deleteCandidateCount: 1,
+      },
+    });
   });
 });

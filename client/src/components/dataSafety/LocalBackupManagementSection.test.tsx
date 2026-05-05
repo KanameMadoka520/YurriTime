@@ -159,6 +159,8 @@ function handlers() {
     onRestoreBackup: vi.fn(),
     onExportBackupPackage: vi.fn(),
     onDeleteBackup: vi.fn(),
+    onCopyRetentionReport: vi.fn(),
+    onDownloadRetentionJson: vi.fn(),
   };
 }
 
@@ -257,6 +259,8 @@ describe("LocalBackupManagementSection", () => {
     expect(screen.getByText("5.0 KB")).toBeTruthy();
     expect(screen.getByText("自动 1")).toBeTruthy();
     expect(screen.getByText("最旧 25 天前")).toBeTruthy();
+    expect(screen.getByText("复制保留报告")).toBeTruthy();
+    expect(screen.getByText("下载保留 JSON")).toBeTruthy();
     expect(
       screen.getByText(
         "清理建议不会自动删除文件。请先点开对应快照预览，再使用删除按钮。"
