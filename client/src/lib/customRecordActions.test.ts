@@ -128,7 +128,7 @@ describe("customRecordActions", () => {
     expect(csv).toContain('"第一行\n第二行"');
   });
 
-  it("builds an approval-first AI review href from current records", () => {
+  it("builds a memory-query AI review href from current records", () => {
     const href = buildCustomRecordsAiReviewHref(records, {
       type: "reading",
       query: "缓存",
@@ -137,10 +137,11 @@ describe("customRecordActions", () => {
     const url = new URL(href, "https://example.test");
 
     expect(url.pathname).toBe("/ai");
-    expect(url.searchParams.get("action")).toBe("inbox-preview");
+    expect(url.searchParams.get("action")).toBe("memory-query");
     expect(url.searchParams.get("autoRun")).toBe("1");
-    expect(url.searchParams.get("draftText")).toContain("记录数量：2 条");
-    expect(url.searchParams.get("draftText")).toContain("关键词：缓存");
-    expect(url.searchParams.get("draftText")).toContain("待审批草稿");
+    expect(url.searchParams.get("draftText")).toBeNull();
+    expect(url.searchParams.get("memoryQuestion")).toContain("记录数量：2 条");
+    expect(url.searchParams.get("memoryQuestion")).toContain("关键词：缓存");
+    expect(url.searchParams.get("memoryQuestion")).toContain("不要直接写入");
   });
 });

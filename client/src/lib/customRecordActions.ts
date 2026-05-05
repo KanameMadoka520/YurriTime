@@ -189,7 +189,7 @@ export function formatCustomRecordsCsv(
     .join("\n");
 }
 
-export function formatCustomRecordsAiReviewDraft(
+export function formatCustomRecordsAiReviewQuestion(
   records: readonly CustomRecordActionRecord[],
   options: {
     query?: string;
@@ -229,7 +229,7 @@ export function formatCustomRecordsAiReviewDraft(
       "请基于下面的 YurriTime 自定义记录筛选结果，生成一份可执行复盘。",
       `范围：${scopeParts.join("，") || "当前筛选结果"}。`,
       `记录数量：${records.length} 条。`,
-      "请输出：1) 关键趋势；2) 异常或风险；3) 值得写入记忆的事实；4) 下一步行动；5) 如需写入记录，请生成待审批草稿，不要直接写入。",
+      "请输出：1) 关键趋势；2) 异常或风险；3) 值得写入记忆的事实；4) 下一步行动；5) 如需沉淀为记录，请只列出建议草稿，不要直接写入。",
       rows.length > 0
         ? `记录样本：\n${rows.join("\n")}`
         : "当前没有记录样本，请说明无法复盘并建议先补哪些记录。",
@@ -246,8 +246,8 @@ export function buildCustomRecordsAiReviewHref(
   } = {}
 ) {
   return buildAiAssistantHref({
-    action: "inbox-preview",
+    action: "memory-query",
     autoRun: true,
-    draftText: formatCustomRecordsAiReviewDraft(records, options),
+    memoryQuestion: formatCustomRecordsAiReviewQuestion(records, options),
   });
 }

@@ -370,9 +370,10 @@ describe("CustomRecords", () => {
     const href = new URL(aiReviewLink.href);
 
     expect(href.pathname).toBe("/ai");
-    expect(href.searchParams.get("action")).toBe("inbox-preview");
-    expect(href.searchParams.get("draftText")).toContain("睡眠守护项目");
-    expect(href.searchParams.get("draftText")).toContain("关键词：睡眠");
+    expect(href.searchParams.get("action")).toBe("memory-query");
+    expect(href.searchParams.get("draftText")).toBeNull();
+    expect(href.searchParams.get("memoryQuestion")).toContain("睡眠守护项目");
+    expect(href.searchParams.get("memoryQuestion")).toContain("关键词：睡眠");
 
     const reviewLink = screen.getByTestId(
       "custom-record-filtered-review-link"

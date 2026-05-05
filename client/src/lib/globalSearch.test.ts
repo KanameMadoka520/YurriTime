@@ -216,7 +216,7 @@ describe("buildGlobalSearchSections", () => {
         actions: [
           expect.objectContaining({
             label: "AI 复盘",
-            href: expect.stringContaining("action=inbox-preview"),
+            href: expect.stringContaining("action=memory-query"),
           }),
           {
             label: "打开项目中心",
@@ -327,7 +327,7 @@ describe("buildGlobalSearchSections", () => {
     expect(recordItems?.[0]?.actions?.[0]).toEqual(
       expect.objectContaining({
         label: "AI 复盘",
-        href: expect.stringContaining("action=inbox-preview"),
+        href: expect.stringContaining("action=memory-query"),
       })
     );
 
