@@ -31,6 +31,13 @@ export type AiProviderSetupValidationCheck = {
   detail: string;
 };
 
+export type AiProviderSetupValidationSummary = {
+  ok: number;
+  warning: number;
+  action: number;
+  total: number;
+};
+
 export type AiProviderSetupPreset = {
   label: string;
   providerType: AiProviderType;
@@ -664,7 +671,29 @@ function formatValidationCheckStatusLabel(
   }
 }
 
+export function summarizeAiProviderValidationChecks(
+  checks: AiProviderSetupValidationCheck[]
+): AiProviderSetupValidationSummary {
+  return checks.reduce<AiProviderSetupValidationSummary>(
+    (summary, check) => ({
+      ...summary,
+      [check.status]: summary[check.status] + 1,
+      total: summary.total + 1,
+    }),
+    {
+      ok: 0,
+      warning: 0,
+      action: 0,
+      total: 0,
+    }
+  );
+}
+
 export function formatAiProviderSetupHintMarkdown(hint: AiProviderSetupHint) {
+  const validationSummary = summarizeAiProviderValidationChecks(
+    hint.validationChecks
+  );
+
   return [
     "# YurriTime AI Provider 配置诊断",
     "",
@@ -681,6 +710,7 @@ export function formatAiProviderSetupHintMarkdown(hint: AiProviderSetupHint) {
     }`,
     `- 网络边界：${hint.networkScopeLabel}`,
     `- 校验状态：${formatValidationStatusLabel(hint.validationStatus)}`,
+    `- 校验统计：${validationSummary.ok} 通过 / ${validationSummary.warning} 提醒 / ${validationSummary.action} 需处理`,
     "",
     "## 隐私说明",
     `- ${hint.privacyNote}`,
@@ -706,6 +736,36 @@ export function formatAiProviderSetupHintMarkdown(hint: AiProviderSetupHint) {
     ),
     "",
   ].join("\n");
+}
+
+export function formatAiProviderSetupHintJson(hint: AiProviderSetupHint) {
+  return JSON.stringify(
+    {
+      schema: "yurritime.aiProviderSetup.v1",
+      provider: {
+        label: hint.label,
+        providerType: hint.providerType,
+        endpointPreview: hint.endpointPreview || null,
+        apiKeyRequirement: hint.apiKeyRequirement,
+        networkScope: hint.networkScope,
+        networkScopeLabel: hint.networkScopeLabel,
+      },
+      validation: {
+        status: hint.validationStatus,
+        summary: summarizeAiProviderValidationChecks(hint.validationChecks),
+        checks: hint.validationChecks,
+      },
+      guidance: {
+        privacyNote: hint.privacyNote,
+        strengths: hint.strengths,
+        cautions: hint.cautions,
+        modelExamples: hint.modelExamples,
+        setupChecklist: hint.setupChecklist,
+      },
+    },
+    null,
+    2
+  );
 }
 
 export function formatAiProviderTroubleshootingPrompt(

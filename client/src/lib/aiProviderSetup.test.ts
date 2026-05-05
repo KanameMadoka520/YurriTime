@@ -3,10 +3,12 @@ import {
   AI_PROVIDER_SETUP_PRESETS,
   buildAiProviderPresetFormPatch,
   buildAiProviderSetupHint,
+  formatAiProviderSetupHintJson,
   formatAiProviderSetupHintMarkdown,
   formatAiProviderTroubleshootingPrompt,
   parseAiExtraHeadersInput,
   parseAiTemperatureInput,
+  summarizeAiProviderValidationChecks,
   validateAiConfigPreflight,
   validateAiConfigTextLimits,
 } from "./aiProviderSetup";
@@ -430,7 +432,44 @@ describe("aiProviderSetup", () => {
     expect(markdown).toContain("## 模型示例");
     expect(markdown).toContain("- gpt-4o-mini");
     expect(markdown).toContain("## 校验项");
+    expect(markdown).toContain("校验统计：3 通过 / 0 提醒 / 0 需处理");
     expect(markdown).not.toContain("sk-secret-should-not-appear");
+  });
+
+  it("formats a sanitized JSON provider diagnostic summary", () => {
+    const hint = buildAiProviderSetupHint({
+      providerType: "ollama-chat",
+      baseUrl: "http://127.0.0.1:11434/v1",
+      model: "qwen2.5:14b-instruct",
+      apiKey: "sk-local-secret",
+    });
+    const parsed = JSON.parse(formatAiProviderSetupHintJson(hint));
+
+    expect(parsed).toMatchObject({
+      schema: "yurritime.aiProviderSetup.v1",
+      provider: {
+        label: "Ollama Chat",
+        providerType: "ollama-chat",
+        networkScope: "local",
+      },
+      validation: {
+        status: "warning",
+        summary: {
+          warning: 2,
+        },
+      },
+    });
+    expect(
+      summarizeAiProviderValidationChecks(hint.validationChecks)
+    ).toMatchObject({
+      ok: expect.any(Number),
+      warning: 2,
+      action: 0,
+      total: hint.validationChecks.length,
+    });
+    expect(formatAiProviderSetupHintJson(hint)).not.toContain(
+      "sk-local-secret"
+    );
   });
 
   it("formats an AI troubleshooting prompt for provider setup", () => {

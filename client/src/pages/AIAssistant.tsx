@@ -191,8 +191,10 @@ import {
   AI_PROVIDER_SETUP_PRESETS,
   buildAiProviderPresetFormPatch,
   buildAiProviderSetupHint,
+  formatAiProviderSetupHintJson,
   formatAiProviderSetupHintMarkdown,
   formatAiProviderTroubleshootingPrompt,
+  summarizeAiProviderValidationChecks,
   validateAiConfigPreflight,
   type AiProviderSetupPreset,
 } from "@/lib/aiProviderSetup";
@@ -1394,6 +1396,11 @@ export default function AIAssistant() {
       form.providerType,
     ]
   );
+  const providerValidationSummary = useMemo(
+    () =>
+      summarizeAiProviderValidationChecks(providerSetupHint.validationChecks),
+    [providerSetupHint.validationChecks]
+  );
   const latestAiActionFile = useMemo(
     () => pickLatestAiActionFile(files),
     [files]
@@ -1961,6 +1968,15 @@ export default function AIAssistant() {
       toast.success("已复制 Provider 配置诊断");
     } catch {
       toast.error("复制 Provider 配置诊断失败");
+    }
+  };
+
+  const handleCopyProviderSetupJson = async () => {
+    try {
+      await copyTextToClipboard(formatAiProviderSetupHintJson(providerSetupHint));
+      toast.success("已复制 Provider 脱敏 JSON");
+    } catch {
+      toast.error("复制 Provider 脱敏 JSON 失败");
     }
   };
 
@@ -3889,6 +3905,17 @@ export default function AIAssistant() {
                 <Badge variant="outline">
                   {providerSetupHint.networkScopeLabel}
                 </Badge>
+                <Badge
+                  variant={
+                    providerSetupHint.validationStatus === "ready"
+                      ? "outline"
+                      : "secondary"
+                  }
+                >
+                  校验：{providerValidationSummary.ok} 通过 /{" "}
+                  {providerValidationSummary.warning} 提醒 /{" "}
+                  {providerValidationSummary.action} 需处理
+                </Badge>
                 <Button
                   type="button"
                   size="sm"
@@ -3897,6 +3924,15 @@ export default function AIAssistant() {
                 >
                   <Copy size={14} />
                   复制诊断
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleCopyProviderSetupJson()}
+                >
+                  <Copy size={14} />
+                  复制 JSON
                 </Button>
                 <Button
                   type="button"
