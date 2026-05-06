@@ -101,6 +101,12 @@ function countWeekdayOccurrences(start: Date, end: Date, dayOfWeek: number) {
   return count;
 }
 
+function endOfLocalDay(date: Date) {
+  const end = new Date(date);
+  end.setHours(23, 59, 59, 999);
+  return end;
+}
+
 function roundHours(value: number) {
   return Math.round(value * 100) / 100;
 }
@@ -758,6 +764,7 @@ export default function ReviewTrends() {
       completionRate: 0,
     }));
     const currentBucket = buckets[buckets.length - 1] ?? null;
+    const currentPlanningLimit = endOfLocalDay(new Date());
     const currentCategoryExecutionMap = new Map<
       string,
       {
@@ -783,15 +790,21 @@ export default function ReviewTrends() {
     for (const block of scheduleBlocks) {
       const blockHours = formatBlockHours(block);
       buckets.forEach((bucket, index) => {
+        const plannedEnd =
+          bucket === currentBucket &&
+          bucket.start.getTime() <= currentPlanningLimit.getTime() &&
+          bucket.end.getTime() > currentPlanningLimit.getTime()
+            ? currentPlanningLimit
+            : bucket.end;
         const occurrences = countWeekdayOccurrences(
           bucket.start,
-          bucket.end,
+          plannedEnd,
           block.dayOfWeek
         );
         const plannedHours = blockHours * occurrences;
         executionTrendRows[index].plannedHours += plannedHours;
 
-        if (bucket === currentBucket) {
+        if (bucket === currentBucket && plannedHours > 0) {
           ensureCategoryExecutionRow(block.category).plannedHours +=
             plannedHours;
         }

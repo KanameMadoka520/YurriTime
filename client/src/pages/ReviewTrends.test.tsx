@@ -629,10 +629,10 @@ describe("ReviewTrends", () => {
       hours: 2,
     });
     expect(props.scheduleOverview.executionTrendRows.at(-1)).toMatchObject({
-      plannedHours: 4.5,
+      plannedHours: 3.5,
       actualHours: 1.25,
-      deltaHours: -3.25,
-      completionRate: expect.closeTo(27.7777777778),
+      deltaHours: -2.25,
+      completionRate: expect.closeTo(35.7142857143),
     });
     expect(props.scheduleOverview.categoryExecutionRows[0]).toMatchObject({
       category: "study",
@@ -642,6 +642,51 @@ describe("ReviewTrends", () => {
       deltaHours: -1.58,
       completionRate: 21,
     });
+  });
+
+  it("does not count future schedule blocks in the current unfinished period", async () => {
+    vi.setSystemTime(new Date("2026-04-29T12:00:00.000Z"));
+    mocks.pomodoros = [];
+    mocks.scheduleBlocks = [
+      {
+        id: 11,
+        title: "周一复盘",
+        category: "study",
+        dayOfWeek: 1,
+        startHour: 9,
+        startMinute: 0,
+        endHour: 10,
+        endMinute: 0,
+      },
+      {
+        id: 12,
+        title: "周五计划",
+        category: "work",
+        dayOfWeek: 5,
+        startHour: 15,
+        startMinute: 0,
+        endHour: 17,
+        endMinute: 0,
+      },
+    ];
+
+    render(<ReviewTrends />);
+
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    const currentExecution =
+      latestChartProps().scheduleOverview.executionTrendRows.at(-1);
+    expect(currentExecution).toMatchObject({
+      plannedHours: 1,
+      actualHours: 0,
+      deltaHours: -1,
+      completionRate: 0,
+    });
+    expect(
+      latestChartProps().scheduleOverview.categoryExecutionRows.map(
+        row => row.category
+      )
+    ).toEqual(["study"]);
   });
 
   it("exposes custom review export actions and weakest template optimization", () => {
