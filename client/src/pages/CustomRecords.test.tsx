@@ -20,11 +20,16 @@ import {
   parseCustomRecordTemplates,
   serializeCustomRecordTemplates,
 } from "@/lib/customRecordTemplates";
+import {
+  REVIEW_TRENDS_PRESETS_KEY,
+  serializeReviewPresets,
+} from "@/lib/reviewPresets";
 import CustomRecords from "./CustomRecords";
 
 const mocks = vi.hoisted(() => ({
   customRecords: [] as unknown[],
   templateSettingsRaw: null as string | null,
+  reviewPresetsRaw: null as string | null,
   invalidateCustomRecords: vi.fn(),
   settingsSetData: vi.fn(),
   settingsSetMutateAsync: vi.fn(),
@@ -146,6 +151,8 @@ vi.mock("@/lib/trpc", () => ({
                 serializeCustomRecordTemplates(
                   getStarterCustomRecordTemplates()
                 ))
+              : key === REVIEW_TRENDS_PRESETS_KEY
+                ? mocks.reviewPresetsRaw
               : key === AI_ASSISTANT_ASSETS_KEY
                 ? serializeAiWorkspaceAssets(getDefaultAiWorkspaceAssets())
                 : null,
@@ -167,6 +174,7 @@ describe("CustomRecords", () => {
     window.history.replaceState({}, "", "/records");
     mocks.scrolledElementIds = [];
     mocks.templateSettingsRaw = null;
+    mocks.reviewPresetsRaw = null;
     Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
       configurable: true,
       value: function scrollIntoView(this: HTMLElement) {
@@ -538,6 +546,45 @@ describe("CustomRecords", () => {
     expect(projectReviewHref.pathname).toBe("/review");
     expect(projectReviewHref.searchParams.get("period")).toBe("month");
     expect(projectReviewHref.searchParams.get("recordType")).toBe("project");
+  });
+
+  it("shows saved review presets that match the current filter type", () => {
+    mocks.reviewPresetsRaw = serializeReviewPresets([
+      {
+        id: "preset-all",
+        label: "周复盘 · 全部记录",
+        period: "week",
+        recordType: "all",
+        fieldTrend: "",
+        createdAt: "2026-05-06T10:00:00.000Z",
+        updatedAt: "2026-05-06T10:00:00.000Z",
+      },
+      {
+        id: "preset-project",
+        label: "月复盘 · project",
+        period: "month",
+        recordType: "project",
+        fieldTrend: "",
+        createdAt: "2026-05-06T10:05:00.000Z",
+        updatedAt: "2026-05-06T10:05:00.000Z",
+      },
+    ]);
+
+    render(<CustomRecords />);
+
+    const presetPanel = screen.getByTestId("custom-record-review-presets");
+    expect(presetPanel.textContent).toContain("周复盘 · 全部记录");
+    expect(presetPanel.textContent).not.toContain("月复盘 · project");
+
+    fireEvent.click(screen.getByRole("button", { name: "project" }));
+
+    const projectPresetLink = screen.getByTestId(
+      "custom-record-review-preset-preset-project"
+    ) as HTMLAnchorElement;
+    const projectPresetHref = new URL(projectPresetLink.href);
+    expect(projectPresetHref.pathname).toBe("/review");
+    expect(projectPresetHref.searchParams.get("preset")).toBe("preset-project");
+    expect(projectPresetHref.searchParams.get("recordType")).toBe("project");
   });
 
   it("shows AI artifact source links on custom records without exposing metadata notes", () => {

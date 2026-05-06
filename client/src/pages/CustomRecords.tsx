@@ -78,6 +78,10 @@ import {
   type TemplateRecordValue,
 } from "@/lib/customRecordTemplates";
 import {
+  REVIEW_TRENDS_PRESETS_KEY,
+  parseReviewPresets,
+} from "@/lib/reviewPresets";
+import {
   buildCustomRecordsHref,
   parseCustomRecordsRoute,
   type CustomRecordsTemplateValues,
@@ -135,6 +139,15 @@ function buildCustomRecordsReviewTrendHref(input: {
   if (input.type !== "all") {
     params.set("recordType", input.type);
   }
+  return `/review?${params.toString()}`;
+}
+
+function buildCustomRecordsReviewPresetHref(input: {
+  presetId: string;
+}) {
+  const params = new URLSearchParams({
+    preset: input.presetId,
+  });
   return `/review?${params.toString()}`;
 }
 
@@ -552,6 +565,13 @@ export default function CustomRecords() {
       refetchOnWindowFocus: false,
     }
   );
+  const reviewPresetsQuery = trpc.settings.get.useQuery(
+    { key: REVIEW_TRENDS_PRESETS_KEY },
+    {
+      retry: false,
+      refetchOnWindowFocus: false,
+    }
+  );
   const [dialogOpen, setDialogOpen] = useState(false);
   const [templateEditorOpen, setTemplateEditorOpen] = useState(false);
   const [templateEntryOpen, setTemplateEntryOpen] = useState(false);
@@ -612,6 +632,20 @@ export default function CustomRecords() {
         ])
       ),
     []
+  );
+  const reviewPresets = useMemo(
+    () => parseReviewPresets(reviewPresetsQuery.data),
+    [reviewPresetsQuery.data]
+  );
+  const matchingReviewPresets = useMemo(
+    () =>
+      reviewPresets.filter(
+        preset =>
+          filterType === "all" ||
+          preset.recordType === "all" ||
+          preset.recordType === filterType
+      ),
+    [filterType, reviewPresets]
   );
 
   const addMutation = trpc.customRecord.add.useMutation({
@@ -2759,6 +2793,42 @@ export default function CustomRecords() {
                   </Button>
                 ) : null}
               </div>
+
+              {matchingReviewPresets.length > 0 ? (
+                <div
+                  className="rounded-xl border border-border/60 bg-background/35 p-3"
+                  data-testid="custom-record-review-presets"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center rounded-full bg-sky-500/10 px-3 py-1 text-xs text-sky-700 dark:text-sky-300">
+                      复盘预设
+                    </span>
+                    <p className="text-xs text-muted-foreground">
+                      直接跳到你保存过的周/月复盘视图。
+                    </p>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {matchingReviewPresets.map(preset => (
+                      <Button
+                        key={preset.id}
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        asChild
+                      >
+                        <a
+                          data-testid={`custom-record-review-preset-${preset.id}`}
+                          href={buildCustomRecordsReviewPresetHref({
+                            presetId: preset.id,
+                          })}
+                        >
+                          {preset.label}
+                        </a>
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
 
             <div className="flex flex-wrap gap-2">
