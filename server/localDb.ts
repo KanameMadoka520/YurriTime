@@ -2932,6 +2932,9 @@ export async function inspectLocalBackup(
   }
 
   const stats = fs.statSync(backupPath);
+  if (!stats.isFile()) {
+    throw new Error("Backup path is not a file");
+  }
   const payload = JSON.parse(fs.readFileSync(backupPath, "utf-8"));
 
   if (isLocalBackupArchive(payload)) {
@@ -2992,6 +2995,10 @@ export async function restoreLocalBackup(filename: string): Promise<void> {
 
   if (!fs.existsSync(backupPath)) {
     throw new Error("Backup not found");
+  }
+
+  if (!fs.statSync(backupPath).isFile()) {
+    throw new Error("Backup path is not a file");
   }
 
   const payload = JSON.parse(fs.readFileSync(backupPath, "utf-8"));

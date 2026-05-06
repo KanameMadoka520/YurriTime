@@ -337,6 +337,9 @@ describe("local multi-user auth", () => {
       path.join(backupDir, "invalid-user-export.json"),
       JSON.stringify(exported)
     );
+    fs.mkdirSync(path.join(backupDir, "not-a-file.json"), {
+      recursive: true,
+    });
     await expect(
       localDb.inspectLocalBackup("invalid-empty.json")
     ).rejects.toThrow("Unsupported local backup package format");
@@ -349,6 +352,15 @@ describe("local multi-user auth", () => {
     await expect(
       localDb.restoreLocalBackup("invalid-user-export.json")
     ).rejects.toThrow("Unsupported local backup package format");
+    await expect(localDb.inspectLocalBackup("not-a-file.json")).rejects.toThrow(
+      "Backup path is not a file"
+    );
+    await expect(localDb.restoreLocalBackup("not-a-file.json")).rejects.toThrow(
+      "Backup path is not a file"
+    );
+    await expect(
+      localDb.exportLocalBackupPayload("not-a-file.json")
+    ).rejects.toThrow("Backup path is not a file");
 
     await localDb.deleteLocalBackup(labeledBackup.filename);
     await localDb.deleteLocalBackup(unicodeBackup.filename);
