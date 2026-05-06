@@ -4686,6 +4686,7 @@ export default function AIAssistant() {
                   streamingAlerts
                 }
                 onViewPreview={setActiveRunId}
+                onOpenRun={setActiveRunId}
                 onReuseRunInput={handleReuseRunInput}
                 onRerunRun={handleRerunRun}
                 onUndoRun={runId => undoMutation.mutateAsync({ runId })}

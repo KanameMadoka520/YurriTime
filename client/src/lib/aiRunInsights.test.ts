@@ -122,6 +122,9 @@ describe("aiRunInsights", () => {
     expect(insights.issueClusters[0]).toMatchObject({
       key: "provider-timeout",
       label: "供应商超时",
+      primaryAction: "open-run",
+      primaryActionLabel: "打开运行",
+      primaryRunId: "run_timeout_2",
       count: 2,
       failedCount: 2,
       warningCount: 0,
@@ -133,6 +136,12 @@ describe("aiRunInsights", () => {
       "审批警告",
     ]);
     expect(insights.issueClusters[0]?.features).toEqual(["AI 规划", "AI 复盘"]);
+    expect(insights.issueClusters[2]).toMatchObject({
+      key: "approval-warning",
+      primaryAction: "open-preview",
+      primaryActionLabel: "打开预览",
+      primaryRunId: "run_warning",
+    });
   });
 
   it("formats insights and builds an approval-first AI review href", () => {

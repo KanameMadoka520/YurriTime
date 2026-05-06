@@ -20,6 +20,9 @@ export type AiRunIssueCluster = {
   key: string;
   label: string;
   searchText: string;
+  primaryAction: "open-preview" | "open-run" | "apply-search";
+  primaryActionLabel: string;
+  primaryRunId: string | null;
   count: number;
   failedCount: number;
   warningCount: number;
@@ -181,6 +184,11 @@ function buildIssueClusters(runs: readonly AiRunRecord[]) {
       key: normalized.key,
       label: normalized.label,
       searchText: normalized.searchText,
+      primaryAction:
+        normalized.key === "approval-warning" ? "apply-search" : "open-run",
+      primaryActionLabel:
+        normalized.key === "approval-warning" ? "筛选" : "打开运行",
+      primaryRunId: null,
       count: 0,
       failedCount: 0,
       warningCount: 0,
@@ -201,6 +209,19 @@ function buildIssueClusters(runs: readonly AiRunRecord[]) {
     }
     if (current.sampleRunIds.length < 3) {
       current.sampleRunIds.push(run.id);
+    }
+    if (
+      normalized.key === "approval-warning" &&
+      run.status === "preview_ready" &&
+      !current.primaryRunId
+    ) {
+      current.primaryAction = "open-preview";
+      current.primaryActionLabel = "打开预览";
+      current.primaryRunId = run.id;
+    } else if (!current.primaryRunId) {
+      current.primaryAction = "open-run";
+      current.primaryActionLabel = "打开运行";
+      current.primaryRunId = run.id;
     }
     if (!current.features.includes(featureLabel)) {
       current.features.push(featureLabel);

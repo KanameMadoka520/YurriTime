@@ -57,6 +57,7 @@ function renderPanel(
       isRerunningRun={false}
       capturedStructuredRunIds={new Set()}
       onViewPreview={vi.fn()}
+      onOpenRun={vi.fn()}
       onReuseRunInput={vi.fn()}
       onRerunRun={vi.fn()}
       onUndoRun={vi.fn()}
@@ -363,5 +364,52 @@ describe("AiRunLogPanel", () => {
     await waitFor(() => {
       expect(screen.getByText("当前显示 2 / 3 条运行记录")).toBeTruthy();
     });
+  });
+
+  it("opens the latest run or preview directly from issue cluster actions", () => {
+    const onOpenRun = vi.fn();
+    const onViewPreview = vi.fn();
+    renderPanel(
+      [
+        createRun({
+          id: "run_timeout_recent",
+          status: "failed",
+          error: "供应商超时，请稍后重试",
+          updatedAt: "2026-05-01T09:20:00.000Z",
+        }),
+        createRun({
+          id: "run_timeout_old",
+          status: "failed",
+          error: "Request timeout after 30s",
+          updatedAt: "2026-05-01T09:10:00.000Z",
+        }),
+        createRun({
+          id: "run_preview_warning",
+          status: "preview_ready",
+          warnings: ["请确认写入范围"],
+          updatedAt: "2026-05-01T09:30:00.000Z",
+        }),
+      ],
+      {
+        onOpenRun,
+        onViewPreview,
+      }
+    );
+
+    const insightsPanel = screen.getByTestId("ai-run-log-insights");
+
+    fireEvent.click(
+      within(insightsPanel).getByRole("button", {
+        name: "打开运行 供应商超时",
+      })
+    );
+    expect(onOpenRun).toHaveBeenCalledWith("run_timeout_recent");
+
+    fireEvent.click(
+      within(insightsPanel).getByRole("button", {
+        name: "打开预览 审批警告",
+      })
+    );
+    expect(onViewPreview).toHaveBeenCalledWith("run_preview_warning");
   });
 });

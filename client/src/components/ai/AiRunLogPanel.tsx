@@ -106,6 +106,7 @@ type AiRunLogPanelProps = {
   isRerunningRun: boolean;
   capturedStructuredRunIds: ReadonlySet<string>;
   onViewPreview: (runId: string) => void;
+  onOpenRun: (runId: string) => void;
   onReuseRunInput: (run: AiRunRecord) => void;
   onRerunRun: (run: AiRunRecord) => Promise<unknown>;
   onUndoRun: (runId: string) => Promise<unknown>;
@@ -136,6 +137,7 @@ export function AiRunLogPanel({
   isRerunningRun,
   capturedStructuredRunIds,
   onViewPreview,
+  onOpenRun,
   onReuseRunInput,
   onRerunRun,
   onUndoRun,
@@ -366,6 +368,19 @@ export function AiRunLogPanel({
     } catch {
       toast.error("导出 AI 运行洞察 CSV 失败");
     }
+  };
+  const handleRunIssueClusterPrimaryAction = (
+    cluster: (typeof runLogInsights.issueClusters)[number]
+  ) => {
+    if (cluster.primaryAction === "open-preview" && cluster.primaryRunId) {
+      onViewPreview(cluster.primaryRunId);
+      return;
+    }
+    if (cluster.primaryAction === "open-run" && cluster.primaryRunId) {
+      onOpenRun(cluster.primaryRunId);
+      return;
+    }
+    setSearchText(cluster.searchText);
   };
 
   const renderRunCard = (run: AiRunRecord) => {
@@ -688,16 +703,30 @@ export function AiRunLogPanel({
                               警告 {cluster.warningCount}
                             </p>
                           </div>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 px-2 text-xs"
-                            aria-label={`筛选 ${cluster.label}`}
-                            onClick={() => setSearchText(cluster.searchText)}
-                          >
-                            筛选
-                          </Button>
+                          <div className="flex flex-wrap gap-1">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 text-xs"
+                              aria-label={`${cluster.primaryActionLabel} ${cluster.label}`}
+                              onClick={() =>
+                                handleRunIssueClusterPrimaryAction(cluster)
+                              }
+                            >
+                              {cluster.primaryActionLabel}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs"
+                              aria-label={`筛选 ${cluster.label}`}
+                              onClick={() => setSearchText(cluster.searchText)}
+                            >
+                              筛选
+                            </Button>
+                          </div>
                         </div>
                         <p className="mt-2 truncate text-muted-foreground">
                           {cluster.providers.slice(0, 2).join("，") ||
