@@ -135,6 +135,33 @@ function createDeferredText() {
   return { promise, resolve };
 }
 
+function installDownloadCapture() {
+  const originalCreateObjectURL = URL.createObjectURL;
+  const originalRevokeObjectURL = URL.revokeObjectURL;
+  const clickSpy = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(() => {});
+  const createObjectURLSpy = vi.fn((blob: Blob) => {
+    void blob;
+    return `blob:download-${createObjectURLSpy.mock.calls.length}`;
+  });
+  const revokeObjectURLSpy = vi.fn<(url: string) => void>();
+
+  URL.createObjectURL = createObjectURLSpy as typeof URL.createObjectURL;
+  URL.revokeObjectURL = revokeObjectURLSpy as typeof URL.revokeObjectURL;
+
+  return {
+    clickSpy,
+    createObjectURLSpy,
+    revokeObjectURLSpy,
+    restore() {
+      URL.createObjectURL = originalCreateObjectURL;
+      URL.revokeObjectURL = originalRevokeObjectURL;
+      clickSpy.mockRestore();
+    },
+  };
+}
+
 vi.mock("sonner", () => ({
   toast: mocks.toast,
 }));
@@ -432,6 +459,91 @@ describe("FileManager", () => {
     expect(screen.queryByTestId("file-row-7")).toBeNull();
     expect(screen.queryByTestId("file-row-8")).toBeNull();
     expect(screen.getByTestId("file-row-9")).toBeTruthy();
+  });
+
+  it("exports the current filtered attachment inventory and links it to AI planning", async () => {
+    mocks.files = [
+      ...mocks.files,
+      {
+        id: 9,
+        filename: "artifact.md",
+        mimeType: "text/markdown",
+        category: "ai-artifact",
+        notes:
+          "AI 运行产物：runId=run_artifact_1，feature=file-workflow，step=2，title=执行摘要",
+        size: 512,
+        createdAt: "2026-04-18T12:30:00.000Z",
+        url: "https://example.test/artifact.md",
+      },
+    ];
+    const downloadCapture = installDownloadCapture();
+
+    try {
+      render(<FileManager />);
+
+      fireEvent.click(screen.getByRole("button", { name: "AI 产物 · 1" }));
+      expect(screen.getByText("当前清单 1 个")).toBeTruthy();
+
+      const aiPlanHref = new URL(
+        screen
+          .getByRole("link", { name: "AI 整理清单" })
+          .getAttribute("href") ?? "/ai",
+        "https://example.test"
+      );
+      expect(aiPlanHref.pathname).toBe("/ai");
+      expect(aiPlanHref.searchParams.get("action")).toBe("inbox-preview");
+      expect(aiPlanHref.searchParams.get("autoRun")).toBe("1");
+      expect(aiPlanHref.searchParams.get("draftText")).toContain(
+        "附件备份与整理计划"
+      );
+      expect(aiPlanHref.searchParams.get("draftText")).toContain(
+        "artifact.md"
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "清单 JSON" }));
+      const jsonBlob = downloadCapture.createObjectURLSpy.mock.calls.at(-1)
+        ?.[0] as Blob;
+      const exportedJson = JSON.parse(await jsonBlob.text());
+      expect(exportedJson.schema).toBe("yurritime.userFileInventory.v1");
+      expect(exportedJson.summary.totalCount).toBe(1);
+      expect(exportedJson.summary.aiSourceCount).toBe(1);
+      expect(exportedJson.files[0].filename).toBe("artifact.md");
+      expect(exportedJson.files[0].source).toMatchObject({
+        kind: "ai-artifact",
+        runId: "run_artifact_1",
+        feature: "file-workflow",
+        step: 2,
+        title: "执行摘要",
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "清单 CSV" }));
+      const csvBlob = downloadCapture.createObjectURLSpy.mock.calls.at(-1)
+        ?.[0] as Blob;
+      const exportedCsv = await csvBlob.text();
+      expect(exportedCsv).toContain('"sourceKind","sourceRunId"');
+      expect(exportedCsv).toContain('"ai-artifact","run_artifact_1"');
+
+      fireEvent.click(screen.getByRole("button", { name: "清单 MD" }));
+      const markdownBlob = downloadCapture.createObjectURLSpy.mock.calls.at(-1)
+        ?.[0] as Blob;
+      const exportedMarkdown = await markdownBlob.text();
+      expect(exportedMarkdown).toContain("AI 来源附件：1 个");
+      expect(exportedMarkdown).toContain(
+        "来源：ai-artifact / run_artifact_1 / file-workflow / step-2 / 执行摘要"
+      );
+
+      expect(downloadCapture.clickSpy).toHaveBeenCalledTimes(3);
+      expect(downloadCapture.revokeObjectURLSpy).toHaveBeenCalledTimes(3);
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "附件清单 JSON 已导出"
+      );
+      expect(mocks.toast.success).toHaveBeenCalledWith("附件清单 CSV 已导出");
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "附件清单 Markdown 已导出"
+      );
+    } finally {
+      downloadCapture.restore();
+    }
   });
 
   it("hydrates upload route params and uploads the selected file with the prefilled metadata", async () => {

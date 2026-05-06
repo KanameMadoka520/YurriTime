@@ -45,6 +45,12 @@ import {
   serializeUserFilePackage,
   serializeUserFilesPackage,
 } from "@/lib/filePackages";
+import {
+  buildUserFileInventoryAiBackupPlanHref,
+  formatUserFileInventoryCsv,
+  formatUserFileInventoryJson,
+  formatUserFileInventoryMarkdown,
+} from "@/lib/userFileInventory";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { parseAiRunSourceFile } from "@/lib/aiRunSources";
 import { formatFeatureLabel, formatRunStatus } from "@/lib/aiDisplay";
@@ -76,8 +82,12 @@ import { toast } from "sonner";
 import { useLocation, useSearch } from "wouter";
 
 function downloadJson(filename: string, data: string) {
+  downloadTextFile(filename, data, "application/json;charset=utf-8");
+}
+
+function downloadTextFile(filename: string, data: string, type: string) {
   const blob = new Blob([data], {
-    type: "application/json;charset=utf-8",
+    type,
   });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -359,6 +369,10 @@ export default function FileManager() {
   const selectedFiles = useMemo(
     () => files.filter(file => selectedFileIds.includes(file.id)),
     [files, selectedFileIds]
+  );
+  const inventoryAiBackupPlanHref = useMemo(
+    () => buildUserFileInventoryAiBackupPlanHref(filteredFiles),
+    [filteredFiles]
   );
   const importPlan = useMemo(
     () =>
@@ -682,6 +696,47 @@ export default function FileManager() {
     } finally {
       setExportingBulkPackage(false);
     }
+  };
+
+  const handleExportInventoryMarkdown = () => {
+    if (filteredFiles.length === 0) {
+      toast.error("当前清单没有可导出的文件");
+      return;
+    }
+
+    downloadTextFile(
+      "yurritime-file-inventory.md",
+      formatUserFileInventoryMarkdown(filteredFiles),
+      "text/markdown;charset=utf-8"
+    );
+    toast.success("附件清单 Markdown 已导出");
+  };
+
+  const handleExportInventoryCsv = () => {
+    if (filteredFiles.length === 0) {
+      toast.error("当前清单没有可导出的文件");
+      return;
+    }
+
+    downloadTextFile(
+      "yurritime-file-inventory.csv",
+      formatUserFileInventoryCsv(filteredFiles),
+      "text/csv;charset=utf-8"
+    );
+    toast.success("附件清单 CSV 已导出");
+  };
+
+  const handleExportInventoryJson = () => {
+    if (filteredFiles.length === 0) {
+      toast.error("当前清单没有可导出的文件");
+      return;
+    }
+
+    downloadJson(
+      "yurritime-file-inventory.json",
+      formatUserFileInventoryJson(filteredFiles)
+    );
+    toast.success("附件清单 JSON 已导出");
   };
 
   const handleImportPackageFileChange = async (file: File | null) => {
@@ -1221,6 +1276,9 @@ export default function FileManager() {
                   总大小 {formatBytes(summary.totalBytes)}
                 </Badge>
                 <Badge variant="secondary">图片 {summary.imageCount}</Badge>
+                <Badge variant="secondary">
+                  当前清单 {filteredFiles.length} 个
+                </Badge>
                 <Badge variant="secondary">支持多文件备份包</Badge>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1264,6 +1322,47 @@ export default function FileManager() {
                 >
                   <Download size={16} />
                   {exportingBulkPackage ? "打包中..." : "导出全部包"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExportInventoryMarkdown}
+                  disabled={filteredFiles.length === 0}
+                >
+                  清单 MD
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExportInventoryCsv}
+                  disabled={filteredFiles.length === 0}
+                >
+                  清单 CSV
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExportInventoryJson}
+                  disabled={filteredFiles.length === 0}
+                >
+                  清单 JSON
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  asChild
+                  disabled={filteredFiles.length === 0}
+                >
+                  <a
+                    href={
+                      filteredFiles.length > 0
+                        ? inventoryAiBackupPlanHref
+                        : undefined
+                    }
+                  >
+                    <Bot size={16} />
+                    AI 整理清单
+                  </a>
                 </Button>
               </div>
             </div>
