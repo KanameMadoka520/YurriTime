@@ -244,17 +244,31 @@ export function AiWorkbenchPanel({
                           </Button>
                         </>
                       ) : (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleNextAction(action.id)}
-                          disabled={
-                            action.type === "failed-job" &&
-                            isRetryingAutomationRule
-                          }
-                        >
-                          {action.actionLabel}
-                        </Button>
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleNextAction(action.id)}
+                            disabled={
+                              action.type === "failed-job" &&
+                              isRetryingAutomationRule
+                            }
+                          >
+                            {action.actionLabel}
+                          </Button>
+                          {action.href ? (
+                            <Button size="sm" variant="outline" asChild>
+                              <a href={action.href}>查看任务</a>
+                            </Button>
+                          ) : null}
+                          {action.secondaryHref && action.secondaryLabel ? (
+                            <Button size="sm" variant="outline" asChild>
+                              <a href={action.secondaryHref}>
+                                {action.secondaryLabel}
+                              </a>
+                            </Button>
+                          ) : null}
+                        </>
                       )}
                     </div>
                   </div>
@@ -466,6 +480,18 @@ export function AiWorkbenchPanel({
                             打开运行
                           </Button>
                         ) : null}
+                        <Button size="sm" variant="outline" asChild>
+                          <a
+                            href={buildAiAssistantHref({
+                              sectionId: "ai-automation-jobs",
+                              automationRuleId: job.ruleId,
+                              automationJobId: job.id,
+                              automationJobStatus: job.status,
+                            })}
+                          >
+                            查看任务
+                          </a>
+                        </Button>
                         <Button
                           size="sm"
                           variant="ghost"

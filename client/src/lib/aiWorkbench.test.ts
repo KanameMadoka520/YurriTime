@@ -131,7 +131,10 @@ describe("buildAiWorkbenchState", () => {
       title: "每日提醒",
       actionLabel: "重试任务",
       ruleId: "rule_1",
+      href: expect.stringContaining("section=ai-automation-jobs"),
     });
+    expect(state.nextActions[0]?.href).toContain("automationJobId=job_failed");
+    expect(state.nextActions[0]?.href).toContain("automationJobStatus=failed");
     expect(state.summary.pendingPreviewCount).toBe(1);
     expect(state.summary.failedJobCount).toBe(1);
   });
@@ -214,5 +217,10 @@ describe("buildAiWorkbenchState", () => {
       "pending-job",
       "draft-inbox",
     ]);
+    const pendingJobAction = state.nextActions.find(
+      action => action.id === "pending-job:job_pending"
+    );
+    expect(pendingJobAction?.href).toContain("automationJobId=job_pending");
+    expect(pendingJobAction?.href).toContain("automationJobStatus=pending");
   });
 });

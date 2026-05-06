@@ -25,6 +25,9 @@ export type WorkbenchNextAction = {
   createdAt: string | Date;
   ruleId?: string;
   runId?: string;
+  href?: string;
+  secondaryHref?: string;
+  secondaryLabel?: string;
   draftInboxItemId?: string;
   fileId?: number;
   fileActionHrefs?: {
@@ -96,6 +99,19 @@ function buildNextActions(input: {
       createdAt: job.updatedAt,
       ruleId: job.ruleId,
       runId: job.runId ?? undefined,
+      href: buildAiAssistantHref({
+        sectionId: "ai-automation-jobs",
+        automationRuleId: job.ruleId,
+        automationJobId: job.id,
+        automationJobStatus: "failed",
+      }),
+      secondaryHref: job.runId
+        ? buildAiAssistantHref({
+            sectionId: "ai-run-log",
+            runId: job.runId,
+          })
+        : undefined,
+      secondaryLabel: job.runId ? "查看运行" : undefined,
       priority: 0,
     });
   }
@@ -126,7 +142,21 @@ function buildNextActions(input: {
           : "自动化任务排队中，建议查看规则与触发条件。",
       actionLabel: job.runId ? "打开运行" : "去规则区",
       createdAt: job.updatedAt,
+      ruleId: job.ruleId,
       runId: job.runId ?? undefined,
+      href: buildAiAssistantHref({
+        sectionId: "ai-automation-jobs",
+        automationRuleId: job.ruleId,
+        automationJobId: job.id,
+        automationJobStatus: job.status,
+      }),
+      secondaryHref: job.runId
+        ? buildAiAssistantHref({
+            sectionId: "ai-run-log",
+            runId: job.runId,
+          })
+        : undefined,
+      secondaryLabel: job.runId ? "查看运行" : undefined,
       priority: 2,
     });
   }

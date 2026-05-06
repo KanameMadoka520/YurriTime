@@ -128,6 +128,17 @@ describe("AiWorkbenchPanel", () => {
     );
 
     expect(callbacks.onRetryAutomationRule).toHaveBeenCalledWith("rule_failed");
+
+    const taskHref = new URL(
+      within(nextActions)
+        .getByRole("link", { name: "查看任务" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(taskHref.searchParams.get("section")).toBe("ai-automation-jobs");
+    expect(taskHref.searchParams.get("automationRuleId")).toBe("rule_failed");
+    expect(taskHref.searchParams.get("automationJobId")).toBe("job_failed");
+    expect(taskHref.searchParams.get("automationJobStatus")).toBe("failed");
   });
 
   it("routes draft and file next actions to their direct handlers", () => {
@@ -209,5 +220,29 @@ describe("AiWorkbenchPanel", () => {
     expect(analysisHref.searchParams.get("fileId")).toBe("7");
     expect(recordHref.searchParams.get("autoRun")).toBe("1");
     expect(workflowHref.searchParams.get("section")).toBe("ai-memory-file");
+  });
+
+  it("adds direct automation job links in the automation workbench section", () => {
+    renderWorkbench({
+      jobs: [
+        createJob({
+          id: "job_pending",
+          ruleId: "rule_pending",
+          status: "pending",
+          updatedAt: "2026-04-12T22:20:00.000Z",
+        }),
+      ],
+    });
+
+    const links = screen.getAllByRole("link", { name: "查看任务" });
+    const href = new URL(
+      links.at(-1)?.getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+
+    expect(href.searchParams.get("section")).toBe("ai-automation-jobs");
+    expect(href.searchParams.get("automationRuleId")).toBe("rule_pending");
+    expect(href.searchParams.get("automationJobId")).toBe("job_pending");
+    expect(href.searchParams.get("automationJobStatus")).toBe("pending");
   });
 });
