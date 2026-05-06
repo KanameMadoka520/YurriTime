@@ -466,6 +466,71 @@ describe("local multi-user auth", () => {
     ).toBe("alice attachment v1");
   }, 20000);
 
+  it("rolls back store and uploads when archive attachment restore swap fails", async () => {
+    const localDb = await localDbPromise;
+    const alice = await localDb.getUserByOpenId("local:alice");
+
+    expect(alice).toBeTruthy();
+
+    const fileKey = `${alice!.id}-files/restore-atomic-note.txt`;
+    writeUpload(fileKey, "backup attachment");
+    await localDb.addUserFile({
+      userId: alice!.id,
+      filename: "restore-atomic-note.txt",
+      fileKey,
+      url: `/uploads/${fileKey}`,
+      mimeType: "text/plain",
+      size: "backup attachment".length,
+      category: "note",
+      notes: "restore atomicity baseline",
+    });
+    const backup = await localDb.createLocalBackup("atomic-restore");
+    const currentOnlyRecord = await localDb.addCustomRecord({
+      userId: alice!.id,
+      date: "2026-04-09",
+      recordType: "restore-atomicity",
+      title: "Current-only restore rollback record",
+      value: null,
+      unit: "",
+      tags: JSON.stringify(["restore"]),
+      notes: "must survive failed restore",
+    });
+    fs.writeFileSync(
+      path.join(process.env.LOCAL_UPLOAD_DIR!, fileKey),
+      "current attachment"
+    );
+
+    const originalRenameSync = fs.renameSync;
+    const renameSpy = vi
+      .spyOn(fs, "renameSync")
+      .mockImplementation((oldPath, newPath) => {
+        if (String(oldPath).includes(".uploads-restore-")) {
+          throw new Error("simulated upload swap failure");
+        }
+        return originalRenameSync(oldPath, newPath);
+      });
+
+    try {
+      await expect(localDb.restoreLocalBackup(backup.filename)).rejects.toThrow(
+        "simulated upload swap failure"
+      );
+    } finally {
+      renameSpy.mockRestore();
+    }
+
+    expect(
+      (await localDb.getCustomRecords(alice!.id)).some(
+        record => record.id === currentOnlyRecord.id
+      )
+    ).toBe(true);
+    expect(
+      fs.readFileSync(
+        path.join(process.env.LOCAL_UPLOAD_DIR!, fileKey),
+        "utf-8"
+      )
+    ).toBe("current attachment");
+  }, 20000);
+
   it("rejects unsafe file keys in user data imports", async () => {
     const localDb = await localDbPromise;
     const bob = await localDb.getUserByOpenId("local:bob");

@@ -1643,10 +1643,21 @@ function writeEmbeddedAttachments(bundle: EmbeddedAttachmentBundle) {
     return;
   }
 
+  writeEmbeddedAttachmentsToRoot(bundle, getLocalUploadsRootPath());
+}
+
+function writeEmbeddedAttachmentsToRoot(
+  bundle: EmbeddedAttachmentBundle,
+  uploadsRoot: string
+) {
   for (const file of bundle.files) {
     if (file.missing || file.contentBase64 == null) continue;
 
-    const absPath = getLocalUploadAbsolutePath(file.fileKey);
+    const fileKey = assertSafePortableFileKey(
+      file.fileKey,
+      `restore attachment ${file.filename}`
+    );
+    const absPath = path.join(uploadsRoot, fileKey);
     fs.mkdirSync(path.dirname(absPath), { recursive: true });
     fs.writeFileSync(absPath, Buffer.from(file.contentBase64, "base64"));
   }
@@ -1665,15 +1676,57 @@ function removeLocalFilesByKey(fileKeys: string[]) {
   }
 }
 
-function replaceLocalUploadsWithBundle(bundle: EmbeddedAttachmentBundle) {
+function stageLocalUploadsBundle(bundle: EmbeddedAttachmentBundle) {
   if (bundle.mode !== "embedded" || !canEmbedLocalAttachments()) {
-    return;
+    return null;
   }
 
   const uploadsRoot = getLocalUploadsRootPath();
-  fs.rmSync(uploadsRoot, { recursive: true, force: true });
-  fs.mkdirSync(uploadsRoot, { recursive: true });
-  writeEmbeddedAttachments(bundle);
+  const parentDir = path.dirname(uploadsRoot);
+  fs.mkdirSync(parentDir, { recursive: true });
+  const stagedRoot = fs.mkdtempSync(
+    path.join(parentDir, `.${path.basename(uploadsRoot)}-restore-`)
+  );
+
+  try {
+    writeEmbeddedAttachmentsToRoot(bundle, stagedRoot);
+    return stagedRoot;
+  } catch (error) {
+    fs.rmSync(stagedRoot, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+function swapLocalUploadsWithStagedBundle(stagedRoot: string | null) {
+  if (!stagedRoot) return;
+
+  const uploadsRoot = getLocalUploadsRootPath();
+  const parentDir = path.dirname(uploadsRoot);
+  const backupRoot = path.join(
+    parentDir,
+    `.${path.basename(uploadsRoot)}-rollback-${process.pid}-${Date.now()}-${randomBytes(4).toString("hex")}`
+  );
+  let currentUploadsMoved = false;
+  let stagedUploadsMoved = false;
+
+  try {
+    if (fs.existsSync(uploadsRoot)) {
+      fs.renameSync(uploadsRoot, backupRoot);
+      currentUploadsMoved = true;
+    }
+    fs.renameSync(stagedRoot, uploadsRoot);
+    stagedUploadsMoved = true;
+    fs.rmSync(backupRoot, { recursive: true, force: true });
+  } catch (error) {
+    if (currentUploadsMoved || stagedUploadsMoved) {
+      fs.rmSync(uploadsRoot, { recursive: true, force: true });
+    }
+    if (currentUploadsMoved && fs.existsSync(backupRoot)) {
+      fs.renameSync(backupRoot, uploadsRoot);
+    }
+    fs.rmSync(stagedRoot, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 function withStore<T>(mutator: (store: LocalStore) => T): T {
@@ -3006,8 +3059,23 @@ export async function restoreLocalBackup(filename: string): Promise<void> {
   if (isLocalBackupArchive(payload)) {
     const store = normalizeLocalBackupStorePayload(payload.store);
     assertSafeBackupAttachmentBundle(payload.attachments);
-    writeStore(store);
-    replaceLocalUploadsWithBundle(payload.attachments);
+    const currentStore = readStore();
+    const stagedUploadsRoot = stageLocalUploadsBundle(payload.attachments);
+
+    try {
+      writeStore(store);
+      swapLocalUploadsWithStagedBundle(stagedUploadsRoot);
+    } catch (error) {
+      try {
+        writeStore(currentStore);
+      } catch {
+        // Keep the original restore failure visible; rollback is best effort.
+      }
+      if (stagedUploadsRoot && fs.existsSync(stagedUploadsRoot)) {
+        fs.rmSync(stagedUploadsRoot, { recursive: true, force: true });
+      }
+      throw error;
+    }
     return;
   }
 
