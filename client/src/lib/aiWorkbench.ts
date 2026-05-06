@@ -1,6 +1,7 @@
 import type { AutomationJobRecord } from "@shared/automation";
 import type { AiRunRecord } from "@shared/ai";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
+import { buildAiRunLogInsights } from "./aiRunInsights";
 import { parseAiRunSourceFile } from "./aiRunSources";
 import type { AiDraftInboxItem } from "./aiWorkspace";
 
@@ -18,7 +19,8 @@ export type WorkbenchNextAction = {
     | "pending-preview"
     | "pending-job"
     | "draft-inbox"
-    | "unprocessed-file";
+    | "unprocessed-file"
+    | "issue-cluster";
   title: string;
   reason: string;
   actionLabel: string;
@@ -30,6 +32,7 @@ export type WorkbenchNextAction = {
   secondaryLabel?: string;
   draftInboxItemId?: string;
   fileId?: number;
+  issueClusterKey?: string;
   fileActionHrefs?: {
     analysis: string;
     query: string;
@@ -49,6 +52,7 @@ export type WorkbenchState = {
     pendingJobCount: number;
     failedJobCount: number;
     recentFileCount: number;
+    issueClusterCount: number;
   };
 };
 
@@ -84,6 +88,7 @@ function buildNextActions(input: {
   pendingPreviewRuns: AiRunRecord[];
   actionableJobs: AutomationJobRecord[];
   recentFilesNeedingAttention: WorkbenchFile[];
+  issueClusterActions: Array<WorkbenchNextAction & { priority: number }>;
 }) {
   const actions: Array<WorkbenchNextAction & { priority: number }> = [];
 
@@ -188,6 +193,10 @@ function buildNextActions(input: {
     });
   }
 
+  for (const action of input.issueClusterActions) {
+    actions.push(action);
+  }
+
   return actions
     .sort(
       (left, right) =>
@@ -264,11 +273,28 @@ export function buildAiWorkbenchState(input: {
     .sort((left, right) => toTime(right.createdAt) - toTime(left.createdAt))
     .filter(file => !processedFileIds.has(file.id))
     .slice(0, 6);
+  const issueClusterActions = buildAiRunLogInsights(sortedRuns).issueClusters
+    .slice(0, 2)
+    .map((cluster, index) => ({
+      id: `issue-cluster:${cluster.key}`,
+      type: "issue-cluster" as const,
+      title: cluster.label,
+      reason: `${cluster.count} 次命中，失败 ${cluster.failedCount}，警告 ${cluster.warningCount}。`,
+      actionLabel: cluster.primaryActionLabel,
+      createdAt: cluster.latestUpdatedAt ?? new Date().toISOString(),
+      runId: cluster.primaryRunId ?? undefined,
+      href: buildAiAssistantHref({
+        sectionId: "ai-run-log",
+      }),
+      issueClusterKey: cluster.key,
+      priority: cluster.primaryAction === "open-preview" ? 1 : 2 + index,
+    }));
   const nextActions = buildNextActions({
     draftInboxItems,
     pendingPreviewRuns,
     actionableJobs,
     recentFilesNeedingAttention,
+    issueClusterActions,
   });
 
   return {
@@ -287,6 +313,7 @@ export function buildAiWorkbenchState(input: {
       ).length,
       failedJobCount: input.jobs.filter(job => job.status === "failed").length,
       recentFileCount: recentFilesNeedingAttention.length,
+      issueClusterCount: issueClusterActions.length,
     },
   };
 }

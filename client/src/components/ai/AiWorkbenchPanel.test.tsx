@@ -245,4 +245,37 @@ describe("AiWorkbenchPanel", () => {
     expect(href.searchParams.get("automationJobId")).toBe("job_pending");
     expect(href.searchParams.get("automationJobStatus")).toBe("pending");
   });
+
+  it("routes issue cluster next actions to the linked run", () => {
+    const callbacks = renderWorkbench({
+      runs: [
+        createRun({
+          id: "run_timeout_recent",
+          status: "failed",
+          error: "供应商超时，请稍后重试",
+          updatedAt: "2026-04-12T22:20:00.000Z",
+        }),
+        createRun({
+          id: "run_preview_warning",
+          status: "preview_ready",
+          warnings: ["请确认写入范围"],
+          updatedAt: "2026-04-12T22:30:00.000Z",
+        }),
+      ],
+    });
+
+    const nextActions = screen.getByTestId("ai-workbench-next-actions");
+    expect(nextActions.textContent).toContain("审批警告");
+    expect(nextActions.textContent).toContain("供应商超时");
+
+    fireEvent.click(
+      within(nextActions).getByRole("button", { name: "打开预览" })
+    );
+    fireEvent.click(
+      within(nextActions).getByRole("button", { name: "打开运行" })
+    );
+
+    expect(callbacks.onOpenRun).toHaveBeenCalledWith("run_preview_warning");
+    expect(callbacks.onOpenRun).toHaveBeenCalledWith("run_timeout_recent");
+  });
 });

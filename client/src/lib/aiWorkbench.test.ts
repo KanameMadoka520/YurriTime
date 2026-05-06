@@ -223,4 +223,48 @@ describe("buildAiWorkbenchState", () => {
     expect(pendingJobAction?.href).toContain("automationJobId=job_pending");
     expect(pendingJobAction?.href).toContain("automationJobStatus=pending");
   });
+
+  it("promotes top issue clusters into workbench next actions", () => {
+    const state = buildAiWorkbenchState({
+      runs: [
+        createRun({
+          id: "run_timeout_recent",
+          status: "failed",
+          error: "供应商超时，请稍后重试",
+          updatedAt: "2026-04-12T23:30:00.000Z",
+        }),
+        createRun({
+          id: "run_timeout_old",
+          status: "failed",
+          error: "Request timeout after 30s",
+          updatedAt: "2026-04-12T22:30:00.000Z",
+        }),
+        createRun({
+          id: "run_preview_warning",
+          status: "preview_ready",
+          warnings: ["请确认写入范围"],
+          updatedAt: "2026-04-12T23:40:00.000Z",
+        }),
+      ],
+      jobs: [],
+      files: [],
+      draftInboxItems: [],
+    });
+
+    expect(state.summary.issueClusterCount).toBe(2);
+    expect(state.nextActions.map(action => action.type)).toEqual([
+      "issue-cluster",
+      "issue-cluster",
+    ]);
+    expect(state.nextActions[0]).toMatchObject({
+      id: "issue-cluster:approval-warning",
+      actionLabel: "打开预览",
+      runId: "run_preview_warning",
+    });
+    expect(state.nextActions[1]).toMatchObject({
+      id: "issue-cluster:provider-timeout",
+      actionLabel: "打开运行",
+      runId: "run_timeout_recent",
+    });
+  });
 });

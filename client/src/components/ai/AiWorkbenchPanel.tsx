@@ -134,6 +134,11 @@ export function AiWorkbenchPanel({
       case "unprocessed-file":
         if (action.fileId != null) onSelectFile(String(action.fileId));
         break;
+      case "issue-cluster":
+        if (action.runId) {
+          onOpenRun(action.runId);
+        }
+        break;
     }
   };
 
@@ -199,13 +204,13 @@ export function AiWorkbenchPanel({
             className="rounded-2xl border border-sky-500/20 bg-sky-500/10 p-4"
             data-testid="ai-workbench-next-actions"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-1">
-                <p className="text-sm font-medium">建议先处理</p>
-                <p className="text-xs text-muted-foreground">
-                  按失败恢复、待确认草稿、排队任务、Inbox 草稿和未处理文件排序。
-                </p>
-              </div>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">建议先处理</p>
+                  <p className="text-xs text-muted-foreground">
+                    按失败恢复、问题簇、待确认草稿、排队任务、Inbox 草稿和未处理文件排序。
+                  </p>
+                </div>
               <Badge variant="outline">{state.nextActions.length} 项</Badge>
             </div>
             <div className="mt-3 grid gap-2 lg:grid-cols-2">
