@@ -13,8 +13,8 @@ export function parseAiRunSourceFile(
   if (!expectedPrefix) return null;
 
   const [prefix, rawFileId, ...rest] = run.inputText.split(":");
-  const fileId = Number(rawFileId);
-  if (prefix !== expectedPrefix || !Number.isInteger(fileId) || fileId <= 0) {
+  const fileId = parseSourceFileId(rawFileId);
+  if (prefix !== expectedPrefix || fileId == null) {
     return null;
   }
 
@@ -23,6 +23,12 @@ export function parseAiRunSourceFile(
     prompt: rest.join(":").trim(),
     inputPrefix: expectedPrefix,
   };
+}
+
+function parseSourceFileId(value: string | undefined) {
+  if (!value || !/^\d+$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
 function getFileInputPrefix(

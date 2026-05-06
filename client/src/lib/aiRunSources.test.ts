@@ -51,6 +51,24 @@ describe("parseAiRunSourceFile", () => {
     expect(
       parseAiRunSourceFile({
         feature: "file-analysis",
+        inputText: "file: 12:bad",
+      })
+    ).toBeNull();
+    expect(
+      parseAiRunSourceFile({
+        feature: "file-analysis",
+        inputText: "file:12.5:bad",
+      })
+    ).toBeNull();
+    expect(
+      parseAiRunSourceFile({
+        feature: "file-analysis",
+        inputText: "file:9007199254740993:bad",
+      })
+    ).toBeNull();
+    expect(
+      parseAiRunSourceFile({
+        feature: "file-analysis",
         inputText: "file-query:12:prefix mismatch",
       })
     ).toBeNull();
