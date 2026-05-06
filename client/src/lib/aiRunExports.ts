@@ -7,6 +7,7 @@ import {
   formatRunStatus,
 } from "./aiDisplay";
 import { evaluateAiApprovalRisk } from "./aiApprovalRisk";
+import { parseAiRunSourceFile } from "./aiRunSources";
 
 type AiRunExportInput = {
   runs: readonly AiRunRecord[];
@@ -51,9 +52,12 @@ function summarizeOperations(run: AiRunRecord) {
 }
 
 function compactRunLine(run: AiRunRecord, index: number) {
+  const sourceFile = parseAiRunSourceFile(run);
   return `${index + 1}. ${run.id} / ${formatFeatureLabel(run.feature)} / ${formatRunStatus(
     run.status
-  )} / ${run.provider.providerLabel} ${run.provider.model} / ${truncateText(
+  )} / ${
+    sourceFile ? `文件 #${sourceFile.fileId} / ` : ""
+  }${run.provider.providerLabel} ${run.provider.model} / ${truncateText(
     run.summary || run.inputText || run.error,
     120
   )}`;
@@ -110,6 +114,12 @@ export function formatAiRunLogMarkdown(input: AiRunExportInput) {
     );
     lines.push(`- 创建：${run.createdAt}`);
     lines.push(`- 更新：${run.updatedAt}`);
+    const sourceFile = parseAiRunSourceFile(run);
+    if (sourceFile) {
+      lines.push(
+        `- 来源文件：#${sourceFile.fileId}${sourceFile.prompt ? ` · ${truncateText(sourceFile.prompt, 240)}` : ""}`
+      );
+    }
     if (run.summary) lines.push(`- 摘要：${truncateText(run.summary, 500)}`);
     if (run.inputText)
       lines.push(`- 输入：${truncateText(run.inputText, 500)}`);
@@ -154,9 +164,12 @@ export function formatAiRunLogCsv(input: AiRunExportInput) {
       "followUpQuestions",
       "summary",
       "error",
+      "sourceFileId",
+      "sourceFilePrompt",
     ]),
-    ...input.runs.map(run =>
-      csvLine([
+    ...input.runs.map(run => {
+      const sourceFile = parseAiRunSourceFile(run);
+      return csvLine([
         run.id,
         run.feature,
         formatFeatureLabel(run.feature),
@@ -173,8 +186,10 @@ export function formatAiRunLogCsv(input: AiRunExportInput) {
         run.followUpQuestions.length,
         truncateText(run.summary, 240),
         truncateText(run.error, 240),
-      ])
-    ),
+        sourceFile?.fileId ?? "",
+        truncateText(sourceFile?.prompt, 240),
+      ]);
+    }),
   ].join("\n");
 }
 

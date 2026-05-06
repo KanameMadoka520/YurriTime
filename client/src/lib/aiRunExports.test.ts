@@ -45,8 +45,9 @@ describe("aiRunExports", () => {
   it("formats run log Markdown and CSV with run status, provider and operations", () => {
     const run = createRun({
       id: "run_preview_project",
-      feature: "planning",
+      feature: "file-workflow",
       status: "preview_ready",
+      inputText: "file-workflow:7:根据会议纪要生成推进工作流",
       warnings: ["需要人工确认新增记录"],
       followUpQuestions: ["是否同步到项目复盘？"],
       operations: [
@@ -75,15 +76,20 @@ describe("aiRunExports", () => {
 
     expect(markdown).toContain("# YurriTime AI 运行日志");
     expect(markdown).toContain("范围：待确认草稿");
-    expect(markdown).toContain("AI 规划 · run_preview_project");
+    expect(markdown).toContain("文件工作流 · run_preview_project");
     expect(markdown).toContain("状态：待确认");
+    expect(markdown).toContain("来源文件：#7 · 根据会议纪要生成推进工作流");
     expect(markdown).toContain("Provider：OpenAI / gpt-4.1-mini");
     expect(markdown).toContain("自定义记录:自定义记录 · 补齐执行证据");
     expect(markdown).toContain("需要人工确认新增记录");
-    expect(csv.split("\n")[0]).toContain("id,feature,featureLabel");
+    expect(csv.split("\n")[0]).toContain(
+      "id,feature,featureLabel,status,statusLabel"
+    );
+    expect(csv.split("\n")[0]).toContain("sourceFileId,sourceFilePrompt");
     expect(csv).toContain("run_preview_project");
     expect(csv).toContain("preview_ready");
     expect(csv).toContain("1,0,1,1,1");
+    expect(csv).toContain("7,根据会议纪要生成推进工作流");
   });
 
   it("builds run log and single run AI review hrefs through the approval-first route", () => {
