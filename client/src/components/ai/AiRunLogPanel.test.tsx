@@ -181,15 +181,25 @@ describe("AiRunLogPanel", () => {
   });
 
   it("links file-based runs back to their source file", () => {
-    renderPanel([
-      createRun({
-        id: "run_file_source",
-        feature: "file-workflow",
-        inputText: "file-workflow:42:根据文件生成推进工作流",
-      }),
-    ]);
+    renderPanel(
+      [
+        createRun({
+          id: "run_file_source",
+          feature: "file-workflow",
+          inputText: "file-workflow:42:根据文件生成推进工作流",
+        }),
+      ],
+      {
+        sourceFiles: [
+          {
+            id: 42,
+            filename: "meeting-note.md",
+          },
+        ],
+      }
+    );
 
-    expect(screen.getByText(/来源文件 #42/)).toBeTruthy();
+    expect(screen.getByText(/来源文件 #42 · meeting-note.md/)).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "打开文件" }).getAttribute("href")
     ).toBe("/files?fileId=42");

@@ -93,6 +93,10 @@ async function copyTextToClipboard(value: string) {
 
 type AiRunLogPanelProps = {
   runs: AiRunRecord[];
+  sourceFiles?: Array<{
+    id: number;
+    filename: string;
+  }>;
   activeRunId: string | null;
   isUndoPending: boolean;
   isSavingArtifact: boolean;
@@ -122,6 +126,7 @@ type AiRunLogPanelProps = {
 
 export function AiRunLogPanel({
   runs,
+  sourceFiles = [],
   activeRunId,
   isUndoPending,
   isSavingArtifact,
@@ -233,6 +238,10 @@ export function AiRunLogPanel({
       }),
     [filteredRuns, runLogScopeLabel]
   );
+  const sourceFileNameById = useMemo(
+    () => new Map(sourceFiles.map(file => [file.id, file.filename])),
+    [sourceFiles]
+  );
 
   useEffect(() => {
     setExpandedDateGroups(current => {
@@ -342,6 +351,9 @@ export function AiRunLogPanel({
     const canSaveStructuredRecord = canCreateCustomRecordFromAiRun(run);
     const structuredRecordSaved = capturedStructuredRunIds.has(run.id);
     const sourceFile = parseAiRunSourceFile(run);
+    const sourceFileName = sourceFile
+      ? sourceFileNameById.get(sourceFile.fileId)
+      : null;
 
     return (
       <div
@@ -371,7 +383,8 @@ export function AiRunLogPanel({
             </p>
             {sourceFile ? (
               <p className="text-xs text-muted-foreground">
-                来源文件 #{sourceFile.fileId} ·{" "}
+                来源文件 #{sourceFile.fileId}
+                {sourceFileName ? ` · ${sourceFileName}` : ""} ·{" "}
                 <a
                   className="underline underline-offset-2 hover:text-foreground"
                   href={`/files?fileId=${sourceFile.fileId}`}

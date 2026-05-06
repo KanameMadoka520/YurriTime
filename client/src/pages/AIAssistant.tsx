@@ -4667,6 +4667,7 @@ export default function AIAssistant() {
             >
               <AiRunLogPanel
                 runs={runs}
+                sourceFiles={files}
                 activeRunId={activeRunId}
                 isUndoPending={undoMutation.isPending}
                 isSavingArtifact={saveArtifactMutation.isPending}
