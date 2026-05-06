@@ -41,13 +41,17 @@ function createRun(overrides: Partial<AiRunRecord>): AiRunRecord {
   };
 }
 
-function renderPanel(runs: AiRunRecord[]) {
+function renderPanel(
+  runs: AiRunRecord[],
+  overrides: Partial<React.ComponentProps<typeof AiRunLogPanel>> = {}
+) {
   return render(
     <AiRunLogPanel
       runs={runs}
       activeRunId={null}
       isUndoPending={false}
       isSavingArtifact={false}
+      isSavingArtifactFile={false}
       isSavingWorkspaceAsset={false}
       isSavingStructuredRecord={false}
       isRerunningRun={false}
@@ -60,6 +64,8 @@ function renderPanel(runs: AiRunRecord[]) {
       onSaveMemoryCard={vi.fn()}
       onSaveStructuredRecord={vi.fn()}
       onSaveArtifact={vi.fn()}
+      onSaveArtifactFile={vi.fn()}
+      {...overrides}
     />
   );
 }
@@ -172,6 +178,33 @@ describe("AiRunLogPanel", () => {
     expect(href.searchParams.get("draftText")).toContain("run_single_failure");
     expect(href.searchParams.get("draftText")).toContain("供应商超时");
     expect(href.searchParams.get("draftText")).toContain("自定义记录");
+  });
+
+  it("saves individual artifacts as file attachments from the run log", () => {
+    const onSaveArtifactFile = vi.fn();
+    renderPanel(
+      [
+        createRun({
+          id: "run_artifact_file",
+          feature: "workflow",
+          artifacts: [
+            {
+              title: "执行摘要",
+              content: "第一步完成，第二步待确认。",
+            },
+          ],
+        }),
+      ],
+      { onSaveArtifactFile }
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "保存为文件" }));
+
+    expect(onSaveArtifactFile).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "run_artifact_file" }),
+      "执行摘要",
+      "第一步完成，第二步待确认。"
+    );
   });
 
   it("surfaces issue clusters and uses them as a search shortcut", async () => {

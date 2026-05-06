@@ -273,6 +273,47 @@ async function copyTextToClipboard(value: string) {
   document.body.removeChild(textarea);
 }
 
+function encodeUtf8Base64(value: string) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 1) {
+    binary += String.fromCharCode(bytes[index] ?? 0);
+  }
+  return btoa(binary);
+}
+
+function sanitizeArtifactFilenamePart(value: string) {
+  return (
+    value
+      .trim()
+      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-")
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 80) || "artifact"
+  );
+}
+
+function buildAiArtifactMarkdown(input: {
+  run: AiRunRecord;
+  title: string;
+  content: string;
+}) {
+  return [
+    `# ${input.title}`,
+    "",
+    "- 来源：YurriTime AI 运行日志",
+    `- 运行 ID：${input.run.id}`,
+    `- 功能：${formatFeatureLabel(input.run.feature)}`,
+    `- 状态：${input.run.status}`,
+    `- 生成时间：${input.run.updatedAt ?? input.run.createdAt}`,
+    "",
+    "## 内容",
+    "",
+    input.content,
+  ].join("\n");
+}
+
 const loadAiPreviewCard = () =>
   import("@/components/ai/AiPreviewCard").then(module => ({
     default: module.AiPreviewCard,
@@ -1290,6 +1331,12 @@ export default function AIAssistant() {
     },
     onError: error => toast.error(error.message),
   });
+  const saveArtifactFileMutation = trpc.file.upload.useMutation({
+    onSuccess: async () => {
+      await utils.file.list.invalidate();
+    },
+    onError: error => toast.error(error.message),
+  });
   const saveStructuredRecordMutation = trpc.customRecord.add.useMutation({
     onSuccess: async () => {
       await utils.customRecord.list.invalidate();
@@ -1987,7 +2034,9 @@ export default function AIAssistant() {
 
   const handleCopyProviderSetupJson = async () => {
     try {
-      await copyTextToClipboard(formatAiProviderSetupHintJson(providerSetupHint));
+      await copyTextToClipboard(
+        formatAiProviderSetupHintJson(providerSetupHint)
+      );
       toast.success("已复制 Provider 脱敏 JSON");
     } catch {
       toast.error("复制 Provider 脱敏 JSON 失败");
@@ -3281,6 +3330,30 @@ export default function AIAssistant() {
       tags: ["ai", "artifact", feature],
       notes: content,
     });
+  };
+
+  const handleSaveArtifactFile = async (
+    run: AiRunRecord,
+    title: string,
+    content: string
+  ) => {
+    const markdown = buildAiArtifactMarkdown({ run, title, content });
+    const filename = [
+      "yurritime-ai",
+      sanitizeArtifactFilenamePart(formatFeatureLabel(run.feature)),
+      sanitizeArtifactFilenamePart(title),
+      run.id,
+    ].join("-");
+    const result = await saveArtifactFileMutation.mutateAsync({
+      filename: `${filename}.md`,
+      base64Data: encodeUtf8Base64(markdown),
+      mimeType: "text/markdown",
+      size: new Blob([markdown]).size,
+      category: "ai-artifact",
+      notes: `AI 运行产物：runId=${run.id}，feature=${run.feature}，title=${title}`,
+    });
+    toast.success("步骤内容已保存为文件附件");
+    setLocation(`/files?fileId=${result.id}`);
   };
 
   const handleOpenAiPlaybookAction = (href: string) => {
@@ -4638,6 +4711,7 @@ export default function AIAssistant() {
                 activeRunId={activeRunId}
                 isUndoPending={undoMutation.isPending}
                 isSavingArtifact={saveArtifactMutation.isPending}
+                isSavingArtifactFile={saveArtifactFileMutation.isPending}
                 isSavingWorkspaceAsset={saveAssetsSettingMutation.isPending}
                 isRerunningRun={
                   previewMutation.isPending ||
@@ -4665,6 +4739,7 @@ export default function AIAssistant() {
                   void handleSaveRunAsStructuredRecord(run)
                 }
                 onSaveArtifact={handleSaveArtifact}
+                onSaveArtifactFile={handleSaveArtifactFile}
               />
             </Suspense>
           </DeferredSection>

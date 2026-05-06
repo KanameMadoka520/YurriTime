@@ -95,6 +95,7 @@ type AiRunLogPanelProps = {
   activeRunId: string | null;
   isUndoPending: boolean;
   isSavingArtifact: boolean;
+  isSavingArtifactFile: boolean;
   isSavingWorkspaceAsset: boolean;
   isSavingStructuredRecord: boolean;
   isRerunningRun: boolean;
@@ -111,6 +112,11 @@ type AiRunLogPanelProps = {
     title: string,
     content: string
   ) => Promise<unknown>;
+  onSaveArtifactFile: (
+    run: AiRunRecord,
+    title: string,
+    content: string
+  ) => Promise<unknown>;
 };
 
 export function AiRunLogPanel({
@@ -118,6 +124,7 @@ export function AiRunLogPanel({
   activeRunId,
   isUndoPending,
   isSavingArtifact,
+  isSavingArtifactFile,
   isSavingWorkspaceAsset,
   isSavingStructuredRecord,
   isRerunningRun,
@@ -130,6 +137,7 @@ export function AiRunLogPanel({
   onSaveMemoryCard,
   onSaveStructuredRecord,
   onSaveArtifact,
+  onSaveArtifactFile,
 }: AiRunLogPanelProps) {
   const [searchText, setSearchText] = useState("");
   const [featureFilter, setFeatureFilter] = useState<
@@ -479,21 +487,38 @@ export function AiRunLogPanel({
                     <pre className="whitespace-pre-wrap text-xs leading-6 text-muted-foreground">
                       {artifact.content}
                     </pre>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        void onSaveArtifact(
-                          run.feature,
-                          artifact.title,
-                          artifact.content
-                        )
-                      }
-                      disabled={isSavingArtifact}
-                    >
-                      <Save />
-                      保存该步骤
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          void onSaveArtifact(
+                            run.feature,
+                            artifact.title,
+                            artifact.content
+                          )
+                        }
+                        disabled={isSavingArtifact}
+                      >
+                        <Save />
+                        保存该步骤
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          void onSaveArtifactFile(
+                            run,
+                            artifact.title,
+                            artifact.content
+                          )
+                        }
+                        disabled={isSavingArtifactFile}
+                      >
+                        <Download />
+                        保存为文件
+                      </Button>
+                    </div>
                   </AccordionContent>
                 </AccordionItem>
               ))}
