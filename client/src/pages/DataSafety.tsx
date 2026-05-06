@@ -30,6 +30,7 @@ import {
   parseUserFileImportPackage,
   planUserFilePackageImport,
   summarizeUserFileImportPlan,
+  type UserFileImportConflictStrategy,
 } from "@/lib/filePackages";
 import {
   formatAttachmentRestorePlanReportJson,
@@ -353,8 +354,10 @@ export default function DataSafety() {
   const [attachmentImportPackage, setAttachmentImportPackage] =
     useState<ReturnType<typeof parseUserFileImportPackage> | null>(null);
   const attachmentImportReadSequenceRef = useRef(0);
-  const [skipDuplicateAttachmentImports, setSkipDuplicateAttachmentImports] =
-    useState(true);
+  const [
+    attachmentImportConflictStrategy,
+    setAttachmentImportConflictStrategy,
+  ] = useState<UserFileImportConflictStrategy>("skip_duplicates");
   const [selectedAttachmentCategoryKeys, setSelectedAttachmentCategoryKeys] =
     useState<string[]>([]);
   const [selectedAttachmentImportKeys, setSelectedAttachmentImportKeys] =
@@ -579,14 +582,14 @@ export default function DataSafety() {
               attachmentImportPackage.files,
               selectedAttachmentCategoryKeys
             ),
-            deduplicate: skipDuplicateAttachmentImports,
+            conflictStrategy: attachmentImportConflictStrategy,
           })
         : null,
     [
+      attachmentImportConflictStrategy,
       attachmentImportPackage,
       files,
       selectedAttachmentCategoryKeys,
-      skipDuplicateAttachmentImports,
     ]
   );
   const attachmentImportPlanSummary = useMemo(
@@ -883,7 +886,8 @@ export default function DataSafety() {
           summary: attachmentImportPlanSummary,
           selectedSelectionKeys: selectedAttachmentImportKeys,
           selectedCategoryKeys: selectedAttachmentCategoryKeys,
-          skipDuplicateImports: skipDuplicateAttachmentImports,
+          skipDuplicateImports:
+            attachmentImportConflictStrategy === "skip_duplicates",
           duplicateNameGroups: attachmentImportDuplicateNameGroups,
           integrityReport: attachmentPackageIntegrityReport,
         })
@@ -917,7 +921,8 @@ export default function DataSafety() {
           summary: attachmentImportPlanSummary,
           selectedSelectionKeys: selectedAttachmentImportKeys,
           selectedCategoryKeys: selectedAttachmentCategoryKeys,
-          skipDuplicateImports: skipDuplicateAttachmentImports,
+          skipDuplicateImports:
+            attachmentImportConflictStrategy === "skip_duplicates",
           duplicateNameGroups: attachmentImportDuplicateNameGroups,
           integrityReport: attachmentPackageIntegrityReport,
         }),
@@ -1518,6 +1523,10 @@ export default function DataSafety() {
       toast.error("附件包内容自检未通过，请重新导出附件包后再恢复");
       return;
     }
+    if (attachmentImportPlan.blockedCount > 0) {
+      toast.error("当前冲突策略要求先处理重复附件，请切换策略或调整勾选后再恢复");
+      return;
+    }
 
     const restoredItems: typeof selectedAttachmentImportItems = [];
     const failedSelectionKeys: string[] = [];
@@ -1589,7 +1598,7 @@ export default function DataSafety() {
     if (failedSelectionKeys.length === 0) {
       setAttachmentImportFile(null);
       setAttachmentImportPackage(null);
-      setSkipDuplicateAttachmentImports(true);
+      setAttachmentImportConflictStrategy("skip_duplicates");
       setSelectedAttachmentCategoryKeys([]);
       setSelectedAttachmentImportKeys([]);
       toast.success(`已恢复 ${restoredItems.length} 个附件`);
@@ -1625,10 +1634,10 @@ export default function DataSafety() {
 
     setSelectedAttachmentImportKeys(
       attachmentImportPlan.items
-        .filter(item => !item.duplicate || !skipDuplicateAttachmentImports)
+        .filter(item => item.resolution === "import")
         .map(item => item.selectionKey)
     );
-  }, [attachmentImportPlan, skipDuplicateAttachmentImports]);
+  }, [attachmentImportPlan, attachmentImportConflictStrategy]);
 
   useEffect(() => {
     if (!pendingAttachmentReplay || !attachmentImportPlan) {
@@ -1638,12 +1647,14 @@ export default function DataSafety() {
     const replay = resolveAttachmentRestoreReplaySelection({
       plan: attachmentImportPlan,
       replay: pendingAttachmentReplay,
-      skipDuplicateImports: skipDuplicateAttachmentImports,
+      skipDuplicateImports:
+        attachmentImportConflictStrategy === "skip_duplicates",
       currentSourceFileName: attachmentImportFile?.name,
     });
     const messageSuffix = [
       replay.sourceMismatch ? "当前附件包与历史来源不同，已按当前包匹配" : null,
-      replay.duplicateBlockedCount > 0 && skipDuplicateAttachmentImports
+      replay.duplicateBlockedCount > 0 &&
+      attachmentImportConflictStrategy === "skip_duplicates"
         ? `${replay.duplicateBlockedCount} 个当前因重复被排除`
         : null,
       replay.missingCount > 0
@@ -1672,8 +1683,8 @@ export default function DataSafety() {
     );
   }, [
     attachmentImportPlan,
+    attachmentImportConflictStrategy,
     pendingAttachmentReplay,
-    skipDuplicateAttachmentImports,
   ]);
 
   if (loading) {
@@ -2356,7 +2367,8 @@ export default function DataSafety() {
                     ).toLocaleString("zh-CN")}
                   </p>
                   <p>计划恢复：{attachmentImportPlan.importCount} 个</p>
-                  <p>重复跳过：{attachmentImportPlan.duplicateCount} 个</p>
+                  <p>检测到重复：{attachmentImportPlan.duplicateCount} 个</p>
+                  <p>冲突阻断：{attachmentImportPlan.blockedCount} 个</p>
                   {attachmentImportPlanSummary ? (
                     <>
                       <p>
@@ -2535,18 +2547,53 @@ export default function DataSafety() {
             ) : null}
 
             <div className="rounded-xl border border-border/60 bg-background/30 p-4">
-              <div className="flex items-start gap-3">
-                <Checkbox
-                  checked={skipDuplicateAttachmentImports}
-                  onCheckedChange={checked =>
-                    setSkipDuplicateAttachmentImports(checked === true)
-                  }
-                />
-                <div className="space-y-1 text-sm">
-                  <p className="font-medium">跳过重复附件</p>
+              <div className="space-y-3 text-sm">
+                <div className="space-y-1">
+                  <p className="font-medium">重复附件冲突策略</p>
                   <p className="text-xs text-muted-foreground">
-                    按文件名、大小、类型、分类、备注去重。关闭后可重复恢复同一附件。
+                    按文件名、大小、类型、分类、备注识别重复附件，再决定跳过、全部导入或直接阻断。
                   </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant={
+                      attachmentImportConflictStrategy === "skip_duplicates"
+                        ? "default"
+                        : "outline"
+                    }
+                    onClick={() =>
+                      setAttachmentImportConflictStrategy("skip_duplicates")
+                    }
+                  >
+                    跳过重复
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={
+                      attachmentImportConflictStrategy === "import_all"
+                        ? "default"
+                        : "outline"
+                    }
+                    onClick={() =>
+                      setAttachmentImportConflictStrategy("import_all")
+                    }
+                  >
+                    全部导入
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={
+                      attachmentImportConflictStrategy === "abort_on_conflict"
+                        ? "default"
+                        : "outline"
+                    }
+                    onClick={() =>
+                      setAttachmentImportConflictStrategy("abort_on_conflict")
+                    }
+                  >
+                    发现冲突即阻断
+                  </Button>
                 </div>
               </div>
             </div>
@@ -2562,11 +2609,7 @@ export default function DataSafety() {
                       onClick={() =>
                         setSelectedAttachmentImportKeys(
                           attachmentImportPlan.items
-                            .filter(
-                              item =>
-                                !item.duplicate ||
-                                !skipDuplicateAttachmentImports
-                            )
+                            .filter(item => item.resolution === "import")
                             .map(item => item.selectionKey)
                         )
                       }
@@ -2600,14 +2643,18 @@ export default function DataSafety() {
                               checked === true
                             )
                           }
-                          disabled={
-                            item.duplicate && skipDuplicateAttachmentImports
-                          }
+                          disabled={item.resolution !== "import"}
                         />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <Badge variant="outline">
-                              {item.duplicate ? "重复" : "将导入"}
+                              {item.resolution === "blocked"
+                                ? "冲突阻断"
+                                : item.resolution === "skip"
+                                  ? "重复跳过"
+                                  : item.duplicate
+                                    ? "重复但导入"
+                                    : "将导入"}
                             </Badge>
                             <p className="text-sm font-medium">
                               {item.filename}
@@ -2634,7 +2681,8 @@ export default function DataSafety() {
               disabled={
                 restoreAttachmentPackageMutation.isPending ||
                 !attachmentImportPackage ||
-                attachmentPackageIntegrityReport?.status === "action"
+                attachmentPackageIntegrityReport?.status === "action" ||
+                attachmentImportPlanSummary?.status === "blocked"
               }
             >
               <Upload />

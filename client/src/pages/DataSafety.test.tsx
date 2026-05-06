@@ -1325,6 +1325,50 @@ describe("DataSafety backup preview integration", () => {
     expect(document.body.textContent).toContain("fast-note.txt");
     expect(document.body.textContent).not.toContain("slow-note.txt");
   });
+
+  it("supports duplicate import strategies for attachment package restore", async () => {
+    mocks.files = [
+      {
+        id: 99,
+        filename: "dup-note.txt",
+        mimeType: "text/plain",
+        size: 4,
+        category: null,
+        notes: null,
+      },
+    ];
+
+    render(<DataSafety />);
+    const attachmentFile = new File(
+      [JSON.stringify(createAttachmentPackagePayload("dup-note.txt"))],
+      "dup-attachments.json",
+      { type: "application/json" }
+    );
+
+    fireEvent.change(screen.getByLabelText("选择附件备份包"), {
+      target: { files: [attachmentFile] },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText("当前文件：dup-attachments.json")).toBeTruthy();
+    });
+
+    expect(screen.getByText("检测到重复：1 个")).toBeTruthy();
+    expect(screen.getByText("重复跳过")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "全部导入" }));
+    await waitFor(() => {
+      expect(screen.getByText("重复但导入")).toBeTruthy();
+    });
+    expect(screen.getByText(/会连同 1 个重复附件一起导入/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "发现冲突即阻断" }));
+    await waitFor(() => {
+      expect(screen.getByText("冲突阻断")).toBeTruthy();
+    });
+    expect(screen.getByRole("button", { name: "恢复选中附件" })).toBeDisabled();
+    expect(screen.getByText("发现冲突")).toBeTruthy();
+  });
 });
 
 describe("DataSafety user import integration", () => {

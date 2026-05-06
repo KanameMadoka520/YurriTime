@@ -73,20 +73,27 @@ export type UserFileImportCategoryOption = {
   count: number;
 };
 export type UserFileImportPlan = {
+  conflictStrategy: UserFileImportConflictStrategy;
   total: number;
   duplicateCount: number;
   importCount: number;
+  blockedCount: number;
   items: Array<
     UserFilePackageEntry & {
       selectionKey: string;
       fingerprint: string;
       replayFingerprint: string;
       duplicate: boolean;
+      resolution: "import" | "skip" | "blocked";
     }
   >;
 };
+export type UserFileImportConflictStrategy =
+  | "skip_duplicates"
+  | "import_all"
+  | "abort_on_conflict";
 export type UserFileImportPlanSummary = {
-  status: "ok" | "warning" | "action";
+  status: "ok" | "warning" | "action" | "blocked";
   statusLabel: string;
   statusDescription: string;
   totalBytes: number;
@@ -376,8 +383,11 @@ export function planUserFilePackageImport(input: {
   }>;
   importedFiles: UserFilePackageEntry[];
   deduplicate?: boolean;
+  conflictStrategy?: UserFileImportConflictStrategy;
 }): UserFileImportPlan {
-  const deduplicate = input.deduplicate ?? true;
+  const conflictStrategy =
+    input.conflictStrategy ??
+    (input.deduplicate === false ? "import_all" : "skip_duplicates");
   const existingFingerprints = new Set(
     input.existingFiles.map(getUserFilePackageFingerprint)
   );
@@ -386,13 +396,15 @@ export function planUserFilePackageImport(input: {
     const fingerprint = getUserFilePackageFingerprint(file);
     const replayFingerprint = getUserFilePackageReplayFingerprint(file);
     const duplicate =
-      deduplicate &&
-      (existingFingerprints.has(fingerprint) ||
-        importedFingerprints.has(fingerprint));
-
-    if (!duplicate) {
-      importedFingerprints.add(fingerprint);
-    }
+      existingFingerprints.has(fingerprint) ||
+      importedFingerprints.has(fingerprint);
+    importedFingerprints.add(fingerprint);
+    const resolution =
+      duplicate && conflictStrategy === "abort_on_conflict"
+        ? "blocked"
+        : duplicate && conflictStrategy === "skip_duplicates"
+          ? "skip"
+          : "import";
 
     return {
       ...file,
@@ -400,13 +412,16 @@ export function planUserFilePackageImport(input: {
       fingerprint,
       replayFingerprint,
       duplicate,
+      resolution,
     };
   });
 
   return {
+    conflictStrategy,
     total: items.length,
     duplicateCount: items.filter(item => item.duplicate).length,
-    importCount: items.filter(item => !item.duplicate).length,
+    importCount: items.filter(item => item.resolution === "import").length,
+    blockedCount: items.filter(item => item.resolution === "blocked").length,
     items,
   };
 }
@@ -414,12 +429,17 @@ export function planUserFilePackageImport(input: {
 export function summarizeUserFileImportPlan(
   plan: Pick<
     UserFileImportPlan,
-    "total" | "duplicateCount" | "importCount" | "items"
+    | "conflictStrategy"
+    | "total"
+    | "duplicateCount"
+    | "importCount"
+    | "blockedCount"
+    | "items"
   >
 ): UserFileImportPlanSummary {
   const totalBytes = plan.items.reduce((sum, item) => sum + item.size, 0);
   const importBytes = plan.items
-    .filter(item => !item.duplicate)
+    .filter(item => item.resolution === "import")
     .reduce((sum, item) => sum + item.size, 0);
   const duplicateBytes = totalBytes - importBytes;
   const categoryKeys = new Set(
@@ -448,15 +468,28 @@ export function summarizeUserFileImportPlan(
         right.size - left.size || left.filename.localeCompare(right.filename)
     )[0] ?? null;
   const status =
-    plan.importCount === 0
+    plan.blockedCount > 0
+      ? "blocked"
+      : plan.importCount === 0
       ? "action"
       : plan.duplicateCount > 0 || uncategorizedCount > 0
         ? "warning"
         : "ok";
   const advice: string[] = [];
 
-  if (plan.importCount === 0) {
+  if (plan.blockedCount > 0) {
+    advice.push(
+      `当前策略要求发现重复附件就停止恢复，现有 ${plan.duplicateCount} 个重复项需要先改策略或调整选择。`
+    );
+  } else if (plan.importCount === 0) {
     advice.push("当前备份包没有可恢复附件，建议保持跳过重复或重新选择备份包。");
+  } else if (
+    plan.duplicateCount > 0 &&
+    plan.conflictStrategy === "import_all"
+  ) {
+    advice.push(
+      `当前会连同 ${plan.duplicateCount} 个重复附件一起导入，适合补齐缺失文件，但会增加重复附件数量。`
+    );
   } else if (plan.duplicateCount > 0) {
     advice.push(
       `检测到 ${plan.duplicateCount} 个重复附件，默认跳过可以避免重复导入。`
@@ -486,13 +519,17 @@ export function summarizeUserFileImportPlan(
   return {
     status,
     statusLabel:
-      status === "action"
+      status === "blocked"
+        ? "发现冲突"
+        : status === "action"
         ? "无可恢复项"
         : status === "warning"
           ? "建议复核"
           : "可安全恢复",
     statusDescription:
-      status === "action"
+      status === "blocked"
+        ? "当前冲突策略要求先处理重复附件，恢复流程已阻断。"
+        : status === "action"
         ? "备份包内容与现有附件重复或没有可导入文件。"
         : status === "warning"
           ? "备份包可以恢复，但存在重复、未分类或大文件等需要复核的情况。"
@@ -533,7 +570,7 @@ export function listUserFileImportDuplicateNameGroups(
     .map(items => ({
       filename: items[0]?.filename ?? "未命名附件",
       count: items.length,
-      importCount: items.filter(item => !item.duplicate).length,
+      importCount: items.filter(item => item.resolution === "import").length,
       duplicateCount: items.filter(item => item.duplicate).length,
       totalBytes: items.reduce((sum, item) => sum + item.size, 0),
       selectionKeys: items.map(item => item.selectionKey),

@@ -267,13 +267,87 @@ describe("filePackages", () => {
     });
 
     expect(plan).toMatchObject({
+      conflictStrategy: "skip_duplicates",
       total: 2,
       duplicateCount: 1,
       importCount: 1,
+      blockedCount: 0,
     });
     expect(plan.items[0]?.selectionKey).toContain("a.txt");
     expect(plan.items[0]?.duplicate).toBe(true);
+    expect(plan.items[0]?.resolution).toBe("skip");
     expect(plan.items[1]?.duplicate).toBe(false);
+    expect(plan.items[1]?.resolution).toBe("import");
+  });
+
+  it("supports importing duplicate attachments when conflict strategy is import_all", () => {
+    const plan = planUserFilePackageImport({
+      existingFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+        },
+      ],
+      importedFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+          createdAt: null,
+          contentBase64: "YQ==",
+        },
+      ],
+      conflictStrategy: "import_all",
+    });
+
+    expect(plan).toMatchObject({
+      conflictStrategy: "import_all",
+      duplicateCount: 1,
+      importCount: 1,
+      blockedCount: 0,
+    });
+    expect(plan.items[0]?.duplicate).toBe(true);
+    expect(plan.items[0]?.resolution).toBe("import");
+  });
+
+  it("blocks restore when conflict strategy is abort_on_conflict", () => {
+    const plan = planUserFilePackageImport({
+      existingFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+        },
+      ],
+      importedFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+          createdAt: null,
+          contentBase64: "YQ==",
+        },
+      ],
+      conflictStrategy: "abort_on_conflict",
+    });
+
+    expect(plan).toMatchObject({
+      conflictStrategy: "abort_on_conflict",
+      duplicateCount: 1,
+      importCount: 0,
+      blockedCount: 1,
+    });
+    expect(plan.items[0]?.duplicate).toBe(true);
+    expect(plan.items[0]?.resolution).toBe("blocked");
   });
 
   it("summarizes attachment import plan risk before restore", () => {
@@ -333,6 +407,64 @@ describe("filePackages", () => {
     );
     expect(summarizeUserFileImportPlan(plan).advice.join("\n")).toContain(
       "本地附件目录空间"
+    );
+
+    const importAllPlan = planUserFilePackageImport({
+      existingFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+        },
+      ],
+      importedFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+          createdAt: null,
+          contentBase64: "YQ==",
+        },
+      ],
+      conflictStrategy: "import_all",
+    });
+    expect(summarizeUserFileImportPlan(importAllPlan).advice.join("\n")).toContain(
+      "会连同 1 个重复附件一起导入"
+    );
+
+    const blockedPlan = planUserFilePackageImport({
+      existingFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+        },
+      ],
+      importedFiles: [
+        {
+          filename: "a.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+          createdAt: null,
+          contentBase64: "YQ==",
+        },
+      ],
+      conflictStrategy: "abort_on_conflict",
+    });
+    expect(summarizeUserFileImportPlan(blockedPlan)).toMatchObject({
+      status: "blocked",
+      statusLabel: "发现冲突",
+    });
+    expect(summarizeUserFileImportPlan(blockedPlan).advice.join("\n")).toContain(
+      "要求发现重复附件就停止恢复"
     );
 
     const duplicatedPlan = planUserFilePackageImport({
