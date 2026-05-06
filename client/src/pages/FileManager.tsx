@@ -46,6 +46,8 @@ import {
   serializeUserFilesPackage,
 } from "@/lib/filePackages";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
+import { parseAiRunSourceFile } from "@/lib/aiRunSources";
+import { formatFeatureLabel, formatRunStatus } from "@/lib/aiDisplay";
 import {
   buildFileManagerHref,
   parseFileManagerRoute,
@@ -229,6 +231,10 @@ export default function FileManager() {
     retry: false,
     refetchOnWindowFocus: false,
   });
+  const runsQuery = trpc.ai.listRuns.useQuery(undefined, {
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
 
   const uploadMutation = trpc.file.upload.useMutation({
     onSuccess: async () => {
@@ -263,6 +269,23 @@ export default function FileManager() {
   });
 
   const files = filesQuery.data ?? [];
+  const aiRuns = runsQuery.data ?? [];
+  const latestAiRunByFileId = useMemo(() => {
+    const result = new Map<number, (typeof aiRuns)[number]>();
+    for (const run of aiRuns) {
+      const sourceFile = parseAiRunSourceFile(run);
+      if (!sourceFile) continue;
+      const existing = result.get(sourceFile.fileId);
+      if (
+        !existing ||
+        new Date(run.updatedAt).getTime() >
+          new Date(existing.updatedAt).getTime()
+      ) {
+        result.set(sourceFile.fileId, run);
+      }
+    }
+    return result;
+  }, [aiRuns]);
   const highlightedFileExists =
     highlightFileId != null && files.some(file => file.id === highlightFileId);
 
@@ -1266,6 +1289,7 @@ export default function FileManager() {
                     const createdAt = file.createdAt
                       ? new Date(file.createdAt as any).toLocaleString("zh-CN")
                       : "-";
+                    const latestAiRun = latestAiRunByFileId.get(file.id);
                     return (
                       <TableRow
                         key={file.id}
@@ -1309,6 +1333,26 @@ export default function FileManager() {
                               <div className="text-xs text-muted-foreground truncate">
                                 {file.mimeType ?? "application/octet-stream"}
                               </div>
+                              {latestAiRun ? (
+                                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                  <span>
+                                    最近 AI：
+                                    {formatFeatureLabel(latestAiRun.feature)}
+                                    {" · "}
+                                    {formatRunStatus(latestAiRun.status)}
+                                  </span>
+                                  <a
+                                    className="underline underline-offset-2 hover:text-foreground"
+                                    href={buildAiAssistantHref({
+                                      sectionId: "ai-run-log",
+                                      runId: latestAiRun.id,
+                                      fileId: file.id,
+                                    })}
+                                  >
+                                    查看运行
+                                  </a>
+                                </div>
+                              ) : null}
                             </div>
                           </div>
                         </TableCell>

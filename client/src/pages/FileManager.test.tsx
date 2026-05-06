@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   uploadMutateAsync: vi.fn(),
   deleteMutate: vi.fn(),
   runFileWorkflowMutate: vi.fn(),
+  runs: [] as unknown[],
   setLocation: vi.fn(),
   scrollIntoView: vi.fn(),
   scrolledElementIds: [] as string[],
@@ -187,6 +188,9 @@ vi.mock("@/lib/trpc", () => ({
       },
     },
     ai: {
+      listRuns: {
+        useQuery: () => ({ data: mocks.runs }),
+      },
       runFileWorkflow: {
         useMutation: (options: {
           onSuccess?: (run: { id: string }, input: { fileId: number }) => void;
@@ -237,6 +241,7 @@ describe("FileManager", () => {
         url: "https://example.test/plan.png",
       },
     ];
+    mocks.runs = [];
   });
 
   it("hydrates file focus from the route, clears the query, and scrolls to the file", () => {
@@ -309,6 +314,43 @@ describe("FileManager", () => {
     );
     expect(href.pathname).toBe("/ai");
     expect(href.searchParams.get("runId")).toBe("run_file_1");
+    expect(href.searchParams.get("fileId")).toBe("7");
+  });
+
+  it("shows the latest AI run for each source file and links to the run log", () => {
+    mocks.runs = [
+      {
+        id: "run_old_file_7",
+        feature: "file-analysis",
+        status: "completed",
+        inputText: "file:7:旧分析",
+        updatedAt: "2026-04-18T11:00:00.000Z",
+        createdAt: "2026-04-18T11:00:00.000Z",
+      },
+      {
+        id: "run_new_file_7",
+        feature: "file-workflow",
+        status: "preview_ready",
+        inputText: "file-workflow:7:生成工作流",
+        updatedAt: "2026-04-18T12:00:00.000Z",
+        createdAt: "2026-04-18T12:00:00.000Z",
+      },
+    ];
+
+    render(<FileManager />);
+
+    const row = screen.getByTestId("file-row-7");
+    expect(row.textContent).toContain("最近 AI：文件工作流 · 待确认");
+    const href = new URL(
+      within(row)
+        .getByRole("link", { name: "查看运行" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("section")).toBe("ai-run-log");
+    expect(href.searchParams.get("runId")).toBe("run_new_file_7");
     expect(href.searchParams.get("fileId")).toBe("7");
   });
 
