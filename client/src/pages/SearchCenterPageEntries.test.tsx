@@ -13,6 +13,7 @@ import SearchCenter from "./SearchCenter";
 
 const mocks = vi.hoisted(() => ({
   setLocation: vi.fn(),
+  scrollIntoView: vi.fn(),
   notificationItems: [] as unknown[],
   runs: [] as unknown[],
   customRecords: [] as unknown[],
@@ -132,6 +133,10 @@ describe("SearchCenter primary page entries", () => {
     mocks.sleepRecords = [];
     mocks.scheduleBlocks = [];
     mocks.settingsValuesByKey = {};
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: mocks.scrollIntoView,
+    });
   });
 
   afterEach(() => {
@@ -213,6 +218,56 @@ describe("SearchCenter primary page entries", () => {
     expect(screen.getByDisplayValue("backup")).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByText("数据安全")).toBeTruthy();
+    });
+  });
+
+  it("highlights and scrolls to a route-targeted result section", async () => {
+    vi.useRealTimers();
+    mocks.runs = [
+      {
+        id: "run_search_target",
+        feature: "review",
+        status: "completed",
+        createdAt: "2026-04-12T12:00:00.000Z",
+        updatedAt: "2026-04-12T12:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "week:搜索定位",
+        summary: "搜索定位运行",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: null,
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "OpenAI",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+          configFingerprint: "test",
+        },
+      },
+    ];
+    window.history.replaceState(
+      {},
+      "",
+      "/search?q=%E6%90%9C%E7%B4%A2%E5%AE%9A%E4%BD%8D&section=runs"
+    );
+
+    render(<SearchCenter />);
+
+    const runsSection = await screen.findByTestId("search-section-runs");
+    expect(runsSection.getAttribute("data-route-target")).toBe("true");
+    expect(within(runsSection).getByText("AI Runs")).toBeTruthy();
+    expect(within(runsSection).getByText("路由定位")).toBeTruthy();
+
+    await waitFor(() => {
+      expect(mocks.scrollIntoView).toHaveBeenCalledWith({
+        behavior: "smooth",
+        block: "start",
+      });
     });
   });
 

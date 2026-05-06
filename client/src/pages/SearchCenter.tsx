@@ -1,4 +1,10 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { useNotificationCenter } from "@/hooks/useNotificationCenter";
 import { buildFileManagerHref } from "@/lib/filesRoute";
@@ -111,6 +117,7 @@ export default function SearchCenter() {
   } as const;
 
   const [query, setQuery] = useState(routeIntent.query);
+  const targetSectionRef = useRef<HTMLDivElement | null>(null);
   const deferredQuery = useDeferredValue(query);
   const { items: notificationItems } = useNotificationCenter({
     enabled: !loading,
@@ -271,6 +278,20 @@ export default function SearchCenter() {
       sleepRecords,
     ]
   );
+
+  useEffect(() => {
+    if (!routeIntent.section) return;
+    if (!sections.some(section => section.key === routeIntent.section)) return;
+
+    const timerId = window.setTimeout(() => {
+      targetSectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 120);
+
+    return () => window.clearTimeout(timerId);
+  }, [routeIntent.section, sections]);
 
   const totalCount = sections.reduce(
     (sum, section) => sum + section.items.length,
@@ -1031,52 +1052,73 @@ export default function SearchCenter() {
             </CardContent>
           </Card>
         ) : (
-          sections.map(section => (
-            <Card key={section.key} className="glass-card border-0">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base font-semibold">
-                  {section.title}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2 pb-5">
-                {section.items.map(item => (
-                  <div
-                    key={item.id}
-                    className="rounded-xl border border-border/60 bg-background/40 p-4 transition-colors hover:bg-accent/40"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setLocation(item.href)}
-                        className="min-w-0 flex-1 space-y-1 text-left"
-                      >
-                        <p className="text-sm font-medium">{item.title}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.subtitle}
-                        </p>
-                      </button>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {item.actions?.map(action => (
-                          <Button
-                            key={`${item.id}:${action.label}`}
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => setLocation(action.href)}
-                          >
-                            {action.label}
-                          </Button>
-                        ))}
-                        <span className="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">
-                          {item.badge}
-                        </span>
+          sections.map(section => {
+            const isTargetSection = routeIntent.section === section.key;
+            return (
+              <Card
+                key={section.key}
+                id={`search-section-${section.key}`}
+                ref={isTargetSection ? targetSectionRef : undefined}
+                data-testid={`search-section-${section.key}`}
+                data-route-target={isTargetSection ? "true" : "false"}
+                className={`glass-card border-0 ${
+                  isTargetSection
+                    ? "ring-2 ring-sky-400/70 ring-offset-2 ring-offset-background"
+                    : ""
+                }`}
+              >
+                <CardHeader className="pb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <CardTitle className="text-base font-semibold">
+                      {section.title}
+                    </CardTitle>
+                    {isTargetSection ? (
+                      <span className="rounded-full bg-sky-500/10 px-2 py-1 text-[11px] text-sky-700 dark:text-sky-300">
+                        路由定位
+                      </span>
+                    ) : null}
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2 pb-5">
+                  {section.items.map(item => (
+                    <div
+                      key={item.id}
+                      className="rounded-xl border border-border/60 bg-background/40 p-4 transition-colors hover:bg-accent/40"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setLocation(item.href)}
+                          className="min-w-0 flex-1 space-y-1 text-left"
+                        >
+                          <p className="text-sm font-medium">{item.title}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {item.subtitle}
+                          </p>
+                        </button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {item.actions?.map(action => (
+                            <Button
+                              key={`${item.id}:${action.label}`}
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => setLocation(action.href)}
+                            >
+                              {action.label}
+                            </Button>
+                          ))}
+                          <span className="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">
+                            {item.badge}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          ))
+                  ))}
+                </CardContent>
+              </Card>
+            );
+          })
         )}
 
         <Card className="glass-card border-0">
