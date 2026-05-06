@@ -58,7 +58,10 @@ function getSourceFileName(
 ): string | null {
   const names = input.sourceFileNamesByRunId;
   if (!names) return null;
-  return names instanceof Map ? (names.get(run.id) ?? null) : (names[run.id] ?? null);
+  if (typeof (names as ReadonlyMap<string, string>).get === "function") {
+    return (names as ReadonlyMap<string, string>).get(run.id) ?? null;
+  }
+  return (names as Record<string, string>)[run.id] ?? null;
 }
 
 function formatSourceFileExportLabel(input: AiRunExportInput, run: AiRunRecord) {

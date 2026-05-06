@@ -126,6 +126,11 @@ async function hashBlobSha256(blob: Blob) {
   return sha256Bytes(new Uint8Array(await blob.arrayBuffer()));
 }
 
+function getFilePackageSource(notes: string | null | undefined) {
+  const source = parseAiArtifactFileSource(notes);
+  return source ? ({ kind: "ai-artifact", ...source } as const) : null;
+}
+
 async function readFileAsBase64(file: File): Promise<string> {
   const maxBytes = 30 * 1024 * 1024; // keep a conservative limit on the client
   if (file.size > maxBytes) {
@@ -667,7 +672,7 @@ export default function FileManager() {
         size: file.size ?? blob.size,
         category: file.category,
         notes: file.notes,
-        source: parseAiArtifactFileSource(file.notes),
+        source: getFilePackageSource(file.notes),
         createdAt:
           typeof file.createdAt === "string"
             ? file.createdAt
@@ -723,7 +728,7 @@ export default function FileManager() {
           size: file.size ?? blob.size,
           category: file.category ?? null,
           notes: file.notes ?? null,
-          source: parseAiArtifactFileSource(file.notes),
+          source: getFilePackageSource(file.notes),
           createdAt:
             typeof file.createdAt === "string"
               ? file.createdAt
