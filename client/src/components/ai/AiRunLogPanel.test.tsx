@@ -412,4 +412,49 @@ describe("AiRunLogPanel", () => {
     );
     expect(onViewPreview).toHaveBeenCalledWith("run_preview_warning");
   });
+
+  it("focuses issue clusters by provider and feature", async () => {
+    renderPanel([
+      createRun({
+        id: "run_timeout_1",
+        feature: "planning",
+        status: "failed",
+        error: "供应商超时，请稍后重试",
+        updatedAt: "2026-05-01T09:10:00.000Z",
+      }),
+      createRun({
+        id: "run_timeout_2",
+        feature: "planning",
+        status: "failed",
+        error: "Request timeout after 30s",
+        updatedAt: "2026-05-01T09:20:00.000Z",
+      }),
+      createRun({
+        id: "run_other",
+        feature: "review",
+        status: "completed",
+        summary: "正常完成",
+      }),
+    ]);
+
+    const insightsPanel = screen.getByTestId("ai-run-log-insights");
+
+    fireEvent.click(
+      within(insightsPanel).getByRole("button", {
+        name: "聚焦 Feature 供应商超时",
+      })
+    );
+    await waitFor(() => {
+      expect(screen.getByText("当前显示 2 / 3 条运行记录")).toBeTruthy();
+    });
+
+    fireEvent.click(
+      within(insightsPanel).getByRole("button", {
+        name: "聚焦 Provider 供应商超时",
+      })
+    );
+    await waitFor(() => {
+      expect(screen.getByText("当前显示 2 / 3 条运行记录")).toBeTruthy();
+    });
+  });
 });

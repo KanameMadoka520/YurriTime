@@ -382,6 +382,31 @@ export function AiRunLogPanel({
     }
     setSearchText(cluster.searchText);
   };
+  const handleRunIssueClusterProviderFocus = (
+    cluster: (typeof runLogInsights.issueClusters)[number]
+  ) => {
+    const providerLabel = cluster.providers[0]?.trim() ?? "";
+    if (!providerLabel) return;
+    const matchedProviderType =
+      aiProviderTypeSchema.options.find(providerType =>
+        providerType.toLowerCase().includes(providerLabel.toLowerCase())
+      ) ?? "all";
+    setProviderTypeFilter(
+      matchedProviderType as "all" | AiRunRecord["provider"]["providerType"]
+    );
+    setSearchText(cluster.searchText);
+  };
+  const handleRunIssueClusterFeatureFocus = (
+    cluster: (typeof runLogInsights.issueClusters)[number]
+  ) => {
+    const featureLabel = cluster.features[0]?.trim() ?? "";
+    const matchedFeature =
+      aiRunFeatureSchema.options.find(
+        feature => formatFeatureLabel(feature) === featureLabel
+      ) ?? "all";
+    setFeatureFilter(matchedFeature as "all" | AiRunRecord["feature"]);
+    setSearchText(cluster.searchText);
+  };
 
   const renderRunCard = (run: AiRunRecord) => {
     const canSaveStructuredRecord = canCreateCustomRecordFromAiRun(run);
@@ -732,6 +757,36 @@ export function AiRunLogPanel({
                           {cluster.providers.slice(0, 2).join("，") ||
                             "无 Provider"}
                         </p>
+                        <div className="mt-2 flex flex-wrap gap-1">
+                          {cluster.providers[0] ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs"
+                              aria-label={`聚焦 Provider ${cluster.label}`}
+                              onClick={() =>
+                                handleRunIssueClusterProviderFocus(cluster)
+                              }
+                            >
+                              只看 Provider
+                            </Button>
+                          ) : null}
+                          {cluster.features[0] ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs"
+                              aria-label={`聚焦 Feature ${cluster.label}`}
+                              onClick={() =>
+                                handleRunIssueClusterFeatureFocus(cluster)
+                              }
+                            >
+                              只看 Feature
+                            </Button>
+                          ) : null}
+                        </div>
                         <p className="mt-1 truncate text-muted-foreground">
                           样例 {cluster.sampleRunIds.join("，") || "无"}
                         </p>
