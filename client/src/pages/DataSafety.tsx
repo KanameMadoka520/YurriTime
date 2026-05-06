@@ -349,6 +349,7 @@ export default function DataSafety() {
   );
   const [attachmentImportPackage, setAttachmentImportPackage] =
     useState<ReturnType<typeof parseUserFileImportPackage> | null>(null);
+  const attachmentImportReadSequenceRef = useRef(0);
   const [skipDuplicateAttachmentImports, setSkipDuplicateAttachmentImports] =
     useState(true);
   const [selectedAttachmentCategoryKeys, setSelectedAttachmentCategoryKeys] =
@@ -1383,16 +1384,27 @@ export default function DataSafety() {
   };
 
   const handleAttachmentImportFileChange = async (file: File | null) => {
+    const readSequence = attachmentImportReadSequenceRef.current + 1;
+    attachmentImportReadSequenceRef.current = readSequence;
     setAttachmentImportFile(file);
+    setAttachmentImportPackage(null);
+    setSelectedAttachmentCategoryKeys([]);
+    setSelectedAttachmentImportKeys([]);
     setPendingAttachmentReplay(null);
     if (!file) {
-      setAttachmentImportPackage(null);
       return;
     }
 
     try {
-      setAttachmentImportPackage(parseUserFileImportPackage(await file.text()));
+      const fileText = await file.text();
+      if (attachmentImportReadSequenceRef.current !== readSequence) {
+        return;
+      }
+      setAttachmentImportPackage(parseUserFileImportPackage(fileText));
     } catch (error) {
+      if (attachmentImportReadSequenceRef.current !== readSequence) {
+        return;
+      }
       setAttachmentImportPackage(null);
       toast.error(
         error instanceof Error ? error.message : "解析附件备份包失败"
@@ -2257,6 +2269,7 @@ export default function DataSafety() {
               <Label>选择附件备份包</Label>
               <Input
                 type="file"
+                aria-label="选择附件备份包"
                 accept="application/json,.json"
                 onChange={event =>
                   void handleAttachmentImportFileChange(

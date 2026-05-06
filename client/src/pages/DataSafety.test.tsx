@@ -655,6 +655,25 @@ function createUserExportPayload(name: string) {
   };
 }
 
+function createAttachmentPackagePayload(filename: string) {
+  return {
+    type: "yurritime-user-file",
+    version: 1,
+    exportedAt: "2026-05-05T10:00:00.000Z",
+    file: {
+      filename,
+      mimeType: "text/plain",
+      size: 4,
+      category: null,
+      notes: null,
+      createdAt: "2026-05-05T09:00:00.000Z",
+    },
+    attachment: {
+      contentBase64: "dGVzdA==",
+    },
+  };
+}
+
 function expectBackupRestoreInvalidation() {
   expect(mocks.invalidateContestList).toHaveBeenCalledTimes(1);
   expect(mocks.invalidateProblemList).toHaveBeenCalledTimes(1);
@@ -1207,6 +1226,48 @@ describe("DataSafety backup preview integration", () => {
     expect(mocks.toast.error).toHaveBeenCalledWith("备份包结构无效");
     expect(screen.queryByText("附件二进制指纹差异")).toBeNull();
     expectNoBackupRestoreInvalidation();
+  });
+
+  it("ignores stale attachment package reads after a newer package is selected", async () => {
+    render(<DataSafety />);
+    const slowRead = createDeferredText();
+    const fastRead = createDeferredText();
+    const slowFile = new File([""], "slow-attachments.json", {
+      type: "application/json",
+    });
+    const fastFile = new File([""], "fast-attachments.json", {
+      type: "application/json",
+    });
+    Object.defineProperty(slowFile, "text", {
+      value: vi.fn(() => slowRead.promise),
+    });
+    Object.defineProperty(fastFile, "text", {
+      value: vi.fn(() => fastRead.promise),
+    });
+    const attachmentInput = screen.getByLabelText("选择附件备份包");
+
+    fireEvent.change(attachmentInput, { target: { files: [slowFile] } });
+    fireEvent.change(attachmentInput, { target: { files: [fastFile] } });
+
+    fastRead.resolve(
+      JSON.stringify(createAttachmentPackagePayload("fast-note.txt"))
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("当前文件：fast-attachments.json")).toBeTruthy();
+      expect(document.body.textContent).toContain("fast-note.txt");
+    });
+
+    slowRead.resolve(
+      JSON.stringify(createAttachmentPackagePayload("slow-note.txt"))
+    );
+    await slowRead.promise;
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByText("当前文件：fast-attachments.json")).toBeTruthy();
+    expect(document.body.textContent).toContain("fast-note.txt");
+    expect(document.body.textContent).not.toContain("slow-note.txt");
   });
 });
 
