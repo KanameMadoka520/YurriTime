@@ -48,6 +48,7 @@ import {
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { parseAiRunSourceFile } from "@/lib/aiRunSources";
 import { formatFeatureLabel, formatRunStatus } from "@/lib/aiDisplay";
+import { parseAiArtifactFileSource } from "@/lib/fileSources";
 import {
   buildFileManagerHref,
   parseFileManagerRoute,
@@ -1290,6 +1291,9 @@ export default function FileManager() {
                       ? new Date(file.createdAt as any).toLocaleString("zh-CN")
                       : "-";
                     const latestAiRun = latestAiRunByFileId.get(file.id);
+                    const aiArtifactSource = parseAiArtifactFileSource(
+                      file.notes
+                    );
                     return (
                       <TableRow
                         key={file.id}
@@ -1350,6 +1354,23 @@ export default function FileManager() {
                                     })}
                                   >
                                     查看运行
+                                  </a>
+                                </div>
+                              ) : null}
+                              {aiArtifactSource ? (
+                                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                  <span>
+                                    AI 产物来源：
+                                    {aiArtifactSource.title ?? "步骤"}
+                                  </span>
+                                  <a
+                                    className="underline underline-offset-2 hover:text-foreground"
+                                    href={buildAiAssistantHref({
+                                      sectionId: "ai-run-log",
+                                      runId: aiArtifactSource.runId,
+                                    })}
+                                  >
+                                    回到运行
                                   </a>
                                 </div>
                               ) : null}
