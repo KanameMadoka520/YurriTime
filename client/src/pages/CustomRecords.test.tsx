@@ -696,6 +696,61 @@ describe("CustomRecords", () => {
     }
   });
 
+  it("ignores a stale template import read after a new import action is started", async () => {
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const packageJson = JSON.stringify(
+      buildCustomRecordTemplatePackage(
+        [
+          {
+            id: "stale_import_template",
+            name: "旧导入模板",
+            description: "旧读取不应落库",
+            recordType: "project",
+            defaultTitle: "旧导入模板",
+            defaultUnit: "",
+            defaultTags: ["project"],
+            fields: [],
+          },
+        ],
+        "2026-04-20T10:30:00.000Z"
+      )
+    );
+    const slowRead = createDeferredText();
+    const packageFile = new File([""], "slow-templates.json", {
+      type: "application/json",
+    });
+    Object.defineProperty(packageFile, "text", {
+      configurable: true,
+      value: vi.fn(() => slowRead.promise),
+    });
+
+    try {
+      render(<CustomRecords />);
+
+      fireEvent.click(screen.getByRole("button", { name: "合并导入" }));
+
+      const fileInput = getTemplateImportInput();
+      fireEvent.change(fileInput, {
+        target: { files: [packageFile] },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "替换导入" }));
+
+      await act(async () => {
+        slowRead.resolve(packageJson);
+        await slowRead.promise;
+        await Promise.resolve();
+      });
+
+      expect(confirmSpy).not.toHaveBeenCalled();
+      expect(mocks.settingsSetData).not.toHaveBeenCalled();
+      expect(mocks.settingsSetMutateAsync).not.toHaveBeenCalled();
+      expect(mocks.toast.success).not.toHaveBeenCalled();
+      expect(mocks.toast.error).not.toHaveBeenCalled();
+    } finally {
+      confirmSpy.mockRestore();
+    }
+  });
+
   it("merges an imported template package and persists the combined template set", async () => {
     const packageJson = JSON.stringify(
       buildCustomRecordTemplatePackage(

@@ -1213,6 +1213,7 @@ export default function CustomRecords() {
 
   const triggerTemplateImport = (mode: "merge" | "replace") => {
     pendingTemplateImportModeRef.current = mode;
+    templateImportReadSequenceRef.current += 1;
     templateImportInputRef.current?.click();
   };
 
@@ -1221,6 +1222,7 @@ export default function CustomRecords() {
   ) => {
     const readSequence = templateImportReadSequenceRef.current + 1;
     templateImportReadSequenceRef.current = readSequence;
+    const mode = pendingTemplateImportModeRef.current;
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
@@ -1231,7 +1233,6 @@ export default function CustomRecords() {
         return;
       }
       const importedPackage = parseCustomRecordTemplatePackage(raw);
-      const mode = pendingTemplateImportModeRef.current;
       if (
         mode === "replace" &&
         typeof window !== "undefined" &&
