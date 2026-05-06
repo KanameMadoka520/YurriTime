@@ -166,11 +166,12 @@ describe("localDiagnosticsBundle", () => {
         attachmentFiles: [
           {
             id: 1,
-            filename: "note.md",
+            filename: "artifact.md",
             mimeType: "text/markdown",
             size: 12,
-            category: "notes",
-            notes: "private note body",
+            category: "ai-artifact",
+            notes:
+              "AI 运行产物：runId=run_diag_source，feature=file-workflow，step=2，title=执行摘要\nprivate note body sk-secret-diagnostic-note",
             createdAt: "2026-05-04T11:00:00.000Z",
           },
         ],
@@ -221,6 +222,9 @@ describe("localDiagnosticsBundle", () => {
         },
         attachmentInventory: {
           schema: "yurritime.userFileInventory.v1",
+          summary: {
+            aiSourceCount: 1,
+          },
         },
         attachmentRestoreHistory: {
           schema: "yurritime.attachmentRestoreHistory.v1",
@@ -260,6 +264,18 @@ describe("localDiagnosticsBundle", () => {
       "restoredFiles"
     );
     expect(JSON.stringify(json)).not.toContain("private note body");
+    expect(JSON.stringify(json)).not.toContain("sk-secret-diagnostic-note");
+    expect(json.sections.attachmentInventory.files[0]).toMatchObject({
+      filename: "artifact.md",
+      hasNotes: true,
+      source: {
+        kind: "ai-artifact",
+        runId: "run_diag_source",
+        feature: "file-workflow",
+        step: 2,
+        title: "执行摘要",
+      },
+    });
     expect(JSON.stringify(json)).not.toContain("private-note-context");
     expect(JSON.stringify(json)).not.toContain("0123456789abcdef");
   });
@@ -274,8 +290,9 @@ describe("localDiagnosticsBundle", () => {
           filename: "private-note.md",
           mimeType: "text/markdown",
           size: 12,
-          category: "notes",
-          notes: "markdown private note",
+          category: "ai-artifact",
+          notes:
+            "AI 运行产物：runId=run_markdown_source，feature=file-analysis，step=1，title=分析摘要\nmarkdown private note sk-secret-markdown-note",
           createdAt: "2026-05-04T11:00:00.000Z",
         },
       ],
@@ -294,7 +311,12 @@ describe("localDiagnosticsBundle", () => {
     expect(markdown).toContain("理解附件恢复");
     expect(markdown).toContain("private-note.md");
     expect(markdown).toContain("有备注");
+    expect(markdown).toContain("AI 来源附件：1 个");
+    expect(markdown).toContain(
+      "来源：ai-artifact / run_markdown_source / file-analysis / step-1 / 分析摘要"
+    );
     expect(markdown).not.toContain("markdown private note");
+    expect(markdown).not.toContain("sk-secret-markdown-note");
     expect(markdown).not.toContain("private-note-context");
   });
 });
