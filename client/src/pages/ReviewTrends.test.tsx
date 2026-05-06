@@ -1509,6 +1509,25 @@ describe("ReviewTrends", () => {
     expect(clearedPresetHref).not.toContain("preset=");
   });
 
+  it("rolls back optimistic preset updates when saving fails", async () => {
+    mocks.mutateAsync.mockRejectedValueOnce(new Error("save failed"));
+    render(<ReviewTrends />);
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    fireEvent.change(screen.getByLabelText("预设名称"), {
+      target: { value: "失败保存预设" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "保存当前为预设" })
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByTestId("review-preset-panel").textContent).toContain(
+      "还没有保存任何复盘预设"
+    );
+  });
+
   it("switches the page from weekly to monthly trend buckets", async () => {
     render(<ReviewTrends />);
     await screen.findByTestId("review-trends-chart-boundary");

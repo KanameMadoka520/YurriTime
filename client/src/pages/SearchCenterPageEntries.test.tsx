@@ -335,6 +335,44 @@ describe("SearchCenter primary page entries", () => {
     });
   });
 
+  it("does not scroll when the route section is invalid", async () => {
+    vi.useRealTimers();
+    mocks.runs = [
+      {
+        id: "run_invalid_section",
+        feature: "review",
+        status: "completed",
+        createdAt: "2026-04-12T12:00:00.000Z",
+        updatedAt: "2026-04-12T12:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "week:invalid-section",
+        summary: "无效 section 测试",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: null,
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "OpenAI",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+          configFingerprint: "test",
+        },
+      },
+    ];
+    window.history.replaceState({}, "", "/search?q=invalid-section&section=unsafe");
+
+    render(<SearchCenter />);
+
+    await screen.findByText("AI Runs");
+    await new Promise(resolve => window.setTimeout(resolve, 180));
+    expect(mocks.scrollIntoView).not.toHaveBeenCalled();
+  });
+
   it("highlights and scrolls to the evidence gap queue section", async () => {
     vi.useRealTimers();
     mocks.customRecords = [
