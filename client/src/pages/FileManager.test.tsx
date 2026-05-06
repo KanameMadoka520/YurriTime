@@ -87,6 +87,15 @@ function encodeRepeatedBase64(length: number, char = "x") {
   return Buffer.from(char.repeat(length)).toString("base64");
 }
 
+function createDeferredText() {
+  let resolve!: (value: string) => void;
+  const promise = new Promise<string>(innerResolve => {
+    resolve = innerResolve;
+  });
+
+  return { promise, resolve };
+}
+
 vi.mock("sonner", () => ({
   toast: mocks.toast,
 }));
@@ -362,6 +371,81 @@ describe("FileManager", () => {
       });
     });
     expect(mocks.toast.success).toHaveBeenCalledWith("已恢复 1 个文件");
+  });
+
+  it("ignores stale package reads after a newer backup package is selected", async () => {
+    const slowPackageJson = serializeUserFilesPackage({
+      files: [
+        {
+          filename: "slow-note.md",
+          mimeType: "text/markdown",
+          size: 8,
+          category: "notes",
+          notes: "old package",
+          createdAt: "2026-04-18T12:00:00.000Z",
+          contentBase64: encodeRepeatedBase64(8, "s"),
+        },
+      ],
+      exportedAt: "2026-04-20T10:00:00.000Z",
+    });
+    const fastPackageJson = serializeUserFilesPackage({
+      files: [
+        {
+          filename: "fast-note.md",
+          mimeType: "text/markdown",
+          size: 9,
+          category: "notes",
+          notes: "new package",
+          createdAt: "2026-04-18T12:05:00.000Z",
+          contentBase64: encodeRepeatedBase64(9, "f"),
+        },
+      ],
+      exportedAt: "2026-04-20T10:05:00.000Z",
+    });
+    const slowRead = createDeferredText();
+    const fastRead = createDeferredText();
+    const slowFile = new File([""], "slow-backup.json", {
+      type: "application/json",
+    });
+    const fastFile = new File([""], "fast-backup.json", {
+      type: "application/json",
+    });
+    Object.defineProperty(slowFile, "text", {
+      configurable: true,
+      value: vi.fn(() => slowRead.promise),
+    });
+    Object.defineProperty(fastFile, "text", {
+      configurable: true,
+      value: vi.fn(() => fastRead.promise),
+    });
+
+    render(<FileManager />);
+
+    fireEvent.click(screen.getByRole("button", { name: "导入备份包" }));
+
+    const fileInput = getImportPackageInput();
+    fireEvent.change(fileInput, {
+      target: { files: [slowFile] },
+    });
+    fireEvent.change(fileInput, {
+      target: { files: [fastFile] },
+    });
+
+    fastRead.resolve(fastPackageJson);
+
+    await waitFor(() => {
+      expect(screen.getByText("计划恢复：1 个")).toBeTruthy();
+      expect(document.body.textContent).toContain("fast-note.md");
+    });
+
+    slowRead.resolve(slowPackageJson);
+    await slowRead.promise;
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByText("当前文件：fast-backup.json")).toBeTruthy();
+    expect(document.body.textContent).toContain("fast-note.md");
+    expect(document.body.textContent).not.toContain("slow-note.md");
   });
 
   it("shows an error and keeps import disabled when the backup package cannot be parsed", async () => {

@@ -68,7 +68,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useLocation, useSearch } from "wouter";
 
@@ -207,6 +207,7 @@ export default function FileManager() {
   const [importPackagePreview, setImportPackagePreview] = useState<ReturnType<
     typeof parseUserFileImportPackage
   > | null>(null);
+  const importPackageReadSequenceRef = useRef(0);
   const [skipDuplicateImports, setSkipDuplicateImports] = useState(true);
   const [selectedImportCategoryKeys, setSelectedImportCategoryKeys] = useState<
     string[]
@@ -568,16 +569,27 @@ export default function FileManager() {
   };
 
   const handleImportPackageFileChange = async (file: File | null) => {
+    const readSequence = importPackageReadSequenceRef.current + 1;
+    importPackageReadSequenceRef.current = readSequence;
     setImportPackageFile(file);
+    setImportPackagePreview(null);
+    setSelectedImportCategoryKeys([]);
+    setSelectedImportKeys([]);
     if (!file) {
-      setImportPackagePreview(null);
       return;
     }
 
     try {
-      const parsed = parseUserFileImportPackage(await file.text());
+      const fileText = await file.text();
+      if (importPackageReadSequenceRef.current !== readSequence) {
+        return;
+      }
+      const parsed = parseUserFileImportPackage(fileText);
       setImportPackagePreview(parsed);
     } catch (error: unknown) {
+      if (importPackageReadSequenceRef.current !== readSequence) {
+        return;
+      }
       setImportPackagePreview(null);
       toast.error(error instanceof Error ? error.message : "解析备份包失败");
     }
@@ -676,6 +688,7 @@ export default function FileManager() {
                   onOpenChange={open => {
                     setImportOpen(open);
                     if (!open) {
+                      importPackageReadSequenceRef.current += 1;
                       setImportPackageFile(null);
                       setImportPackagePreview(null);
                       setSkipDuplicateImports(true);
