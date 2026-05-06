@@ -582,6 +582,23 @@ describe("ReviewTrendsCharts", () => {
     expect(card.textContent).toContain("计划兑现偏低");
     expect(card.textContent).toContain("AI 证据链偏弱");
     expect(card.textContent).toContain("专注投入未转化");
+    const aiHref = new URL(
+      within(card)
+        .getByRole("link", { name: "AI 复盘趋势诊断" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(aiHref.pathname).toBe("/ai");
+    expect(aiHref.searchParams.get("section")).toBe("ai-review-planning");
+    expect(aiHref.searchParams.get("action")).toBe("review");
+    expect(aiHref.searchParams.get("autoRun")).toBe("1");
+    expect(aiHref.searchParams.get("reviewPeriod")).toBe("week");
+    const reviewFocus = aiHref.searchParams.get("reviewFocus") ?? "";
+    expect(reviewFocus).toContain("YurriTime 跨模块趋势诊断摘要");
+    expect(reviewFocus).toContain("目标缺口扩大");
+    expect(reviewFocus).toContain("计划兑现偏低");
+    expect(reviewFocus).toContain("AI 证据链偏弱");
+    expect(reviewFocus).toContain("不要臆造不存在的数据");
     expect(
       screen
         .getByTestId("cross-module-trend-diagnostic-schedule-execution")

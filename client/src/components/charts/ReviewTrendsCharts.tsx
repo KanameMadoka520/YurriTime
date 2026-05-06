@@ -55,7 +55,10 @@ import {
 } from "@/lib/customRecordReview";
 import type { TemplateFieldTrendBucket } from "@/lib/customRecordFieldAnalytics";
 import { buildSearchCenterHref } from "@/lib/searchRoute";
-import { buildCrossModuleTrendDiagnosis } from "@/lib/reviewTrendDiagnostics";
+import {
+  buildCrossModuleTrendDiagnosis,
+  buildCrossModuleTrendReviewFocus,
+} from "@/lib/reviewTrendDiagnostics";
 import { Link } from "wouter";
 
 type CustomFieldTrendOption = {
@@ -803,6 +806,15 @@ export default function ReviewTrendsCharts({
     aiEvidenceQuality: aiInsightLoopInsights.planFollowThrough.evidenceQuality,
     aiEvidenceScore: aiInsightLoopInsights.planFollowThrough.evidenceScore,
   });
+  const crossModuleTrendReviewHref = buildAiAssistantHref({
+    action: "review",
+    autoRun: true,
+    reviewPeriod: period,
+    reviewFocus: buildCrossModuleTrendReviewFocus({
+      diagnosis: crossModuleTrendDiagnosis,
+      periodLabel: period === "week" ? "当前周" : "当前月",
+    }),
+  });
 
   return (
     <div className="px-4 lg:px-8 space-y-6">
@@ -898,6 +910,9 @@ export default function ReviewTrendsCharts({
               <p className="mt-2 text-sm text-muted-foreground">
                 {crossModuleTrendDiagnosis.summary}
               </p>
+              <Button asChild size="sm" variant="outline" className="mt-3">
+                <Link href={crossModuleTrendReviewHref}>AI 复盘趋势诊断</Link>
+              </Button>
             </div>
             <div className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-4">
               {crossModuleTrendDiagnosis.diagnostics.length > 0 ? (

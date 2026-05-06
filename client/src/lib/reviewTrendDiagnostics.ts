@@ -131,7 +131,8 @@ export function buildCrossModuleTrendDiagnosis(
   }
 
   if (
-    input.current.scheduleCompletionRate > 0 &&
+    (input.current.scheduleCompletionRate > 0 ||
+      input.current.scheduleDeltaHours < 0) &&
     (input.current.scheduleCompletionRate < 60 || scheduleRateDelta <= -15)
   ) {
     diagnostics.push({
@@ -246,4 +247,48 @@ export function buildCrossModuleTrendDiagnosis(
         : prioritized.map(diagnostic => diagnostic.title).join(" / "),
     diagnostics: prioritized,
   };
+}
+
+export function formatCrossModuleTrendDiagnosisMarkdown(input: {
+  diagnosis: CrossModuleTrendDiagnosis;
+  periodLabel?: string;
+}) {
+  const periodLabel = input.periodLabel ?? "当前周期";
+  const diagnosticLines =
+    input.diagnosis.diagnostics.length > 0
+      ? input.diagnosis.diagnostics.map(
+          diagnostic =>
+            `- [${diagnostic.level}] ${diagnostic.title}：${diagnostic.value}；${diagnostic.detail}`
+        )
+      : ["- 暂无足够趋势信号"];
+
+  return [
+    "# YurriTime 跨模块趋势诊断摘要",
+    "",
+    `- 范围：${periodLabel}`,
+    `- 诊断等级：${input.diagnosis.level}`,
+    `- 诊断标题：${input.diagnosis.title}`,
+    `- 摘要：${input.diagnosis.summary}`,
+    "",
+    "## 诊断信号",
+    ...diagnosticLines,
+  ].join("\n");
+}
+
+export function buildCrossModuleTrendReviewFocus(input: {
+  diagnosis: CrossModuleTrendDiagnosis;
+  periodLabel?: string;
+}) {
+  return [
+    "请基于 YurriTime 跨模块趋势诊断摘要，帮我做一次面向行动的周期复盘校准。",
+    "",
+    formatCrossModuleTrendDiagnosisMarkdown(input),
+    "",
+    "请输出：",
+    "1. 哪些跨模块信号最需要优先处理。",
+    "2. 这些信号可能说明目标、计划、专注、恢复、记录或 AI 证据链中哪里断开。",
+    "3. 给出下一周期 3 个最小可执行调整。",
+    "4. 指出需要补充哪些记录或证据，才能让下次复盘更可靠。",
+    "5. 不要臆造不存在的数据，只基于摘要中的数字和诊断信号判断。",
+  ].join("\n");
 }
