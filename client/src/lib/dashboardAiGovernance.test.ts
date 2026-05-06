@@ -394,11 +394,13 @@ describe("dashboardAiGovernance", () => {
     expect(markdown).toContain("# YurriTime Dashboard AI 治理概览");
     expect(markdown).toContain("失败运行：1");
     expect(markdown).toContain("Provider 健康");
+    expect(markdown).toContain("Provider 基线对比");
     expect(markdown).toContain("处置队列");
     expect(csv.split("\n")[0]).toBe("metric,value");
     expect(csv).toContain("failedRuns,1");
     expect(csv).toContain("issueQueueCount,2");
     expect(csv).toContain("providerCount,1");
+    expect(csv).toContain("providerBaselineChangedCount");
     expect(json).toMatchObject({
       type: "yurritime-dashboard-ai-governance-summary",
       version: 1,
