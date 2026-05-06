@@ -842,6 +842,77 @@ describe("local multi-user auth", () => {
     expect(counts.totalStructuredRecords).toBe(2);
   }, 20000);
 
+  it("redacts AI provider API keys from user export and never restores imported keys", async () => {
+    const localDb = await localDbPromise;
+    const { user: source } = await localDb.registerLocalAuthUser({
+      username: "ai-export-source",
+      name: "AI Export Source",
+      password: "secret789",
+    });
+    const { user: target } = await localDb.registerLocalAuthUser({
+      username: "ai-export-target",
+      name: "AI Export Target",
+      password: "secret789",
+    });
+    const aiConfig = {
+      enabled: true,
+      providerType: "openai-responses",
+      providerLabel: "OpenAI",
+      baseUrl: "https://api.openai.com/v1",
+      apiKey: "sk-secret-export-key",
+      model: "gpt-4.1-mini",
+      anthropicVersion: "2023-06-01",
+      extraHeadersJson: "",
+      systemPrompt: "",
+      temperature: 0.2,
+    };
+    await localDb.setUserSetting(
+      source.id,
+      "ai-config-v1",
+      JSON.stringify(aiConfig)
+    );
+
+    const exported = await localDb.exportUserData(source.id);
+    const exportedJson = JSON.stringify(exported);
+    const exportedAiSetting = exported.data.userSettings.find(
+      setting => setting.key === "ai-config-v1"
+    );
+
+    expect(exportedJson).not.toContain("sk-secret-export-key");
+    expect(exportedAiSetting?.value).toContain(
+      "__YURRITIME_REDACTED_SECRET__"
+    );
+    expect(exportedAiSetting?.value).toContain("gpt-4.1-mini");
+
+    await localDb.importUserData(target.id, exported, "merge");
+
+    const importedAiConfig = JSON.parse(
+      (await localDb.getUserSetting(target.id, "ai-config-v1")) ?? "{}"
+    );
+    expect(importedAiConfig.model).toBe("gpt-4.1-mini");
+    expect(importedAiConfig.apiKey).toBe("");
+
+    const legacyPayload = JSON.parse(JSON.stringify(exported));
+    legacyPayload.data.userSettings = [
+      {
+        key: "ai-config-v1",
+        value: JSON.stringify({
+          ...aiConfig,
+          apiKey: "sk-legacy-import-key",
+          model: "legacy-model",
+        }),
+      },
+    ];
+
+    await localDb.importUserData(target.id, legacyPayload, "merge");
+
+    const legacyImportedAiConfig = JSON.parse(
+      (await localDb.getUserSetting(target.id, "ai-config-v1")) ?? "{}"
+    );
+    expect(legacyImportedAiConfig.model).toBe("legacy-model");
+    expect(legacyImportedAiConfig.apiKey).toBe("");
+  }, 20000);
+
   it("audits local backups with per-file failures", async () => {
     const localDb = await localDbPromise;
     const appRouter = await appRouterPromise;

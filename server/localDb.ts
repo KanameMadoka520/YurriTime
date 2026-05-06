@@ -44,6 +44,8 @@ const USERNAME_PATTERN = /^[a-z0-9_-]{3,32}$/;
 const USER_EXPORT_VERSION = 2;
 const LOCAL_BACKUP_ARCHIVE_KIND = "yurritime-local-backup";
 const LOCAL_BACKUP_ARCHIVE_VERSION = 1;
+const AI_CONFIG_SETTING_KEY = "ai-config-v1";
+const AI_CONFIG_SECRET_REDACTION = "__YURRITIME_REDACTED_SECRET__";
 
 type TimestampFields = "createdAt" | "updatedAt" | "lastSignedIn";
 
@@ -1141,7 +1143,7 @@ function normalizeImportedUserData(
         ? baseData.sleepRecords
         : [],
       userSettings: Array.isArray(baseData.userSettings)
-        ? baseData.userSettings
+        ? sanitizeImportedUserSettings(baseData.userSettings)
         : [],
       userFiles: Array.isArray(baseData.userFiles)
         ? (baseData.userFiles as ExportedUserFile[])
@@ -1149,6 +1151,67 @@ function normalizeImportedUserData(
     },
     attachments,
   };
+}
+
+function sanitizeExportedUserSetting(input: {
+  key: string;
+  value: string | null;
+}) {
+  if (input.key !== AI_CONFIG_SETTING_KEY || !input.value) return input;
+
+  return {
+    ...input,
+    value: redactAiConfigSettingValue(input.value),
+  };
+}
+
+function sanitizeImportedUserSettings(
+  settings: Array<{ key: string; value: string | null }>
+) {
+  return settings.map(setting =>
+    setting.key === AI_CONFIG_SETTING_KEY
+      ? {
+          ...setting,
+          value: sanitizeImportedAiConfigSettingValue(setting.value),
+        }
+      : setting
+  );
+}
+
+function redactAiConfigSettingValue(value: string) {
+  try {
+    const parsed = JSON.parse(value);
+    if (!parsed || typeof parsed !== "object") return value;
+    const apiKey = (parsed as { apiKey?: unknown }).apiKey;
+    return JSON.stringify({
+      ...parsed,
+      apiKey:
+        typeof apiKey === "string" && apiKey.trim()
+          ? AI_CONFIG_SECRET_REDACTION
+          : "",
+    });
+  } catch {
+    return value;
+  }
+}
+
+function sanitizeImportedAiConfigSettingValue(value: string | null) {
+  if (!value) return value;
+
+  try {
+    const parsed = JSON.parse(value);
+    if (!parsed || typeof parsed !== "object") return value;
+    if (typeof (parsed as { apiKey?: unknown }).apiKey !== "string") {
+      return value;
+    }
+
+    return JSON.stringify({
+      ...parsed,
+      apiKey: "",
+    });
+  } catch {
+    return value;
+  }
 }
 
 function toIso(value: Date | string | null | undefined) {
@@ -2570,10 +2633,12 @@ export async function exportUserData(userId: number): Promise<UserDataExport> {
           .map(({ id, userId: _userId, ...rest }) => rest),
         userSettings: store.userSettings
           .filter(item => item.userId === userId)
-          .map(item => ({
-            key: item.settingKey,
-            value: item.settingValue ?? null,
-          })),
+          .map(item =>
+            sanitizeExportedUserSetting({
+              key: item.settingKey,
+              value: item.settingValue ?? null,
+            })
+          ),
         userFiles: exportedUserFiles,
       },
       attachments: bundle,
