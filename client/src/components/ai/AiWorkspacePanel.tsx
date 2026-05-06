@@ -286,6 +286,7 @@ export function AiWorkspacePanel({
 }: AiWorkspacePanelProps) {
   const promptGroups = groupPromptPresetsByTarget(promptPresets);
   const workspaceImportFileInputRef = useRef<HTMLInputElement | null>(null);
+  const workspaceImportReadSequenceRef = useRef(0);
   const [selectedMemoryCardIds, setSelectedMemoryCardIds] = useState<string[]>(
     []
   );
@@ -644,19 +645,46 @@ export function AiWorkspacePanel({
     toast.success(`已导出 ${fileName}`);
   };
 
+  const resetWorkspaceImportSelection = () => {
+    setWorkspaceImportState(null);
+    setWorkspaceImportMode("merge");
+    setSelectedWorkspaceImportKinds([...AI_WORKSPACE_ASSET_KINDS]);
+    setWorkspaceImportProfileTitle("");
+    setEditingWorkspaceImportProfileId(null);
+    setShowOnlyChangedImportDiffs(true);
+    setExpandedImportDiffKeys([]);
+    if (workspaceImportFileInputRef.current) {
+      workspaceImportFileInputRef.current.value = "";
+    }
+  };
+
   const handleWorkspaceImportFile = async (file: File | null) => {
+    const readSequence = workspaceImportReadSequenceRef.current + 1;
+    workspaceImportReadSequenceRef.current = readSequence;
+    const importMode = workspaceImportMode;
+
+    setWorkspaceImportState(null);
+    setSelectedWorkspaceImportKinds([]);
+    setExpandedImportDiffKeys([]);
+
     if (!file) return;
 
     try {
       const text = await file.text();
+      if (workspaceImportReadSequenceRef.current !== readSequence) {
+        return;
+      }
       const parsed = parseAiWorkspaceImportPayload(text);
       const selectedKinds = listNonEmptyAiWorkspaceAssetKinds(parsed.assets);
       const diffItems = compareAiWorkspaceImport(
         workspaceAssets,
         parsed.assets,
         selectedKinds,
-        workspaceImportMode
+        importMode
       );
+      if (workspaceImportReadSequenceRef.current !== readSequence) {
+        return;
+      }
       setWorkspaceImportState({
         fileName: file.name,
         importedAt: parsed.exportedAt,
@@ -671,6 +699,9 @@ export function AiWorkspacePanel({
       );
       setWorkspaceImportDialogOpen(true);
     } catch (error) {
+      if (workspaceImportReadSequenceRef.current !== readSequence) {
+        return;
+      }
       toast.error(error instanceof Error ? error.message : "解析导入文件失败");
     }
   };
@@ -722,14 +753,8 @@ export function AiWorkspacePanel({
     });
 
     setWorkspaceImportDialogOpen(false);
-    setWorkspaceImportState(null);
-    setWorkspaceImportMode("merge");
-    setSelectedWorkspaceImportKinds([...AI_WORKSPACE_ASSET_KINDS]);
-    setWorkspaceImportProfileTitle("");
-    setEditingWorkspaceImportProfileId(null);
-    if (workspaceImportFileInputRef.current) {
-      workspaceImportFileInputRef.current.value = "";
-    }
+    workspaceImportReadSequenceRef.current += 1;
+    resetWorkspaceImportSelection();
   };
 
   const handleSaveWorkspaceImportProfile = async () => {
@@ -827,7 +852,10 @@ export function AiWorkspacePanel({
             <Button
               size="sm"
               variant="outline"
-              onClick={() => workspaceImportFileInputRef.current?.click()}
+              onClick={() => {
+                workspaceImportReadSequenceRef.current += 1;
+                workspaceImportFileInputRef.current?.click();
+              }}
               disabled={isSavingWorkspaceAssets}
             >
               <Upload />
@@ -842,9 +870,11 @@ export function AiWorkspacePanel({
           type="file"
           accept="application/json,.json"
           className="hidden"
-          onChange={event =>
-            void handleWorkspaceImportFile(event.target.files?.[0] ?? null)
-          }
+          onChange={event => {
+            const file = event.target.files?.[0] ?? null;
+            void handleWorkspaceImportFile(file);
+            event.currentTarget.value = "";
+          }}
         />
 
         <div className="rounded-xl border border-border/60 bg-background/30 px-4 py-3 text-sm text-muted-foreground">
@@ -1888,13 +1918,8 @@ export function AiWorkspacePanel({
           onOpenChange={open => {
             setWorkspaceImportDialogOpen(open);
             if (!open) {
-              setWorkspaceImportState(null);
-              setWorkspaceImportMode("merge");
-              setSelectedWorkspaceImportKinds([...AI_WORKSPACE_ASSET_KINDS]);
-              setWorkspaceImportProfileTitle("");
-              setEditingWorkspaceImportProfileId(null);
-              setShowOnlyChangedImportDiffs(true);
-              setExpandedImportDiffKeys([]);
+              workspaceImportReadSequenceRef.current += 1;
+              resetWorkspaceImportSelection();
             }
           }}
         >
@@ -1943,11 +1968,11 @@ export function AiWorkspacePanel({
                   <Input
                     type="file"
                     accept="application/json,.json"
-                    onChange={event =>
-                      void handleWorkspaceImportFile(
-                        event.target.files?.[0] ?? null
-                      )
-                    }
+                    onChange={event => {
+                      const file = event.target.files?.[0] ?? null;
+                      void handleWorkspaceImportFile(file);
+                      event.currentTarget.value = "";
+                    }}
                   />
                   <p className="text-xs text-muted-foreground">
                     还没有选择文件。你也可以点击上方“导入工作区”重新选择。

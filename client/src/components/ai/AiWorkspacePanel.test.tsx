@@ -50,6 +50,15 @@ function createImportFile(name: string, payload: unknown) {
   });
 }
 
+function createDeferredText() {
+  let resolve!: (value: string) => void;
+  const promise = new Promise<string>(innerResolve => {
+    resolve = innerResolve;
+  });
+
+  return { promise, resolve };
+}
+
 function createRunRecipe() {
   return {
     id: "run_recipe_1",
@@ -154,6 +163,80 @@ describe("AiWorkspacePanel", () => {
     expect(href.searchParams.get("autoRun")).toBe("1");
     expect(href.searchParams.get("draftText")).toContain("AI 工作区资产");
     expect(href.searchParams.get("draftText")).toContain("提示词 1/24");
+  });
+
+  it("ignores stale workspace import reads after a newer file is selected", async () => {
+    const slowPayload = JSON.stringify({
+      promptPresets: [
+        {
+          id: "prompt_slow",
+          title: "旧导入提示词",
+          target: "memory-question",
+          content: "旧文件内容",
+          createdAt: "2026-04-15T08:00:00.000Z",
+          sourceFeature: "memory-query",
+        },
+      ],
+    });
+    const fastPayload = JSON.stringify({
+      promptPresets: [
+        {
+          id: "prompt_fast",
+          title: "新导入提示词",
+          target: "memory-question",
+          content: "新文件内容",
+          createdAt: "2026-04-15T08:05:00.000Z",
+          sourceFeature: "memory-query",
+        },
+      ],
+    });
+    const slowRead = createDeferredText();
+    const fastRead = createDeferredText();
+    const slowFile = new File([""], "slow-workspace.json", {
+      type: "application/json",
+    });
+    const fastFile = new File([""], "fast-workspace.json", {
+      type: "application/json",
+    });
+    Object.defineProperty(slowFile, "text", {
+      configurable: true,
+      value: vi.fn(() => slowRead.promise),
+    });
+    Object.defineProperty(fastFile, "text", {
+      configurable: true,
+      value: vi.fn(() => fastRead.promise),
+    });
+
+    const { container } = render(
+      React.createElement(AiWorkspacePanel, createBaseProps())
+    );
+    const fileInput = container.querySelector(
+      'input[type="file"]'
+    ) as HTMLInputElement | null;
+
+    expect(fileInput).not.toBeNull();
+
+    fireEvent.change(fileInput!, {
+      target: { files: [slowFile] },
+    });
+    fireEvent.change(fileInput!, {
+      target: { files: [fastFile] },
+    });
+
+    fastRead.resolve(fastPayload);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("fast-workspace.json")).toBeTruthy();
+    expect(dialog.textContent).toContain("提示词 1");
+
+    slowRead.resolve(slowPayload);
+    await slowRead.promise;
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(within(dialog).getByText("fast-workspace.json")).toBeTruthy();
+    expect(screen.queryByText("slow-workspace.json")).toBeNull();
+    expect(mocks.toast.error).not.toHaveBeenCalled();
   });
 
   it("allows replace import to clear a declared empty asset kind", async () => {
