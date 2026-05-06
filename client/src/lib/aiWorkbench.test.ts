@@ -114,6 +114,19 @@ describe("buildAiWorkbenchState", () => {
       "pending-preview",
       "unprocessed-file",
     ]);
+    const fileAction = state.nextActions.find(
+      action => action.type === "unprocessed-file"
+    );
+    expect(fileAction).toMatchObject({
+      actionLabel: "分析文件",
+      fileActionHrefs: {
+        analysis: expect.stringContaining("action=file-analysis"),
+        query: expect.stringContaining("action=file-query"),
+        select: expect.stringContaining("section=ai-memory-file"),
+      },
+    });
+    expect(fileAction?.fileActionHrefs?.analysis).toContain("fileId=1");
+    expect(fileAction?.fileActionHrefs?.query).toContain("fileId=1");
     expect(state.nextActions[0]).toMatchObject({
       title: "每日提醒",
       actionLabel: "重试任务",

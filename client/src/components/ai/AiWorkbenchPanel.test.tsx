@@ -147,13 +147,32 @@ describe("AiWorkbenchPanel", () => {
       within(nextActions).getByRole("button", { name: "预览草稿" })
     );
     fireEvent.click(
-      within(nextActions).getByRole("button", { name: "选中文件" })
+      within(nextActions).getByRole("button", { name: "选中查看" })
     );
 
     expect(callbacks.onPreviewDraftInboxItem).toHaveBeenCalledWith(
       expect.objectContaining({ id: "draft_1" })
     );
     expect(callbacks.onSelectFile).toHaveBeenCalledWith("7");
+
+    const analysisHref = new URL(
+      within(nextActions)
+        .getByRole("link", { name: "分析文件" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    const queryHref = new URL(
+      within(nextActions)
+        .getByRole("link", { name: "问文件" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(analysisHref.searchParams.get("action")).toBe("file-analysis");
+    expect(analysisHref.searchParams.get("fileId")).toBe("7");
+    expect(queryHref.searchParams.get("action")).toBe("file-query");
+    expect(queryHref.searchParams.get("fileQuestion")).toContain(
+      "meeting-note.pdf"
+    );
   });
 
   it("links unprocessed files to direct AI file actions", () => {
@@ -163,7 +182,7 @@ describe("AiWorkbenchPanel", () => {
     expect(recentFiles).not.toBeNull();
 
     const analysisHref = new URL(
-      screen.getByRole("link", { name: "分析文件" }).getAttribute("href") ??
+      screen.getAllByRole("link", { name: "分析文件" })[0]?.getAttribute("href") ??
         "/ai",
       "https://example.test"
     );
@@ -177,10 +196,16 @@ describe("AiWorkbenchPanel", () => {
         "/ai",
       "https://example.test"
     );
+    const queryHref = new URL(
+      screen.getAllByRole("link", { name: "问文件" })[0]?.getAttribute("href") ??
+        "/ai",
+      "https://example.test"
+    );
 
     expect(analysisHref.searchParams.get("action")).toBe("file-analysis");
     expect(recordHref.searchParams.get("action")).toBe("file-record-preview");
     expect(workflowHref.searchParams.get("action")).toBe("file-workflow");
+    expect(queryHref.searchParams.get("action")).toBe("file-query");
     expect(analysisHref.searchParams.get("fileId")).toBe("7");
     expect(recordHref.searchParams.get("autoRun")).toBe("1");
     expect(workflowHref.searchParams.get("section")).toBe("ai-memory-file");

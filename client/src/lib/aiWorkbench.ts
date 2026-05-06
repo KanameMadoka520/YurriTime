@@ -1,5 +1,6 @@
 import type { AutomationJobRecord } from "@shared/automation";
 import type { AiRunRecord } from "@shared/ai";
+import { buildAiAssistantHref } from "./aiAssistantRoute";
 import { parseAiRunSourceFile } from "./aiRunSources";
 import type { AiDraftInboxItem } from "./aiWorkspace";
 
@@ -26,6 +27,11 @@ export type WorkbenchNextAction = {
   runId?: string;
   draftInboxItemId?: string;
   fileId?: number;
+  fileActionHrefs?: {
+    analysis: string;
+    query: string;
+    select: string;
+  };
 };
 
 export type WorkbenchState = {
@@ -47,6 +53,27 @@ function toTime(value: string | Date | null | undefined) {
   if (!value) return 0;
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? 0 : date.getTime();
+}
+
+export function buildWorkbenchFileActionHrefs(file: WorkbenchFile) {
+  return {
+    analysis: buildAiAssistantHref({
+      action: "file-analysis",
+      autoRun: true,
+      fileId: file.id,
+      filePrompt: file.category ?? `分析 ${file.filename}`,
+    }),
+    query: buildAiAssistantHref({
+      action: "file-query",
+      autoRun: true,
+      fileId: file.id,
+      fileQuestion: `请总结 ${file.filename} 的重点，并指出适合转成哪些记录。`,
+    }),
+    select: buildAiAssistantHref({
+      sectionId: "ai-memory-file",
+      fileId: file.id,
+    }),
+  };
 }
 
 function buildNextActions(input: {
@@ -123,9 +150,10 @@ function buildNextActions(input: {
       type: "unprocessed-file",
       title: file.filename,
       reason: "最近上传文件还没有 AI 处理痕迹。",
-      actionLabel: "选中文件",
+      actionLabel: "分析文件",
       createdAt: file.createdAt,
       fileId: file.id,
+      fileActionHrefs: buildWorkbenchFileActionHrefs(file),
       priority: 4,
     });
   }

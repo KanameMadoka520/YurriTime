@@ -12,7 +12,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatFeatureLabel, formatRunTime } from "@/lib/aiDisplay";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
-import { buildAiWorkbenchState, type WorkbenchFile } from "@/lib/aiWorkbench";
+import {
+  buildAiWorkbenchState,
+  buildWorkbenchFileActionHrefs,
+  type WorkbenchFile,
+} from "@/lib/aiWorkbench";
 import {
   AlarmClockCheck,
   ArrowDownToLine,
@@ -219,16 +223,40 @@ export function AiWorkbenchPanel({
                         {action.reason}
                       </p>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleNextAction(action.id)}
-                      disabled={
-                        action.type === "failed-job" && isRetryingAutomationRule
-                      }
-                    >
-                      {action.actionLabel}
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      {action.type === "unprocessed-file" &&
+                      action.fileActionHrefs ? (
+                        <>
+                          <Button size="sm" variant="outline" asChild>
+                            <a href={action.fileActionHrefs.analysis}>
+                              分析文件
+                            </a>
+                          </Button>
+                          <Button size="sm" variant="outline" asChild>
+                            <a href={action.fileActionHrefs.query}>问文件</a>
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleNextAction(action.id)}
+                          >
+                            选中查看
+                          </Button>
+                        </>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleNextAction(action.id)}
+                          disabled={
+                            action.type === "failed-job" &&
+                            isRetryingAutomationRule
+                          }
+                        >
+                          {action.actionLabel}
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -471,11 +499,13 @@ export function AiWorkbenchPanel({
                   最近文件都已有 AI 处理痕迹，或者还没有上传文件。
                 </div>
               ) : (
-                state.recentFilesNeedingAttention.map(file => (
-                  <div
-                    key={file.id}
-                    className="rounded-xl border border-border/60 bg-background/40 p-4"
-                  >
+                state.recentFilesNeedingAttention.map(file => {
+                  const fileActionHrefs = buildWorkbenchFileActionHrefs(file);
+                  return (
+                    <div
+                      key={file.id}
+                      className="rounded-xl border border-border/60 bg-background/40 p-4"
+                    >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -502,17 +532,10 @@ export function AiWorkbenchPanel({
                           选中该文件
                         </Button>
                         <Button size="sm" variant="outline" asChild>
-                          <a
-                            href={buildAiAssistantHref({
-                              action: "file-analysis",
-                              autoRun: true,
-                              fileId: file.id,
-                              filePrompt:
-                                file.category ?? `分析 ${file.filename}`,
-                            })}
-                          >
-                            分析文件
-                          </a>
+                          <a href={fileActionHrefs.analysis}>分析文件</a>
+                        </Button>
+                        <Button size="sm" variant="outline" asChild>
+                          <a href={fileActionHrefs.query}>问文件</a>
                         </Button>
                         <Button size="sm" variant="outline" asChild>
                           <a
@@ -550,8 +573,9 @@ export function AiWorkbenchPanel({
                         </Button>
                       </div>
                     </div>
-                  </div>
-                ))
+                    </div>
+                  );
+                })
               )}
             </AccordionContent>
           </AccordionItem>
