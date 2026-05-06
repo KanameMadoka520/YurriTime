@@ -461,6 +461,43 @@ describe("FileManager", () => {
     expect(screen.getByTestId("file-row-9")).toBeTruthy();
   });
 
+  it("searches files by metadata and AI source while keeping current-scope actions aligned", () => {
+    mocks.files = [
+      ...mocks.files,
+      {
+        id: 9,
+        filename: "artifact.md",
+        mimeType: "text/markdown",
+        category: "ai-artifact",
+        notes:
+          "AI 运行产物：runId=run_artifact_1，feature=file-workflow，step=2，title=执行摘要",
+        size: 512,
+        createdAt: "2026-04-18T12:30:00.000Z",
+        url: "https://example.test/artifact.md",
+      },
+    ];
+
+    render(<FileManager />);
+
+    fireEvent.change(screen.getByLabelText("搜索文件"), {
+      target: { value: "project board" },
+    });
+    expect(screen.queryByTestId("file-row-7")).toBeNull();
+    expect(screen.getByTestId("file-row-8")).toBeTruthy();
+    expect(screen.queryByTestId("file-row-9")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "全选当前" }));
+    expect(screen.getByText("已选 1 个")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "清空搜索" }));
+    fireEvent.change(screen.getByLabelText("搜索文件"), {
+      target: { value: "run_artifact_1" },
+    });
+    expect(screen.queryByTestId("file-row-7")).toBeNull();
+    expect(screen.queryByTestId("file-row-8")).toBeNull();
+    expect(screen.getByTestId("file-row-9")).toBeTruthy();
+  });
+
   it("exports the current filtered attachment inventory and links it to AI planning", async () => {
     mocks.files = [
       ...mocks.files,

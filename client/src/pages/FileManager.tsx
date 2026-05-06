@@ -179,6 +179,38 @@ function formatFileScopeFilterLabel(filter: FileScopeFilter) {
   }
 }
 
+function normalizeFileSearchText(value: string | null | undefined) {
+  return (value ?? "").trim().toLowerCase();
+}
+
+function matchesFileSearchQuery(
+  file: {
+    filename: string;
+    mimeType?: string | null;
+    category?: string | null;
+    notes?: string | null;
+  },
+  query: string
+) {
+  const normalizedQuery = normalizeFileSearchText(query);
+  if (!normalizedQuery) return true;
+  const aiSource = parseAiArtifactFileSource(file.notes);
+  const haystack = [
+    file.filename,
+    file.mimeType,
+    file.category,
+    file.notes,
+    aiSource?.runId,
+    aiSource?.feature,
+    aiSource?.step != null ? String(aiSource.step) : "",
+    aiSource?.title,
+  ]
+    .map(normalizeFileSearchText)
+    .join(" ");
+
+  return haystack.includes(normalizedQuery);
+}
+
 function buildFileRouteIntentAiHref(input: {
   file: {
     id: number;
@@ -256,6 +288,7 @@ export default function FileManager() {
   const [highlightFileId, setHighlightFileId] = useState<number | null>(null);
   const [fileScopeFilter, setFileScopeFilter] =
     useState<FileScopeFilter>("all");
+  const [fileSearchQuery, setFileSearchQuery] = useState("");
   const [routeFileIntent, setRouteFileIntent] = useState<{
     fileId: number;
     intent: FileManagerRouteIntentKind;
@@ -331,7 +364,7 @@ export default function FileManager() {
     }
     return result;
   }, [files]);
-  const filteredFiles = useMemo(() => {
+  const scopeFilteredFiles = useMemo(() => {
     switch (fileScopeFilter) {
       case "unprocessed":
         return files.filter(
@@ -348,6 +381,13 @@ export default function FileManager() {
         return files;
     }
   }, [aiArtifactSourceByFileId, fileScopeFilter, files, latestAiRunByFileId]);
+  const filteredFiles = useMemo(
+    () =>
+      scopeFilteredFiles.filter(file =>
+        matchesFileSearchQuery(file, fileSearchQuery)
+      ),
+    [fileSearchQuery, scopeFilteredFiles]
+  );
   const fileScopeCounts = useMemo(
     () => ({
       all: files.length,
@@ -1450,9 +1490,9 @@ export default function FileManager() {
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap gap-2">
-                    {(
-                      [
-                        ["all", fileScopeCounts.all],
+                {(
+                  [
+                    ["all", fileScopeCounts.all],
                         ["unprocessed", fileScopeCounts.unprocessed],
                         ["processed", fileScopeCounts.processed],
                         ["ai-artifacts", fileScopeCounts.aiArtifacts],
@@ -1470,13 +1510,34 @@ export default function FileManager() {
                       </Button>
                     ))}
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    当前显示 {filteredFiles.length} / {files.length} 个文件
-                  </p>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <Input
+                      className="h-8 w-full sm:w-64"
+                      value={fileSearchQuery}
+                      onChange={event => setFileSearchQuery(event.target.value)}
+                      placeholder="搜索文件名 / 分类 / 备注 / AI 来源"
+                      aria-label="搜索文件"
+                    />
+                    {fileSearchQuery.trim() ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setFileSearchQuery("")}
+                      >
+                        清空搜索
+                      </Button>
+                    ) : null}
+                    <p className="text-xs text-muted-foreground">
+                      当前显示 {filteredFiles.length} / {files.length} 个文件
+                    </p>
+                  </div>
                 </div>
                 {filteredFiles.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-border/60 bg-background/35 px-4 py-8 text-sm text-muted-foreground">
                     当前筛选“{formatFileScopeFilterLabel(fileScopeFilter)}”
+                    {fileSearchQuery.trim()
+                      ? ` + 搜索“${fileSearchQuery.trim()}”`
+                      : ""}
                     没有匹配文件。
                   </div>
                 ) : (
