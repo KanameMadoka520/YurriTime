@@ -9,11 +9,30 @@ export type WorkbenchFile = {
   category?: string | null;
 };
 
+export type WorkbenchNextAction = {
+  id: string;
+  type:
+    | "failed-job"
+    | "pending-preview"
+    | "pending-job"
+    | "draft-inbox"
+    | "unprocessed-file";
+  title: string;
+  reason: string;
+  actionLabel: string;
+  createdAt: string | Date;
+  ruleId?: string;
+  runId?: string;
+  draftInboxItemId?: string;
+  fileId?: number;
+};
+
 export type WorkbenchState = {
   draftInboxItems: AiDraftInboxItem[];
   pendingPreviewRuns: AiRunRecord[];
   actionableJobs: AutomationJobRecord[];
   recentFilesNeedingAttention: WorkbenchFile[];
+  nextActions: WorkbenchNextAction[];
   summary: {
     draftInboxCount: number;
     pendingPreviewCount: number;
@@ -44,6 +63,98 @@ function extractFileIdFromRun(run: Pick<AiRunRecord, "feature" | "inputText">) {
     default:
       return null;
   }
+}
+
+function buildNextActions(input: {
+  draftInboxItems: AiDraftInboxItem[];
+  pendingPreviewRuns: AiRunRecord[];
+  actionableJobs: AutomationJobRecord[];
+  recentFilesNeedingAttention: WorkbenchFile[];
+}) {
+  const actions: Array<WorkbenchNextAction & { priority: number }> = [];
+
+  for (const job of input.actionableJobs.filter(
+    job => job.status === "failed"
+  )) {
+    actions.push({
+      id: `failed-job:${job.id}`,
+      type: "failed-job",
+      title: job.label,
+      reason: job.error || "自动化任务失败，需要先恢复自动化链路。",
+      actionLabel: "重试任务",
+      createdAt: job.updatedAt,
+      ruleId: job.ruleId,
+      runId: job.runId ?? undefined,
+      priority: 0,
+    });
+  }
+
+  for (const run of input.pendingPreviewRuns) {
+    actions.push({
+      id: `pending-preview:${run.id}`,
+      type: "pending-preview",
+      title: run.summary || "待确认 AI 草稿",
+      reason: `${run.operations.length} 条操作等待确认。`,
+      actionLabel: "打开草稿",
+      createdAt: run.updatedAt,
+      runId: run.id,
+      priority: 1,
+    });
+  }
+
+  for (const job of input.actionableJobs.filter(
+    job => job.status === "running" || job.status === "pending"
+  )) {
+    actions.push({
+      id: `pending-job:${job.id}`,
+      type: "pending-job",
+      title: job.label,
+      reason:
+        job.status === "running"
+          ? "自动化任务正在执行，建议确认是否卡住。"
+          : "自动化任务排队中，建议查看规则与触发条件。",
+      actionLabel: job.runId ? "打开运行" : "去规则区",
+      createdAt: job.updatedAt,
+      runId: job.runId ?? undefined,
+      priority: 2,
+    });
+  }
+
+  for (const item of input.draftInboxItems) {
+    actions.push({
+      id: `draft-inbox:${item.id}`,
+      type: "draft-inbox",
+      title: item.title,
+      reason: "草稿 Inbox 中有内容可以转成 AI 预览。",
+      actionLabel: "预览草稿",
+      createdAt: item.createdAt,
+      draftInboxItemId: item.id,
+      priority: 3,
+    });
+  }
+
+  for (const file of input.recentFilesNeedingAttention) {
+    actions.push({
+      id: `unprocessed-file:${file.id}`,
+      type: "unprocessed-file",
+      title: file.filename,
+      reason: "最近上传文件还没有 AI 处理痕迹。",
+      actionLabel: "选中文件",
+      createdAt: file.createdAt,
+      fileId: file.id,
+      priority: 4,
+    });
+  }
+
+  return actions
+    .sort(
+      (left, right) =>
+        left.priority - right.priority ||
+        toTime(right.createdAt) - toTime(left.createdAt) ||
+        left.title.localeCompare(right.title)
+    )
+    .slice(0, 4)
+    .map(({ priority: _priority, ...action }) => action);
 }
 
 export function buildAiWorkbenchState(input: {
@@ -111,12 +222,19 @@ export function buildAiWorkbenchState(input: {
     .sort((left, right) => toTime(right.createdAt) - toTime(left.createdAt))
     .filter(file => !processedFileIds.has(file.id))
     .slice(0, 6);
+  const nextActions = buildNextActions({
+    draftInboxItems,
+    pendingPreviewRuns,
+    actionableJobs,
+    recentFilesNeedingAttention,
+  });
 
   return {
     draftInboxItems,
     pendingPreviewRuns,
     actionableJobs,
     recentFilesNeedingAttention,
+    nextActions,
     summary: {
       draftInboxCount: input.draftInboxItems.length,
       pendingPreviewCount: sortedRuns.filter(

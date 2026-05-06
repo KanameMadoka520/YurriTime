@@ -109,11 +109,21 @@ describe("buildAiWorkbenchState", () => {
       "job_completed_preview",
     ]);
     expect(state.recentFilesNeedingAttention.map(file => file.id)).toEqual([1]);
+    expect(state.nextActions.map(action => action.type)).toEqual([
+      "failed-job",
+      "pending-preview",
+      "unprocessed-file",
+    ]);
+    expect(state.nextActions[0]).toMatchObject({
+      title: "每日提醒",
+      actionLabel: "重试任务",
+      ruleId: "rule_1",
+    });
     expect(state.summary.pendingPreviewCount).toBe(1);
     expect(state.summary.failedJobCount).toBe(1);
   });
 
-  it("includes recent draft inbox items in the workbench summary", () => {
+  it("includes recent draft inbox items in the workbench summary and next actions", () => {
     const state = buildAiWorkbenchState({
       runs: [],
       jobs: [],
@@ -138,6 +148,58 @@ describe("buildAiWorkbenchState", () => {
       "draft_new",
       "draft_old",
     ]);
+    expect(state.nextActions.map(action => action.id)).toEqual([
+      "draft-inbox:draft_new",
+      "draft-inbox:draft_old",
+    ]);
     expect(state.summary.draftInboxCount).toBe(2);
+  });
+
+  it("limits next actions and keeps failed jobs ahead of newer lower-priority work", () => {
+    const state = buildAiWorkbenchState({
+      runs: [
+        createRun({
+          id: "run_preview_newer",
+          status: "preview_ready",
+          updatedAt: "2026-04-12T23:00:00.000Z",
+        }),
+      ],
+      jobs: [
+        createJob({
+          id: "job_failed_old",
+          status: "failed",
+          updatedAt: "2026-04-12T08:00:00.000Z",
+          error: "Provider timeout",
+        }),
+        createJob({
+          id: "job_pending",
+          status: "pending",
+          updatedAt: "2026-04-12T22:30:00.000Z",
+        }),
+      ],
+      files: [
+        {
+          id: 1,
+          filename: "latest.pdf",
+          createdAt: "2026-04-12T23:30:00.000Z",
+        },
+      ],
+      draftInboxItems: [
+        {
+          id: "draft_new",
+          title: "新草稿",
+          content: "处理一下",
+          createdAt: "2026-04-12T23:20:00.000Z",
+        },
+      ],
+    });
+
+    expect(state.nextActions).toHaveLength(4);
+    expect(state.nextActions.map(action => action.type)).toEqual([
+      "failed-job",
+      "pending-preview",
+      "pending-job",
+      "draft-inbox",
+    ]);
   });
 });

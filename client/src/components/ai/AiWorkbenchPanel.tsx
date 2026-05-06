@@ -97,6 +97,40 @@ export function AiWorkbenchPanel({
   onJumpToAutomation,
 }: AiWorkbenchPanelProps) {
   const state = buildAiWorkbenchState({ runs, jobs, files, draftInboxItems });
+  const draftInboxById = new Map(
+    state.draftInboxItems.map(item => [item.id, item])
+  );
+
+  const handleNextAction = (actionId: string) => {
+    const action = state.nextActions.find(item => item.id === actionId);
+    if (!action) return;
+
+    switch (action.type) {
+      case "failed-job":
+        if (action.ruleId) onRetryAutomationRule(action.ruleId);
+        break;
+      case "pending-preview":
+        if (action.runId) onOpenRun(action.runId);
+        break;
+      case "pending-job":
+        if (action.runId) {
+          onOpenRun(action.runId);
+        } else {
+          onJumpToAutomation();
+        }
+        break;
+      case "draft-inbox": {
+        const item = action.draftInboxItemId
+          ? draftInboxById.get(action.draftInboxItemId)
+          : null;
+        if (item) onPreviewDraftInboxItem(item);
+        break;
+      }
+      case "unprocessed-file":
+        if (action.fileId != null) onSelectFile(String(action.fileId));
+        break;
+    }
+  };
 
   return (
     <Card className="glass-card border-0">
@@ -154,6 +188,52 @@ export function AiWorkbenchPanel({
             </p>
           </div>
         </div>
+
+        {state.nextActions.length > 0 ? (
+          <div
+            className="rounded-2xl border border-sky-500/20 bg-sky-500/10 p-4"
+            data-testid="ai-workbench-next-actions"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-sm font-medium">建议先处理</p>
+                <p className="text-xs text-muted-foreground">
+                  按失败恢复、待确认草稿、排队任务、Inbox 草稿和未处理文件排序。
+                </p>
+              </div>
+              <Badge variant="outline">{state.nextActions.length} 项</Badge>
+            </div>
+            <div className="mt-3 grid gap-2 lg:grid-cols-2">
+              {state.nextActions.map(action => (
+                <div
+                  key={action.id}
+                  className="rounded-xl border border-border/60 bg-background/55 p-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <p className="truncate text-sm font-medium">
+                        {action.title}
+                      </p>
+                      <p className="line-clamp-2 text-xs text-muted-foreground">
+                        {action.reason}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleNextAction(action.id)}
+                      disabled={
+                        action.type === "failed-job" && isRetryingAutomationRule
+                      }
+                    >
+                      {action.actionLabel}
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         <Accordion
           type="multiple"
