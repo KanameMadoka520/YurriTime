@@ -86,6 +86,7 @@ const input: AttachmentRestorePlanReportInput = {
     validFiles: 2,
     invalidBase64Files: 0,
     sizeMismatchFiles: 0,
+    hashMismatchFiles: 0,
     declaredBytes: 2048,
     decodedBytes: 2048,
     largestDecodedFile: {
@@ -99,6 +100,8 @@ const input: AttachmentRestorePlanReportInput = {
         category: "notes",
         declaredSize: 1024,
         decodedSize: 1024,
+        declaredSha256: null,
+        actualSha256: null,
         status: "ok",
         hasNotes: true,
       },
@@ -130,6 +133,7 @@ describe("attachmentRestorePlanReport", () => {
         totalFiles: 2,
         invalidBase64Files: 0,
         sizeMismatchFiles: 0,
+        hashMismatchFiles: 0,
       },
       selection: {
         selectedCount: 1,
@@ -151,6 +155,7 @@ describe("attachmentRestorePlanReport", () => {
     expect(markdown).toContain("## 内容自检");
     expect(markdown).toContain("自检状态：大文件复核");
     expect(markdown).toContain("有效附件：2 / 2");
+    expect(markdown).toContain("指纹不符：0");
     expect(markdown).toContain("note.md · notes · 1.0 KB · 有备注");
     expect(markdown).not.toContain("private restore note");
   });

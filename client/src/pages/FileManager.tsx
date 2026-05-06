@@ -63,6 +63,7 @@ import {
 } from "@/lib/filesRoute";
 import { formatBytes } from "@/lib/formatBytes";
 import { buildAttachmentPackageIntegrityReport } from "@/lib/attachmentPackageIntegrity";
+import { sha256Bytes } from "@/lib/browserSha256";
 import { useConsumeRouteQuery } from "@/hooks/useConsumeRouteQuery";
 import { useDelayedHighlightScroll } from "@/hooks/useDelayedHighlightScroll";
 import { useScrollTargetRegistry } from "@/hooks/useScrollTargetRegistry";
@@ -119,6 +120,10 @@ async function readBlobAsBase64(blob: Blob): Promise<string> {
     };
     reader.readAsDataURL(blob);
   });
+}
+
+async function hashBlobSha256(blob: Blob) {
+  return sha256Bytes(new Uint8Array(await blob.arrayBuffer()));
 }
 
 async function readFileAsBase64(file: File): Promise<string> {
@@ -615,6 +620,7 @@ export default function FileManager() {
 
       const blob = await response.blob();
       const contentBase64 = await readBlobAsBase64(blob);
+      const sha256 = await hashBlobSha256(blob);
       const serialized = serializeUserFilePackage({
         filename: file.filename,
         mimeType: file.mimeType,
@@ -628,6 +634,7 @@ export default function FileManager() {
             : file.createdAt
               ? new Date(file.createdAt as any).toISOString()
               : null,
+        sha256,
         contentBase64,
       });
 
@@ -683,6 +690,7 @@ export default function FileManager() {
               : file.createdAt
                 ? new Date(file.createdAt as any).toISOString()
                 : null,
+          sha256: await hashBlobSha256(blob),
           contentBase64: await readBlobAsBase64(blob),
         });
       }
@@ -961,18 +969,22 @@ export default function FileManager() {
                               {importPackageIntegrityReport.totalFiles}
                             </Badge>
                           </div>
-                          <div className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
-                            <p>
-                              解码失败：
-                              {importPackageIntegrityReport.invalidBase64Files}
-                            </p>
-                            <p>
-                              大小不符：
-                              {importPackageIntegrityReport.sizeMismatchFiles}
-                            </p>
-                            <p>
-                              内容体积：
-                              {formatBytes(
+          <div className="mt-3 grid gap-2 text-xs sm:grid-cols-3">
+            <p>
+              解码失败：
+              {importPackageIntegrityReport.invalidBase64Files}
+            </p>
+            <p>
+              大小不符：
+              {importPackageIntegrityReport.sizeMismatchFiles}
+            </p>
+            <p>
+              指纹不符：
+              {importPackageIntegrityReport.hashMismatchFiles}
+            </p>
+            <p>
+              内容体积：
+              {formatBytes(
                                 importPackageIntegrityReport.decodedBytes
                               )}
                             </p>

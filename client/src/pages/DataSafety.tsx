@@ -2426,7 +2426,7 @@ export default function DataSafety() {
                     <p className="mt-2">
                       {attachmentPackageIntegrityReport.statusDescription}
                     </p>
-                    <div className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-5">
                       <p>
                         可恢复内容：
                         {attachmentPackageIntegrityReport.validFiles} /{" "}
@@ -2439,6 +2439,10 @@ export default function DataSafety() {
                       <p>
                         大小不一致：
                         {attachmentPackageIntegrityReport.sizeMismatchFiles}
+                      </p>
+                      <p>
+                        指纹不一致：
+                        {attachmentPackageIntegrityReport.hashMismatchFiles}
                       </p>
                       <p>
                         声明 / 实际：

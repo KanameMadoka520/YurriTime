@@ -1135,6 +1135,9 @@ describe("FileManager", () => {
         expect(exportedJson.type).toBe("yurritime-user-file");
         expect(exportedJson.file.filename).toBe("review-notes.md");
         expect(exportedJson.file.category).toBe("notes");
+        expect(exportedJson.attachment.sha256).toBe(
+          "7e21d648bdb9738580681af505f0cc262527971d5df564f3e710312597e8684b"
+        );
         expect(exportedJson.attachment.contentBase64).toBe(
           "d2Vla2x5IHJldmlldw=="
         );
@@ -1193,6 +1196,9 @@ describe("FileManager", () => {
           step: 2,
           title: "执行摘要",
         });
+        expect(exportedJson.attachment.sha256).toBe(
+          "c7c5c1d70c5dec4416ab6158afd0b223ef40c29b1dc1f97ed9428b94d4cadb1c"
+        );
       });
     } finally {
       restoreFileReader();
@@ -1318,6 +1324,12 @@ describe("FileManager", () => {
         expect(
           exportedJson.files.map((file: { filename: string }) => file.filename)
         ).toEqual(["review-notes.md", "plan.png"]);
+        expect(
+          exportedJson.files.map((file: { sha256: string }) => file.sha256)
+        ).toEqual([
+          "7e21d648bdb9738580681af505f0cc262527971d5df564f3e710312597e8684b",
+          "6ad0c1762c740ada24beb7b04bf6b24c769fdbf087c6b5f6589a6b2d6d067f55",
+        ]);
         expect(exportedJson.files[0].source).toBeNull();
       });
 

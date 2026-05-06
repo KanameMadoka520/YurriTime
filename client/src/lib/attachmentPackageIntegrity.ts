@@ -1,10 +1,12 @@
 import { formatBytes } from "./formatBytes";
 import type { UserFileImportPackage } from "./filePackages";
+import { sha256Bytes } from "./browserSha256";
 
 export type AttachmentPackageIntegrityFileStatus =
   | "ok"
   | "invalid-base64"
-  | "size-mismatch";
+  | "size-mismatch"
+  | "hash-mismatch";
 
 export type AttachmentPackageIntegrityReport = {
   schema: "yurritime.attachmentPackageIntegrity.v1";
@@ -15,6 +17,7 @@ export type AttachmentPackageIntegrityReport = {
   validFiles: number;
   invalidBase64Files: number;
   sizeMismatchFiles: number;
+  hashMismatchFiles: number;
   declaredBytes: number;
   decodedBytes: number;
   largestDecodedFile: { filename: string; size: number } | null;
@@ -24,6 +27,8 @@ export type AttachmentPackageIntegrityReport = {
     category: string | null;
     declaredSize: number;
     decodedSize: number | null;
+    declaredSha256: string | null;
+    actualSha256: string | null;
     status: AttachmentPackageIntegrityFileStatus;
     hasNotes: boolean;
   }>;
@@ -39,7 +44,12 @@ function decodeBase64Strict(value: string) {
 
   try {
     const decoded = atob(value);
-    return btoa(decoded) === value ? decoded.length : null;
+    if (btoa(decoded) !== value) return null;
+    const bytes = new Uint8Array(decoded.length);
+    for (let index = 0; index < decoded.length; index += 1) {
+      bytes[index] = decoded.charCodeAt(index);
+    }
+    return bytes;
   } catch {
     return null;
   }
@@ -48,14 +58,19 @@ function decodeBase64Strict(value: string) {
 function formatStatus(input: {
   invalidBase64Files: number;
   sizeMismatchFiles: number;
+  hashMismatchFiles: number;
   largestDecodedFile: { filename: string; size: number } | null;
 }) {
-  if (input.invalidBase64Files > 0 || input.sizeMismatchFiles > 0) {
+  if (
+    input.invalidBase64Files > 0 ||
+    input.sizeMismatchFiles > 0 ||
+    input.hashMismatchFiles > 0
+  ) {
     return {
       status: "action" as const,
       statusLabel: "内容异常",
       statusDescription:
-        "附件包存在无法严格解码或声明大小不一致的文件，恢复前应重新导出。",
+        "附件包存在无法严格解码、声明大小不一致或 SHA-256 指纹不匹配的文件，恢复前应重新导出。",
     };
   }
 
@@ -74,7 +89,8 @@ function formatStatus(input: {
   return {
     status: "ok" as const,
     statusLabel: "内容正常",
-    statusDescription: "附件包内容可严格解码，声明大小与实际字节数一致。",
+    statusDescription:
+      "附件包内容可严格解码，声明大小与 SHA-256 指纹均通过检查。",
   };
 }
 
@@ -82,12 +98,16 @@ export function buildAttachmentPackageIntegrityReport(
   importedPackage: UserFileImportPackage
 ): AttachmentPackageIntegrityReport {
   const files = importedPackage.files.map(file => {
-    const decodedSize = decodeBase64Strict(file.contentBase64);
+    const decodedBytes = decodeBase64Strict(file.contentBase64);
+    const decodedSize = decodedBytes?.length ?? null;
+    const actualSha256 = decodedBytes ? sha256Bytes(decodedBytes) : null;
     const status: AttachmentPackageIntegrityFileStatus =
-      decodedSize == null
+      decodedBytes == null
         ? "invalid-base64"
         : decodedSize !== file.size
           ? "size-mismatch"
+          : file.sha256 && actualSha256 !== file.sha256
+            ? "hash-mismatch"
           : "ok";
 
     return {
@@ -96,6 +116,8 @@ export function buildAttachmentPackageIntegrityReport(
       category: file.category ?? null,
       declaredSize: file.size,
       decodedSize,
+      declaredSha256: file.sha256 ?? null,
+      actualSha256,
       status,
       hasNotes: Boolean(file.notes?.trim()),
     };
@@ -106,6 +128,9 @@ export function buildAttachmentPackageIntegrityReport(
   ).length;
   const sizeMismatchFiles = files.filter(
     file => file.status === "size-mismatch"
+  ).length;
+  const hashMismatchFiles = files.filter(
+    file => file.status === "hash-mismatch"
   ).length;
   const decodedFiles = files.filter(
     (file): file is typeof file & { decodedSize: number } =>
@@ -120,6 +145,7 @@ export function buildAttachmentPackageIntegrityReport(
   const status = formatStatus({
     invalidBase64Files,
     sizeMismatchFiles,
+    hashMismatchFiles,
     largestDecodedFile: largestDecodedFile
       ? {
           filename: largestDecodedFile.filename,
@@ -134,10 +160,15 @@ export function buildAttachmentPackageIntegrityReport(
     sizeMismatchFiles > 0
       ? `有 ${sizeMismatchFiles} 个附件声明大小与实际内容不一致，恢复后可能污染文件元数据。`
       : null,
+    hashMismatchFiles > 0
+      ? `有 ${hashMismatchFiles} 个附件 SHA-256 指纹不一致，内容可能被替换或损坏。`
+      : null,
     largestDecodedFile && largestDecodedFile.decodedSize >= LARGE_ATTACHMENT_BYTES
       ? `最大附件 ${largestDecodedFile.filename} 约 ${formatBytes(largestDecodedFile.decodedSize)}，恢复前确认本地附件目录空间。`
       : null,
-    invalidBase64Files === 0 && sizeMismatchFiles === 0
+    invalidBase64Files === 0 &&
+    sizeMismatchFiles === 0 &&
+    hashMismatchFiles === 0
       ? "内容自检通过，可以继续按恢复计划执行。"
       : null,
   ].filter((item): item is string => Boolean(item));
@@ -149,6 +180,7 @@ export function buildAttachmentPackageIntegrityReport(
     validFiles,
     invalidBase64Files,
     sizeMismatchFiles,
+    hashMismatchFiles,
     declaredBytes: files.reduce((sum, file) => sum + file.declaredSize, 0),
     decodedBytes: files.reduce(
       (sum, file) => sum + (file.decodedSize ?? 0),

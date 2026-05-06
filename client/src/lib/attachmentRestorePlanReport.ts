@@ -114,6 +114,7 @@ export function formatAttachmentRestorePlanReportJson(
             validFiles: input.integrityReport.validFiles,
             invalidBase64Files: input.integrityReport.invalidBase64Files,
             sizeMismatchFiles: input.integrityReport.sizeMismatchFiles,
+            hashMismatchFiles: input.integrityReport.hashMismatchFiles,
             declaredBytes: input.integrityReport.declaredBytes,
             decodedBytes: input.integrityReport.decodedBytes,
             largestDecodedFile: input.integrityReport.largestDecodedFile,
@@ -193,6 +194,9 @@ export function formatAttachmentRestorePlanReportMarkdown(
     input.integrityReport
       ? `- 大小不符：${input.integrityReport.sizeMismatchFiles}`
       : "- 大小不符：未知",
+    input.integrityReport
+      ? `- 指纹不符：${input.integrityReport.hashMismatchFiles}`
+      : "- 指纹不符：未知",
     input.integrityReport
       ? `- 声明体积：${formatBytes(input.integrityReport.declaredBytes)}`
       : "- 声明体积：未知",

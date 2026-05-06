@@ -13,6 +13,10 @@ const aiArtifactPackageSourceSchema = z.object({
   title: z.string().max(256).nullable().default(null),
 });
 
+const filePackageSha256Schema = z
+  .string()
+  .regex(/^[a-f0-9]{64}$/, "sha256 must be 64 lowercase hex characters");
+
 export type UserFilePackageSource = z.infer<
   typeof aiArtifactPackageSourceSchema
 >;
@@ -25,6 +29,7 @@ const userFilePackageEntrySchema = z.object({
   notes: z.string().max(4000).nullable().default(null),
   createdAt: z.string().min(1).max(64).nullable().default(null),
   source: aiArtifactPackageSourceSchema.nullable().optional(),
+  sha256: filePackageSha256Schema.nullable().optional(),
   contentBase64: z.string().min(1),
 });
 
@@ -43,6 +48,7 @@ const userFilePackageSchema = z.object({
   }),
   attachment: z.object({
     contentBase64: z.string().min(1),
+    sha256: filePackageSha256Schema.nullable().optional(),
   }),
 });
 
@@ -159,6 +165,7 @@ export function createUserFilePackage(input: {
   notes?: string | null;
   createdAt?: string | null;
   source?: UserFilePackageSource | AiArtifactFileSource | null;
+  sha256?: string | null;
   contentBase64: string;
   exportedAt?: string | Date;
 }) {
@@ -185,6 +192,7 @@ export function createUserFilePackage(input: {
     },
     attachment: {
       contentBase64: input.contentBase64,
+      sha256: input.sha256 ?? null,
     },
   });
 }
@@ -197,6 +205,7 @@ export function serializeUserFilePackage(input: {
   notes?: string | null;
   createdAt?: string | null;
   source?: UserFilePackageSource | AiArtifactFileSource | null;
+  sha256?: string | null;
   contentBase64: string;
   exportedAt?: string | Date;
 }) {
@@ -247,6 +256,7 @@ export function parseUserFileImportPackage(
           ...single.data.file,
           notes: buildUserFilePackageRestoreNotes(single.data.file),
           contentBase64: single.data.attachment.contentBase64,
+          sha256: single.data.attachment.sha256 ?? null,
         }),
       ],
     };

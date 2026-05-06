@@ -58,6 +58,8 @@ describe("filePackages", () => {
         step: 2,
         title: "执行摘要",
       },
+      sha256:
+        "b94d27b9934d3e08a52e52d7da7dabfadefed932aefb9b9f4bb4411d16e4ed49",
       createdAt: "2026-04-13T08:00:00.000Z",
       contentBase64: "aGVsbG8gd29ybGQ=",
       exportedAt: "2026-04-13T12:00:00.000Z",
@@ -73,6 +75,10 @@ describe("filePackages", () => {
           title: "执行摘要",
         },
       },
+      attachment: {
+        sha256:
+          "b94d27b9934d3e08a52e52d7da7dabfadefed932aefb9b9f4bb4411d16e4ed49",
+      },
     });
 
     const parsedImport = parseUserFileImportPackage(serialized);
@@ -81,11 +87,28 @@ describe("filePackages", () => {
         kind: "ai-artifact",
         runId: "run_artifact_1",
       },
+      sha256:
+        "b94d27b9934d3e08a52e52d7da7dabfadefed932aefb9b9f4bb4411d16e4ed49",
     });
     expect(parsedImport.files[0]?.notes).toContain("runId=run_artifact_1");
     expect(
       buildUserFilePackageRestoreNotes(parsedImport.files[0]!)
     ).toContain("title=执行摘要");
+  });
+
+  it("rejects malformed package SHA-256 fingerprints", () => {
+    expect(() =>
+      serializeUserFilePackage({
+        filename: "artifact.md",
+        mimeType: "text/markdown",
+        size: 1,
+        category: "notes",
+        notes: null,
+        createdAt: null,
+        sha256: "ABC",
+        contentBase64: "YQ==",
+      })
+    ).toThrow();
   });
 
   it("derives structured package source metadata from AI artifact notes", () => {
