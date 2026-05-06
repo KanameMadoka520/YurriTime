@@ -48,6 +48,39 @@ describe("customRecordActions", () => {
     expect(matchesCustomRecordQuery(records[0], "reading 缓存")).toBe(true);
   });
 
+  it("searches custom records by AI artifact source metadata", () => {
+    const aiRecord: CustomRecordActionRecord = {
+      id: 9,
+      date: "2026-05-05",
+      title: "AI 执行计划",
+      recordType: "planning",
+      value: null,
+      unit: "",
+      tags: [],
+      notes:
+        "AI 运行产物：runId=run_artifact_source，feature=file-workflow，step=2，title=执行计划\n正文",
+      plainNotes: "正文",
+      aiArtifactSource: {
+        runId: "run_artifact_source",
+        feature: "file-workflow",
+        step: 2,
+        title: "执行计划",
+      },
+    };
+
+    expect(matchesCustomRecordQuery(aiRecord, "run_artifact_source")).toBe(
+      true
+    );
+    expect(matchesCustomRecordQuery(aiRecord, "file-workflow 执行计划")).toBe(
+      true
+    );
+    expect(
+      filterCustomRecordsForView([records[0], aiRecord], {
+        query: "run_artifact_source",
+      }).map(record => record.id)
+    ).toEqual([9]);
+  });
+
   it("filters by type, query, and relative period", () => {
     const backfilledRecord: CustomRecordActionRecord = {
       id: 3,
@@ -128,6 +161,30 @@ describe("customRecordActions", () => {
     expect(csv).toContain('"第一行\n第二行"');
   });
 
+  it("exports AI artifact source columns without re-exposing metadata notes", () => {
+    const csv = formatCustomRecordsCsv([
+      {
+        ...records[0],
+        notes:
+          "AI 运行产物：runId=run_artifact_source，feature=file-workflow，step=2，title=执行计划\n正文",
+        plainNotes: "正文",
+        aiArtifactSource: {
+          runId: "run_artifact_source",
+          feature: "file-workflow",
+          step: 2,
+          title: "执行计划",
+        },
+      },
+    ]);
+
+    expect(csv.split("\n")[0]).toContain('"sourceRunId"');
+    expect(csv).toContain('"run_artifact_source"');
+    expect(csv).toContain('"file-workflow"');
+    expect(csv).toContain('"执行计划"');
+    expect(csv).toContain('"正文"');
+    expect(csv).not.toContain("AI 运行产物：");
+  });
+
   it("builds a memory-query AI review href from current records", () => {
     const href = buildCustomRecordsAiReviewHref(records, {
       type: "reading",
@@ -143,5 +200,24 @@ describe("customRecordActions", () => {
     expect(url.searchParams.get("memoryQuestion")).toContain("记录数量：2 条");
     expect(url.searchParams.get("memoryQuestion")).toContain("关键词：缓存");
     expect(url.searchParams.get("memoryQuestion")).toContain("不要直接写入");
+  });
+
+  it("includes AI artifact source context in the AI review prompt", () => {
+    const href = buildCustomRecordsAiReviewHref([
+      {
+        ...records[0],
+        aiArtifactSource: {
+          runId: "run_artifact_source",
+          feature: "file-workflow",
+          step: 2,
+          title: "执行计划",
+        },
+      },
+    ]);
+    const url = new URL(href, "https://example.test");
+
+    expect(url.searchParams.get("memoryQuestion")).toContain(
+      "来源 AI Run run_artifact_source / file-workflow / 步骤 2 / 执行计划"
+    );
   });
 });

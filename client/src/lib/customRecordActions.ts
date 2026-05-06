@@ -17,6 +17,13 @@ export type CustomRecordActionField = {
   text: string;
 };
 
+export type CustomRecordAiArtifactSource = {
+  runId: string;
+  feature: string | null;
+  step: number | null;
+  title: string | null;
+};
+
 export type CustomRecordActionRecord = {
   id: number;
   date: string;
@@ -28,6 +35,7 @@ export type CustomRecordActionRecord = {
   tags: readonly string[];
   notes?: string | null;
   plainNotes?: string | null;
+  aiArtifactSource?: CustomRecordAiArtifactSource | null;
   structuredFields?: readonly CustomRecordActionField[];
   template?: {
     name?: string | null;
@@ -64,6 +72,23 @@ function clampDraftText(value: string, maxLength = 1800) {
   return `${trimmed.slice(0, Math.max(0, maxLength - 3)).trim()}...`;
 }
 
+function getRecordSourceRunId(record: CustomRecordActionRecord) {
+  return record.aiArtifactSource?.runId ?? "";
+}
+
+function formatRecordSourceText(record: CustomRecordActionRecord) {
+  const source = record.aiArtifactSource;
+  if (!source) return "";
+
+  const parts = [
+    `来源 AI Run ${source.runId}`,
+    source.feature,
+    source.step ? `步骤 ${source.step}` : "",
+    source.title,
+  ].filter(Boolean);
+  return parts.join(" / ");
+}
+
 export function formatCustomRecordPeriodFilterLabel(
   period: CustomRecordPeriodFilter
 ) {
@@ -93,6 +118,10 @@ export function buildCustomRecordSearchText(record: CustomRecordActionRecord) {
       record.unit,
       ...record.tags,
       record.plainNotes ?? record.notes,
+      record.aiArtifactSource?.runId,
+      record.aiArtifactSource?.feature,
+      record.aiArtifactSource?.step,
+      record.aiArtifactSource?.title,
       record.template?.name,
       record.structuredMeta?.templateName,
       ...(record.structuredFields ?? []).flatMap(field => [
@@ -171,6 +200,10 @@ export function formatCustomRecordsCsv(
     "tags",
     "template",
     "notes",
+    "sourceRunId",
+    "sourceFeature",
+    "sourceStep",
+    "sourceTitle",
   ];
   const rows = records.map(record => [
     record.id,
@@ -182,6 +215,10 @@ export function formatCustomRecordsCsv(
     record.tags.join(", "),
     record.template?.name ?? record.structuredMeta?.templateName ?? "",
     record.plainNotes ?? record.notes ?? "",
+    getRecordSourceRunId(record),
+    record.aiArtifactSource?.feature ?? "",
+    record.aiArtifactSource?.step ?? "",
+    record.aiArtifactSource?.title ?? "",
   ]);
 
   return [header, ...rows]
@@ -220,8 +257,9 @@ export function formatCustomRecordsAiReviewQuestion(
           .join("；")}`
       : "";
     const noteText = (record.plainNotes ?? record.notes ?? "").trim();
+    const sourceText = formatRecordSourceText(record);
 
-    return `${index + 1}. ${record.date}｜${record.recordType}｜${record.title}${valueText}${tagText}${fieldText}${noteText ? `｜备注：${noteText}` : ""}`;
+    return `${index + 1}. ${record.date}｜${record.recordType}｜${record.title}${valueText}${tagText}${fieldText}${sourceText ? `｜${sourceText}` : ""}${noteText ? `｜备注：${noteText}` : ""}`;
   });
 
   return clampDraftText(
