@@ -213,6 +213,9 @@ describe("DashboardAiGovernanceCard", () => {
     expect(providerReviewHref.searchParams.get("draftText")).toContain(
       "Provider 健康矩阵"
     );
+    expect(providerReviewHref.searchParams.get("draftText")).toContain(
+      "基线对比"
+    );
 
     const recommendations = screen.getByTestId(
       "dashboard-ai-governance-recommendations"
