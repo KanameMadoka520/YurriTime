@@ -615,6 +615,46 @@ function expectNoBackupRestoreInvalidation() {
   expect(mocks.invalidateAuthLocalUsers).not.toHaveBeenCalled();
 }
 
+function createDeferredText() {
+  let resolve!: (value: string) => void;
+  const promise = new Promise<string>(innerResolve => {
+    resolve = innerResolve;
+  });
+
+  return { promise, resolve };
+}
+
+function createUserExportPayload(name: string) {
+  return {
+    version: 2,
+    exportedAt: "2026-04-26T08:00:00.000Z",
+    user: {
+      openId: `local:${name.toLowerCase()}`,
+      name,
+      email: `${name.toLowerCase()}@example.test`,
+      role: "user",
+    },
+    data: {
+      contests: [],
+      problems: [],
+      customRecords: [],
+      dailyGoals: [],
+      scheduleBlocks: [],
+      pomodoroSessions: [],
+      sleepRecords: [],
+      userSettings: [],
+      userFiles: [],
+    },
+    attachments: {
+      mode: "embedded",
+      totalFiles: 0,
+      totalBytes: 0,
+      files: [],
+    },
+    warnings: [],
+  };
+}
+
 function expectBackupRestoreInvalidation() {
   expect(mocks.invalidateContestList).toHaveBeenCalledTimes(1);
   expect(mocks.invalidateProblemList).toHaveBeenCalledTimes(1);
@@ -1306,6 +1346,47 @@ describe("DataSafety user import integration", () => {
 
     expect(mocks.createObjectURL).toHaveBeenCalledTimes(1);
     expect(mocks.toast.success).toHaveBeenCalledWith("已下载导入回执 JSON");
+  });
+
+  it("ignores stale import file reads after a newer file is selected", async () => {
+    render(<DataSafety />);
+    const slowRead = createDeferredText();
+    const fastRead = createDeferredText();
+    const slowFile = new File([""], "slow-export.json", {
+      type: "application/json",
+    });
+    const fastFile = new File([""], "fast-export.json", {
+      type: "application/json",
+    });
+    Object.defineProperty(slowFile, "text", {
+      value: vi.fn(() => slowRead.promise),
+    });
+    Object.defineProperty(fastFile, "text", {
+      value: vi.fn(() => fastRead.promise),
+    });
+
+    fireEvent.change(screen.getByLabelText("选择导入文件"), {
+      target: { files: [slowFile] },
+    });
+    fireEvent.change(screen.getByLabelText("选择导入文件"), {
+      target: { files: [fastFile] },
+    });
+
+    fastRead.resolve(JSON.stringify(createUserExportPayload("Fast")));
+
+    await waitFor(() => {
+      expect(screen.getByText("当前文件：fast-export.json")).toBeTruthy();
+      expect(document.body.textContent).toContain("来源用户：Fast");
+    });
+
+    slowRead.resolve(JSON.stringify(createUserExportPayload("Slow")));
+    await slowRead.promise;
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(screen.getByText("当前文件：fast-export.json")).toBeTruthy();
+    expect(document.body.textContent).toContain("来源用户：Fast");
+    expect(document.body.textContent).not.toContain("来源用户：Slow");
   });
 
   it("blocks malformed JSON before it can reach the import mutation", async () => {

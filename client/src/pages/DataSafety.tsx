@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { AttachmentRestoreHistorySection } from "@/components/dataSafety/AttachmentRestoreHistorySection";
@@ -340,6 +340,7 @@ export default function DataSafety() {
   const [importPreview, setImportPreview] = useState<UserImportPreview | null>(
     null
   );
+  const importFileReadSequenceRef = useRef(0);
   const [importMode, setImportMode] = useState<UserImportMode>("merge");
   const [lastImportReceipt, setLastImportReceipt] =
     useState<UserImportReceipt | null>(null);
@@ -1056,6 +1057,8 @@ export default function DataSafety() {
   };
 
   const handleImportFileChange = async (file: File | null) => {
+    const readSequence = importFileReadSequenceRef.current + 1;
+    importFileReadSequenceRef.current = readSequence;
     setImportFile(file);
     setImportPayload(null);
     setImportPreview(null);
@@ -1068,14 +1071,24 @@ export default function DataSafety() {
     }
 
     try {
-      const payload = parseUserImportPreviewPayload(await file.text());
+      const fileText = await file.text();
+      if (importFileReadSequenceRef.current !== readSequence) {
+        return;
+      }
+      const payload = parseUserImportPreviewPayload(fileText);
       const preview = buildUserImportPreview(payload, importMode);
+      if (importFileReadSequenceRef.current !== readSequence) {
+        return;
+      }
       setImportPayload(payload);
       setImportPreview(preview);
       if (!preview.valid) {
         toast.error(preview.error ?? "导入文件不可用");
       }
     } catch (error) {
+      if (importFileReadSequenceRef.current !== readSequence) {
+        return;
+      }
       const message =
         error instanceof Error ? error.message : "解析导入文件失败";
       setImportPreview(buildUserImportPreview(null, importMode));
