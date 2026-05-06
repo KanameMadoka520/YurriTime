@@ -780,6 +780,7 @@ function collectAiInsightLoopRecommendationCandidates({
         ],
         href: buildSearchCenterHref({
           query: "证据缺口",
+          section: "evidence-gaps",
         }),
       });
     }

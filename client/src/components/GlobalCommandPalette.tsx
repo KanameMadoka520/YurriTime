@@ -551,6 +551,7 @@ export default function GlobalCommandPalette({
               description: `待确认 ${aiPlanEvidenceGapQueue.needsConfirmationTotal} 条，其中必须确认 ${aiPlanEvidenceGapQueue.mustConfirmTotal} 条，先核对真实产物再补齐`,
               href: buildSearchCenterHref({
                 query: "待确认",
+                section: "evidence-gaps",
               }),
               icon: ShieldCheck,
               modeLabel: "待确认",
@@ -578,6 +579,7 @@ export default function GlobalCommandPalette({
               description: `可直接补 ${aiPlanEvidenceGapQueue.directFillTotal} 条，优先处理已有产物但缺验证方式的低确认成本缺口`,
               href: buildSearchCenterHref({
                 query: "可直接补",
+                section: "evidence-gaps",
               }),
               icon: ShieldCheck,
               modeLabel: "可直接补",

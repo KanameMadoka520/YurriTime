@@ -336,11 +336,15 @@ describe("aiPlanEvidenceGaps", () => {
       severity: "critical",
       title: "证据债务严重",
     });
+    const expandedHealthAdvice = getAiPlanEvidenceGapHealthAdvice(queue, {
+      maxItems: 6,
+    });
+    expect(expandedHealthAdvice.map(item => item.id)).toContain(
+      "confirmation"
+    );
     expect(
-      getAiPlanEvidenceGapHealthAdvice(queue, { maxItems: 6 }).map(
-        item => item.id
-      )
-    ).toContain("confirmation");
+      expandedHealthAdvice.find(item => item.id === "confirmation")?.actionHref
+    ).toContain("section=evidence-gaps");
 
     const markdown = formatAiPlanEvidenceGapQueueMarkdown(queue, {
       includeLinks: true,

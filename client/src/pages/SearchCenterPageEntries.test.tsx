@@ -271,6 +271,55 @@ describe("SearchCenter primary page entries", () => {
     });
   });
 
+  it("highlights and scrolls to the evidence gap queue section", async () => {
+    vi.useRealTimers();
+    mocks.customRecords = [
+      {
+        id: 42,
+        date: "2026-04-20",
+        createdAt: "2026-04-20T09:00:00.000Z",
+        title: "执行证据待补",
+        recordType: "ai-plan-evidence",
+        value: null,
+        unit: "",
+        tags: ["ai", "evidence"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_plan_evidence",
+            name: "AI 计划执行证据",
+            description: "",
+            recordType: "ai-plan-evidence",
+            defaultTitle: "AI 执行证据",
+            defaultUnit: "%",
+            defaultTags: ["ai", "plan-evidence"],
+            fields: [],
+          },
+          {
+            verification_method: "",
+            artifact_ref: "",
+          },
+          "缺验证方式"
+        ),
+      },
+    ];
+    window.history.replaceState({}, "", "/search?section=evidence-gaps");
+
+    render(<SearchCenter />);
+
+    const queue = await screen.findByTestId(
+      "search-ai-plan-evidence-gap-queue"
+    );
+    expect(queue.getAttribute("data-route-target")).toBe("true");
+    expect(within(queue).getByText("路由定位")).toBeTruthy();
+
+    await waitFor(() => {
+      expect(mocks.scrollIntoView).toHaveBeenCalledWith({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+  });
+
   it("keeps AI evidence search primary navigation separate from the fill-gap action", async () => {
     mocks.customRecords = [
       {
@@ -644,53 +693,53 @@ describe("SearchCenter primary page entries", () => {
 
     fireEvent.click(within(queue).getByRole("button", { name: "只看缺验证" }));
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
-      "/search?q=%E7%BC%BA%E9%AA%8C%E8%AF%81"
+      "/search?q=%E7%BC%BA%E9%AA%8C%E8%AF%81&section=evidence-gaps"
     );
 
     fireEvent.click(within(queue).getByRole("button", { name: "只看缺产物" }));
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
-      "/search?q=%E7%BC%BA%E4%BA%A7%E7%89%A9"
+      "/search?q=%E7%BC%BA%E4%BA%A7%E7%89%A9&section=evidence-gaps"
     );
 
     fireEvent.click(within(queue).getByRole("button", { name: "只看高风险" }));
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
-      "/search?q=%E9%AB%98%E9%A3%8E%E9%99%A9"
+      "/search?q=%E9%AB%98%E9%A3%8E%E9%99%A9&section=evidence-gaps"
     );
 
     fireEvent.click(within(queue).getByRole("button", { name: "只看超期" }));
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
-      "/search?q=%E8%B6%85%E6%9C%9F"
+      "/search?q=%E8%B6%85%E6%9C%9F&section=evidence-gaps"
     );
 
     fireEvent.click(
       within(queue).getByRole("button", { name: "只看长期积压" })
     );
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
-      "/search?q=%E9%95%BF%E6%9C%9F%E7%A7%AF%E5%8E%8B"
+      "/search?q=%E9%95%BF%E6%9C%9F%E7%A7%AF%E5%8E%8B&section=evidence-gaps"
     );
 
     fireEvent.click(within(queue).getByRole("button", { name: "只看待确认" }));
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
-      "/search?q=%E5%BE%85%E7%A1%AE%E8%AE%A4"
+      "/search?q=%E5%BE%85%E7%A1%AE%E8%AE%A4&section=evidence-gaps"
     );
 
     fireEvent.click(
       within(queue).getByRole("button", { name: "只看可直接补" })
     );
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
-      "/search?q=%E5%8F%AF%E7%9B%B4%E6%8E%A5%E8%A1%A5"
+      "/search?q=%E5%8F%AF%E7%9B%B4%E6%8E%A5%E8%A1%A5&section=evidence-gaps"
     );
 
     fireEvent.click(within(queue).getByRole("button", { name: "看补齐配方" }));
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
-      "/search?q=%E8%A1%A5%E9%BD%90%E9%85%8D%E6%96%B9"
+      "/search?q=%E8%A1%A5%E9%BD%90%E9%85%8D%E6%96%B9&section=evidence-gaps"
     );
 
     fireEvent.click(
       within(queue).getByRole("button", { name: "查看全部缺口" })
     );
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
-      "/search?q=%E8%AF%81%E6%8D%AE%E7%BC%BA%E5%8F%A3"
+      "/search?q=%E8%AF%81%E6%8D%AE%E7%BC%BA%E5%8F%A3&section=evidence-gaps"
     );
 
     fireEvent.click(
@@ -969,7 +1018,7 @@ describe("SearchCenter primary page entries", () => {
 
     fireEvent.click(within(queue).getByRole("button", { name: "只看快赢" }));
     expect(mocks.setLocation).toHaveBeenLastCalledWith(
-      "/search?q=%E5%BF%AB%E8%B5%A2%E8%A1%A5%E8%AF%81%E6%8D%AE"
+      "/search?q=%E5%BF%AB%E8%B5%A2%E8%A1%A5%E8%AF%81%E6%8D%AE&section=evidence-gaps"
     );
   });
 });

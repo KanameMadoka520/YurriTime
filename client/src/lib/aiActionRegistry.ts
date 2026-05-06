@@ -429,6 +429,7 @@ export function buildAiPlaybookActions(
       description: "打开搜索中心，列出缺验证或缺产物的 AI 计划执行证据",
       href: buildSearchCenterHref({
         query: "证据缺口",
+        section: "evidence-gaps",
       }),
       groupId: "review-planning",
       iconKey: "project",

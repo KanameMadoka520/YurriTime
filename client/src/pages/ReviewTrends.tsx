@@ -71,6 +71,7 @@ const SCHEDULE_CATEGORY_LABELS: Record<string, string> = {
 };
 const AI_PLAN_EVIDENCE_GAP_SEARCH_HREF = buildSearchCenterHref({
   query: "证据缺口",
+  section: "evidence-gaps",
 });
 const AI_GOVERNANCE_RECORD_SEARCH_HREF = buildSearchCenterHref({
   query: "AI 治理",

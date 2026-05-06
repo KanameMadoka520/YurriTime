@@ -119,6 +119,7 @@ const HERO_IMG =
   "https://d2xsxph8kpxj0f.cloudfront.net/310519663471996312/JCBf89xh76HxXgHG5NFhiz/hero-banner-fFrkTnUZN7TJUCUpamxDn2.webp";
 const AI_PLAN_EVIDENCE_GAP_SEARCH_HREF = buildSearchCenterHref({
   query: "证据缺口",
+  section: "evidence-gaps",
 });
 
 type RecentActivityItem = {

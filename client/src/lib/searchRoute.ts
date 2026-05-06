@@ -16,6 +16,7 @@ export const SEARCH_CENTER_SECTION_KEYS = [
   "sleep",
   "schedule",
   "notifications",
+  "evidence-gaps",
   "recent-runs",
   "recent-records",
   "recent-files",

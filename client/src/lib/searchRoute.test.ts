@@ -15,6 +15,14 @@ describe("searchRoute", () => {
       query: "run",
       section: "runs",
     });
+    expect(
+      parseSearchCenterRoute(
+        "?q=%E7%BC%BA%E9%AA%8C%E8%AF%81&section=evidence-gaps"
+      )
+    ).toEqual({
+      query: "缺验证",
+      section: "evidence-gaps",
+    });
     expect(parseSearchCenterRoute("?q=run&section=unsafe")).toEqual({
       query: "run",
       section: null,
@@ -33,5 +41,8 @@ describe("searchRoute", () => {
     expect(buildSearchCenterHref({ section: "recent-files" })).toBe(
       "/search?section=recent-files"
     );
+    expect(
+      buildSearchCenterHref({ query: "缺验证", section: "evidence-gaps" })
+    ).toBe("/search?q=%E7%BC%BA%E9%AA%8C%E8%AF%81&section=evidence-gaps");
   });
 });

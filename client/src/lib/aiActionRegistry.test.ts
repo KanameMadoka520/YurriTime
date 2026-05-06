@@ -208,6 +208,9 @@ describe("aiActionRegistry", () => {
     const evidenceGapsAction = getAction("quick-ai-evidence-gaps");
     expect(evidenceGapsHref.pathname).toBe("/search");
     expect(evidenceGapsHref.searchParams.get("q")).toBe("证据缺口");
+    expect(evidenceGapsHref.searchParams.get("section")).toBe(
+      "evidence-gaps"
+    );
     expect(evidenceGapsAction.launchKind).toBe("search");
     expect(getAiPlaybookActionButtonLabel(evidenceGapsAction)).toBe("查找");
     expect(getAiPlaybookActionModeBadgeLabel(evidenceGapsAction)).toBe("搜索");

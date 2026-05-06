@@ -281,7 +281,11 @@ export default function SearchCenter() {
 
   useEffect(() => {
     if (!routeIntent.section) return;
-    if (!sections.some(section => section.key === routeIntent.section)) return;
+    const targetExists =
+      routeIntent.section === "evidence-gaps"
+        ? aiPlanEvidenceGapQueue.allTotal > 0
+        : sections.some(section => section.key === routeIntent.section);
+    if (!targetExists) return;
 
     const timerId = window.setTimeout(() => {
       targetSectionRef.current?.scrollIntoView({
@@ -291,7 +295,7 @@ export default function SearchCenter() {
     }, 120);
 
     return () => window.clearTimeout(timerId);
-  }, [routeIntent.section, sections]);
+  }, [aiPlanEvidenceGapQueue.allTotal, routeIntent.section, sections]);
 
   const totalCount = sections.reduce(
     (sum, section) => sum + section.items.length,
@@ -504,8 +508,17 @@ export default function SearchCenter() {
 
         {aiPlanEvidenceGapQueue.allTotal > 0 ? (
           <Card
+            id="search-section-evidence-gaps"
+            ref={
+              routeIntent.section === "evidence-gaps"
+                ? targetSectionRef
+                : undefined
+            }
             className="glass-card border-0 border-l-4 border-l-amber-500"
             data-testid="search-ai-plan-evidence-gap-queue"
+            data-route-target={
+              routeIntent.section === "evidence-gaps" ? "true" : "false"
+            }
           >
             <CardHeader className="pb-2">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -513,6 +526,11 @@ export default function SearchCenter() {
                   <CardTitle className="text-base font-semibold">
                     AI 证据缺口队列
                   </CardTitle>
+                  {routeIntent.section === "evidence-gaps" ? (
+                    <span className="mt-2 inline-flex rounded-full bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700 dark:text-amber-300">
+                      路由定位
+                    </span>
+                  ) : null}
                   <p className="mt-1 text-xs text-muted-foreground">
                     {aiPlanEvidenceGapQueue.isFiltered
                       ? `当前筛选 ${aiPlanEvidenceGapQueue.total}/${aiPlanEvidenceGapQueue.allTotal} 条，`
@@ -761,6 +779,7 @@ export default function SearchCenter() {
                       setLocation(
                         buildSearchCenterHref({
                           query: "缺验证",
+                          section: "evidence-gaps",
                         })
                       )
                     }
@@ -775,6 +794,7 @@ export default function SearchCenter() {
                       setLocation(
                         buildSearchCenterHref({
                           query: "缺产物",
+                          section: "evidence-gaps",
                         })
                       )
                     }
@@ -789,6 +809,7 @@ export default function SearchCenter() {
                       setLocation(
                         buildSearchCenterHref({
                           query: "高风险",
+                          section: "evidence-gaps",
                         })
                       )
                     }
@@ -803,6 +824,7 @@ export default function SearchCenter() {
                       setLocation(
                         buildSearchCenterHref({
                           query: "超期",
+                          section: "evidence-gaps",
                         })
                       )
                     }
@@ -817,6 +839,7 @@ export default function SearchCenter() {
                       setLocation(
                         buildSearchCenterHref({
                           query: "长期积压",
+                          section: "evidence-gaps",
                         })
                       )
                     }
@@ -831,6 +854,7 @@ export default function SearchCenter() {
                       setLocation(
                         buildSearchCenterHref({
                           query: "待确认",
+                          section: "evidence-gaps",
                         })
                       )
                     }
@@ -845,6 +869,7 @@ export default function SearchCenter() {
                       setLocation(
                         buildSearchCenterHref({
                           query: "可直接补",
+                          section: "evidence-gaps",
                         })
                       )
                     }
@@ -859,6 +884,7 @@ export default function SearchCenter() {
                       setLocation(
                         buildSearchCenterHref({
                           query: "快赢补证据",
+                          section: "evidence-gaps",
                         })
                       )
                     }
@@ -873,6 +899,7 @@ export default function SearchCenter() {
                       setLocation(
                         buildSearchCenterHref({
                           query: "补齐配方",
+                          section: "evidence-gaps",
                         })
                       )
                     }
@@ -887,6 +914,7 @@ export default function SearchCenter() {
                       setLocation(
                         buildSearchCenterHref({
                           query: "证据缺口",
+                          section: "evidence-gaps",
                         })
                       )
                     }

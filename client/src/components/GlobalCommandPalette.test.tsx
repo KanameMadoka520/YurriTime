@@ -845,6 +845,9 @@ describe("GlobalCommandPalette AI route flows", () => {
     const needsConfirmationHref = getLastNavigatedUrl();
     expect(needsConfirmationHref.pathname).toBe("/search");
     expect(needsConfirmationHref.searchParams.get("q")).toBe("待确认");
+    expect(needsConfirmationHref.searchParams.get("section")).toBe(
+      "evidence-gaps"
+    );
     expectClosedBeforeNavigation();
 
     mocks.setLocation.mockClear();

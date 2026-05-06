@@ -771,6 +771,7 @@ describe("aiRecommendationGenerator", () => {
     expect(gapQueue?.details.join(" ")).toContain("快赢补证据清单");
     expect(gapQueueHref.pathname).toBe("/search");
     expect(gapQueueHref.searchParams.get("q")).toBe("证据缺口");
+    expect(gapQueueHref.searchParams.get("section")).toBe("evidence-gaps");
   });
 
   it("recommends reviewing explicit AI plan execution evidence", () => {

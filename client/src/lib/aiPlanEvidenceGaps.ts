@@ -1614,7 +1614,7 @@ export function getAiPlanEvidenceGapHealthAdvice(
         title: "当前筛选无缺口",
         body: "当前关键词没有命中证据缺口，可切回完整队列继续处理。",
         actionLabel: "查看全部缺口",
-        actionHref: `/search?q=${encodeURIComponent("证据缺口")}`,
+        actionHref: `/search?q=${encodeURIComponent("证据缺口")}&section=evidence-gaps`,
       },
     ];
   }
@@ -1701,7 +1701,7 @@ export function getAiPlanEvidenceGapHealthAdvice(
       title: queue.mustConfirmTotal > 0 ? "存在必须确认项" : "存在需要复核项",
       body: `当前有 ${queue.needsConfirmationTotal} 条补证据前需要复核或确认，其中必须确认 ${queue.mustConfirmTotal} 条；处理时先问清真实产物，避免生成不可追溯证据。`,
       actionLabel: "只看待确认",
-      actionHref: `/search?q=${encodeURIComponent("待确认")}`,
+      actionHref: `/search?q=${encodeURIComponent("待确认")}&section=evidence-gaps`,
     });
   }
 

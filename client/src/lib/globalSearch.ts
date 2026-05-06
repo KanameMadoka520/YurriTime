@@ -488,14 +488,16 @@ export function buildGlobalSearchSections(input: {
             run.inputText,
             run.id,
             run.error,
-            ...run.warnings,
-            ...run.followUpQuestions,
-            ...run.artifacts.flatMap(artifact => [
+            ...(run.warnings ?? []),
+            ...(run.followUpQuestions ?? []),
+            ...(run.artifacts ?? []).flatMap(artifact => [
               artifact.title,
               artifact.content,
             ]),
-            ...run.operations.map(operation => JSON.stringify(operation)),
-            ...run.appliedOperations.map(operation =>
+            ...(run.operations ?? []).map(operation =>
+              JSON.stringify(operation)
+            ),
+            ...(run.appliedOperations ?? []).map(operation =>
               JSON.stringify(operation)
             ),
             run.provider.providerLabel,
