@@ -14,6 +14,9 @@ import {
   serializeCustomRecordTemplates,
   CUSTOM_RECORD_TEMPLATES_KEY,
 } from "@/lib/customRecordTemplates";
+import {
+  REVIEW_TRENDS_PRESETS_KEY,
+} from "@/lib/reviewPresets";
 import type ReviewTrendsCharts from "@/components/charts/ReviewTrendsCharts";
 import ReviewTrends from "./ReviewTrends";
 
@@ -28,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   dailyGoals: [] as unknown[],
   scheduleBlocks: [] as unknown[],
   customRecordTemplates: [] as CustomRecordTemplate[],
+  reviewPresetsRaw: null as string | null,
   chartProps: [] as ReviewTrendsChartProps[],
   setLocation: vi.fn((href: string, options?: { replace?: boolean }) => {
     if (options?.replace) {
@@ -37,6 +41,17 @@ const mocks = vi.hoisted(() => ({
     }
   }),
   clipboardWriteText: vi.fn(async (_value: string) => undefined),
+  mutateAsync: vi.fn(async ({ value }: { key: string; value: string }) => {
+    mocks.reviewPresetsRaw = value;
+    return null;
+  }),
+  settingsSetData: vi.fn(
+    ({ key }: { key: string }, value: string | null | undefined) => {
+      if (key === REVIEW_TRENDS_PRESETS_KEY) {
+        mocks.reviewPresetsRaw = value ?? null;
+      }
+    }
+  ),
 }));
 
 function omitMotionProps(
@@ -128,6 +143,13 @@ vi.mock("@/components/charts/ReviewTrendsCharts", () => ({
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+    useUtils: () => ({
+      settings: {
+        get: {
+          setData: mocks.settingsSetData,
+        },
+      },
+    }),
     contest: {
       list: {
         useQuery: () => ({ data: mocks.contests }),
@@ -169,7 +191,14 @@ vi.mock("@/lib/trpc", () => ({
           data:
             key === CUSTOM_RECORD_TEMPLATES_KEY
               ? serializeCustomRecordTemplates(mocks.customRecordTemplates)
+              : key === REVIEW_TRENDS_PRESETS_KEY
+                ? mocks.reviewPresetsRaw
               : null,
+        }),
+      },
+      set: {
+        useMutation: () => ({
+          mutateAsync: mocks.mutateAsync,
         }),
       },
     },
@@ -218,6 +247,7 @@ function latestChartProps() {
 
 function resetReviewMocks() {
   mocks.chartProps = [];
+  mocks.reviewPresetsRaw = null;
   mocks.customRecordTemplates = [
     ...getStarterCustomRecordTemplates(),
     moodTemplate,
@@ -1369,6 +1399,53 @@ describe("ReviewTrends", () => {
     const copied = mocks.clipboardWriteText.mock.calls.at(-1)?.[0] ?? "";
     expect(copied).toContain("/review?period=week");
     expect(copied).toContain("fieldTrend=template_mood%3A%3Amood");
+  });
+
+  it("saves, reopens, and deletes review presets", async () => {
+    render(<ReviewTrends />);
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "select mood field trend" })
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "保存当前为预设" })
+    );
+    await Promise.resolve();
+
+    expect(mocks.mutateAsync).toHaveBeenCalled();
+    expect(screen.getByTestId("review-preset-panel").textContent).toContain(
+      "周复盘 · 全部记录 · 心情签到 / 心情"
+    );
+    const presetHref = String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? "");
+    expect(presetHref).toContain("preset=review-preset-");
+
+    fireEvent.click(screen.getByRole("button", { name: "filter workout records" }));
+    await waitFor(() => {
+      expect(latestChartProps().selectedRecordType).toBe("workout");
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /周复盘 · 全部记录 · 心情签到 \/ 心情/,
+      })
+    );
+    await waitFor(() => {
+      expect(latestChartProps().selectedRecordType).toBe("all");
+    });
+    expect(latestChartProps().selectedCustomFieldTrendId).toBe(
+      "template_mood::mood"
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /删除预设 周复盘 · 全部记录 · 心情签到 \/ 心情/,
+      })
+    );
+    await Promise.resolve();
+    expect(screen.getByTestId("review-preset-panel").textContent).toContain(
+      "还没有保存任何复盘预设"
+    );
   });
 
   it("switches the page from weekly to monthly trend buckets", async () => {

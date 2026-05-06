@@ -11,6 +11,7 @@ describe("reviewRoute", () => {
       period: "month",
       recordType: "mood",
       fieldTrend: "template_mood::mood",
+      preset: "",
     });
   });
 
@@ -23,6 +24,20 @@ describe("reviewRoute", () => {
       period: "week",
       recordType: "project",
       fieldTrend: "tpl::status",
+      preset: "",
+    });
+  });
+
+  it("parses preset ids while keeping canonical route params", () => {
+    expect(
+      parseReviewRoute(
+        "?period=month&recordType=mood&fieldTrend=template_mood%3A%3Amood&preset=weekly-mood"
+      )
+    ).toEqual({
+      period: "month",
+      recordType: "mood",
+      fieldTrend: "template_mood::mood",
+      preset: "weekly-mood",
     });
   });
 
@@ -36,6 +51,17 @@ describe("reviewRoute", () => {
     ).toBe(
       "/review?period=month&recordType=mood&fieldTrend=template_mood%3A%3Amood"
     );
+  });
+
+  it("builds preset-aware review hrefs", () => {
+    expect(
+      buildReviewHref({
+        period: "week",
+        recordType: "all",
+        fieldTrend: "",
+        preset: "weekly-overview",
+      })
+    ).toBe("/review?period=week&preset=weekly-overview");
   });
 
   it("omits default record type and empty field trend", () => {

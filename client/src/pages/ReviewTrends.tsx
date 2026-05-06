@@ -45,6 +45,16 @@ import {
   type CustomRecordTemplate,
 } from "@/lib/customRecordTemplates";
 import {
+  REVIEW_TRENDS_PRESETS_KEY,
+  buildReviewPresetLabel,
+  createReviewPreset,
+  findMatchingReviewPreset,
+  parseReviewPresets,
+  serializeReviewPresets,
+  upsertReviewPreset,
+  type ReviewPreset,
+} from "@/lib/reviewPresets";
+import {
   buildTemplateFieldBucketTrend,
   countStructuredTemplateRecords,
 } from "@/lib/customRecordFieldAnalytics";
@@ -214,6 +224,7 @@ function buildCustomFieldTrendOptions(input: {
 export default function ReviewTrends() {
   const routeSearch = useSearch();
   const [, setLocation] = useLocation();
+  const utils = trpc.useUtils();
   const routeState = useMemo(
     () => parseReviewRoute(routeSearch),
     [routeSearch]
@@ -221,6 +232,7 @@ export default function ReviewTrends() {
   const requestedPeriod = routeState.period;
   const requestedRecordType = routeState.recordType;
   const requestedCustomFieldTrendId = routeState.fieldTrend;
+  const requestedPresetId = routeState.preset;
   const queryOptions = {
     retry: false,
     refetchOnWindowFocus: false,
@@ -231,6 +243,7 @@ export default function ReviewTrends() {
   );
   const [selectedCustomFieldTrendId, setSelectedCustomFieldTrendId] =
     useState<string>(routeState.fieldTrend);
+  const [reviewPresets, setReviewPresets] = useState<ReviewPreset[]>([]);
 
   const contests =
     trpc.contest.list.useQuery(undefined, queryOptions).data ?? [];
@@ -251,6 +264,14 @@ export default function ReviewTrends() {
       { key: CUSTOM_RECORD_TEMPLATES_KEY },
       queryOptions
     ).data ?? null;
+  const reviewPresetsRaw =
+    trpc.settings.get.useQuery(
+      { key: REVIEW_TRENDS_PRESETS_KEY },
+      queryOptions
+    ).data ?? null;
+  const saveReviewPresetsMutation = trpc.settings.set.useMutation({
+    onError: error => toast.error(error.message),
+  });
   const customRecordTemplates = useMemo(
     () => parseCustomRecordTemplates(customRecordTemplatesRaw),
     [customRecordTemplatesRaw]
@@ -335,15 +356,9 @@ export default function ReviewTrends() {
     selectedCustomFieldTrendId,
   ]);
 
-  const currentReviewHref = useMemo(
-    () =>
-      buildReviewHref({
-        period,
-        recordType: selectedRecordType,
-        fieldTrend: selectedCustomFieldTrendId,
-      }),
-    [period, selectedCustomFieldTrendId, selectedRecordType]
-  );
+  useEffect(() => {
+    setReviewPresets(parseReviewPresets(reviewPresetsRaw));
+  }, [reviewPresetsRaw]);
 
   const replaceReviewLocation = (href: string) => {
     if (typeof window === "undefined") return;
@@ -353,9 +368,85 @@ export default function ReviewTrends() {
     }
   };
 
+  const activeReviewPreset = useMemo(
+    () =>
+      findMatchingReviewPreset(reviewPresets, {
+        period,
+        recordType: selectedRecordType,
+        fieldTrend: selectedCustomFieldTrendId,
+      }),
+    [period, reviewPresets, selectedCustomFieldTrendId, selectedRecordType]
+  );
+
+  const currentReviewHref = useMemo(
+    () =>
+      buildReviewHref({
+        period,
+        recordType: selectedRecordType,
+        fieldTrend: selectedCustomFieldTrendId,
+        preset: activeReviewPreset?.id ?? "",
+      }),
+    [
+      activeReviewPreset?.id,
+      period,
+      selectedCustomFieldTrendId,
+      selectedRecordType,
+    ]
+  );
+
+  useEffect(() => {
+    if (!requestedPresetId) return;
+    const preset =
+      reviewPresets.find(item => item.id === requestedPresetId) ?? null;
+    if (!preset) return;
+
+    if (
+      requestedPeriod !== preset.period ||
+      requestedRecordType !== preset.recordType ||
+      requestedCustomFieldTrendId !== preset.fieldTrend
+    ) {
+      replaceReviewLocation(
+        buildReviewHref({
+          period: preset.period,
+          recordType: preset.recordType,
+          fieldTrend: preset.fieldTrend,
+          preset: preset.id,
+        })
+      );
+    }
+
+    if (period !== preset.period) setPeriod(preset.period);
+    if (selectedRecordType !== preset.recordType) {
+      setSelectedRecordType(preset.recordType);
+    }
+    if (selectedCustomFieldTrendId !== preset.fieldTrend) {
+      setSelectedCustomFieldTrendId(preset.fieldTrend);
+    }
+  }, [
+    period,
+    requestedCustomFieldTrendId,
+    requestedPeriod,
+    requestedPresetId,
+    requestedRecordType,
+    reviewPresets,
+    selectedCustomFieldTrendId,
+    selectedRecordType,
+  ]);
+
+  const buildPresetAwareReviewHref = (nextState: {
+    period: ReviewPeriod;
+    recordType: string;
+    fieldTrend: string;
+  }) =>
+    buildReviewHref({
+      ...nextState,
+      preset:
+        findMatchingReviewPreset(reviewPresets, nextState)?.id ?? "",
+    });
+
   const handlePeriodChange = (nextPeriod: ReviewPeriod) => {
     replaceReviewLocation(
-      buildReviewHref({
+      buildPresetAwareReviewHref({
         period: nextPeriod,
         recordType: selectedRecordType,
         fieldTrend: selectedCustomFieldTrendId,
@@ -377,7 +468,7 @@ export default function ReviewTrends() {
       : (nextFieldTrendOptions[0]?.id ?? "");
 
     replaceReviewLocation(
-      buildReviewHref({
+      buildPresetAwareReviewHref({
         period,
         recordType: nextRecordType,
         fieldTrend: nextFieldTrend,
@@ -389,7 +480,7 @@ export default function ReviewTrends() {
 
   const handleCustomFieldTrendChange = (nextFieldTrend: string) => {
     replaceReviewLocation(
-      buildReviewHref({
+      buildPresetAwareReviewHref({
         period,
         recordType: selectedRecordType,
         fieldTrend: nextFieldTrend,
@@ -994,6 +1085,113 @@ export default function ReviewTrends() {
     () => buildAiPlanEvidenceGapSprintHref(currentAiPlanEvidenceGapQueue),
     [currentAiPlanEvidenceGapQueue]
   );
+  const persistReviewPresets = async (
+    nextRawPresets: ReturnType<typeof parseReviewPresets>
+  ) => {
+    const previousPresets = reviewPresets;
+    const previousQueryData = reviewPresetsRaw;
+    const serialized = serializeReviewPresets(nextRawPresets);
+    setReviewPresets(nextRawPresets);
+    utils.settings.get.setData(
+      { key: REVIEW_TRENDS_PRESETS_KEY },
+      serialized
+    );
+    try {
+      await saveReviewPresetsMutation.mutateAsync({
+        key: REVIEW_TRENDS_PRESETS_KEY,
+        value: serialized,
+      });
+    } catch (error) {
+      setReviewPresets(previousPresets);
+      utils.settings.get.setData(
+        { key: REVIEW_TRENDS_PRESETS_KEY },
+        previousQueryData
+      );
+      throw error;
+    }
+  };
+  const handleSaveCurrentPreset = async () => {
+    const fieldTrendLabel = selectedCustomFieldTrendOption?.label ?? null;
+    const preset = activeReviewPreset
+      ? {
+          ...activeReviewPreset,
+          label: buildReviewPresetLabel({
+            period,
+            recordType: selectedRecordType,
+            fieldTrendLabel,
+          }),
+          updatedAt: new Date().toISOString(),
+        }
+      : createReviewPreset({
+          label: buildReviewPresetLabel({
+            period,
+            recordType: selectedRecordType,
+            fieldTrendLabel,
+          }),
+          period,
+          recordType: selectedRecordType,
+          fieldTrend: selectedCustomFieldTrendId,
+        });
+
+    try {
+      await persistReviewPresets(upsertReviewPreset(reviewPresets, preset));
+      replaceReviewLocation(
+        buildReviewHref({
+          period,
+          recordType: selectedRecordType,
+          fieldTrend: selectedCustomFieldTrendId,
+          preset: preset.id,
+        })
+      );
+      toast.success("已保存复盘预设");
+    } catch {
+      toast.error("保存复盘预设失败");
+    }
+  };
+  const handleOpenReviewPreset = (presetId: string) => {
+    const preset =
+      reviewPresets.find(item => item.id === presetId) ?? null;
+    if (!preset) return;
+
+    replaceReviewLocation(
+      buildReviewHref({
+        period: preset.period,
+        recordType: preset.recordType,
+        fieldTrend: preset.fieldTrend,
+        preset: preset.id,
+      })
+    );
+    setPeriod(preset.period);
+    setSelectedRecordType(preset.recordType);
+    setSelectedCustomFieldTrendId(preset.fieldTrend);
+  };
+  const handleDeleteReviewPreset = async (presetId: string) => {
+    const nextReviewPresets = reviewPresets.filter(
+      preset => preset.id !== presetId
+    );
+    try {
+      await persistReviewPresets(nextReviewPresets);
+      if (requestedPresetId === presetId) {
+        const nextPresetId =
+          findMatchingReviewPreset(nextReviewPresets, {
+            period,
+            recordType: selectedRecordType,
+            fieldTrend: selectedCustomFieldTrendId,
+          })?.id ?? "";
+        replaceReviewLocation(
+          buildReviewHref({
+            period,
+            recordType: selectedRecordType,
+            fieldTrend: selectedCustomFieldTrendId,
+            preset: nextPresetId,
+          })
+        );
+      }
+      toast.success("已删除复盘预设");
+    } catch {
+      toast.error("删除复盘预设失败");
+    }
+  };
   const handleCopyCurrentReviewLink = async () => {
     try {
       const origin =
@@ -1137,24 +1335,96 @@ export default function ReviewTrends() {
               复盘导出与模板健康
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="space-y-1 text-sm text-muted-foreground">
-              <p>
-                {customReviewPeriodLabel} ·{" "}
-                {selectedRecordType === "all"
-                  ? "全部自定义记录"
-                  : selectedRecordType}
-                ：{customReviewInsights.momentum.label}，模板覆盖{" "}
-                {customReviewInsights.currentTemplateCoverage.toFixed(0)}%。
-              </p>
-              <p>
-                模板质量均分 {templateQualitySummary.averageScore}/100，待增强{" "}
-                {templateQualitySummary.attentionCount} 个，严重问题{" "}
-                {templateQualitySummary.criticalIssueCount} 个。
-                {weakestTemplate
-                  ? ` 最弱模板：${weakestTemplate.name}（${templateQualitySummary.lowestReport?.score ?? 0}/100）。`
-                  : ""}
-              </p>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+              <div className="space-y-1 text-sm text-muted-foreground">
+                <p>
+                  {customReviewPeriodLabel} ·{" "}
+                  {selectedRecordType === "all"
+                    ? "全部自定义记录"
+                    : selectedRecordType}
+                  ：{customReviewInsights.momentum.label}，模板覆盖{" "}
+                  {customReviewInsights.currentTemplateCoverage.toFixed(0)}%。
+                </p>
+                <p>
+                  模板质量均分 {templateQualitySummary.averageScore}/100，待增强{" "}
+                  {templateQualitySummary.attentionCount} 个，严重问题{" "}
+                  {templateQualitySummary.criticalIssueCount} 个。
+                  {weakestTemplate
+                    ? ` 最弱模板：${weakestTemplate.name}（${templateQualitySummary.lowestReport?.score ?? 0}/100）。`
+                    : ""}
+                </p>
+              </div>
+              <div
+                className="rounded-xl border border-border/60 bg-background/35 p-3"
+                data-testid="review-preset-panel"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-medium">复盘预设</p>
+                  {activeReviewPreset ? (
+                    <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[11px] text-emerald-700 dark:text-emerald-300">
+                      当前命中：{activeReviewPreset.label}
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-sky-500/10 px-2 py-1 text-[11px] text-sky-700 dark:text-sky-300">
+                      当前视图未保存
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  保存常用的周/月复盘视角，之后一键回到当前筛选。
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      void handleSaveCurrentPreset();
+                    }}
+                  >
+                    保存当前为预设
+                  </Button>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {reviewPresets.length > 0 ? (
+                    reviewPresets.map(preset => (
+                      <div
+                        key={preset.id}
+                        className="flex items-center gap-2 rounded-lg border border-border/60 bg-background/60 px-2 py-2"
+                      >
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={
+                            activeReviewPreset?.id === preset.id
+                              ? "secondary"
+                              : "ghost"
+                          }
+                          onClick={() => handleOpenReviewPreset(preset.id)}
+                        >
+                          {preset.label}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            void handleDeleteReviewPreset(preset.id);
+                          }}
+                          aria-label={`删除预设 ${preset.label}`}
+                        >
+                          删除
+                        </Button>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      还没有保存任何复盘预设。
+                    </p>
+                  )}
+                </div>
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button
