@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatFeatureLabel, formatRunTime } from "@/lib/aiDisplay";
+import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { buildAiWorkbenchState, type WorkbenchFile } from "@/lib/aiWorkbench";
 import {
   AlarmClockCheck,
@@ -499,6 +500,45 @@ export function AiWorkbenchPanel({
                           onClick={() => onSelectFile(String(file.id))}
                         >
                           选中该文件
+                        </Button>
+                        <Button size="sm" variant="outline" asChild>
+                          <a
+                            href={buildAiAssistantHref({
+                              action: "file-analysis",
+                              autoRun: true,
+                              fileId: file.id,
+                              filePrompt:
+                                file.category ?? `分析 ${file.filename}`,
+                            })}
+                          >
+                            分析文件
+                          </a>
+                        </Button>
+                        <Button size="sm" variant="outline" asChild>
+                          <a
+                            href={buildAiAssistantHref({
+                              action: "file-record-preview",
+                              autoRun: true,
+                              fileId: file.id,
+                              filePrompt:
+                                file.category ?? `转成记录：${file.filename}`,
+                            })}
+                          >
+                            生成记录草稿
+                          </a>
+                        </Button>
+                        <Button size="sm" variant="outline" asChild>
+                          <a
+                            href={buildAiAssistantHref({
+                              action: "file-workflow",
+                              autoRun: true,
+                              fileId: file.id,
+                              filePrompt:
+                                file.category ?? `推进文件：${file.filename}`,
+                            })}
+                          >
+                            跑文件工作流
+                          </a>
                         </Button>
                         <Button
                           size="sm"

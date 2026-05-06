@@ -155,4 +155,34 @@ describe("AiWorkbenchPanel", () => {
     );
     expect(callbacks.onSelectFile).toHaveBeenCalledWith("7");
   });
+
+  it("links unprocessed files to direct AI file actions", () => {
+    renderWorkbench();
+
+    const recentFiles = screen.getByText("最近待处理文件").closest("div");
+    expect(recentFiles).not.toBeNull();
+
+    const analysisHref = new URL(
+      screen.getByRole("link", { name: "分析文件" }).getAttribute("href") ??
+        "/ai",
+      "https://example.test"
+    );
+    const recordHref = new URL(
+      screen.getByRole("link", { name: "生成记录草稿" }).getAttribute("href") ??
+        "/ai",
+      "https://example.test"
+    );
+    const workflowHref = new URL(
+      screen.getByRole("link", { name: "跑文件工作流" }).getAttribute("href") ??
+        "/ai",
+      "https://example.test"
+    );
+
+    expect(analysisHref.searchParams.get("action")).toBe("file-analysis");
+    expect(recordHref.searchParams.get("action")).toBe("file-record-preview");
+    expect(workflowHref.searchParams.get("action")).toBe("file-workflow");
+    expect(analysisHref.searchParams.get("fileId")).toBe("7");
+    expect(recordHref.searchParams.get("autoRun")).toBe("1");
+    expect(workflowHref.searchParams.get("section")).toBe("ai-memory-file");
+  });
 });
