@@ -22,6 +22,7 @@ import {
   type DataSafetyAttachmentRestoreRecord,
 } from "@/lib/dataSafety";
 import {
+  buildUserFilePackageRestoreNotes,
   filterUserFilePackageEntriesByCategories,
   formatUserFileImportCategoryLabel,
   listUserFileImportDuplicateNameGroups,
@@ -1529,7 +1530,7 @@ export default function DataSafety() {
           mimeType: file.mimeType ?? "application/octet-stream",
           size: file.size,
           category: file.category ?? undefined,
-          notes: file.notes ?? undefined,
+          notes: buildUserFilePackageRestoreNotes(file) ?? undefined,
         });
         restoredItems.push(file);
       } catch {

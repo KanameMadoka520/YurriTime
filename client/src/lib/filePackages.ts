@@ -1,4 +1,21 @@
 import { z } from "zod";
+import {
+  formatAiArtifactSourceNote,
+  parseAiArtifactFileSource,
+  type AiArtifactFileSource,
+} from "./fileSources";
+
+const aiArtifactPackageSourceSchema = z.object({
+  kind: z.literal("ai-artifact"),
+  runId: z.string().min(1).max(128),
+  feature: z.string().max(64).nullable().default(null),
+  step: z.number().int().positive().nullable().default(null),
+  title: z.string().max(256).nullable().default(null),
+});
+
+export type UserFilePackageSource = z.infer<
+  typeof aiArtifactPackageSourceSchema
+>;
 
 const userFilePackageEntrySchema = z.object({
   filename: z.string().min(1).max(256),
@@ -7,6 +24,7 @@ const userFilePackageEntrySchema = z.object({
   category: z.string().max(64).nullable().default(null),
   notes: z.string().max(4000).nullable().default(null),
   createdAt: z.string().min(1).max(64).nullable().default(null),
+  source: aiArtifactPackageSourceSchema.nullable().optional(),
   contentBase64: z.string().min(1),
 });
 
@@ -21,6 +39,7 @@ const userFilePackageSchema = z.object({
     category: z.string().max(64).nullable().default(null),
     notes: z.string().max(4000).nullable().default(null),
     createdAt: z.string().min(1).max(64).nullable().default(null),
+    source: aiArtifactPackageSourceSchema.nullable().optional(),
   }),
   attachment: z.object({
     contentBase64: z.string().min(1),
@@ -89,6 +108,49 @@ export type UserFileImportDuplicateNameGroup = {
 
 export const USER_FILE_IMPORT_UNCATEGORIZED_KEY = "__uncategorized__";
 
+function createUserFilePackageSource(input: {
+  notes?: string | null;
+  source?: UserFilePackageSource | AiArtifactFileSource | null;
+}): UserFilePackageSource | null {
+  if (input.source) {
+    return aiArtifactPackageSourceSchema.parse({
+      kind: "ai-artifact",
+      ...input.source,
+    });
+  }
+
+  const parsedSource = parseAiArtifactFileSource(input.notes);
+  return parsedSource
+    ? aiArtifactPackageSourceSchema.parse({
+        kind: "ai-artifact",
+        ...parsedSource,
+      })
+    : null;
+}
+
+export function buildUserFilePackageRestoreNotes(input: {
+  notes?: string | null;
+  source?: UserFilePackageSource | null;
+}) {
+  if (input.notes?.trim()) return input.notes;
+  if (!input.source) return input.notes ?? null;
+
+  if (
+    !input.source.feature ||
+    !input.source.step ||
+    !input.source.title?.trim()
+  ) {
+    return input.notes ?? null;
+  }
+
+  return formatAiArtifactSourceNote({
+    runId: input.source.runId,
+    feature: input.source.feature,
+    step: input.source.step,
+    title: input.source.title,
+  });
+}
+
 export function createUserFilePackage(input: {
   filename: string;
   mimeType?: string | null;
@@ -96,9 +158,15 @@ export function createUserFilePackage(input: {
   category?: string | null;
   notes?: string | null;
   createdAt?: string | null;
+  source?: UserFilePackageSource | AiArtifactFileSource | null;
   contentBase64: string;
   exportedAt?: string | Date;
 }) {
+  const source = createUserFilePackageSource({
+    notes: input.notes,
+    source: input.source,
+  });
+
   return userFilePackageSchema.parse({
     type: "yurritime-user-file",
     version: 1,
@@ -113,6 +181,7 @@ export function createUserFilePackage(input: {
       category: input.category ?? null,
       notes: input.notes ?? null,
       createdAt: input.createdAt ?? null,
+      source,
     },
     attachment: {
       contentBase64: input.contentBase64,
@@ -127,6 +196,7 @@ export function serializeUserFilePackage(input: {
   category?: string | null;
   notes?: string | null;
   createdAt?: string | null;
+  source?: UserFilePackageSource | AiArtifactFileSource | null;
   contentBase64: string;
   exportedAt?: string | Date;
 }) {
@@ -149,7 +219,10 @@ export function createUserFilesPackage(input: {
       (input.exportedAt instanceof Date
         ? input.exportedAt.toISOString()
         : input.exportedAt) ?? new Date().toISOString(),
-    files: input.files,
+    files: input.files.map(file => ({
+      ...file,
+      source: createUserFilePackageSource(file),
+    })),
   });
 }
 
@@ -172,6 +245,7 @@ export function parseUserFileImportPackage(
       files: [
         userFilePackageEntrySchema.parse({
           ...single.data.file,
+          notes: buildUserFilePackageRestoreNotes(single.data.file),
           contentBase64: single.data.attachment.contentBase64,
         }),
       ],
@@ -182,7 +256,12 @@ export function parseUserFileImportPackage(
   return {
     source: "bundle",
     exportedAt: bundle.exportedAt,
-    files: bundle.files,
+    files: bundle.files.map(file =>
+      userFilePackageEntrySchema.parse({
+        ...file,
+        notes: buildUserFilePackageRestoreNotes(file),
+      })
+    ),
   };
 }
 

@@ -37,6 +37,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   buildUserFilesPackageDownloadName,
   buildUserFilePackageDownloadName,
+  buildUserFilePackageRestoreNotes,
   filterUserFilePackageEntriesByCategories,
   formatUserFileImportCategoryLabel,
   listUserFileImportCategories,
@@ -620,6 +621,7 @@ export default function FileManager() {
         size: file.size ?? blob.size,
         category: file.category,
         notes: file.notes,
+        source: parseAiArtifactFileSource(file.notes),
         createdAt:
           typeof file.createdAt === "string"
             ? file.createdAt
@@ -674,6 +676,7 @@ export default function FileManager() {
           size: file.size ?? blob.size,
           category: file.category ?? null,
           notes: file.notes ?? null,
+          source: parseAiArtifactFileSource(file.notes),
           createdAt:
             typeof file.createdAt === "string"
               ? file.createdAt
@@ -797,7 +800,7 @@ export default function FileManager() {
           mimeType: file.mimeType ?? "application/octet-stream",
           size: file.size,
           category: file.category ?? undefined,
-          notes: file.notes ?? undefined,
+          notes: buildUserFilePackageRestoreNotes(file) ?? undefined,
         });
         restoredCount += 1;
       }

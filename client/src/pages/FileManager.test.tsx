@@ -1152,6 +1152,55 @@ describe("FileManager", () => {
     }
   });
 
+  it("exports AI artifact source metadata in single-file backup packages", async () => {
+    const restoreFileReader = installDataUrlFileReader();
+    const originalFetch = globalThis.fetch;
+    const downloadCapture = installDownloadCapture();
+    mocks.files = [
+      {
+        id: 9,
+        filename: "artifact.md",
+        mimeType: "text/markdown",
+        category: "ai-artifact",
+        notes:
+          "AI 运行产物：runId=run_artifact_1，feature=file-workflow，step=2，title=执行摘要",
+        size: 512,
+        createdAt: "2026-04-18T12:30:00.000Z",
+        url: "https://example.test/artifact.md",
+      },
+    ];
+
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      blob: async () => new Blob(["artifact"], { type: "text/markdown" }),
+    })) as unknown as typeof fetch;
+
+    try {
+      render(<FileManager />);
+
+      fireEvent.click(screen.getByTestId("file-export-button-9"));
+
+      await waitFor(async () => {
+        expect(downloadCapture.createObjectURLSpy).toHaveBeenCalled();
+        const exportedBlob = downloadCapture.createObjectURLSpy.mock.calls.at(
+          -1
+        )?.[0] as Blob;
+        const exportedJson = JSON.parse(await exportedBlob.text());
+        expect(exportedJson.file.source).toMatchObject({
+          kind: "ai-artifact",
+          runId: "run_artifact_1",
+          feature: "file-workflow",
+          step: 2,
+          title: "执行摘要",
+        });
+      });
+    } finally {
+      restoreFileReader();
+      globalThis.fetch = originalFetch;
+      downloadCapture.restore();
+    }
+  });
+
   it("shows an error toast when single-file export cannot download the attachment", async () => {
     const originalFetch = globalThis.fetch;
     const createObjectURLSpy = vi.spyOn(URL, "createObjectURL");
@@ -1269,6 +1318,7 @@ describe("FileManager", () => {
         expect(
           exportedJson.files.map((file: { filename: string }) => file.filename)
         ).toEqual(["review-notes.md", "plan.png"]);
+        expect(exportedJson.files[0].source).toBeNull();
       });
 
       expect(clickSpy).toHaveBeenCalled();

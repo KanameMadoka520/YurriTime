@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildUserFilePackageRestoreNotes,
   buildUserFilesPackageDownloadName,
   buildUserFilePackageDownloadName,
   findUserFileImportSelectionKeysByFingerprints,
@@ -41,6 +42,103 @@ describe("filePackages", () => {
         contentBase64: "aGVsbG8gd29ybGQ=",
       },
     });
+  });
+
+  it("stores AI artifact source metadata in file packages and rebuilds restore notes", () => {
+    const serialized = serializeUserFilePackage({
+      filename: "artifact.md",
+      mimeType: "text/markdown",
+      size: 12,
+      category: "ai-artifact",
+      notes: null,
+      source: {
+        kind: "ai-artifact",
+        runId: "run_artifact_1",
+        feature: "file-workflow",
+        step: 2,
+        title: "执行摘要",
+      },
+      createdAt: "2026-04-13T08:00:00.000Z",
+      contentBase64: "aGVsbG8gd29ybGQ=",
+      exportedAt: "2026-04-13T12:00:00.000Z",
+    });
+
+    expect(parseUserFilePackage(serialized)).toMatchObject({
+      file: {
+        source: {
+          kind: "ai-artifact",
+          runId: "run_artifact_1",
+          feature: "file-workflow",
+          step: 2,
+          title: "执行摘要",
+        },
+      },
+    });
+
+    const parsedImport = parseUserFileImportPackage(serialized);
+    expect(parsedImport.files[0]).toMatchObject({
+      source: {
+        kind: "ai-artifact",
+        runId: "run_artifact_1",
+      },
+    });
+    expect(parsedImport.files[0]?.notes).toContain("runId=run_artifact_1");
+    expect(
+      buildUserFilePackageRestoreNotes(parsedImport.files[0]!)
+    ).toContain("title=执行摘要");
+  });
+
+  it("derives structured package source metadata from AI artifact notes", () => {
+    const serialized = serializeUserFilesPackage({
+      exportedAt: "2026-04-13T12:00:00.000Z",
+      files: [
+        {
+          filename: "artifact.md",
+          mimeType: "text/markdown",
+          size: 1,
+          category: "ai-artifact",
+          notes:
+            "AI 运行产物：runId=run_bundle_source，feature=file-analysis，step=1，title=分析摘要",
+          createdAt: "2026-04-13T08:00:00.000Z",
+          contentBase64: "YQ==",
+        },
+      ],
+    });
+
+    expect(parseUserFileImportPackage(serialized).files[0]).toMatchObject({
+      source: {
+        kind: "ai-artifact",
+        runId: "run_bundle_source",
+        feature: "file-analysis",
+        step: 1,
+        title: "分析摘要",
+      },
+    });
+  });
+
+  it("rejects unsupported file package source metadata", () => {
+    expect(() =>
+      parseUserFileImportPackage({
+        type: "yurritime-user-files",
+        version: 1,
+        exportedAt: "2026-04-13T12:00:00.000Z",
+        files: [
+          {
+            filename: "artifact.md",
+            mimeType: "text/markdown",
+            size: 1,
+            category: "ai-artifact",
+            notes: null,
+            createdAt: null,
+            contentBase64: "YQ==",
+            source: {
+              kind: "external-link",
+              runId: "run_bad_source",
+            },
+          },
+        ],
+      })
+    ).toThrow();
   });
 
   it("builds a safe download filename for exported packages", () => {
