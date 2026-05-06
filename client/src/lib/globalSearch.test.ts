@@ -158,8 +158,12 @@ describe("buildGlobalSearchSections", () => {
         expect.objectContaining({
           id: "run:run_source_123",
           kind: "ai-run",
+          href: expect.stringContaining("section=ai-run-log"),
         }),
       ]);
+      expect(
+        sections.find(section => section.key === "runs")?.items[0]?.href
+      ).toContain("runId=run_source_123");
     }
   });
 

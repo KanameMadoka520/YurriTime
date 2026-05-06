@@ -511,7 +511,10 @@ export function buildGlobalSearchSections(input: {
         subtitle: `${formatFeatureLabel(run.feature)} · ${formatRunStatus(
           run.status
         )} · ${run.provider.model}`,
-        href: `/ai?runId=${run.id}`,
+        href: buildAiAssistantHref({
+          sectionId: "ai-run-log",
+          runId: run.id,
+        }),
         badge: "AI",
       }))
   );
