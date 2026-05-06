@@ -3,6 +3,7 @@ import type { AiRunRecord } from "@shared/ai";
 import {
   buildAiArtifactRecordPayload,
   parseAiArtifactRecordSource,
+  stripAiArtifactRecordSourceLine,
 } from "./aiArtifactRecords";
 
 function createRun(overrides: Partial<AiRunRecord> = {}): AiRunRecord {
@@ -58,5 +59,12 @@ describe("buildAiArtifactRecordPayload", () => {
       step: 2,
       title: "执行计划",
     });
+    expect(stripAiArtifactRecordSourceLine(payload.notes)).toBe("第二段");
+  });
+
+  it("leaves normal notes untouched when no artifact source exists", () => {
+    expect(stripAiArtifactRecordSourceLine("普通记录\n第二行")).toBe(
+      "普通记录\n第二行"
+    );
   });
 });

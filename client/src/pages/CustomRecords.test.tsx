@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
   waitFor,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -537,6 +538,40 @@ describe("CustomRecords", () => {
     expect(projectReviewHref.pathname).toBe("/review");
     expect(projectReviewHref.searchParams.get("period")).toBe("month");
     expect(projectReviewHref.searchParams.get("recordType")).toBe("project");
+  });
+
+  it("shows AI artifact source links on custom records without exposing metadata notes", () => {
+    mocks.customRecords = [
+      {
+        id: 31,
+        date: "2026-05-01",
+        createdAt: "2026-05-01T09:00:00.000Z",
+        title: "文件工作流 · 执行计划",
+        recordType: "ai-artifact",
+        value: null,
+        unit: "",
+        tags: ["ai", "artifact", "file-workflow", "run:run_artifact_source"],
+        notes:
+          "AI 运行产物：runId=run_artifact_source，feature=file-workflow，step=2，title=执行计划\n\n第二段内容",
+      },
+    ];
+
+    render(<CustomRecords />);
+
+    const record = screen.getByTestId("custom-record-item-31");
+    expect(record.textContent).toContain("AI 产物来源");
+    expect(record.textContent).toContain("文件工作流");
+    expect(record.textContent).toContain("步骤 2");
+    expect(record.textContent).toContain("第二段内容");
+    expect(record.textContent).not.toContain("runId=run_artifact_source");
+
+    const sourceLink = within(record).getByRole("link", {
+      name: "打开来源运行",
+    }) as HTMLAnchorElement;
+    const href = new URL(sourceLink.href);
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("section")).toBe("ai-run-log");
+    expect(href.searchParams.get("runId")).toBe("run_artifact_source");
   });
 
   it("hydrates template route field params into a template-backed record", async () => {

@@ -1,6 +1,9 @@
 import type { AiRunRecord } from "@shared/ai";
 import { formatFeatureLabel } from "./aiDisplay";
-import { formatAiArtifactSourceNote, parseAiArtifactSource } from "./fileSources";
+import {
+  formatAiArtifactSourceNote,
+  parseAiArtifactSource,
+} from "./fileSources";
 
 export type AiArtifactRecordPayload = {
   recordType: "ai-artifact";
@@ -45,4 +48,15 @@ export function parseAiArtifactRecordSource(
   notes: string | null | undefined
 ) {
   return parseAiArtifactSource(notes);
+}
+
+export function stripAiArtifactRecordSourceLine(
+  notes: string | null | undefined
+) {
+  if (!notes) return "";
+  const lines = notes.split(/\r?\n/);
+  if (!parseAiArtifactRecordSource(lines[0] ?? "")) {
+    return notes.trim();
+  }
+  return lines.slice(1).join("\n").trim();
 }

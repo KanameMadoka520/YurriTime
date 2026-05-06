@@ -43,6 +43,10 @@ import {
   upsertAiMemoryCard,
 } from "@/lib/aiWorkspace";
 import {
+  parseAiArtifactRecordSource,
+  stripAiArtifactRecordSourceLine,
+} from "@/lib/aiArtifactRecords";
+import {
   CUSTOM_RECORD_TEMPLATES_KEY,
   CUSTOM_RECORD_TEMPLATE_CATEGORIES,
   buildCustomRecordTemplatePackage,
@@ -78,6 +82,7 @@ import {
   parseCustomRecordsRoute,
   type CustomRecordsTemplateValues,
 } from "@/lib/recordsRoute";
+import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import {
   buildCustomRecordTemplateRecommendations,
   getCustomRecordTemplateUsageStats,
@@ -95,6 +100,7 @@ import {
 } from "@/lib/customRecordActions";
 import { summarizeCustomRecordTemplateQuality } from "@/lib/customRecordTemplateQuality";
 import { buildCustomRecordTemplateOptimizationHref } from "@/lib/customRecordTemplateOptimization";
+import { formatFeatureLabel } from "@/lib/aiDisplay";
 import { motion } from "framer-motion";
 import {
   Brain,
@@ -698,6 +704,9 @@ export default function CustomRecords() {
     () =>
       records.map(record => {
         const parsedNotes = parseStructuredCustomRecordNotes(record.notes);
+        const aiArtifactSource = parseAiArtifactRecordSource(
+          parsedNotes.plainNotes
+        );
         const matchedTemplate =
           templates.find(
             template => template.id === parsedNotes.meta?.templateId
@@ -705,7 +714,10 @@ export default function CustomRecords() {
 
         return {
           ...record,
-          plainNotes: parsedNotes.plainNotes,
+          plainNotes: aiArtifactSource
+            ? stripAiArtifactRecordSourceLine(parsedNotes.plainNotes)
+            : parsedNotes.plainNotes,
+          aiArtifactSource,
           structuredMeta: parsedNotes.meta,
           template: matchedTemplate,
           structuredFields: summarizeStructuredTemplateFields(
@@ -2904,6 +2916,30 @@ export default function CustomRecords() {
                             {field.label}: {field.text}
                           </span>
                         ))}
+                      </div>
+                    ) : null}
+                    {record.aiArtifactSource ? (
+                      <div className="rounded-lg border border-sky-500/20 bg-sky-500/10 px-3 py-2 text-xs text-sky-800 dark:text-sky-200">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium">AI 产物来源</span>
+                          <span>
+                            {record.aiArtifactSource.feature
+                              ? formatFeatureLabel(record.aiArtifactSource.feature)
+                              : "未知功能"}
+                          </span>
+                          {record.aiArtifactSource.step ? (
+                            <span>步骤 {record.aiArtifactSource.step}</span>
+                          ) : null}
+                          <a
+                            className="underline underline-offset-2 hover:text-sky-950 dark:hover:text-sky-50"
+                            href={buildAiAssistantHref({
+                              sectionId: "ai-run-log",
+                              runId: record.aiArtifactSource.runId,
+                            })}
+                          >
+                            打开来源运行
+                          </a>
+                        </div>
                       </div>
                     ) : null}
                     {record.plainNotes ? (
