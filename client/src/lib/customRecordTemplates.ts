@@ -215,6 +215,99 @@ export function createDefaultTemplateField(): CustomRecordTemplateField {
   };
 }
 
+export type TemplateFieldPresetKind =
+  | "title"
+  | "number"
+  | "status"
+  | "notes"
+  | "tags";
+
+export function createUniqueTemplateFieldKey(
+  fields: Array<Pick<CustomRecordTemplateField, "key">>,
+  baseKey: string
+) {
+  const trimmedBase = baseKey.trim() || "field";
+  const normalizedBase = trimmedBase.slice(0, 56);
+  const existingKeys = new Set(
+    fields.map(field => field.key.trim()).filter(Boolean)
+  );
+  if (!existingKeys.has(normalizedBase)) return normalizedBase;
+
+  let index = 2;
+  while (existingKeys.has(`${normalizedBase}_${index}`)) {
+    index += 1;
+  }
+  return `${normalizedBase}_${index}`;
+}
+
+export function createTemplateFieldPreset(
+  kind: TemplateFieldPresetKind,
+  existingFields: CustomRecordTemplateField[] = []
+): CustomRecordTemplateField {
+  const presets: Record<
+    TemplateFieldPresetKind,
+    Omit<CustomRecordTemplateField, "id">
+  > = {
+    title: {
+      key: "title",
+      label: "标题",
+      type: "text",
+      slot: "title",
+      required: true,
+      placeholder: "例如：项目节点 / 睡眠记录",
+      defaultValue: "",
+      options: [],
+    },
+    number: {
+      key: "value",
+      label: "数值",
+      type: "number",
+      slot: "value",
+      required: false,
+      placeholder: "例如：10",
+      defaultValue: "",
+      options: [],
+    },
+    status: {
+      key: "status",
+      label: "状态",
+      type: "select",
+      slot: "tags",
+      required: false,
+      placeholder: "",
+      defaultValue: "todo",
+      options: ["todo", "doing", "done", "blocked"],
+    },
+    notes: {
+      key: "notes",
+      label: "说明",
+      type: "textarea",
+      slot: "notes",
+      required: false,
+      placeholder: "补充背景、过程或复盘结论",
+      defaultValue: "",
+      options: [],
+    },
+    tags: {
+      key: "tags",
+      label: "标签",
+      type: "tags",
+      slot: "tags",
+      required: false,
+      placeholder: "例如：health, review",
+      defaultValue: "",
+      options: [],
+    },
+  };
+  const preset = presets[kind];
+
+  return {
+    id: createId("field"),
+    ...preset,
+    key: createUniqueTemplateFieldKey(existingFields, preset.key),
+  };
+}
+
 export function createFieldKeyFromLabel(label: string) {
   const ascii = label
     .trim()

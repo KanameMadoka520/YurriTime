@@ -50,6 +50,7 @@ import {
   createDefaultTemplate,
   createDefaultTemplateField,
   createFieldKeyFromLabel,
+  createTemplateFieldPreset,
   createTemplateInitialValues,
   createTemplateValuesFromRecord,
   formatCustomRecordTemplateCategoryLabel,
@@ -69,6 +70,7 @@ import {
   type CustomRecordTemplateField,
   type CustomRecordTemplateFieldSlot,
   type CustomRecordTemplateFieldType,
+  type TemplateFieldPresetKind,
   type TemplateRecordValue,
 } from "@/lib/customRecordTemplates";
 import {
@@ -1094,6 +1096,13 @@ export default function CustomRecords() {
     }));
   };
 
+  const addTemplateFieldPreset = (kind: TemplateFieldPresetKind) => {
+    setTemplateForm(prev => ({
+      ...prev,
+      fields: [...prev.fields, createTemplateFieldPreset(kind, prev.fields)],
+    }));
+  };
+
   const updateTemplateEntryValue = (
     key: string,
     value: TemplateRecordValue
@@ -1541,22 +1550,44 @@ export default function CustomRecords() {
                         每个字段可以映射到标题、数值、单位、标签、备注或结构化元数据。
                       </p>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        setTemplateForm(prev => ({
-                          ...prev,
-                          fields: [
-                            ...prev.fields,
-                            createDefaultTemplateField(),
-                          ],
-                        }))
-                      }
-                    >
-                      <Plus size={16} />
-                      添加字段
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        ["title", "标题字段"],
+                        ["number", "数值字段"],
+                        ["status", "状态字段"],
+                        ["notes", "说明字段"],
+                        ["tags", "标签字段"],
+                      ].map(([kind, label]) => (
+                        <Button
+                          key={kind}
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            addTemplateFieldPreset(
+                              kind as TemplateFieldPresetKind
+                            )
+                          }
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setTemplateForm(prev => ({
+                            ...prev,
+                            fields: [
+                              ...prev.fields,
+                              createDefaultTemplateField(),
+                            ],
+                          }))
+                        }
+                      >
+                        <Plus size={16} />
+                        添加字段
+                      </Button>
+                    </div>
                   </div>
 
                   {templateForm.fields.length === 0 ? (

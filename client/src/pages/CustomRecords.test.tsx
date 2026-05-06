@@ -914,6 +914,75 @@ describe("CustomRecords", () => {
     expect(mocks.toast.success).toHaveBeenCalledWith("模板已创建");
   });
 
+  it("adds preset template fields with unique keys from the editor", async () => {
+    render(<CustomRecords />);
+
+    fireEvent.click(screen.getByRole("button", { name: "新建模板" }));
+
+    fireEvent.change(screen.getByLabelText("模板名称"), {
+      target: { value: "快捷字段模板" },
+    });
+    fireEvent.change(screen.getByLabelText("记录类型"), {
+      target: { value: "preset" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "标题字段" }));
+    fireEvent.click(screen.getByRole("button", { name: "状态字段" }));
+    fireEvent.click(screen.getByRole("button", { name: "状态字段" }));
+    fireEvent.click(screen.getByRole("button", { name: "说明字段" }));
+
+    expect(screen.getAllByDisplayValue("标题").length).toBeGreaterThan(0);
+    expect(screen.getAllByDisplayValue("状态").length).toBeGreaterThan(1);
+    expect(screen.getAllByDisplayValue("说明").length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "保存模板" }));
+
+    await waitFor(() => {
+      expect(mocks.settingsSetMutateAsync).toHaveBeenCalledWith({
+        key: CUSTOM_RECORD_TEMPLATES_KEY,
+        value: expect.any(String),
+      });
+    });
+
+    const savedValue = mocks.settingsSetMutateAsync.mock.calls.at(-1)?.[0]
+      ?.value as string;
+    const savedTemplates = parseCustomRecordTemplates(savedValue);
+    const createdTemplate = savedTemplates.find(
+      template => template.name === "快捷字段模板"
+    );
+
+    expect(createdTemplate?.fields).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "title",
+          label: "标题",
+          type: "text",
+          slot: "title",
+          required: true,
+        }),
+        expect.objectContaining({
+          key: "status",
+          label: "状态",
+          type: "select",
+          slot: "tags",
+          options: ["todo", "doing", "done", "blocked"],
+        }),
+        expect.objectContaining({
+          key: "status_2",
+          label: "状态",
+          type: "select",
+          slot: "tags",
+        }),
+        expect.objectContaining({
+          key: "notes",
+          label: "说明",
+          type: "textarea",
+          slot: "notes",
+        }),
+      ])
+    );
+  });
+
   it("edits an existing starter template and persists the updated values", async () => {
     render(<CustomRecords />);
 

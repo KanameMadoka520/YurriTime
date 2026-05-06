@@ -4,6 +4,8 @@ import {
   buildCustomRecordPayloadFromTemplate,
   createDefaultTemplate,
   createDefaultTemplateField,
+  createTemplateFieldPreset,
+  createUniqueTemplateFieldKey,
   formatCustomRecordTemplateCategoryLabel,
   getStarterCustomRecordTemplates,
   inferCustomRecordTemplateCategory,
@@ -25,6 +27,56 @@ describe("customRecordTemplates", () => {
     expect(field.label).toBe("");
     expect(field.key).toBe("");
     expect(field.type).toBe("text");
+  });
+
+  it("creates template field presets with unique keys", () => {
+    const titleField = createTemplateFieldPreset("title");
+    const statusField = createTemplateFieldPreset("status");
+    const repeatedStatusField = createTemplateFieldPreset("status", [
+      statusField,
+    ]);
+
+    expect(titleField).toMatchObject({
+      key: "title",
+      label: "标题",
+      type: "text",
+      slot: "title",
+      required: true,
+    });
+    expect(statusField).toMatchObject({
+      key: "status",
+      label: "状态",
+      type: "select",
+      slot: "tags",
+      defaultValue: "todo",
+      options: ["todo", "doing", "done", "blocked"],
+    });
+    expect(repeatedStatusField.key).toBe("status_2");
+    expect(
+      createUniqueTemplateFieldKey(
+        [{ key: "status" }, { key: "status_2" }],
+        "status"
+      )
+    ).toBe("status_3");
+  });
+
+  it("validates templates that use repeated field presets", () => {
+    const statusField = createTemplateFieldPreset("status");
+    const template = {
+      ...createDefaultTemplate(),
+      id: "template_preset",
+      name: "快捷字段模板",
+      recordType: "preset",
+      fields: [
+        createTemplateFieldPreset("title"),
+        statusField,
+        createTemplateFieldPreset("status", [statusField]),
+      ],
+    };
+
+    expect(() =>
+      parseCustomRecordTemplates(JSON.stringify([template]))
+    ).not.toThrow();
   });
 
   it("includes broad starter templates beyond algorithm-focused records", () => {
