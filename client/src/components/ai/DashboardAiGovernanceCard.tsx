@@ -106,6 +106,12 @@ function formatScoreDelta(delta: number | null) {
   return delta > 0 ? `较上次 +${delta}` : `较上次 ${delta}`;
 }
 
+function formatProviderBaselineDelta(delta: number | null, suffix: string) {
+  if (delta == null) return "新接口";
+  if (delta === 0) return `持平${suffix}`;
+  return delta > 0 ? `+${delta}${suffix}` : `${delta}${suffix}`;
+}
+
 export function DashboardAiGovernanceCard({
   summary,
 }: DashboardAiGovernanceCardProps) {
@@ -317,8 +323,33 @@ export function DashboardAiGovernanceCard({
                 </Button>
               </div>
             </div>
+            {summary.providerHealthBaseline?.baselineRecord ? (
+              <div className="mt-3 rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-medium">相对最近基线</p>
+                  <a
+                    href={summary.providerHealthBaseline.baselineRecord.href}
+                    className="text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+                  >
+                    打开基线记录
+                  </a>
+                </div>
+                <p className="mt-1 text-muted-foreground">
+                  基线：
+                  {summary.providerHealthBaseline.baselineRecord.title}，
+                  变化 {summary.providerHealthBaseline.changedCount} 个，
+                  回退 {summary.providerHealthBaseline.regressionCount} 个，
+                  改善 {summary.providerHealthBaseline.improvementCount} 个。
+                </p>
+              </div>
+            ) : null}
             <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-              {summary.providerHealth.map(provider => (
+              {summary.providerHealth.map(provider => {
+                const baseline =
+                  summary.providerHealthBaseline?.items.find(
+                    item => item.key === provider.key
+                  ) ?? null;
+                return (
                 <a
                   key={provider.key}
                   href={RUN_LOG_HREF}
@@ -348,13 +379,33 @@ export function DashboardAiGovernanceCard({
                     <span>失败 {provider.failedCount}</span>
                     <span>警告 {provider.warningCount}</span>
                   </div>
+                  {baseline ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      对比基线：成功率
+                      {formatProviderBaselineDelta(
+                        baseline.successRateDelta,
+                        "%"
+                      )}
+                      ，失败
+                      {formatProviderBaselineDelta(
+                        baseline.failedCountDelta,
+                        " 条"
+                      )}
+                      ，警告
+                      {formatProviderBaselineDelta(
+                        baseline.warningCountDelta,
+                        " 条"
+                      )}
+                    </p>
+                  ) : null}
                   {provider.latestError ? (
                     <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">
                       最近问题：{provider.latestError}
                     </p>
                   ) : null}
                 </a>
-              ))}
+                );
+              })}
             </div>
           </div>
         ) : null}

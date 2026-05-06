@@ -3,6 +3,7 @@ import type { AiRunRecord } from "@shared/ai";
 import {
   buildDashboardAiGovernanceReviewHref,
   buildDashboardAiGovernanceActionPlanRecordHref,
+  buildDashboardAiGovernanceProviderHealthBaseline,
   buildDashboardAiGovernanceSnapshotTrend,
   buildDashboardAiGovernanceSnapshotRecordHref,
   buildDashboardAiGovernanceSummary,
@@ -280,6 +281,7 @@ describe("dashboardAiGovernance", () => {
       healthLevel: "critical",
       failedCount: 1,
     });
+    expect(summary.providerHealthBaseline).toBeNull();
     expect(summary.issueQueue.map(item => item.source)).toEqual(
       expect.arrayContaining(["provider", "approval", "run", "asset", "memory"])
     );
@@ -293,6 +295,59 @@ describe("dashboardAiGovernance", () => {
     expect(summary.recommendations.map(item => item.id)).toContain(
       "plan-evidence-debt"
     );
+  });
+
+  it("builds provider health deltas against the latest saved baseline report", () => {
+    const baseline = buildDashboardAiGovernanceProviderHealthBaseline({
+      providerHealth: [
+        {
+          key: "openai-responses::OpenAI::gpt-4.1-mini",
+          label: "OpenAI",
+          providerType: "openai-responses",
+          model: "gpt-4.1-mini",
+          totalCount: 5,
+          successCount: 2,
+          failedCount: 2,
+          previewReadyCount: 1,
+          warningCount: 2,
+          successRate: 0.4,
+          healthLevel: "critical",
+          latestError: "供应商超时",
+          latestUpdatedAt: "2026-05-04T08:00:00.000Z",
+        },
+      ],
+      records: [
+        {
+          id: 90,
+          date: "2026-05-03",
+          createdAt: "2026-05-03T08:00:00.000Z",
+          title: "AI Provider 健康报告 2026-05-03",
+          recordType: "ai-provider-health-report",
+          value: 1,
+          unit: "providers",
+          tags: ["ai", "provider", "watch"],
+          notes:
+            "Provider 健康：\n1. OpenAI / gpt-4.1-mini：需观察\n   - 总运行：5；成功率：60%；失败：2；警告：1；待审批：1",
+        },
+      ],
+    });
+
+    expect(baseline?.baselineRecord).toMatchObject({
+      id: 90,
+      title: "AI Provider 健康报告 2026-05-03",
+    });
+    expect(baseline?.changedCount).toBe(1);
+    expect(baseline?.regressionCount).toBe(1);
+    expect(baseline?.improvementCount).toBe(0);
+    expect(baseline?.items[0]).toMatchObject({
+      baselineLevel: "watch",
+      currentLevel: "critical",
+      successRateDelta: -20,
+      failedCountDelta: 0,
+      warningCountDelta: 1,
+      previewReadyCountDelta: 0,
+      direction: "down",
+    });
   });
 
   it("formats exports and builds an approval-first AI governance href", () => {

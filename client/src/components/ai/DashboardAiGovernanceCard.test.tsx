@@ -102,6 +102,32 @@ const summary: DashboardAiGovernanceSummary = {
       latestUpdatedAt: "2026-05-04T08:00:00.000Z",
     },
   ],
+  providerHealthBaseline: {
+    baselineRecord: {
+      id: 40,
+      title: "AI Provider 健康报告 2026-05-03",
+      date: "2026-05-03",
+      href: "/records?recordId=40",
+    },
+    totalReports: 1,
+    changedCount: 1,
+    regressionCount: 1,
+    improvementCount: 0,
+    items: [
+      {
+        key: "openai-responses::OpenAI::gpt-4.1-mini",
+        label: "OpenAI",
+        model: "gpt-4.1-mini",
+        currentLevel: "critical",
+        baselineLevel: "watch",
+        successRateDelta: -20,
+        failedCountDelta: 1,
+        warningCountDelta: 1,
+        previewReadyCountDelta: 0,
+        direction: "down",
+      },
+    ],
+  },
   issueQueue: [
     {
       id: "provider-openai",
@@ -168,8 +194,12 @@ describe("DashboardAiGovernanceCard", () => {
       "dashboard-ai-governance-provider-health"
     );
     expect(providerHealth.textContent).toContain("Provider 健康矩阵");
+    expect(providerHealth.textContent).toContain("相对最近基线");
+    expect(providerHealth.textContent).toContain("变化 1 个");
+    expect(providerHealth.textContent).toContain("回退 1 个");
     expect(providerHealth.textContent).toContain("OpenAI");
     expect(providerHealth.textContent).toContain("不稳定");
+    expect(providerHealth.textContent).toContain("成功率-20%");
     expect(providerHealth.textContent).toContain("供应商超时");
     const providerReviewLink = within(providerHealth).getByRole("link", {
       name: /AI 复盘 Provider/,

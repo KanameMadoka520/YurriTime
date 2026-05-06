@@ -6,6 +6,7 @@ import type { AiPlanEvidenceGapQueue } from "./aiPlanEvidenceGaps";
 import { buildAiRunLogInsights } from "./aiRunInsights";
 import type { AiWorkspaceAssets } from "./aiWorkspace";
 import { buildAiWorkspaceInventory } from "./aiWorkspaceInventory";
+import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
 import { buildCustomRecordsHref } from "./recordsRoute";
 
 export type DashboardAiGovernanceLevel =
@@ -146,6 +147,33 @@ export type DashboardAiGovernanceProviderHealth = {
   latestUpdatedAt: string | null;
 };
 
+export type DashboardAiGovernanceProviderHealthBaselineItem = {
+  key: string;
+  label: string;
+  model: string;
+  currentLevel: DashboardAiGovernanceProviderHealthLevel;
+  baselineLevel: DashboardAiGovernanceProviderHealthLevel | null;
+  successRateDelta: number | null;
+  failedCountDelta: number | null;
+  warningCountDelta: number | null;
+  previewReadyCountDelta: number | null;
+  direction: "up" | "down" | "flat" | "new";
+};
+
+export type DashboardAiGovernanceProviderHealthBaseline = {
+  baselineRecord: {
+    id: number;
+    title: string;
+    date: string;
+    href: string;
+  } | null;
+  totalReports: number;
+  changedCount: number;
+  regressionCount: number;
+  improvementCount: number;
+  items: DashboardAiGovernanceProviderHealthBaselineItem[];
+};
+
 export type DashboardAiGovernanceSummary = {
   generatedAt: string;
   score: number;
@@ -167,6 +195,7 @@ export type DashboardAiGovernanceSummary = {
   planEvidenceDebtScore: number;
   snapshotTrend: DashboardAiGovernanceSnapshotTrend;
   providerHealth: DashboardAiGovernanceProviderHealth[];
+  providerHealthBaseline: DashboardAiGovernanceProviderHealthBaseline | null;
   issueQueue: DashboardAiGovernanceIssue[];
   criticalIssueCount: number;
   recommendations: DashboardAiGovernanceRecommendation[];
@@ -364,6 +393,17 @@ type ProviderHealthAccumulator = {
   latestUpdatedTime: number;
 };
 
+type ParsedProviderHealthBaselineRow = {
+  key: string;
+  label: string;
+  model: string;
+  healthLevel: DashboardAiGovernanceProviderHealthLevel;
+  successRate: number;
+  failedCount: number;
+  warningCount: number;
+  previewReadyCount: number;
+};
+
 export function buildDashboardAiGovernanceProviderHealth(
   runs: readonly AiRunRecord[],
   limit = 6
@@ -454,6 +494,140 @@ export function buildDashboardAiGovernanceProviderHealth(
         left.model.localeCompare(right.model)
     )
     .slice(0, limit);
+}
+
+function parseProviderHealthLevelLabel(
+  value: string
+): DashboardAiGovernanceProviderHealthLevel | null {
+  const normalized = value.trim();
+  if (normalized === "不稳定") return "critical";
+  if (normalized === "需观察") return "watch";
+  if (normalized === "稳定") return "stable";
+  return null;
+}
+
+function parseProviderHealthBaselineRows(
+  record: DashboardAiGovernanceSnapshotRecord
+) {
+  const fieldValue = parseStructuredCustomRecordNotes(record.notes ?? "").meta
+    ?.fieldValues.health_summary;
+  const summaryText =
+    typeof fieldValue === "string" && fieldValue.trim()
+      ? fieldValue.trim()
+      : record.notes?.trim() ?? "";
+  if (!summaryText) return [] as ParsedProviderHealthBaselineRow[];
+
+  return summaryText
+    .split(/\n(?=\d+\.\s)/)
+    .map(block => {
+      const header = block.match(/^\d+\.\s+(.+?)\s+\/\s+(.+?)：(.+)$/m);
+      const metrics = block.match(
+        /总运行：(\d+)；成功率：(\d+)%；失败：(\d+)；警告：(\d+)；待审批：(\d+)/
+      );
+      const healthLevel = header
+        ? parseProviderHealthLevelLabel(header[3] ?? "")
+        : null;
+      if (!header || !metrics || !healthLevel) return null;
+
+      const label = header[1]?.trim() ?? "Unknown";
+      const model = header[2]?.trim() ?? "unknown-model";
+      return {
+        key: `${label}::${model}`,
+        label,
+        model,
+        healthLevel,
+        successRate: Number(metrics[2] ?? 0) / 100,
+        failedCount: Number(metrics[3] ?? 0),
+        warningCount: Number(metrics[4] ?? 0),
+        previewReadyCount: Number(metrics[5] ?? 0),
+      } satisfies ParsedProviderHealthBaselineRow;
+    })
+    .filter(
+      (row): row is ParsedProviderHealthBaselineRow => row != null
+    );
+}
+
+export function buildDashboardAiGovernanceProviderHealthBaseline(input: {
+  providerHealth: readonly DashboardAiGovernanceProviderHealth[];
+  records: readonly DashboardAiGovernanceSnapshotRecord[];
+}) {
+  const baselineRecords = input.records
+    .filter(record => record.recordType === "ai-provider-health-report")
+    .sort(
+      (left, right) =>
+        toTime(right.createdAt) - toTime(left.createdAt) ||
+        right.id - left.id ||
+        right.date.localeCompare(left.date)
+    );
+  const baselineRecord = baselineRecords[0] ?? null;
+  if (!baselineRecord || input.providerHealth.length === 0) {
+    return null;
+  }
+
+  const baselineMap = new Map(
+    parseProviderHealthBaselineRows(baselineRecord).map(row => [row.key, row])
+  );
+  const items = input.providerHealth.map(provider => {
+    const baseline = baselineMap.get(`${provider.label}::${provider.model}`);
+    const successRateDelta = baseline
+      ? Math.round((provider.successRate - baseline.successRate) * 100)
+      : null;
+    const failedCountDelta = baseline
+      ? provider.failedCount - baseline.failedCount
+      : null;
+    const warningCountDelta = baseline
+      ? provider.warningCount - baseline.warningCount
+      : null;
+    const previewReadyCountDelta = baseline
+      ? provider.previewReadyCount - baseline.previewReadyCount
+      : null;
+    const direction = !baseline
+      ? "new"
+      : provider.healthLevel === baseline.healthLevel &&
+          successRateDelta === 0 &&
+          failedCountDelta === 0 &&
+          warningCountDelta === 0 &&
+          previewReadyCountDelta === 0
+        ? "flat"
+        : provider.healthLevel === "critical" &&
+            baseline.healthLevel !== "critical"
+          ? "down"
+          : provider.healthLevel === "stable" &&
+              baseline.healthLevel !== "stable"
+            ? "up"
+            : successRateDelta != null && successRateDelta > 0
+              ? "up"
+              : successRateDelta != null && successRateDelta < 0
+                ? "down"
+                : "flat";
+
+    return {
+      key: provider.key,
+      label: provider.label,
+      model: provider.model,
+      currentLevel: provider.healthLevel,
+      baselineLevel: baseline?.healthLevel ?? null,
+      successRateDelta,
+      failedCountDelta,
+      warningCountDelta,
+      previewReadyCountDelta,
+      direction,
+    } satisfies DashboardAiGovernanceProviderHealthBaselineItem;
+  });
+
+  return {
+    baselineRecord: {
+      id: baselineRecord.id,
+      title: baselineRecord.title,
+      date: baselineRecord.date,
+      href: buildCustomRecordsHref({ recordId: baselineRecord.id }),
+    },
+    totalReports: baselineRecords.length,
+    changedCount: items.filter(item => item.direction !== "flat").length,
+    regressionCount: items.filter(item => item.direction === "down").length,
+    improvementCount: items.filter(item => item.direction === "up").length,
+    items,
+  } satisfies DashboardAiGovernanceProviderHealthBaseline;
 }
 
 export function formatDashboardAiGovernanceLevel(
@@ -737,6 +911,12 @@ export function buildDashboardAiGovernanceSummary(
     input.governanceSnapshotRecords ?? []
   );
   const providerHealth = buildDashboardAiGovernanceProviderHealth(input.runs);
+  const providerHealthBaseline = buildDashboardAiGovernanceProviderHealthBaseline(
+    {
+      providerHealth,
+      records: input.governanceSnapshotRecords ?? [],
+    }
+  );
   const planEvidenceDebt = input.planEvidenceGapQueue ?? null;
   const planEvidenceDebtScore = planEvidenceDebt?.debtScore ?? 0;
 
@@ -798,6 +978,7 @@ export function buildDashboardAiGovernanceSummary(
     planEvidenceDebtScore,
     snapshotTrend,
     providerHealth,
+    providerHealthBaseline,
     issueQueue,
     criticalIssueCount:
       runInsights.failedCount +
