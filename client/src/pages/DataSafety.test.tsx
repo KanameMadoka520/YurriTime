@@ -1355,12 +1355,14 @@ describe("DataSafety backup preview integration", () => {
 
     expect(screen.getByText("检测到重复：1 个")).toBeTruthy();
     expect(screen.getByText("重复跳过")).toBeTruthy();
+    expect(screen.getByText(/当前勾选大小 0 B，含重复 0 个/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "全部导入" }));
     await waitFor(() => {
       expect(screen.getByText("重复但导入")).toBeTruthy();
     });
     expect(screen.getByText(/会连同 1 个重复附件一起导入/)).toBeTruthy();
+    expect(screen.getByText(/当前勾选大小 4 B，含重复 1 个/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "发现冲突即阻断" }));
     await waitFor(() => {

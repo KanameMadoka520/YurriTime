@@ -627,6 +627,11 @@ export default function DataSafety() {
       selectedAttachmentImportItems.reduce((sum, item) => sum + item.size, 0),
     [selectedAttachmentImportItems]
   );
+  const selectedAttachmentImportDuplicateCount = useMemo(
+    () =>
+      selectedAttachmentImportItems.filter(item => item.duplicate).length,
+    [selectedAttachmentImportItems]
+  );
   const currentImportPreview = useMemo(
     () =>
       importPayload == null
@@ -2698,6 +2703,10 @@ export default function DataSafety() {
                   ))}
                   <p className="text-xs text-muted-foreground">
                     当前已勾选 {selectedAttachmentImportItems.length} 个附件。
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    当前勾选大小 {formatBytes(selectedAttachmentImportBytes)}，
+                    含重复 {selectedAttachmentImportDuplicateCount} 个。
                   </p>
                 </div>
               </div>
