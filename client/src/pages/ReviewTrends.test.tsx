@@ -111,6 +111,12 @@ vi.mock("@/components/charts/ReviewTrendsCharts", () => ({
         </button>
         <button
           type="button"
+          onClick={() => props.onSelectRecordType("workout")}
+        >
+          filter workout records
+        </button>
+        <button
+          type="button"
           onClick={() => props.onSelectCustomFieldTrend("template_mood::mood")}
         >
           select mood field trend
@@ -1273,6 +1279,35 @@ describe("ReviewTrends", () => {
     const syncedHref = mocks.setLocation.mock.calls.at(-1)?.[0] ?? "";
     expect(syncedHref).toContain("period=month");
     expect(syncedHref).toContain("recordType=mood");
+  });
+
+  it("drops invalid field trend params when switching record types", async () => {
+    render(<ReviewTrends />);
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "select mood field trend" })
+    );
+
+    await waitFor(() => {
+      expect(latestChartProps().selectedCustomFieldTrendId).toBe(
+        "template_mood::mood"
+      );
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "filter workout records" })
+    );
+
+    await waitFor(() => {
+      expect(latestChartProps().selectedRecordType).toBe("workout");
+    });
+
+    expect(latestChartProps().selectedCustomFieldTrendId).toBe("");
+    const syncedHref = mocks.setLocation.mock.calls.at(-1)?.[0] ?? "";
+    expect(syncedHref).toContain("recordType=workout");
+    expect(syncedHref).not.toContain("fieldTrend=");
+    expect(syncedHref).not.toContain("template_mood%3A%3Amood");
   });
 
   it("copies the current review view link", async () => {

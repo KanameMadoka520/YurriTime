@@ -42,6 +42,7 @@ import {
 import {
   CUSTOM_RECORD_TEMPLATES_KEY,
   parseCustomRecordTemplates,
+  type CustomRecordTemplate,
 } from "@/lib/customRecordTemplates";
 import {
   buildTemplateFieldBucketTrend,
@@ -166,6 +167,43 @@ function downloadMarkdownFile(filename: string, content: string) {
   downloadTextFile(filename, content);
 }
 
+function buildCustomFieldTrendOptions(input: {
+  customRecordTemplates: CustomRecordTemplate[];
+  recordType: string;
+  structuredCounts: Map<string, number>;
+}) {
+  return input.customRecordTemplates
+    .filter(template =>
+      input.recordType === "all"
+        ? true
+        : template.recordType === input.recordType
+    )
+    .flatMap(template => {
+      const recordCount = input.structuredCounts.get(template.id) ?? 0;
+      if (recordCount === 0) return [];
+
+      return template.fields.map(field => ({
+        id: `${template.id}::${field.key}`,
+        templateId: template.id,
+        fieldKey: field.key,
+        templateName: template.name,
+        fieldLabel: field.label,
+        fieldType: field.type,
+        recordCount,
+        label: `${template.name} / ${field.label}`,
+      }));
+    })
+    .sort((left, right) => {
+      if (right.recordCount !== left.recordCount) {
+        return right.recordCount - left.recordCount;
+      }
+      if (left.fieldType !== right.fieldType) {
+        return left.fieldType === "number" ? -1 : 1;
+      }
+      return left.label.localeCompare(right.label);
+    });
+}
+
 export default function ReviewTrends() {
   const routeSearch = useSearch();
   const [, setLocation] = useLocation();
@@ -245,40 +283,20 @@ export default function ReviewTrends() {
     setSelectedRecordType(recordTypes[0] ?? "all");
   }, [recordTypes, selectedRecordType]);
 
-  const customFieldTrendOptions = useMemo(() => {
-    const structuredCounts = countStructuredTemplateRecords(customRecords);
+  const structuredTemplateRecordCounts = useMemo(
+    () => countStructuredTemplateRecords(customRecords),
+    [customRecords]
+  );
 
-    return customRecordTemplates
-      .filter(template =>
-        selectedRecordType === "all"
-          ? true
-          : template.recordType === selectedRecordType
-      )
-      .flatMap(template => {
-        const recordCount = structuredCounts.get(template.id) ?? 0;
-        if (recordCount === 0) return [];
-
-        return template.fields.map(field => ({
-          id: `${template.id}::${field.key}`,
-          templateId: template.id,
-          fieldKey: field.key,
-          templateName: template.name,
-          fieldLabel: field.label,
-          fieldType: field.type,
-          recordCount,
-          label: `${template.name} / ${field.label}`,
-        }));
-      })
-      .sort((left, right) => {
-        if (right.recordCount !== left.recordCount) {
-          return right.recordCount - left.recordCount;
-        }
-        if (left.fieldType !== right.fieldType) {
-          return left.fieldType === "number" ? -1 : 1;
-        }
-        return left.label.localeCompare(right.label);
-      });
-  }, [customRecordTemplates, customRecords, selectedRecordType]);
+  const customFieldTrendOptions = useMemo(
+    () =>
+      buildCustomFieldTrendOptions({
+        customRecordTemplates,
+        recordType: selectedRecordType,
+        structuredCounts: structuredTemplateRecordCounts,
+      }),
+    [customRecordTemplates, selectedRecordType, structuredTemplateRecordCounts]
+  );
 
   useEffect(() => {
     if (customFieldTrendOptions.length === 0) {
@@ -340,14 +358,26 @@ export default function ReviewTrends() {
   };
 
   const handleRecordTypeChange = (nextRecordType: string) => {
+    const nextFieldTrendOptions = buildCustomFieldTrendOptions({
+      customRecordTemplates,
+      recordType: nextRecordType,
+      structuredCounts: structuredTemplateRecordCounts,
+    });
+    const nextFieldTrend = nextFieldTrendOptions.some(
+      option => option.id === selectedCustomFieldTrendId
+    )
+      ? selectedCustomFieldTrendId
+      : (nextFieldTrendOptions[0]?.id ?? "");
+
     replaceReviewLocation(
       buildReviewHref({
         period,
         recordType: nextRecordType,
-        fieldTrend: selectedCustomFieldTrendId,
+        fieldTrend: nextFieldTrend,
       })
     );
     setSelectedRecordType(nextRecordType);
+    setSelectedCustomFieldTrendId(nextFieldTrend);
   };
 
   const handleCustomFieldTrendChange = (nextFieldTrend: string) => {
