@@ -1362,6 +1362,9 @@ export default function FileManager() {
                                   <span>
                                     AI 产物来源：
                                     {aiArtifactSource.title ?? "步骤"}
+                                    {aiArtifactSource.step
+                                      ? ` · 步骤 ${aiArtifactSource.step}`
+                                      : ""}
                                   </span>
                                   <a
                                     className="underline underline-offset-2 hover:text-foreground"

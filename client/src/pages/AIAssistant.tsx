@@ -296,6 +296,7 @@ function sanitizeArtifactFilenamePart(value: string) {
 
 function buildAiArtifactMarkdown(input: {
   run: AiRunRecord;
+  artifactIndex: number;
   title: string;
   content: string;
 }) {
@@ -304,6 +305,7 @@ function buildAiArtifactMarkdown(input: {
     "",
     "- 来源：YurriTime AI 运行日志",
     `- 运行 ID：${input.run.id}`,
+    `- 步骤序号：${input.artifactIndex + 1}`,
     `- 功能：${formatFeatureLabel(input.run.feature)}`,
     `- 状态：${input.run.status}`,
     `- 生成时间：${input.run.updatedAt ?? input.run.createdAt}`,
@@ -3337,10 +3339,22 @@ export default function AIAssistant() {
     title: string,
     content: string
   ) => {
-    const markdown = buildAiArtifactMarkdown({ run, title, content });
+    const artifactIndex = Math.max(
+      0,
+      run.artifacts.findIndex(
+        artifact => artifact.title === title && artifact.content === content
+      )
+    );
+    const markdown = buildAiArtifactMarkdown({
+      run,
+      artifactIndex,
+      title,
+      content,
+    });
     const filename = [
       "yurritime-ai",
       sanitizeArtifactFilenamePart(formatFeatureLabel(run.feature)),
+      `step-${artifactIndex + 1}`,
       sanitizeArtifactFilenamePart(title),
       run.id,
     ].join("-");
@@ -3350,7 +3364,7 @@ export default function AIAssistant() {
       mimeType: "text/markdown",
       size: new Blob([markdown]).size,
       category: "ai-artifact",
-      notes: `AI 运行产物：runId=${run.id}，feature=${run.feature}，title=${title}`,
+      notes: `AI 运行产物：runId=${run.id}，feature=${run.feature}，step=${artifactIndex + 1}，title=${title}`,
     });
     toast.success("步骤内容已保存为文件附件");
     setLocation(`/files?fileId=${result.id}`);

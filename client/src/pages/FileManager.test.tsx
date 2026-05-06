@@ -362,7 +362,7 @@ describe("FileManager", () => {
         mimeType: "text/markdown",
         category: "ai-artifact",
         notes:
-          "AI 运行产物：runId=run_artifact_1，feature=file-workflow，title=执行摘要",
+          "AI 运行产物：runId=run_artifact_1，feature=file-workflow，step=2，title=执行摘要",
         size: 512,
         createdAt: "2026-04-18T12:30:00.000Z",
         url: "https://example.test/artifact.md",
@@ -372,7 +372,7 @@ describe("FileManager", () => {
     render(<FileManager />);
 
     const row = screen.getByTestId("file-row-9");
-    expect(row.textContent).toContain("AI 产物来源：执行摘要");
+    expect(row.textContent).toContain("AI 产物来源：执行摘要 · 步骤 2");
     const href = new URL(
       within(row)
         .getByRole("link", { name: "回到运行" })
