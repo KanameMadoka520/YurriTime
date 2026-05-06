@@ -103,6 +103,7 @@ import {
   createCustomRecordPayloadFromAiRun,
   listCapturedAiRunStructuredRecordIds,
 } from "@/lib/aiRunStructuredRecords";
+import { buildAiArtifactRecordPayload } from "@/lib/aiArtifactRecords";
 import { buildAiArtifactFileUploadInput } from "@/lib/aiArtifactFiles";
 import {
   getAiAssistantRouteActionSection,
@@ -3277,18 +3278,18 @@ export default function AIAssistant() {
   };
 
   const handleSaveArtifact = async (
-    feature: string,
+    run: AiRunRecord,
     title: string,
     content: string
   ) => {
+    const payload = buildAiArtifactRecordPayload({
+      run,
+      title,
+      content,
+    });
     await saveArtifactMutation.mutateAsync({
       date: getTodayDateString(),
-      recordType: "ai-artifact",
-      title: `${formatFeatureLabel(feature)} · ${title}`,
-      value: null,
-      unit: undefined,
-      tags: ["ai", "artifact", feature],
-      notes: content,
+      ...payload,
     });
   };
 

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseAiArtifactFileSource } from "./fileSources";
+import {
+  formatAiArtifactSourceNote,
+  parseAiArtifactFileSource,
+  parseAiArtifactSource,
+} from "./fileSources";
 
 describe("parseAiArtifactFileSource", () => {
   it("extracts AI artifact source metadata from upload notes", () => {
@@ -18,5 +22,21 @@ describe("parseAiArtifactFileSource", () => {
   it("returns null when no run id is present", () => {
     expect(parseAiArtifactFileSource("普通附件备注")).toBeNull();
     expect(parseAiArtifactFileSource(null)).toBeNull();
+  });
+
+  it("formats source metadata so parser can recover values with separators", () => {
+    const note = formatAiArtifactSourceNote({
+      runId: "run_123",
+      feature: "workflow",
+      step: 1,
+      title: "摘要，复盘\n下一步",
+    });
+
+    expect(parseAiArtifactSource(note)).toEqual({
+      runId: "run_123",
+      feature: "workflow",
+      step: 1,
+      title: "摘要 复盘 下一步",
+    });
   });
 });

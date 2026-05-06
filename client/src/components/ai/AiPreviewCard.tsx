@@ -45,7 +45,7 @@ type AiPreviewCardProps = {
   }) => Promise<unknown>;
   onSaveRun: (runId: string, fallbackTitle: string) => Promise<unknown>;
   onSaveArtifact: (
-    feature: string,
+    run: AiRunRecord,
     title: string,
     content: string
   ) => Promise<unknown>;
@@ -357,7 +357,7 @@ export function AiPreviewCard({
                       variant="outline"
                       onClick={() =>
                         void onSaveArtifact(
-                          run.feature,
+                          run,
                           artifact.title,
                           artifact.content
                         )

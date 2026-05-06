@@ -109,7 +109,7 @@ type AiRunLogPanelProps = {
   onSaveMemoryCard: (run: AiRunRecord) => Promise<unknown> | unknown;
   onSaveStructuredRecord: (run: AiRunRecord) => Promise<unknown> | unknown;
   onSaveArtifact: (
-    feature: string,
+    run: AiRunRecord,
     title: string,
     content: string
   ) => Promise<unknown>;
@@ -506,7 +506,7 @@ export function AiRunLogPanel({
                         variant="outline"
                         onClick={() =>
                           void onSaveArtifact(
-                            run.feature,
+                            run,
                             artifact.title,
                             artifact.content
                           )

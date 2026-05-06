@@ -1,5 +1,6 @@
 import type { AiRunRecord } from "@shared/ai";
 import { formatFeatureLabel } from "./aiDisplay";
+import { formatAiArtifactSourceNote } from "./fileSources";
 
 export const MAX_AI_ARTIFACT_FILE_BYTES = 30 * 1024 * 1024;
 
@@ -65,7 +66,12 @@ export function buildAiArtifactFileUploadInput(input: {
       mimeType: "text/markdown",
       size,
       category: "ai-artifact",
-      notes: `AI 运行产物：runId=${input.run.id}，feature=${input.run.feature}，step=${artifactIndex + 1}，title=${input.title}`,
+      notes: formatAiArtifactSourceNote({
+        runId: input.run.id,
+        feature: input.run.feature,
+        step: artifactIndex + 1,
+        title: input.title,
+      }),
     },
   };
 }

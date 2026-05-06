@@ -222,6 +222,33 @@ describe("AiRunLogPanel", () => {
     );
   });
 
+  it("saves individual artifacts as records with the run context", () => {
+    const onSaveArtifact = vi.fn();
+    renderPanel(
+      [
+        createRun({
+          id: "run_artifact_record",
+          feature: "workflow",
+          artifacts: [
+            {
+              title: "执行摘要",
+              content: "第一步完成，第二步待确认。",
+            },
+          ],
+        }),
+      ],
+      { onSaveArtifact }
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "保存该步骤" }));
+
+    expect(onSaveArtifact).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "run_artifact_record" }),
+      "执行摘要",
+      "第一步完成，第二步待确认。"
+    );
+  });
+
   it("surfaces issue clusters and uses them as a search shortcut", async () => {
     renderPanel([
       createRun({
