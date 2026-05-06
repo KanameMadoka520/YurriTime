@@ -243,6 +243,7 @@ export default function ReviewTrends() {
   );
   const [selectedCustomFieldTrendId, setSelectedCustomFieldTrendId] =
     useState<string>(routeState.fieldTrend);
+  const [reviewPresetLabelInput, setReviewPresetLabelInput] = useState("");
   const [reviewPresets, setReviewPresets] = useState<ReviewPreset[]>([]);
 
   const contests =
@@ -1112,22 +1113,21 @@ export default function ReviewTrends() {
   };
   const handleSaveCurrentPreset = async () => {
     const fieldTrendLabel = selectedCustomFieldTrendOption?.label ?? null;
+    const nextLabel =
+      reviewPresetLabelInput.trim() ||
+      buildReviewPresetLabel({
+        period,
+        recordType: selectedRecordType,
+        fieldTrendLabel,
+      });
     const preset = activeReviewPreset
       ? {
           ...activeReviewPreset,
-          label: buildReviewPresetLabel({
-            period,
-            recordType: selectedRecordType,
-            fieldTrendLabel,
-          }),
+          label: nextLabel,
           updatedAt: new Date().toISOString(),
         }
       : createReviewPreset({
-          label: buildReviewPresetLabel({
-            period,
-            recordType: selectedRecordType,
-            fieldTrendLabel,
-          }),
+          label: nextLabel,
           period,
           recordType: selectedRecordType,
           fieldTrend: selectedCustomFieldTrendId,
@@ -1143,6 +1143,7 @@ export default function ReviewTrends() {
           preset: preset.id,
         })
       );
+      setReviewPresetLabelInput("");
       toast.success("已保存复盘预设");
     } catch {
       toast.error("保存复盘预设失败");
@@ -1374,6 +1375,25 @@ export default function ReviewTrends() {
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">
                   保存常用的周/月复盘视角，之后一键回到当前筛选。
                 </p>
+                <div className="mt-3 space-y-2">
+                  <Label htmlFor="review-preset-label">预设名称</Label>
+                  <Input
+                    id="review-preset-label"
+                    value={reviewPresetLabelInput}
+                    onChange={event =>
+                      setReviewPresetLabelInput(event.target.value)
+                    }
+                    placeholder={
+                      activeReviewPreset?.label ||
+                      buildReviewPresetLabel({
+                        period,
+                        recordType: selectedRecordType,
+                        fieldTrendLabel:
+                          selectedCustomFieldTrendOption?.label ?? null,
+                      })
+                    }
+                  />
+                </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button
                     type="button"

@@ -1408,6 +1408,9 @@ describe("ReviewTrends", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "select mood field trend" })
     );
+    fireEvent.change(screen.getByLabelText("预设名称"), {
+      target: { value: "每周情绪回顾" },
+    });
     fireEvent.click(
       screen.getByRole("button", { name: "保存当前为预设" })
     );
@@ -1415,7 +1418,7 @@ describe("ReviewTrends", () => {
 
     expect(mocks.mutateAsync).toHaveBeenCalled();
     expect(screen.getByTestId("review-preset-panel").textContent).toContain(
-      "周复盘 · 全部记录 · 心情签到 / 心情"
+      "每周情绪回顾"
     );
     const presetHref = String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? "");
     expect(presetHref).toContain("preset=review-preset-");
@@ -1427,7 +1430,7 @@ describe("ReviewTrends", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: /周复盘 · 全部记录 · 心情签到 \/ 心情/,
+        name: "每周情绪回顾",
       })
     );
     await waitFor(() => {
@@ -1437,9 +1440,20 @@ describe("ReviewTrends", () => {
       "template_mood::mood"
     );
 
+    fireEvent.change(screen.getByLabelText("预设名称"), {
+      target: { value: "每周情绪复盘" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "保存当前为预设" })
+    );
+    await Promise.resolve();
+    expect(screen.getByTestId("review-preset-panel").textContent).toContain(
+      "每周情绪复盘"
+    );
+
     fireEvent.click(
       screen.getByRole("button", {
-        name: /删除预设 周复盘 · 全部记录 · 心情签到 \/ 心情/,
+        name: /删除预设 每周情绪复盘/,
       })
     );
     await Promise.resolve();
