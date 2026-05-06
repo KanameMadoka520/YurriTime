@@ -778,6 +778,8 @@ export default function ReviewTrendsCharts({
           ],
         })
       : null;
+  const shouldIncludeAiEvidenceDiagnosis =
+    aiInsightLoopInsights.planFollowThrough.status !== "no-plan";
   const crossModuleTrendDiagnosis = buildCrossModuleTrendDiagnosis({
     period,
     current: {
@@ -803,8 +805,12 @@ export default function ReviewTrendsCharts({
       scheduleDeltaHours: previousScheduleExecution.deltaHours,
     },
     customMomentumLevel: customReviewInsights.momentum.level,
-    aiEvidenceQuality: aiInsightLoopInsights.planFollowThrough.evidenceQuality,
-    aiEvidenceScore: aiInsightLoopInsights.planFollowThrough.evidenceScore,
+    aiEvidenceQuality: shouldIncludeAiEvidenceDiagnosis
+      ? aiInsightLoopInsights.planFollowThrough.evidenceQuality
+      : undefined,
+    aiEvidenceScore: shouldIncludeAiEvidenceDiagnosis
+      ? aiInsightLoopInsights.planFollowThrough.evidenceScore
+      : undefined,
   });
   const crossModuleTrendReviewHref = buildAiAssistantHref({
     action: "review",

@@ -608,6 +608,50 @@ describe("ReviewTrendsCharts", () => {
     expect(card.textContent).toContain("40 分证据");
   });
 
+  it("does not report weak AI evidence when no AI plan exists yet", () => {
+    render(
+      <ReviewTrendsCharts
+        {...baseProps}
+        aiInsightLoopInsights={{
+          ...baseProps.aiInsightLoopInsights,
+          latestPlan: null,
+          latestPlanEvidence: null,
+          planFollowThrough: {
+            ...baseProps.aiInsightLoopInsights.planFollowThrough,
+            status: "no-plan",
+            planAgeDays: null,
+            followUpRecords: 0,
+            followUpActiveDays: 0,
+            alignedFollowUpRecords: 0,
+            unmatchedFollowUpRecords: 0,
+            explicitEvidenceRecords: 0,
+            verifiedEvidenceRecords: 0,
+            artifactEvidenceRecords: 0,
+            evidenceSupportLevel: "none",
+            alignmentRate: 0,
+            evidenceScore: 0,
+            evidenceQuality: "none",
+            planSignals: [],
+            matchingTags: [],
+            latestFollowUp: null,
+          },
+        }}
+      />
+    );
+
+    const card = screen.getByTestId("cross-module-trend-diagnostics");
+    expect(card.textContent).not.toContain("AI 证据链偏弱");
+    const aiHref = new URL(
+      within(card)
+        .getByRole("link", { name: "AI 复盘趋势诊断" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(aiHref.searchParams.get("reviewFocus") ?? "").not.toContain(
+      "AI 证据链偏弱"
+    );
+  });
+
   it("renders custom record template field trends", () => {
     render(<ReviewTrendsCharts {...baseProps} />);
 
