@@ -210,6 +210,23 @@ function formatTemplateLastUsedLabel(value: string | null) {
   return value ? `最近 ${value}` : "尚未使用";
 }
 
+function isTemplateEntryValueEmpty(value: TemplateRecordValue) {
+  if (value == null) return true;
+  if (Array.isArray(value)) return value.length === 0;
+  if (typeof value === "boolean") return false;
+  if (typeof value === "number") return Number.isNaN(value);
+  return value.trim().length === 0;
+}
+
+function listMissingRequiredTemplateFields(
+  template: CustomRecordTemplate,
+  values: Record<string, TemplateRecordValue>
+) {
+  return template.fields.filter(
+    field => field.required && isTemplateEntryValueEmpty(values[field.key])
+  );
+}
+
 function downloadTextFile(filename: string, content: string, type: string) {
   const blob = new Blob([content], {
     type,
@@ -869,10 +886,51 @@ export default function CustomRecords() {
     () => templates.find(template => template.id === activeTemplateId) ?? null,
     [activeTemplateId, templates]
   );
+  const requiredTemplateFieldProgress = useMemo(() => {
+    if (!activeTemplate) {
+      return {
+        total: 0,
+        completed: 0,
+        missingFields: [] as CustomRecordTemplateField[],
+      };
+    }
+
+    const requiredFields = activeTemplate.fields.filter(
+      field => field.required
+    );
+    const missingFields = listMissingRequiredTemplateFields(
+      activeTemplate,
+      templateEntryForm.values
+    );
+
+    return {
+      total: requiredFields.length,
+      completed: requiredFields.length - missingFields.length,
+      missingFields,
+    };
+  }, [activeTemplate, templateEntryForm.values]);
+  const missingRequiredTemplateFieldKeys = useMemo(
+    () =>
+      new Set(
+        requiredTemplateFieldProgress.missingFields.map(field => field.key)
+      ),
+    [requiredTemplateFieldProgress.missingFields]
+  );
 
   const handleTemplateSubmit = async () => {
     if (!activeTemplate) {
       toast.error("请先选择一个模板");
+      return;
+    }
+
+    const missingRequiredFields = listMissingRequiredTemplateFields(
+      activeTemplate,
+      templateEntryForm.values
+    );
+    if (missingRequiredFields.length > 0) {
+      const firstMissingField = missingRequiredFields[0];
+      setHighlightTemplateFieldKey(firstMissingField.key);
+      toast.error(`请先填写：${firstMissingField.label}`);
       return;
     }
 
@@ -1107,6 +1165,12 @@ export default function CustomRecords() {
     key: string,
     value: TemplateRecordValue
   ) => {
+    if (
+      key === highlightTemplateFieldKey &&
+      !isTemplateEntryValueEmpty(value)
+    ) {
+      setHighlightTemplateFieldKey("");
+    }
     setTemplateEntryForm(current => ({
       ...current,
       values: {
@@ -1847,6 +1911,35 @@ export default function CustomRecords() {
                     ) : null}
                   </div>
 
+                  {requiredTemplateFieldProgress.total > 0 ? (
+                    <div
+                      className={`rounded-xl border p-4 text-sm ${
+                        requiredTemplateFieldProgress.missingFields.length > 0
+                          ? "border-amber-300/70 bg-amber-50/60 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/20 dark:text-amber-100"
+                          : "border-emerald-300/70 bg-emerald-50/60 text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:text-emerald-100"
+                      }`}
+                      data-testid="template-entry-required-progress"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-medium">
+                          必填完成 {requiredTemplateFieldProgress.completed}/
+                          {requiredTemplateFieldProgress.total}
+                        </span>
+                        {requiredTemplateFieldProgress.missingFields.length >
+                        0 ? (
+                          <span className="text-xs">
+                            缺少{" "}
+                            {requiredTemplateFieldProgress.missingFields
+                              .map(field => field.label)
+                              .join("、")}
+                          </span>
+                        ) : (
+                          <span className="text-xs">可以保存</span>
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
+
                   <div className="space-y-2">
                     <Label>日期</Label>
                     <Input
@@ -1872,10 +1965,17 @@ export default function CustomRecords() {
                         } ${
                           highlightTemplateFieldKey === field.key
                             ? "rounded-xl border border-amber-300/70 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/20"
-                            : ""
+                            : missingRequiredTemplateFieldKeys.has(field.key)
+                              ? "rounded-xl border border-border/70 bg-background/50 p-3"
+                              : ""
                         }`}
                         data-highlighted-field={
                           highlightTemplateFieldKey === field.key
+                            ? "true"
+                            : "false"
+                        }
+                        data-missing-required-field={
+                          missingRequiredTemplateFieldKeys.has(field.key)
                             ? "true"
                             : "false"
                         }
@@ -1888,6 +1988,11 @@ export default function CustomRecords() {
                           {highlightTemplateFieldKey === field.key ? (
                             <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-200">
                               待补录
+                            </span>
+                          ) : field.required &&
+                            missingRequiredTemplateFieldKeys.has(field.key) ? (
+                            <span className="rounded-full bg-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                              必填未完成
                             </span>
                           ) : null}
                         </div>

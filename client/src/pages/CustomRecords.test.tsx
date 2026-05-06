@@ -308,6 +308,45 @@ describe("CustomRecords", () => {
     expect(mocks.toast.success).toHaveBeenCalledWith("模板记录已添加");
   });
 
+  it("shows required template progress and locates missing fields before saving", async () => {
+    window.history.replaceState({}, "", "/records?templateId=starter_project");
+
+    render(<CustomRecords />);
+
+    const progress = screen.getByTestId("template-entry-required-progress");
+    expect(progress.textContent).toContain("必填完成 1/2");
+    expect(progress.textContent).toContain("缺少 节点标题");
+
+    fireEvent.click(screen.getByRole("button", { name: "保存模板记录" }));
+
+    expect(mocks.customRecordAddMutateAsync).not.toHaveBeenCalled();
+    expect(mocks.toast.error).toHaveBeenCalledWith("请先填写：节点标题");
+    const titleField = screen
+      .getByLabelText("节点标题")
+      .closest("[data-highlighted-field]") as HTMLElement;
+    expect(titleField.getAttribute("data-highlighted-field")).toBe("true");
+    expect(titleField.getAttribute("data-missing-required-field")).toBe("true");
+
+    fireEvent.change(screen.getByLabelText("节点标题"), {
+      target: { value: "补齐必填定位" },
+    });
+
+    expect(titleField.getAttribute("data-highlighted-field")).toBe("false");
+    expect(progress.textContent).toContain("必填完成 2/2");
+    expect(progress.textContent).toContain("可以保存");
+
+    fireEvent.click(screen.getByRole("button", { name: "保存模板记录" }));
+
+    await waitFor(() => {
+      expect(mocks.customRecordAddMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recordType: "project",
+          title: "补齐必填定位",
+        })
+      );
+    });
+  });
+
   it("surfaces an AI draft link on template cards without writing records", () => {
     render(<CustomRecords />);
 
