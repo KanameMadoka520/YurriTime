@@ -7,6 +7,8 @@ export type AiArtifactSource = {
 
 export type AiArtifactFileSource = AiArtifactSource;
 
+const AI_ARTIFACT_SOURCE_PREFIX = "AI 运行产物：";
+
 export function formatAiArtifactSourceNote(input: {
   runId: string;
   feature: string;
@@ -14,7 +16,7 @@ export function formatAiArtifactSourceNote(input: {
   title: string;
 }) {
   return [
-    "AI 运行产物：",
+    AI_ARTIFACT_SOURCE_PREFIX,
     `runId=${sanitizeSourceValue(input.runId)}`,
     `feature=${sanitizeSourceValue(input.feature)}`,
     `step=${input.step}`,
@@ -26,15 +28,17 @@ export function parseAiArtifactSource(
   notes: string | null | undefined
 ): AiArtifactSource | null {
   if (!notes) return null;
+  const firstLine = notes.split(/\r?\n/, 1)[0]?.trim() ?? "";
+  if (!firstLine.startsWith(AI_ARTIFACT_SOURCE_PREFIX)) return null;
 
-  const runId = matchSourceValue(notes, "runId");
+  const runId = matchSourceValue(firstLine, "runId");
   if (!runId) return null;
 
   return {
     runId,
-    feature: matchSourceValue(notes, "feature"),
-    step: parseSourceStep(matchSourceValue(notes, "step")),
-    title: matchSourceValue(notes, "title"),
+    feature: matchSourceValue(firstLine, "feature"),
+    step: parseSourceStep(matchSourceValue(firstLine, "step")),
+    title: matchSourceValue(firstLine, "title"),
   };
 }
 

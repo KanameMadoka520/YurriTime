@@ -24,6 +24,17 @@ describe("parseAiArtifactFileSource", () => {
     expect(parseAiArtifactFileSource(null)).toBeNull();
   });
 
+  it("does not classify normal notes that happen to contain source-like fields", () => {
+    expect(
+      parseAiArtifactFileSource("人工排查记录\nrunId=run_manual，step=1")
+    ).toBeNull();
+    expect(
+      parseAiArtifactFileSource(
+        "普通备注：runId=run_manual，feature=file-workflow，step=1，title=误判"
+      )
+    ).toBeNull();
+  });
+
   it("formats source metadata so parser can recover values with separators", () => {
     const note = formatAiArtifactSourceNote({
       runId: "run_123",
