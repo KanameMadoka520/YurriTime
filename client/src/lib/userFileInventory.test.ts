@@ -26,6 +26,16 @@ describe("userFileInventory", () => {
       notes: "",
       createdAt: "2026-05-04T09:00:00.000Z",
     },
+    {
+      id: 9,
+      filename: "ai-artifact.md",
+      mimeType: "text/markdown",
+      size: 512,
+      category: "ai-artifact",
+      notes:
+        "AI 运行产物：runId=run_artifact_1，feature=file-workflow，step=2，title=执行摘要",
+      createdAt: "2026-05-04T10:00:00.000Z",
+    },
   ];
 
   it("formats attachment inventory as csv and markdown", () => {
@@ -33,12 +43,17 @@ describe("userFileInventory", () => {
     const markdown = formatUserFileInventoryMarkdown(files);
 
     expect(csv.split("\n")[0]).toContain('"filename"');
+    expect(csv.split("\n")[0]).toContain('"sourceRunId"');
     expect(csv).toContain('"review ""notes"".md"');
     expect(csv).toContain('"notes"');
+    expect(csv).toContain('"run_artifact_1"');
+    expect(csv).toContain('"2"');
     expect(markdown).toContain("# YurriTime 附件清单");
-    expect(markdown).toContain("- 附件数量：2 个");
+    expect(markdown).toContain("- 附件数量：3 个");
+    expect(markdown).toContain("- AI 来源附件：1 个");
     expect(markdown).toContain("未分类：1 个");
     expect(markdown).toContain('review "notes".md');
+    expect(markdown).toContain("来源：ai-artifact / run_artifact_1");
   });
 
   it("can redact attachment notes from markdown diagnostics", () => {
@@ -61,9 +76,10 @@ describe("userFileInventory", () => {
       schema: "yurritime.userFileInventory.v1",
       generatedAt: "2026-05-04T10:00:00.000Z",
       summary: {
-        totalCount: 2,
-        totalBytes: 3072,
+        totalCount: 3,
+        totalBytes: 3584,
         uncategorizedCount: 1,
+        aiSourceCount: 1,
       },
       files: [
         expect.objectContaining({
@@ -74,6 +90,16 @@ describe("userFileInventory", () => {
           filename: "screenshot.png",
           category: null,
           hasNotes: false,
+        }),
+        expect.objectContaining({
+          filename: "ai-artifact.md",
+          source: {
+            kind: "ai-artifact",
+            runId: "run_artifact_1",
+            feature: "file-workflow",
+            step: 2,
+            title: "执行摘要",
+          },
         }),
       ],
     });

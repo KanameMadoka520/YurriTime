@@ -1,5 +1,12 @@
 import { buildAiAssistantHref } from "./aiAssistantRoute";
+import { parseAiArtifactFileSource, type AiArtifactSource } from "./fileSources";
 import { formatBytes } from "./formatBytes";
+
+export type UserFileInventorySource =
+  | ({
+      kind: "ai-artifact";
+    } & AiArtifactSource)
+  | null;
 
 export type UserFileInventoryItem = {
   id?: number;
@@ -9,6 +16,7 @@ export type UserFileInventoryItem = {
   category?: string | null;
   notes?: string | null;
   createdAt?: string | Date | null;
+  source?: UserFileInventorySource;
 };
 
 export type UserFileInventoryMarkdownOptions = {
@@ -28,14 +36,19 @@ function normalizeDate(value: string | Date | null | undefined) {
 function summarizeInventory(files: readonly UserFileInventoryItem[]) {
   const totalBytes = files.reduce((sum, file) => sum + (file.size ?? 0), 0);
   const categoryCounts = new Map<string, number>();
+  let aiSourceCount = 0;
 
   for (const file of files) {
     const category = file.category?.trim() || "未分类";
     categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + 1);
+    if (getUserFileInventorySource(file)) {
+      aiSourceCount += 1;
+    }
   }
 
   return {
     totalBytes,
+    aiSourceCount,
     categoryRows: Array.from(categoryCounts.entries())
       .map(([category, count]) => ({ category, count }))
       .sort(
@@ -47,21 +60,62 @@ function summarizeInventory(files: readonly UserFileInventoryItem[]) {
   };
 }
 
+function getUserFileInventorySource(
+  file: UserFileInventoryItem
+): UserFileInventorySource {
+  if (file.source !== undefined) return file.source;
+  const source = parseAiArtifactFileSource(file.notes);
+  return source ? { kind: "ai-artifact", ...source } : null;
+}
+
+function formatInventorySourceLabel(source: UserFileInventorySource) {
+  if (!source) return "";
+  const parts = [
+    source.kind,
+    source.runId,
+    source.feature,
+    source.step ? `step-${source.step}` : "",
+    source.title,
+  ].filter(Boolean);
+  return parts.join(" / ");
+}
+
 export function formatUserFileInventoryCsv(
   files: readonly UserFileInventoryItem[]
 ) {
-  const rows = files.map(file => [
-    file.id ?? "",
-    file.filename,
-    file.mimeType ?? "",
-    file.size ?? 0,
-    file.category ?? "",
-    file.notes ?? "",
-    normalizeDate(file.createdAt),
-  ]);
+  const rows = files.map(file => {
+    const source = getUserFileInventorySource(file);
+    return [
+      file.id ?? "",
+      file.filename,
+      file.mimeType ?? "",
+      file.size ?? 0,
+      file.category ?? "",
+      file.notes ?? "",
+      normalizeDate(file.createdAt),
+      source?.kind ?? "",
+      source?.runId ?? "",
+      source?.feature ?? "",
+      source?.step ?? "",
+      source?.title ?? "",
+    ];
+  });
 
   return [
-    ["id", "filename", "mimeType", "size", "category", "notes", "createdAt"],
+    [
+      "id",
+      "filename",
+      "mimeType",
+      "size",
+      "category",
+      "notes",
+      "createdAt",
+      "sourceKind",
+      "sourceRunId",
+      "sourceFeature",
+      "sourceStep",
+      "sourceTitle",
+    ],
     ...rows,
   ]
     .map(row => row.map(cell => escapeCsvCell(cell)).join(","))
@@ -82,6 +136,7 @@ export function formatUserFileInventoryMarkdown(
     `- 总大小：${formatBytes(summary.totalBytes)}`,
     `- 分类数量：${summary.categoryRows.length} 个`,
     `- 未分类：${summary.uncategorizedCount} 个`,
+    `- AI 来源附件：${summary.aiSourceCount} 个`,
     "",
     "## 分类分布",
     ...(summary.categoryRows.length > 0
@@ -93,12 +148,16 @@ export function formatUserFileInventoryMarkdown(
       ? files.slice(0, 20).map(file => {
           const size = formatBytes(file.size ?? 0);
           const category = file.category?.trim() || "未分类";
+          const sourceLabel = formatInventorySourceLabel(
+            getUserFileInventorySource(file)
+          );
+          const source = sourceLabel ? ` · 来源：${sourceLabel}` : "";
           const note = file.notes?.trim()
             ? includeNotes
               ? ` · ${file.notes.trim()}`
               : " · 有备注"
             : "";
-          return `- ${file.filename} · ${category} · ${file.mimeType ?? "application/octet-stream"} · ${size}${note}`;
+          return `- ${file.filename} · ${category} · ${file.mimeType ?? "application/octet-stream"} · ${size}${source}${note}`;
         })
       : ["- 当前没有附件。"]),
   ].join("\n");
@@ -123,17 +182,22 @@ export function formatUserFileInventoryJson(
         totalBytes: summary.totalBytes,
         categoryCount: summary.categoryRows.length,
         uncategorizedCount: summary.uncategorizedCount,
+        aiSourceCount: summary.aiSourceCount,
         categories: summary.categoryRows,
       },
-      files: files.map(file => ({
-        id: file.id ?? null,
-        filename: file.filename,
-        mimeType: file.mimeType ?? null,
-        size: file.size ?? 0,
-        category: file.category?.trim() || null,
-        hasNotes: Boolean(file.notes?.trim()),
-        createdAt: normalizeDate(file.createdAt) || null,
-      })),
+      files: files.map(file => {
+        const source = getUserFileInventorySource(file);
+        return {
+          id: file.id ?? null,
+          filename: file.filename,
+          mimeType: file.mimeType ?? null,
+          size: file.size ?? 0,
+          category: file.category?.trim() || null,
+          hasNotes: Boolean(file.notes?.trim()),
+          source,
+          createdAt: normalizeDate(file.createdAt) || null,
+        };
+      }),
     },
     null,
     2
