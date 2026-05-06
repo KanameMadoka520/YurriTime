@@ -103,6 +103,7 @@ import {
   createCustomRecordPayloadFromAiRun,
   listCapturedAiRunStructuredRecordIds,
 } from "@/lib/aiRunStructuredRecords";
+import { buildAiArtifactFileUploadInput } from "@/lib/aiArtifactFiles";
 import {
   getAiAssistantRouteActionSection,
   parseAiAssistantRoute,
@@ -271,49 +272,6 @@ async function copyTextToClipboard(value: string) {
   textarea.select();
   document.execCommand("copy");
   document.body.removeChild(textarea);
-}
-
-function encodeUtf8Base64(value: string) {
-  const bytes = new TextEncoder().encode(value);
-  let binary = "";
-  for (let index = 0; index < bytes.length; index += 1) {
-    binary += String.fromCharCode(bytes[index] ?? 0);
-  }
-  return btoa(binary);
-}
-
-function sanitizeArtifactFilenamePart(value: string) {
-  return (
-    value
-      .trim()
-      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, "-")
-      .replace(/\s+/g, "-")
-      .replace(/-+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 80) || "artifact"
-  );
-}
-
-function buildAiArtifactMarkdown(input: {
-  run: AiRunRecord;
-  artifactIndex: number;
-  title: string;
-  content: string;
-}) {
-  return [
-    `# ${input.title}`,
-    "",
-    "- 来源：YurriTime AI 运行日志",
-    `- 运行 ID：${input.run.id}`,
-    `- 步骤序号：${input.artifactIndex + 1}`,
-    `- 功能：${formatFeatureLabel(input.run.feature)}`,
-    `- 状态：${input.run.status}`,
-    `- 生成时间：${input.run.updatedAt ?? input.run.createdAt}`,
-    "",
-    "## 内容",
-    "",
-    input.content,
-  ].join("\n");
 }
 
 const loadAiPreviewCard = () =>
@@ -3339,33 +3297,19 @@ export default function AIAssistant() {
     title: string,
     content: string
   ) => {
-    const artifactIndex = Math.max(
-      0,
-      run.artifacts.findIndex(
-        artifact => artifact.title === title && artifact.content === content
-      )
-    );
-    const markdown = buildAiArtifactMarkdown({
+    const artifactFile = buildAiArtifactFileUploadInput({
       run,
-      artifactIndex,
       title,
       content,
     });
-    const filename = [
-      "yurritime-ai",
-      sanitizeArtifactFilenamePart(formatFeatureLabel(run.feature)),
-      `step-${artifactIndex + 1}`,
-      sanitizeArtifactFilenamePart(title),
-      run.id,
-    ].join("-");
-    const result = await saveArtifactFileMutation.mutateAsync({
-      filename: `${filename}.md`,
-      base64Data: encodeUtf8Base64(markdown),
-      mimeType: "text/markdown",
-      size: new Blob([markdown]).size,
-      category: "ai-artifact",
-      notes: `AI 运行产物：runId=${run.id}，feature=${run.feature}，step=${artifactIndex + 1}，title=${title}`,
-    });
+    if (!artifactFile.ok) {
+      toast.error(artifactFile.error);
+      return;
+    }
+
+    const result = await saveArtifactFileMutation.mutateAsync(
+      artifactFile.input
+    );
     toast.success("步骤内容已保存为文件附件");
     setLocation(`/files?fileId=${result.id}`);
   };
