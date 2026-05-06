@@ -303,6 +303,7 @@ export default function DataSafety() {
     useState<string | null>(null);
   const [backupAuditReport, setBackupAuditReport] =
     useState<LocalBackupAuditReport | null>(null);
+  const backupPackageImportReadSequenceRef = useRef(0);
   const backupsQuery = trpc.dataSafety.listBackups.useQuery(undefined, {
     enabled: localMode && user?.role === "admin",
     retry: false,
@@ -405,11 +406,6 @@ export default function DataSafety() {
     onError: error => toast.error(error.message),
   });
   const importBackupPackageMutation = trpc.dataSafety.importBackup.useMutation({
-    onSuccess: async backup => {
-      setBackupAuditReport(null);
-      await backupsQuery.refetch();
-      setSelectedBackupPreviewFilename(backup.filename);
-    },
     onError: error => toast.error(error.message),
   });
   const deleteBackupMutation = trpc.dataSafety.deleteBackup.useMutation({
@@ -1309,20 +1305,38 @@ export default function DataSafety() {
   const handleImportBackupPackage = async (
     event: ChangeEvent<HTMLInputElement>
   ) => {
+    const readSequence = backupPackageImportReadSequenceRef.current + 1;
+    backupPackageImportReadSequenceRef.current = readSequence;
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     if (!file) return;
 
     try {
-      const payload = JSON.parse(await file.text());
+      const fileText = await file.text();
+      if (backupPackageImportReadSequenceRef.current !== readSequence) {
+        return;
+      }
+      const payload = JSON.parse(fileText);
       const backup = await importBackupPackageMutation.mutateAsync({
         payload,
         label: file.name.replace(/\.json$/i, ""),
       });
+      if (backupPackageImportReadSequenceRef.current !== readSequence) {
+        return;
+      }
+      setBackupAuditReport(null);
+      await backupsQuery.refetch();
+      if (backupPackageImportReadSequenceRef.current !== readSequence) {
+        return;
+      }
+      setSelectedBackupPreviewFilename(backup.filename);
       toast.success(
         `已导入为待预览快照 ${backup.filename}。请先预览，再决定是否恢复。`
       );
     } catch (error) {
+      if (backupPackageImportReadSequenceRef.current !== readSequence) {
+        return;
+      }
       toast.error(
         error instanceof Error ? error.message : "备份包解析或导入失败"
       );

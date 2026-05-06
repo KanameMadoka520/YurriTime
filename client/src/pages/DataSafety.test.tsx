@@ -1169,6 +1169,62 @@ describe("DataSafety backup preview integration", () => {
     expectNoBackupRestoreInvalidation();
   });
 
+  it("ignores stale portable backup package reads after a newer package is selected", async () => {
+    const slowPayload = {
+      filename: "slow-backup.json",
+      exportedAt: "2026-04-26T16:00:00.000Z",
+      store: { version: 2, users: [] },
+      attachments: { mode: "embedded", files: [] },
+    };
+    const fastPayload = {
+      filename: "fast-backup.json",
+      exportedAt: "2026-04-26T16:05:00.000Z",
+      store: { version: 2, users: [] },
+      attachments: { mode: "embedded", files: [] },
+    };
+    render(<DataSafety />);
+    const fileInput = screen.getByLabelText(
+      "导入便携备份包"
+    ) as HTMLInputElement;
+    const slowRead = createDeferredText();
+    const fastRead = createDeferredText();
+    const slowFile = new File([""], "slow-backup.json", {
+      type: "application/json",
+    });
+    const fastFile = new File([""], "fast-backup.json", {
+      type: "application/json",
+    });
+    Object.defineProperty(slowFile, "text", {
+      value: vi.fn(() => slowRead.promise),
+    });
+    Object.defineProperty(fastFile, "text", {
+      value: vi.fn(() => fastRead.promise),
+    });
+
+    fireEvent.change(fileInput, { target: { files: [slowFile] } });
+    fireEvent.change(fileInput, { target: { files: [fastFile] } });
+
+    fastRead.resolve(JSON.stringify(fastPayload));
+
+    await waitFor(() => {
+      expect(mocks.importBackupMutateAsync).toHaveBeenCalledWith({
+        payload: fastPayload,
+        label: "fast-backup",
+      });
+    });
+
+    slowRead.resolve(JSON.stringify(slowPayload));
+    await slowRead.promise;
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mocks.importBackupMutateAsync).toHaveBeenCalledTimes(1);
+    expect(mocks.importBackupMutateAsync).not.toHaveBeenCalledWith({
+      payload: slowPayload,
+      label: "slow-backup",
+    });
+  });
+
   it("rejects malformed portable backup JSON before import mutation", async () => {
     render(<DataSafety />);
     const fileInput = screen.getByLabelText(
