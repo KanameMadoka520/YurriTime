@@ -35,10 +35,12 @@ import {
   YAxis,
 } from "recharts";
 import { LineChart as LineChartIcon, Rows3 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 type CustomRecordFieldAnalyticsProps = {
   templates: CustomRecordTemplate[];
   records: CustomRecordFieldAnalyticsRecord[];
+  onEditTemplateField?: (templateId: string, fieldKey: string) => void;
 };
 
 function formatNumber(value: number) {
@@ -48,6 +50,7 @@ function formatNumber(value: number) {
 export default function CustomRecordFieldAnalytics({
   templates,
   records,
+  onEditTemplateField,
 }: CustomRecordFieldAnalyticsProps) {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
   const [selectedFieldKey, setSelectedFieldKey] = useState<string>("");
@@ -191,17 +194,36 @@ export default function CustomRecordFieldAnalytics({
                 <p className="text-sm font-medium">
                   字段质量：{analytics.quality.label}
                 </p>
-                <Badge
-                  variant={
-                    analytics.quality.status === "ok" ? "outline" : "secondary"
-                  }
-                >
-                  {analytics.quality.status === "ok"
-                    ? "可复盘"
-                    : analytics.quality.status === "warning"
-                      ? "谨慎使用"
-                      : "先补数据"}
-                </Badge>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge
+                    variant={
+                      analytics.quality.status === "ok"
+                        ? "outline"
+                        : "secondary"
+                    }
+                  >
+                    {analytics.quality.status === "ok"
+                      ? "可复盘"
+                      : analytics.quality.status === "warning"
+                        ? "谨慎使用"
+                        : "先补数据"}
+                  </Badge>
+                  {selectedTemplate && onEditTemplateField ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        onEditTemplateField(
+                          selectedTemplate.id,
+                          analytics.field.key
+                        )
+                      }
+                    >
+                      调整字段定义
+                    </Button>
+                  ) : null}
+                </div>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                 {analytics.quality.summary}

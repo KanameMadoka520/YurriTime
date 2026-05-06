@@ -74,7 +74,18 @@ vi.mock("@/components/charts/CustomRecordsCharts", () => ({
 }));
 
 vi.mock("@/components/charts/CustomRecordFieldAnalytics", () => ({
-  default: () => <div>field-analytics</div>,
+  default: (props: {
+    onEditTemplateField?: (templateId: string, fieldKey: string) => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() =>
+        props.onEditTemplateField?.("starter_project", "milestone")
+      }
+    >
+      field analytics edit
+    </button>
+  ),
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -376,6 +387,24 @@ describe("CustomRecords", () => {
     expect(href.searchParams.get("draftText")).toContain("优化 YurriTime");
     expect(href.searchParams.get("draftText")).toContain("项目节点");
     expect(href.searchParams.get("draftText")).toContain("当前质量评分");
+  });
+
+  it("opens the template editor from field analytics and highlights the field", () => {
+    render(<CustomRecords />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "field analytics edit" })
+    );
+
+    expect(screen.getByText("编辑记录模板")).toBeTruthy();
+    const highlightedField = document.querySelector(
+      '[data-highlighted-template-editor-field="true"]'
+    ) as HTMLElement;
+    const highlightedLabelInput = highlightedField.querySelector(
+      'input[id^="template-field-label-"]'
+    ) as HTMLInputElement;
+    expect(highlightedLabelInput.value).toBe("节点标题");
+    expect(highlightedField?.textContent).toContain("字段分析已定位到此字段");
   });
 
   it("shows template quality scoring in the template library", () => {

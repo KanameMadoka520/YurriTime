@@ -476,6 +476,8 @@ export default function CustomRecords() {
   const [templateForm, setTemplateForm] = useState<CustomRecordTemplate>(
     createDefaultTemplate
   );
+  const [highlightTemplateEditorFieldKey, setHighlightTemplateEditorFieldKey] =
+    useState("");
   const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
   const [templateEntryEditingId, setTemplateEntryEditingId] = useState<
     number | null
@@ -819,6 +821,23 @@ export default function CustomRecords() {
   const beginCreateTemplate = (template?: CustomRecordTemplate) => {
     setEditingTemplateId(template?.id ?? null);
     setTemplateForm(createTemplateFormState(template));
+    setHighlightTemplateEditorFieldKey("");
+    setTemplateEditorOpen(true);
+  };
+
+  const beginEditTemplateFieldDefinition = (
+    templateId: string,
+    fieldKey: string
+  ) => {
+    const template = templates.find(item => item.id === templateId);
+    if (!template) {
+      toast.error("模板不存在，无法调整字段");
+      return;
+    }
+
+    setEditingTemplateId(template.id);
+    setTemplateForm(createTemplateFormState(template));
+    setHighlightTemplateEditorFieldKey(fieldKey);
     setTemplateEditorOpen(true);
   };
 
@@ -1492,7 +1511,10 @@ export default function CustomRecords() {
           </CardHeader>
           <Dialog
             open={templateEditorOpen}
-            onOpenChange={setTemplateEditorOpen}
+            onOpenChange={open => {
+              setTemplateEditorOpen(open);
+              if (!open) setHighlightTemplateEditorFieldKey("");
+            }}
           >
             <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-y-auto">
               <DialogHeader>
@@ -1662,8 +1684,22 @@ export default function CustomRecords() {
                     templateForm.fields.map(field => (
                       <div
                         key={field.id}
-                        className="rounded-xl border border-border/60 bg-background/40 p-4 space-y-3"
+                        className={`rounded-xl border p-4 space-y-3 ${
+                          highlightTemplateEditorFieldKey === field.key
+                            ? "border-cyan-400 bg-cyan-50/70 dark:border-cyan-700 dark:bg-cyan-950/20"
+                            : "border-border/60 bg-background/40"
+                        }`}
+                        data-highlighted-template-editor-field={
+                          highlightTemplateEditorFieldKey === field.key
+                            ? "true"
+                            : "false"
+                        }
                       >
+                        {highlightTemplateEditorFieldKey === field.key ? (
+                          <div className="rounded-lg border border-cyan-300/70 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-800 dark:border-cyan-800/60 dark:text-cyan-100">
+                            字段分析已定位到此字段，优先检查字段类型、选项、必填和映射位置。
+                          </div>
+                        ) : null}
                         <div className="grid gap-3 lg:grid-cols-2">
                           <div className="space-y-2">
                             <Label htmlFor={`template-field-label-${field.id}`}>
@@ -2640,6 +2676,7 @@ export default function CustomRecords() {
             <CustomRecordFieldAnalytics
               records={records}
               templates={templates}
+              onEditTemplateField={beginEditTemplateFieldDefinition}
             />
           </Suspense>
         </DeferredSection>
