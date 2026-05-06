@@ -40,6 +40,43 @@ describe("reviewPresets", () => {
     expect(parseReviewPresets("not-json")).toEqual([]);
   });
 
+  it("drops malformed preset labels and trims persisted labels", () => {
+    expect(
+      parseReviewPresets(
+        JSON.stringify([
+          {
+            id: "preset_valid",
+            label: "  每周复盘  ",
+            period: "week",
+            recordType: "all",
+            fieldTrend: "",
+            createdAt: "2026-05-06T12:00:00.000Z",
+            updatedAt: "2026-05-06T12:00:00.000Z",
+          },
+          {
+            id: "preset_invalid",
+            label: "   ",
+            period: "week",
+            recordType: "all",
+            fieldTrend: "",
+            createdAt: "2026-05-06T12:00:00.000Z",
+            updatedAt: "2026-05-06T12:00:00.000Z",
+          },
+        ])
+      )
+    ).toEqual([
+      {
+        id: "preset_valid",
+        label: "每周复盘",
+        period: "week",
+        recordType: "all",
+        fieldTrend: "",
+        createdAt: "2026-05-06T12:00:00.000Z",
+        updatedAt: "2026-05-06T12:00:00.000Z",
+      },
+    ]);
+  });
+
   it("upserts newer presets first and matches active state", () => {
     const older = createReviewPreset({
       label: "旧预设",
