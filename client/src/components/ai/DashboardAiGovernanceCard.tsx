@@ -349,10 +349,43 @@ export function DashboardAiGovernanceCard({
                   summary.providerHealthBaseline?.items.find(
                     item => item.key === provider.key
                   ) ?? null;
+                const providerDetailHref = buildAiAssistantHref({
+                  action: "inbox-preview",
+                  autoRun: true,
+                  draftText: [
+                    `请专项复盘 ${provider.label} / ${provider.model} 的最近运行健康，判断它是否需要调整。`,
+                    `当前状态：${formatDashboardAiGovernanceProviderHealthLevel(
+                      provider.healthLevel
+                    )}`,
+                    `总运行：${provider.totalCount}；成功率：${Math.round(
+                      provider.successRate * 100
+                    )}%；失败：${provider.failedCount}；警告：${
+                      provider.warningCount
+                    }；待审批：${provider.previewReadyCount}`,
+                    provider.latestError
+                      ? `最近问题：${provider.latestError}`
+                      : "最近问题：暂无",
+                    baseline
+                      ? `相对基线：成功率变化 ${
+                          baseline.successRateDelta == null
+                            ? "新接口"
+                            : `${baseline.successRateDelta}%`
+                        }，失败变化 ${
+                          baseline.failedCountDelta == null
+                            ? "新接口"
+                            : baseline.failedCountDelta
+                        }，警告变化 ${
+                          baseline.warningCountDelta == null
+                            ? "新接口"
+                            : baseline.warningCountDelta
+                        }`
+                      : "相对基线：暂无",
+                  ].join("\n"),
+                });
                 return (
                 <a
                   key={provider.key}
-                  href={RUN_LOG_HREF}
+                  href={providerDetailHref}
                   className="rounded-lg border border-border/60 bg-background/40 p-3 transition hover:bg-background/60"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">

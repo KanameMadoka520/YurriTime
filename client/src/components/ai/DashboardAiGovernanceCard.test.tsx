@@ -201,6 +201,18 @@ describe("DashboardAiGovernanceCard", () => {
     expect(providerHealth.textContent).toContain("不稳定");
     expect(providerHealth.textContent).toContain("成功率-20%");
     expect(providerHealth.textContent).toContain("供应商超时");
+    const providerCardLink = within(providerHealth).getByRole("link", {
+      name: /OpenAI/,
+    });
+    const providerCardHref = new URL(
+      String(providerCardLink.getAttribute("href") ?? ""),
+      "https://example.test"
+    );
+    expect(providerCardHref.pathname).toBe("/ai");
+    expect(providerCardHref.searchParams.get("action")).toBe("inbox-preview");
+    expect(providerCardHref.searchParams.get("draftText")).toContain(
+      "OpenAI / gpt-4.1-mini"
+    );
     const providerReviewLink = within(providerHealth).getByRole("link", {
       name: /AI 复盘 Provider/,
     });
