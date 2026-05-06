@@ -2827,18 +2827,29 @@ function writeLocalBackupPayload(
   };
 }
 
-function readLocalBackupPayload(filename: string) {
+function getLocalBackupFileInfo(filename: string) {
   const safeFilename = assertSafeBackupFilename(filename);
   const backupPath = path.join(getBackupDirPath(), safeFilename);
 
-  if (!fs.existsSync(backupPath)) {
-    throw new Error("Backup not found");
+  let stats: fs.Stats;
+  try {
+    stats = fs.lstatSync(backupPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      throw new Error("Backup not found");
+    }
+    throw error;
   }
 
-  if (!fs.statSync(backupPath).isFile()) {
+  if (!stats.isFile()) {
     throw new Error("Backup path is not a file");
   }
 
+  return { safeFilename, backupPath, stats };
+}
+
+function readLocalBackupPayload(filename: string) {
+  const { backupPath } = getLocalBackupFileInfo(filename);
   return JSON.parse(fs.readFileSync(backupPath, "utf-8"));
 }
 
@@ -2869,13 +2880,19 @@ export async function listLocalBackups(): Promise<BackupInfo[]> {
     .flatMap(filename => {
       if (!filename.endsWith(".json")) return [];
 
-      const backupPath = path.join(backupDir, filename);
-      const stats = fs.statSync(backupPath);
+      let safeFilename: string;
+      let stats: fs.Stats;
+      try {
+        safeFilename = assertSafeBackupFilename(filename);
+        stats = fs.lstatSync(path.join(backupDir, safeFilename));
+      } catch {
+        return [];
+      }
       if (!stats.isFile()) return [];
 
       return [
         {
-          filename,
+          filename: safeFilename,
           createdAt: stats.mtime.toISOString(),
           size: stats.size,
         },
@@ -2959,17 +2976,7 @@ export async function importLocalBackupPayload(
 export async function deleteLocalBackup(
   filename: string
 ): Promise<{ success: true; filename: string }> {
-  const safeFilename = assertSafeBackupFilename(filename);
-  const backupPath = path.join(getBackupDirPath(), safeFilename);
-
-  if (!fs.existsSync(backupPath)) {
-    throw new Error("Backup not found");
-  }
-
-  if (!fs.statSync(backupPath).isFile()) {
-    throw new Error("Backup path is not a file");
-  }
-
+  const { safeFilename, backupPath } = getLocalBackupFileInfo(filename);
   fs.unlinkSync(backupPath);
   return { success: true, filename: safeFilename };
 }
@@ -2977,17 +2984,7 @@ export async function deleteLocalBackup(
 export async function inspectLocalBackup(
   filename: string
 ): Promise<LocalBackupInspection> {
-  const safeFilename = assertSafeBackupFilename(filename);
-  const backupPath = path.join(getBackupDirPath(), safeFilename);
-
-  if (!fs.existsSync(backupPath)) {
-    throw new Error("Backup not found");
-  }
-
-  const stats = fs.statSync(backupPath);
-  if (!stats.isFile()) {
-    throw new Error("Backup path is not a file");
-  }
+  const { safeFilename, backupPath, stats } = getLocalBackupFileInfo(filename);
   const payload = JSON.parse(fs.readFileSync(backupPath, "utf-8"));
 
   if (isLocalBackupArchive(payload)) {
@@ -3043,17 +3040,7 @@ export async function inspectLocalBackup(
 }
 
 export async function restoreLocalBackup(filename: string): Promise<void> {
-  const safeFilename = assertSafeBackupFilename(filename);
-  const backupPath = path.join(getBackupDirPath(), safeFilename);
-
-  if (!fs.existsSync(backupPath)) {
-    throw new Error("Backup not found");
-  }
-
-  if (!fs.statSync(backupPath).isFile()) {
-    throw new Error("Backup path is not a file");
-  }
-
+  const { backupPath } = getLocalBackupFileInfo(filename);
   const payload = JSON.parse(fs.readFileSync(backupPath, "utf-8"));
 
   if (isLocalBackupArchive(payload)) {

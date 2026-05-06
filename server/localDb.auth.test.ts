@@ -362,6 +362,39 @@ describe("local multi-user auth", () => {
       localDb.exportLocalBackupPayload("not-a-file.json")
     ).rejects.toThrow("Backup path is not a file");
 
+    const externalBackupPath = path.join(tempDir, "external-backup.json");
+    const symlinkBackupPath = path.join(backupDir, "linked-external.json");
+    fs.writeFileSync(externalBackupPath, "{}", "utf-8");
+    let symlinkCreated = false;
+    try {
+      fs.symlinkSync(externalBackupPath, symlinkBackupPath, "file");
+      symlinkCreated = true;
+    } catch {
+      symlinkCreated = false;
+    }
+
+    if (symlinkCreated) {
+      await expect(
+        localDb.inspectLocalBackup("linked-external.json")
+      ).rejects.toThrow("Backup path is not a file");
+      await expect(
+        localDb.restoreLocalBackup("linked-external.json")
+      ).rejects.toThrow("Backup path is not a file");
+      await expect(
+        localDb.exportLocalBackupPayload("linked-external.json")
+      ).rejects.toThrow("Backup path is not a file");
+      await expect(
+        localDb.deleteLocalBackup("linked-external.json")
+      ).rejects.toThrow("Backup path is not a file");
+      expect(
+        (await localDb.listLocalBackups()).some(
+          item => item.filename === "linked-external.json"
+        )
+      ).toBe(false);
+      fs.rmSync(symlinkBackupPath, { force: true });
+    }
+    fs.rmSync(externalBackupPath, { force: true });
+
     await localDb.deleteLocalBackup(labeledBackup.filename);
     await localDb.deleteLocalBackup(unicodeBackup.filename);
     await localDb.deleteLocalBackup(portableCopy.filename);
