@@ -13,6 +13,7 @@ type AiRunExportInput = {
   runs: readonly AiRunRecord[];
   scopeLabel?: string | null;
   generatedAt?: Date | string | null;
+  sourceFileNamesByRunId?: ReadonlyMap<string, string> | Record<string, string>;
 };
 
 type AiApprovalQueueExportInput = AiRunExportInput & {
@@ -51,13 +52,27 @@ function summarizeOperations(run: AiRunRecord) {
     .join("；");
 }
 
-function compactRunLine(run: AiRunRecord, index: number) {
+function getSourceFileName(
+  input: AiRunExportInput,
+  run: AiRunRecord
+): string | null {
+  const names = input.sourceFileNamesByRunId;
+  if (!names) return null;
+  return names instanceof Map ? (names.get(run.id) ?? null) : (names[run.id] ?? null);
+}
+
+function formatSourceFileExportLabel(input: AiRunExportInput, run: AiRunRecord) {
   const sourceFile = parseAiRunSourceFile(run);
+  if (!sourceFile) return "";
+  const filename = getSourceFileName(input, run);
+  return `文件 #${sourceFile.fileId}${filename ? ` ${filename}` : ""}`;
+}
+
+function compactRunLine(input: AiRunExportInput, run: AiRunRecord, index: number) {
+  const sourceLabel = formatSourceFileExportLabel(input, run);
   return `${index + 1}. ${run.id} / ${formatFeatureLabel(run.feature)} / ${formatRunStatus(
     run.status
-  )} / ${
-    sourceFile ? `文件 #${sourceFile.fileId} / ` : ""
-  }${run.provider.providerLabel} ${run.provider.model} / ${truncateText(
+  )} / ${sourceLabel ? `${sourceLabel} / ` : ""}${run.provider.providerLabel} ${run.provider.model} / ${truncateText(
     run.summary || run.inputText || run.error,
     120
   )}`;
@@ -116,8 +131,9 @@ export function formatAiRunLogMarkdown(input: AiRunExportInput) {
     lines.push(`- 更新：${run.updatedAt}`);
     const sourceFile = parseAiRunSourceFile(run);
     if (sourceFile) {
+      const sourceFileName = getSourceFileName(input, run);
       lines.push(
-        `- 来源文件：#${sourceFile.fileId}${sourceFile.prompt ? ` · ${truncateText(sourceFile.prompt, 240)}` : ""}`
+        `- 来源文件：#${sourceFile.fileId}${sourceFileName ? ` · ${sourceFileName}` : ""}${sourceFile.prompt ? ` · ${truncateText(sourceFile.prompt, 240)}` : ""}`
       );
     }
     if (run.summary) lines.push(`- 摘要：${truncateText(run.summary, 500)}`);
@@ -165,6 +181,7 @@ export function formatAiRunLogCsv(input: AiRunExportInput) {
       "summary",
       "error",
       "sourceFileId",
+      "sourceFileName",
       "sourceFilePrompt",
     ]),
     ...input.runs.map(run => {
@@ -187,6 +204,7 @@ export function formatAiRunLogCsv(input: AiRunExportInput) {
         truncateText(run.summary, 240),
         truncateText(run.error, 240),
         sourceFile?.fileId ?? "",
+        getSourceFileName(input, run) ?? "",
         truncateText(sourceFile?.prompt, 240),
       ]);
     }),
@@ -200,7 +218,10 @@ export function buildAiRunLogReviewHref(input: AiRunExportInput) {
     `运行数：${input.runs.length}`,
     "运行摘要：",
     input.runs.length > 0
-      ? input.runs.slice(0, 20).map(compactRunLine).join("\n")
+      ? input.runs
+          .slice(0, 20)
+          .map((run, index) => compactRunLine(input, run, index))
+          .join("\n")
       : "当前没有匹配的运行记录。",
     "请输出：1）最值得复用的运行；2）失败/警告聚类；3）哪些运行应保存成记忆或配方；4）哪些写入需要继续保持人工审批。",
   ].join("\n");
@@ -215,7 +236,7 @@ export function buildAiRunLogReviewHref(input: AiRunExportInput) {
 export function buildSingleAiRunReviewHref(run: AiRunRecord) {
   const draftText = [
     "请复盘这一条 YurriTime AI 运行记录，判断它是否值得复用、保存配方、保存记忆或沉淀为结构化记录。",
-    compactRunLine(run, 0),
+    compactRunLine({ runs: [run] }, run, 0),
     run.inputText ? `输入：${truncateText(run.inputText, 800)}` : null,
     run.summary ? `摘要：${truncateText(run.summary, 800)}` : null,
     run.responseText ? `输出：${truncateText(run.responseText, 800)}` : null,
@@ -333,7 +354,7 @@ export function buildAiApprovalQueueReviewHref(
           .slice(0, 20)
           .map((run, index) => {
             const risk = evaluateAiApprovalRisk(run);
-            return `${compactRunLine(run, index)} / ${risk.label} ${risk.score} / ${risk.reasons
+            return `${compactRunLine(input, run, index)} / ${risk.label} ${risk.score} / ${risk.reasons
               .slice(0, 3)
               .map(reason => reason.label)
               .join("；")}`;

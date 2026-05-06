@@ -71,32 +71,45 @@ describe("aiRunExports", () => {
       runs: [run],
       scopeLabel: "待确认草稿",
       generatedAt: "2026-05-01T10:00:00.000Z",
+      sourceFileNamesByRunId: new Map([
+        ["run_preview_project", "meeting-note.md"],
+      ]),
     });
-    const csv = formatAiRunLogCsv({ runs: [run] });
+    const csv = formatAiRunLogCsv({
+      runs: [run],
+      sourceFileNamesByRunId: {
+        run_preview_project: "meeting-note.md",
+      },
+    });
 
     expect(markdown).toContain("# YurriTime AI 运行日志");
     expect(markdown).toContain("范围：待确认草稿");
     expect(markdown).toContain("文件工作流 · run_preview_project");
     expect(markdown).toContain("状态：待确认");
-    expect(markdown).toContain("来源文件：#7 · 根据会议纪要生成推进工作流");
+    expect(markdown).toContain(
+      "来源文件：#7 · meeting-note.md · 根据会议纪要生成推进工作流"
+    );
     expect(markdown).toContain("Provider：OpenAI / gpt-4.1-mini");
     expect(markdown).toContain("自定义记录:自定义记录 · 补齐执行证据");
     expect(markdown).toContain("需要人工确认新增记录");
     expect(csv.split("\n")[0]).toContain(
       "id,feature,featureLabel,status,statusLabel"
     );
-    expect(csv.split("\n")[0]).toContain("sourceFileId,sourceFilePrompt");
+    expect(csv.split("\n")[0]).toContain(
+      "sourceFileId,sourceFileName,sourceFilePrompt"
+    );
     expect(csv).toContain("run_preview_project");
     expect(csv).toContain("preview_ready");
     expect(csv).toContain("1,0,1,1,1");
-    expect(csv).toContain("7,根据会议纪要生成推进工作流");
+    expect(csv).toContain("7,meeting-note.md,根据会议纪要生成推进工作流");
   });
 
   it("builds run log and single run AI review hrefs through the approval-first route", () => {
     const run = createRun({
       id: "run_failed_review",
-      feature: "review",
+      feature: "file-workflow",
       status: "failed",
+      inputText: "file-workflow:7:生成失败上下文",
       summary: "",
       error: "模型返回 JSON 不完整",
       operations: [
@@ -116,7 +129,13 @@ describe("aiRunExports", () => {
     });
 
     const logHref = new URL(
-      buildAiRunLogReviewHref({ runs: [run], scopeLabel: "失败记录" }),
+      buildAiRunLogReviewHref({
+        runs: [run],
+        scopeLabel: "失败记录",
+        sourceFileNamesByRunId: {
+          run_failed_review: "failure-context.md",
+        },
+      }),
       "https://example.test"
     );
     const singleHref = new URL(
@@ -130,6 +149,9 @@ describe("aiRunExports", () => {
     expect(logHref.searchParams.get("draftText")).toContain("失败记录");
     expect(logHref.searchParams.get("draftText")).toContain(
       "run_failed_review"
+    );
+    expect(logHref.searchParams.get("draftText")).toContain(
+      "failure-context.md"
     );
     expect(singleHref.searchParams.get("action")).toBe("inbox-preview");
     expect(singleHref.searchParams.get("autoRun")).toBe("1");

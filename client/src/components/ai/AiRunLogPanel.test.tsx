@@ -205,6 +205,24 @@ describe("AiRunLogPanel", () => {
     ).toBe("/files?fileId=42");
   });
 
+  it("marks missing source files explicitly instead of showing a normal open action", () => {
+    renderPanel([
+      createRun({
+        id: "run_missing_file_source",
+        feature: "file-workflow",
+        inputText: "file-workflow:404:根据旧附件生成推进工作流",
+      }),
+    ]);
+
+    expect(
+      screen.getByText(/来源文件 #404 · 当前附件不可用或文件名未加载/)
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "尝试打开" }).getAttribute("href")
+    ).toBe("/files?fileId=404");
+    expect(screen.queryByRole("link", { name: "打开文件" })).toBeNull();
+  });
+
   it("searches file-based runs by the displayed source filename", async () => {
     renderPanel(
       [
@@ -243,6 +261,15 @@ describe("AiRunLogPanel", () => {
     });
     expect(screen.getByText(/来源文件 #7 · research-notes.txt/)).toBeTruthy();
     expect(screen.queryByText("本周复盘总结")).toBeNull();
+
+    const aiReviewLink = screen.getByRole("link", { name: /AI 复盘日志/ });
+    const href = new URL(
+      String(aiReviewLink.getAttribute("href") ?? ""),
+      "https://example.test"
+    );
+    expect(href.searchParams.get("draftText")).toContain(
+      "文件 #7 research-notes.txt"
+    );
   });
 
   it("saves individual artifacts as file attachments from the run log", () => {

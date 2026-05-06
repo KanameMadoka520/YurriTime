@@ -213,24 +213,27 @@ export function AiRunLogPanel({
       formatAiRunLogMarkdown({
         runs: filteredRuns,
         scopeLabel: runLogScopeLabel,
+        sourceFileNamesByRunId: sourceFileNameByRunId,
       }),
-    [filteredRuns, runLogScopeLabel]
+    [filteredRuns, runLogScopeLabel, sourceFileNameByRunId]
   );
   const runLogCsv = useMemo(
     () =>
       formatAiRunLogCsv({
         runs: filteredRuns,
         scopeLabel: runLogScopeLabel,
+        sourceFileNamesByRunId: sourceFileNameByRunId,
       }),
-    [filteredRuns, runLogScopeLabel]
+    [filteredRuns, runLogScopeLabel, sourceFileNameByRunId]
   );
   const runLogAiReviewHref = useMemo(
     () =>
       buildAiRunLogReviewHref({
         runs: filteredRuns,
         scopeLabel: runLogScopeLabel,
+        sourceFileNamesByRunId: sourceFileNameByRunId,
       }),
-    [filteredRuns, runLogScopeLabel]
+    [filteredRuns, runLogScopeLabel, sourceFileNameByRunId]
   );
   const runLogInsights = useMemo(
     () => buildAiRunLogInsights(filteredRuns),
@@ -402,12 +405,15 @@ export function AiRunLogPanel({
             {sourceFile ? (
               <p className="text-xs text-muted-foreground">
                 来源文件 #{sourceFile.fileId}
-                {sourceFileName ? ` · ${sourceFileName}` : ""} ·{" "}
+                {sourceFileName
+                  ? ` · ${sourceFileName}`
+                  : " · 当前附件不可用或文件名未加载"}{" "}
+                ·{" "}
                 <a
                   className="underline underline-offset-2 hover:text-foreground"
                   href={`/files?fileId=${sourceFile.fileId}`}
                 >
-                  打开文件
+                  {sourceFileName ? "打开文件" : "尝试打开"}
                 </a>
               </p>
             ) : null}
