@@ -243,6 +243,27 @@ export default function SearchCenter() {
     setQuery(routeIntent.query);
   }, [routeIntent.query]);
 
+  useEffect(() => {
+    const normalizedQuery = query.trim();
+    const normalizedRouteQuery = routeIntent.query.trim();
+    if (normalizedQuery === normalizedRouteQuery) {
+      return;
+    }
+
+    const nextHref = buildSearchCenterHref({
+      query: normalizedQuery,
+      section: routeIntent.section,
+    });
+    const currentPath =
+      typeof window === "undefined"
+        ? ""
+        : `${window.location.pathname}${window.location.search}`;
+
+    if (currentPath !== nextHref) {
+      setLocation(nextHref, { replace: true });
+    }
+  }, [query, routeIntent.query, routeIntent.section, setLocation]);
+
   const sections = useMemo(
     () =>
       buildGlobalSearchSections({

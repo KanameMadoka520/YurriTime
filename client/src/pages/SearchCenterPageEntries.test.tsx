@@ -221,6 +221,29 @@ describe("SearchCenter primary page entries", () => {
     });
   });
 
+  it("syncs the search input back into the route and preserves section", async () => {
+    window.history.replaceState({}, "", "/search?section=runs");
+    render(<SearchCenter />);
+
+    fireEvent.change(screen.getByPlaceholderText(/搜索页面、记录标题/), {
+      target: { value: "backup" },
+    });
+
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      "/search?q=backup&section=runs",
+      { replace: true }
+    );
+
+    fireEvent.change(screen.getByPlaceholderText(/搜索页面、记录标题/), {
+      target: { value: "" },
+    });
+
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      "/search?section=runs",
+      { replace: true }
+    );
+  });
+
   it("highlights and scrolls to a route-targeted result section", async () => {
     vi.useRealTimers();
     mocks.runs = [
