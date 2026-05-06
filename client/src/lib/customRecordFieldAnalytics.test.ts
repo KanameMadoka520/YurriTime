@@ -316,4 +316,91 @@ describe("custom record field analytics", () => {
       latestValueText: "9",
     });
   });
+
+  it("builds non-numeric bucket distributions and ignores empty values", () => {
+    const trend = buildTemplateFieldBucketTrend(
+      [
+        {
+          id: 1,
+          date: "2026-04-02",
+          title: "训练 A",
+          notes: buildStructuredCustomRecordNotes(
+            workoutTemplate,
+            { focus_tags: ["节奏"] },
+            ""
+          ),
+        },
+        {
+          id: 2,
+          date: "2026-04-03",
+          title: "训练 B",
+          notes: buildStructuredCustomRecordNotes(
+            workoutTemplate,
+            { focus_tags: [] },
+            ""
+          ),
+        },
+        {
+          id: 3,
+          date: "2026-04-09",
+          title: "训练 C",
+          notes: buildStructuredCustomRecordNotes(
+            workoutTemplate,
+            { focus_tags: ["节奏"] },
+            ""
+          ),
+        },
+        {
+          id: 4,
+          date: "2026-04-10",
+          title: "训练 D",
+          notes: buildStructuredCustomRecordNotes(
+            workoutTemplate,
+            { focus_tags: null },
+            ""
+          ),
+        },
+        {
+          id: 5,
+          date: "2026-04-11",
+          title: "训练 E",
+          notes: buildStructuredCustomRecordNotes(
+            workoutTemplate,
+            { focus_tags: ["耐力", "节奏"] },
+            ""
+          ),
+        },
+      ],
+      workoutTemplate,
+      "focus_tags",
+      buckets
+    );
+
+    expect(trend).not.toBeNull();
+    expect(trend?.[0]).toMatchObject({
+      label: "04/01",
+      totalRecords: 2,
+      filledCount: 1,
+      coverageRate: 50,
+      numericCount: 0,
+      numericTotal: 0,
+      averageValue: null,
+      latestValueText: "节奏",
+      topDistribution: [{ label: "节奏", count: 1 }],
+    });
+    expect(trend?.[1]).toMatchObject({
+      label: "04/08",
+      totalRecords: 3,
+      filledCount: 2,
+      numericCount: 0,
+      numericTotal: 0,
+      averageValue: null,
+      latestValueText: "耐力, 节奏",
+      topDistribution: [
+        { label: "节奏", count: 2 },
+        { label: "耐力", count: 1 },
+      ],
+    });
+    expect(trend?.[1]?.coverageRate).toBeCloseTo(66.67, 1);
+  });
 });

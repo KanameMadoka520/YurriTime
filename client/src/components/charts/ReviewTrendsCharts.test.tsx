@@ -639,6 +639,112 @@ describe("ReviewTrendsCharts", () => {
     );
   });
 
+  it("renders non-numeric custom field distributions without average series", () => {
+    const option = {
+      id: "template_workout::focus_tags",
+      templateId: "template_workout",
+      fieldKey: "focus_tags",
+      templateName: "训练记录",
+      fieldLabel: "关注点",
+      fieldType: "tags",
+      recordCount: 5,
+      label: "训练记录 / 关注点",
+    };
+    const previousBucket = {
+      label: "04/20",
+      rangeLabel: "04/20 - 04/26",
+      totalRecords: 2,
+      filledCount: 1,
+      coverageRate: 50,
+      numericCount: 0,
+      numericTotal: 0,
+      averageValue: null,
+      topDistribution: [{ label: "节奏", count: 1 }],
+      latestValueText: "节奏",
+    };
+    const currentBucket = {
+      label: "04/27",
+      rangeLabel: "04/27 - 05/03",
+      totalRecords: 3,
+      filledCount: 2,
+      coverageRate: 66.6666666667,
+      numericCount: 0,
+      numericTotal: 0,
+      averageValue: null,
+      topDistribution: [
+        { label: "节奏", count: 2 },
+        { label: "耐力", count: 1 },
+      ],
+      latestValueText: "耐力, 节奏",
+    };
+    const customFieldTrend = {
+      option,
+      buckets: [previousBucket, currentBucket],
+      current: currentBucket,
+      previous: previousBucket,
+    };
+
+    render(
+      <ReviewTrendsCharts
+        {...baseProps}
+        customFieldTrendOptions={[option]}
+        selectedCustomFieldTrendId="template_workout::focus_tags"
+        customFieldTrend={customFieldTrend}
+      />
+    );
+
+    const card = screen.getByTestId("custom-record-field-trend");
+    expect(card.textContent).toContain("训练记录 · 关注点");
+    expect(card.textContent).toContain("字段覆盖率");
+    expect(card.textContent).toContain("67%");
+    expect(card.textContent).toContain("填写样本");
+    expect(card.textContent).toContain("2/3");
+    expect(card.textContent).toContain("字段均值");
+    expect(card.textContent).toContain("暂无");
+    expect(card.textContent).toContain("非数值字段看分布");
+    expect(card.textContent).toContain("高频值");
+    expect(card.textContent).toContain("节奏");
+    expect(card.textContent).toContain("当前周期出现 2 次");
+
+    expect(
+      rechartsMocks.charts.some(
+        chart =>
+          chart.component === "ComposedChart" &&
+          chart.data === customFieldTrend.buckets
+      )
+    ).toBe(true);
+    expect(rechartsMocks.series).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          component: "Bar",
+          dataKey: "totalRecords",
+          name: "模板记录",
+          yAxisId: "count",
+        }),
+        expect.objectContaining({
+          component: "Bar",
+          dataKey: "filledCount",
+          name: "已填写",
+          yAxisId: "count",
+        }),
+        expect.objectContaining({
+          component: "Line",
+          dataKey: "coverageRate",
+          name: "覆盖率",
+          yAxisId: "rate",
+        }),
+      ])
+    );
+    expect(
+      rechartsMocks.series.some(
+        series =>
+          series.component === "Line" &&
+          series.dataKey === "averageValue" &&
+          series.name === "字段均值"
+      )
+    ).toBe(false);
+  });
+
   it("hides the support gap prompt when latest AI plan evidence is backed", () => {
     render(
       <ReviewTrendsCharts
