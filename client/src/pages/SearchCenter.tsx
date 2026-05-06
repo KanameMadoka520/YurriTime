@@ -322,32 +322,43 @@ export default function SearchCenter() {
     (sum, section) => sum + section.items.length,
     0
   );
+  const visibleSections = useMemo(
+    () =>
+      routeIntent.section
+        ? sections.filter(section => section.key === routeIntent.section)
+        : sections,
+    [routeIntent.section, sections]
+  );
+  const visibleTotalCount = visibleSections.reduce(
+    (sum, section) => sum + section.items.length,
+    0
+  );
   const searchSummaryMarkdown = useMemo(
     () =>
       formatGlobalSearchSummaryMarkdown({
         query: deferredQuery,
-        sections,
-        totalCount,
+        sections: visibleSections,
+        totalCount: visibleTotalCount,
       }),
-    [deferredQuery, sections, totalCount]
+    [deferredQuery, visibleSections, visibleTotalCount]
   );
   const searchResultsCsv = useMemo(
     () =>
       formatGlobalSearchResultsCsv({
         query: deferredQuery,
-        sections,
-        totalCount,
+        sections: visibleSections,
+        totalCount: visibleTotalCount,
       }),
-    [deferredQuery, sections, totalCount]
+    [deferredQuery, visibleSections, visibleTotalCount]
   );
   const searchAiSummaryHref = useMemo(
     () =>
       buildGlobalSearchAiSummaryHref({
         query: deferredQuery,
-        sections,
-        totalCount,
+        sections: visibleSections,
+        totalCount: visibleTotalCount,
       }),
-    [deferredQuery, sections, totalCount]
+    [deferredQuery, visibleSections, visibleTotalCount]
   );
   const handleCopySearchSummary = async () => {
     try {
