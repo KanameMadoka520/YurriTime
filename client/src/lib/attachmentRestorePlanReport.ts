@@ -37,6 +37,9 @@ function summarizeSelectedItems(input: AttachmentRestorePlanReportInput) {
     selectedCount: selectedItems.length,
     selectedBytes: selectedItems.reduce((sum, item) => sum + item.size, 0),
     duplicateSelectedCount: selectedItems.filter(item => item.duplicate).length,
+    blockedSelectedCount: selectedItems.filter(
+      item => item.resolution === "blocked"
+    ).length,
     items: selectedItems.slice(0, 20).map(item => ({
       filename: item.filename,
       mimeType: item.mimeType ?? null,
@@ -44,6 +47,7 @@ function summarizeSelectedItems(input: AttachmentRestorePlanReportInput) {
       category: item.category ?? null,
       hasNotes: Boolean(item.notes?.trim()),
       duplicate: item.duplicate,
+      resolution: item.resolution,
     })),
   };
 }
@@ -149,7 +153,13 @@ export function formatAttachmentRestorePlanReportMarkdown(
     selection.items.length > 0
       ? selection.items.map(
           item =>
-            `- ${item.filename} · ${item.category ?? "未分类"} · ${formatBytes(item.size)}${item.duplicate ? " · 重复" : ""}${item.hasNotes ? " · 有备注" : ""}`
+            `- ${item.filename} · ${item.category ?? "未分类"} · ${formatBytes(item.size)}${
+              item.resolution === "blocked"
+                ? " · 冲突阻断"
+                : item.duplicate
+                  ? " · 重复"
+                  : ""
+            }${item.hasNotes ? " · 有备注" : ""}`
         )
       : ["- 当前没有勾选附件"];
   const integrityAdvice =
@@ -174,6 +184,8 @@ export function formatAttachmentRestorePlanReportMarkdown(
     `- 重复跳过：${input.plan.duplicateCount}`,
     `- 当前勾选：${selection.selectedCount}`,
     `- 当前勾选体积：${formatBytes(selection.selectedBytes)}`,
+    `- 当前勾选重复：${selection.duplicateSelectedCount}`,
+    `- 当前勾选阻断：${selection.blockedSelectedCount}`,
     `- 过滤模式：${categoryFilters.mode === "all" ? "全部分类" : categoryFilters.selectedCategories.join("、")}`,
     `- 跳过重复：${input.skipDuplicateImports ? "是" : "否"}`,
     `- 预计耗时：${input.summary.estimatedRestoreLabel}`,

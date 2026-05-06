@@ -25,12 +25,13 @@ const input: AttachmentRestorePlanReportInput = {
         notes: "private restore note",
         createdAt: "2026-05-05T09:00:00.000Z",
         contentBase64: "dGVzdA==",
-        selectionKey: "note::0",
-        fingerprint: "fingerprint-note",
-        replayFingerprint: "replay-note",
-        duplicate: false,
-      },
-      {
+      selectionKey: "note::0",
+      fingerprint: "fingerprint-note",
+      replayFingerprint: "replay-note",
+      duplicate: false,
+      resolution: "import",
+    },
+    {
         filename: "note.md",
         mimeType: "text/markdown",
         size: 1024,
@@ -38,12 +39,13 @@ const input: AttachmentRestorePlanReportInput = {
         notes: null,
         createdAt: "2026-05-05T09:05:00.000Z",
         contentBase64: "dGVzdA==",
-        selectionKey: "note::1",
-        fingerprint: "fingerprint-note-duplicate",
-        replayFingerprint: "replay-note-duplicate",
-        duplicate: true,
-      },
-    ],
+      selectionKey: "note::1",
+      fingerprint: "fingerprint-note-duplicate",
+      replayFingerprint: "replay-note-duplicate",
+      duplicate: true,
+      resolution: "blocked",
+    },
+  ],
   },
   summary: {
     status: "warning",
@@ -138,6 +140,8 @@ describe("attachmentRestorePlanReport", () => {
       selection: {
         selectedCount: 1,
         selectedBytes: 1024,
+        duplicateSelectedCount: 0,
+        blockedSelectedCount: 0,
       },
     });
     expect(JSON.stringify(json)).not.toContain("contentBase64");
@@ -152,6 +156,8 @@ describe("attachmentRestorePlanReport", () => {
     expect(markdown).toContain("包类型：多文件备份包");
     expect(markdown).toContain("当前勾选：1");
     expect(markdown).toContain("跳过重复：是");
+    expect(markdown).toContain("当前勾选重复：0");
+    expect(markdown).toContain("当前勾选阻断：0");
     expect(markdown).toContain("## 内容自检");
     expect(markdown).toContain("自检状态：大文件复核");
     expect(markdown).toContain("有效附件：2 / 2");
