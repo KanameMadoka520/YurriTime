@@ -6,6 +6,7 @@ import express, {
   type Response,
 } from "express";
 import type { User } from "../../drizzle/schema";
+import * as db from "../db";
 import { authenticateIncomingRequest } from "./context";
 
 function decodeUploadRequestPath(requestPath: string): string | null {
@@ -51,7 +52,7 @@ export function getLocalUploadKeyFromRequestPath(
   return normalized;
 }
 
-export function canAccessLocalUpload(
+export async function canAccessLocalUpload(
   user: Pick<User, "id"> | null,
   requestPath: string
 ) {
@@ -60,7 +61,9 @@ export function canAccessLocalUpload(
   const uploadKey = getLocalUploadKeyFromRequestPath(requestPath);
   if (!uploadKey) return false;
 
-  return uploadKey.startsWith(`${user.id}-files/`);
+  if (!uploadKey.startsWith(`${user.id}-files/`)) return false;
+
+  return Boolean(await db.getUserFileByKey(uploadKey, user.id));
 }
 
 export async function requireLocalUploadAccess(
@@ -74,7 +77,7 @@ export async function requireLocalUploadAccess(
     return;
   }
 
-  if (!canAccessLocalUpload(user, req.path)) {
+  if (!(await canAccessLocalUpload(user, req.path))) {
     res.status(403).end();
     return;
   }

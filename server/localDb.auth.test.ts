@@ -211,6 +211,18 @@ describe("local multi-user auth", () => {
     expect(bobFiles).toHaveLength(1);
     expect(bobFiles[0]?.fileKey).not.toBe(aliceFileKey);
     expect(
+      await localDb.getUserFileByKey(bobFiles[0]!.fileKey, bob!.id)
+    ).toMatchObject({
+      userId: bob!.id,
+      fileKey: bobFiles[0]!.fileKey,
+    });
+    expect(
+      await localDb.getUserFileByKey(bobFiles[0]!.fileKey, alice!.id)
+    ).toBeNull();
+    expect(
+      await localDb.getUserFileByKey("missing-files/note.txt", bob!.id)
+    ).toBeNull();
+    expect(
       fs.readFileSync(
         path.join(process.env.LOCAL_UPLOAD_DIR!, bobFiles[0]!.fileKey),
         "utf-8"

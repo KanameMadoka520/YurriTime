@@ -2409,6 +2409,15 @@ export async function getUserFileById(id: number, userId: number) {
   });
 }
 
+export async function getUserFileByKey(fileKey: string, userId: number) {
+  return readOnly(store => {
+    const file = store.userFiles.find(
+      item => item.userId === userId && item.fileKey === fileKey
+    );
+    return file ? hydrateDate(file) : null;
+  });
+}
+
 export async function deleteUserFile(id: number, userId: number) {
   withStore(store => {
     store.userFiles = store.userFiles.filter(

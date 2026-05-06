@@ -799,6 +799,20 @@ export async function getUserFileById(id: number, userId: number) {
   return result.length > 0 ? result[0] : null;
 }
 
+export async function getUserFileByKey(fileKey: string, userId: number) {
+  if (ENV.useLocalServerData) {
+    return localDb.getUserFileByKey(fileKey, userId);
+  }
+  const db = await getDb();
+  if (!db) return null;
+  const result = await db
+    .select()
+    .from(userFiles)
+    .where(and(eq(userFiles.userId, userId), eq(userFiles.fileKey, fileKey)))
+    .limit(1);
+  return result.length > 0 ? result[0] : null;
+}
+
 export async function deleteUserFile(id: number, userId: number) {
   if (ENV.useLocalServerData) {
     return localDb.deleteUserFile(id, userId);
