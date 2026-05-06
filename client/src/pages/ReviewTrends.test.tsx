@@ -1365,6 +1365,40 @@ describe("ReviewTrends", () => {
     expect(syncedHref).toContain("recordType=mood");
   });
 
+  it("reconciles route state back to the saved preset when query params drift", async () => {
+    mocks.reviewPresetsRaw = JSON.stringify([
+      {
+        id: "preset_mood",
+        label: "每周情绪复盘",
+        period: "week",
+        recordType: "mood",
+        fieldTrend: "template_mood::mood",
+        createdAt: "2026-05-06T10:00:00.000Z",
+        updatedAt: "2026-05-06T10:00:00.000Z",
+      },
+    ]);
+    window.history.pushState(
+      {},
+      "",
+      "/review?period=month&recordType=workout&preset=preset_mood"
+    );
+
+    render(<ReviewTrends />);
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    await waitFor(() => {
+      expect(latestChartProps().selectedRecordType).toBe("mood");
+    });
+    expect(latestChartProps().period).toBe("week");
+    expect(latestChartProps().selectedCustomFieldTrendId).toBe(
+      "template_mood::mood"
+    );
+    expect(mocks.setLocation).toHaveBeenCalledWith(
+      "/review?period=week&recordType=mood&fieldTrend=template_mood%3A%3Amood&preset=preset_mood",
+      { replace: true }
+    );
+  });
+
   it("drops invalid field trend params when switching record types", async () => {
     render(<ReviewTrends />);
     await screen.findByTestId("review-trends-chart-boundary");
@@ -1469,6 +1503,10 @@ describe("ReviewTrends", () => {
     expect(screen.getByTestId("review-preset-panel").textContent).toContain(
       "还没有保存任何复盘预设"
     );
+    const clearedPresetHref = String(
+      mocks.setLocation.mock.calls.at(-1)?.[0] ?? ""
+    );
+    expect(clearedPresetHref).not.toContain("preset=");
   });
 
   it("switches the page from weekly to monthly trend buckets", async () => {
