@@ -592,6 +592,50 @@ export function AiRunLogPanel({
                   </Button>
                 </div>
               </div>
+              {runLogInsights.issueClusters.length > 0 ? (
+                <div className="mt-4 space-y-2">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Top 问题簇
+                  </p>
+                  <div className="grid gap-2 md:grid-cols-3">
+                    {runLogInsights.issueClusters.slice(0, 3).map(cluster => (
+                      <div
+                        key={cluster.key}
+                        className="rounded-lg border border-border/60 bg-background/45 p-3 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate font-medium">
+                              {cluster.label}
+                            </p>
+                            <p className="mt-1 text-muted-foreground">
+                              {cluster.count} 次 · 失败 {cluster.failedCount} ·
+                              警告 {cluster.warningCount}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            aria-label={`筛选 ${cluster.label}`}
+                            onClick={() => setSearchText(cluster.searchText)}
+                          >
+                            筛选
+                          </Button>
+                        </div>
+                        <p className="mt-2 truncate text-muted-foreground">
+                          {cluster.providers.slice(0, 2).join("，") ||
+                            "无 Provider"}
+                        </p>
+                        <p className="mt-1 truncate text-muted-foreground">
+                          样例 {cluster.sampleRunIds.join("，") || "无"}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
 
             <div className="rounded-xl border border-border/60 bg-background/30 p-4">

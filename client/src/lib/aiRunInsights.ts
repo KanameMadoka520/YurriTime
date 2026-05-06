@@ -16,7 +16,20 @@ type BreakdownRow = {
   count: number;
 };
 
-type AiRunLogInsights = {
+export type AiRunIssueCluster = {
+  key: string;
+  label: string;
+  searchText: string;
+  count: number;
+  failedCount: number;
+  warningCount: number;
+  latestUpdatedAt: string | null;
+  sampleRunIds: string[];
+  features: string[];
+  providers: string[];
+};
+
+export type AiRunLogInsights = {
   totalCount: number;
   previewReadyCount: number;
   failedCount: number;
@@ -32,6 +45,7 @@ type AiRunLogInsights = {
   topProviders: BreakdownRow[];
   topFailureRuns: AiRunRecord[];
   topWarningRuns: AiRunRecord[];
+  issueClusters: AiRunIssueCluster[];
 };
 
 function csvEscape(value: unknown) {
@@ -89,6 +103,104 @@ function summarizeRunLine(run: AiRunRecord, index: number) {
   }`;
 }
 
+function normalizeIssueCluster(issueText: string) {
+  const normalized = issueText.trim().replace(/\s+/g, " ");
+  const lower = normalized.toLowerCase();
+
+  if (/json|parse|解析/.test(lower)) {
+    return { key: "json-parse", label: "JSON 解析失败", searchText: "解析" };
+  }
+  if (/timeout|timed out|超时|etimedout/.test(lower)) {
+    return { key: "provider-timeout", label: "供应商超时", searchText: "超时" };
+  }
+  if (/rate limit|quota|429|限流|配额/.test(lower)) {
+    return { key: "rate-limit", label: "限流/配额", searchText: "限流" };
+  }
+  if (/approval|审批|确认|写入范围|请确认/.test(lower)) {
+    return { key: "approval-warning", label: "审批警告", searchText: "确认" };
+  }
+  if (/empty|空响应|返回为空|no content/.test(lower)) {
+    return { key: "empty-response", label: "空响应", searchText: "空" };
+  }
+  if (/network|fetch|连接|connect|econn|dns/.test(lower)) {
+    return {
+      key: "network-error",
+      label: "网络连接失败",
+      searchText: "连接",
+    };
+  }
+
+  const label =
+    normalized.length > 80 ? `${normalized.slice(0, 80)}...` : normalized;
+  return {
+    key: `custom:${label.toLowerCase()}`,
+    label,
+    searchText: label,
+  };
+}
+
+function buildIssueClusters(runs: readonly AiRunRecord[]) {
+  const clusters = new Map<string, AiRunIssueCluster>();
+  const issueRuns = [...runs]
+    .filter(
+      run => run.status === "failed" || run.error || run.warnings.length > 0
+    )
+    .sort((left, right) => toTime(right.updatedAt) - toTime(left.updatedAt));
+
+  for (const run of issueRuns) {
+    const issueText =
+      run.error?.trim() ||
+      run.warnings.find(warning => warning.trim().length > 0)?.trim() ||
+      (run.status === "failed" ? "运行失败" : "");
+    if (!issueText) continue;
+
+    const normalized = normalizeIssueCluster(issueText);
+    const providerLabel = `${run.provider.providerLabel} / ${run.provider.model}`;
+    const featureLabel = formatFeatureLabel(run.feature);
+    const current = clusters.get(normalized.key) ?? {
+      key: normalized.key,
+      label: normalized.label,
+      searchText: normalized.searchText,
+      count: 0,
+      failedCount: 0,
+      warningCount: 0,
+      latestUpdatedAt: null,
+      sampleRunIds: [],
+      features: [],
+      providers: [],
+    };
+
+    current.count += 1;
+    if (run.status === "failed" || run.error) current.failedCount += 1;
+    if (run.warnings.length > 0) current.warningCount += 1;
+    if (
+      !current.latestUpdatedAt ||
+      toTime(run.updatedAt) > toTime(current.latestUpdatedAt)
+    ) {
+      current.latestUpdatedAt = run.updatedAt;
+    }
+    if (current.sampleRunIds.length < 3) {
+      current.sampleRunIds.push(run.id);
+    }
+    if (!current.features.includes(featureLabel)) {
+      current.features.push(featureLabel);
+    }
+    if (!current.providers.includes(providerLabel)) {
+      current.providers.push(providerLabel);
+    }
+
+    clusters.set(normalized.key, current);
+  }
+
+  return Array.from(clusters.values()).sort(
+    (left, right) =>
+      right.count - left.count ||
+      right.failedCount - left.failedCount ||
+      toTime(right.latestUpdatedAt) - toTime(left.latestUpdatedAt) ||
+      left.label.localeCompare(right.label)
+  );
+}
+
 function formatInsights(input: AiRunLogInsightsInput) {
   const generatedAt = formatGeneratedAt(input.generatedAt);
   const insights = buildAiRunLogInsights(input.runs, input);
@@ -123,6 +235,12 @@ function formatInsights(input: AiRunLogInsightsInput) {
   const warningLines = insights.topWarningRuns
     .slice(0, 8)
     .map((run, index) => `- ${summarizeRunLine(run, index)}`);
+  const issueClusterLines = insights.issueClusters.slice(0, 8).map(cluster => {
+    const providers = cluster.providers.slice(0, 3).join(", ") || "无";
+    const features = cluster.features.slice(0, 3).join(", ") || "无";
+    const samples = cluster.sampleRunIds.join(", ") || "无";
+    return `- ${cluster.label} ${cluster.count} 次（失败 ${cluster.failedCount} / 警告 ${cluster.warningCount}），样例 ${samples}，Provider ${providers}，功能 ${features}`;
+  });
 
   lines.push(
     "## 功能分布",
@@ -130,6 +248,9 @@ function formatInsights(input: AiRunLogInsightsInput) {
     "",
     "## Provider 分布",
     ...(topProviderLines.length > 0 ? topProviderLines : ["- 无"]),
+    "",
+    "## 问题簇",
+    ...(issueClusterLines.length > 0 ? issueClusterLines : ["- 无问题簇"]),
     "",
     "## 失败/警告优先项",
     ...(failureLines.length > 0 ? failureLines : ["- 无失败运行"]),
@@ -179,6 +300,7 @@ export function buildAiRunLogInsights(
   const warningRuns = [...input]
     .filter(run => run.warnings.length > 0)
     .sort((left, right) => toTime(right.updatedAt) - toTime(left.updatedAt));
+  const issueClusters = buildIssueClusters(input);
 
   const timestamps = input.map(run => toTime(run.updatedAt)).filter(Boolean);
   const newestUpdatedAt =
@@ -206,6 +328,7 @@ export function buildAiRunLogInsights(
     topProviders: providerBreakdown,
     topFailureRuns: failureRuns,
     topWarningRuns: warningRuns,
+    issueClusters,
   } satisfies AiRunLogInsights;
 }
 
@@ -230,6 +353,15 @@ export function formatAiRunLogInsightsCsv(input: AiRunLogInsightsInput) {
     csvLine(["successRate", insights.successRate]),
     csvLine(["newestUpdatedAt", insights.newestUpdatedAt ?? ""]),
     csvLine(["oldestUpdatedAt", insights.oldestUpdatedAt ?? ""]),
+    csvLine(["issueClusterCount", insights.issueClusters.length]),
+    ...insights.issueClusters
+      .slice(0, 8)
+      .map((cluster, index) =>
+        csvLine([
+          `issueCluster.${index + 1}`,
+          `${cluster.label} | count=${cluster.count} | failed=${cluster.failedCount} | warning=${cluster.warningCount} | samples=${cluster.sampleRunIds.join(" ")}`,
+        ])
+      ),
   ].join("\n");
 }
 
@@ -255,6 +387,16 @@ export function buildAiRunLogInsightsReviewHref(input: AiRunLogInsightsInput) {
       ? insights.topProviders
           .slice(0, 8)
           .map(row => `- ${row.label} ${row.count}`)
+          .join("\n")
+      : "- 无",
+    "问题簇：",
+    insights.issueClusters.length > 0
+      ? insights.issueClusters
+          .slice(0, 8)
+          .map(
+            cluster =>
+              `- ${cluster.label} ${cluster.count} 次，失败 ${cluster.failedCount}，警告 ${cluster.warningCount}，样例 ${cluster.sampleRunIds.join(", ")}`
+          )
           .join("\n")
       : "- 无",
     "重点运行：",

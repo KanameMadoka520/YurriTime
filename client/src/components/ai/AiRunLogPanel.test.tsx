@@ -173,4 +173,43 @@ describe("AiRunLogPanel", () => {
     expect(href.searchParams.get("draftText")).toContain("供应商超时");
     expect(href.searchParams.get("draftText")).toContain("自定义记录");
   });
+
+  it("surfaces issue clusters and uses them as a search shortcut", async () => {
+    renderPanel([
+      createRun({
+        id: "run_timeout_1",
+        status: "failed",
+        error: "供应商超时，请稍后重试",
+        updatedAt: "2026-05-01T09:10:00.000Z",
+      }),
+      createRun({
+        id: "run_timeout_2",
+        feature: "planning",
+        status: "failed",
+        error: "供应商超时，网络重试失败",
+        updatedAt: "2026-05-01T09:20:00.000Z",
+      }),
+      createRun({
+        id: "run_json_failed",
+        status: "failed",
+        error: "模型 JSON 解析失败",
+        updatedAt: "2026-05-01T09:30:00.000Z",
+      }),
+    ]);
+
+    const insightsPanel = screen.getByTestId("ai-run-log-insights");
+    expect(insightsPanel.textContent).toContain("Top 问题簇");
+    expect(insightsPanel.textContent).toContain("供应商超时");
+    expect(insightsPanel.textContent).toContain("2 次");
+    expect(insightsPanel.textContent).toContain("run_timeout_2");
+    expect(insightsPanel.textContent).toContain("run_timeout_1");
+
+    fireEvent.click(
+      within(insightsPanel).getByRole("button", { name: "筛选 供应商超时" })
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("当前显示 2 / 3 条运行记录")).toBeTruthy();
+    });
+  });
 });
