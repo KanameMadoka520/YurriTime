@@ -26,7 +26,11 @@ export type AiRunFilterState = {
   scope: AiRunScopeFilter;
 };
 
-function buildAiRunSearchText(run: AiRunRecord) {
+export type AiRunSearchContext = {
+  sourceFileNamesByRunId?: ReadonlyMap<string, string>;
+};
+
+function buildAiRunSearchText(run: AiRunRecord, context?: AiRunSearchContext) {
   const artifactText = run.artifacts
     .map(artifact => `${artifact.title} ${artifact.content}`)
     .join(" ");
@@ -52,6 +56,7 @@ function buildAiRunSearchText(run: AiRunRecord) {
     run.error ?? "",
     run.warnings.join(" "),
     run.followUpQuestions.join(" "),
+    context?.sourceFileNamesByRunId?.get(run.id) ?? "",
     artifactText,
     operationText,
   ]
@@ -59,7 +64,11 @@ function buildAiRunSearchText(run: AiRunRecord) {
     .toLocaleLowerCase();
 }
 
-export function filterAiRuns(runs: AiRunRecord[], filters: AiRunFilterState) {
+export function filterAiRuns(
+  runs: AiRunRecord[],
+  filters: AiRunFilterState,
+  context?: AiRunSearchContext
+) {
   const normalizedSearch = filters.searchText.trim().toLocaleLowerCase();
   const searchTerms = normalizedSearch
     .split(/\s+/)
@@ -102,7 +111,7 @@ export function filterAiRuns(runs: AiRunRecord[], filters: AiRunFilterState) {
       return true;
     }
 
-    const runSearchText = buildAiRunSearchText(run);
+    const runSearchText = buildAiRunSearchText(run, context);
     return searchTerms.every(term =>
       term.some(alternative => runSearchText.includes(alternative))
     );

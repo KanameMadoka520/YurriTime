@@ -147,4 +147,18 @@ describe("filterAiRuns", () => {
       )
     ).toEqual(["run_failed"]);
   });
+
+  it("can search external source file names when provided by the caller", () => {
+    expect(
+      filterAiRuns(
+        runs,
+        createFilters({ searchText: "research-notes" }),
+        {
+          sourceFileNamesByRunId: new Map([
+            ["run_failed", "research-notes.txt"],
+          ]),
+        }
+      ).map(run => run.id)
+    ).toEqual(["run_failed"]);
+  });
 });

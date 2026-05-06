@@ -205,6 +205,46 @@ describe("AiRunLogPanel", () => {
     ).toBe("/files?fileId=42");
   });
 
+  it("searches file-based runs by the displayed source filename", async () => {
+    renderPanel(
+      [
+        createRun({
+          id: "run_file_source",
+          feature: "file-query",
+          inputText: "file-query:7:请总结",
+        }),
+        createRun({
+          id: "run_regular",
+          feature: "review",
+          inputText: "week:普通复盘",
+        }),
+      ],
+      {
+        sourceFiles: [
+          {
+            id: 7,
+            filename: "research-notes.txt",
+          },
+        ],
+      }
+    );
+
+    fireEvent.change(
+      screen.getByPlaceholderText(
+        "搜 feature、provider、模型、总结、输入、错误"
+      ),
+      {
+        target: { value: "research-notes" },
+      }
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("当前显示 1 / 2 条运行记录")).toBeTruthy();
+    });
+    expect(screen.getByText(/来源文件 #7 · research-notes.txt/)).toBeTruthy();
+    expect(screen.queryByText("本周复盘总结")).toBeNull();
+  });
+
   it("saves individual artifacts as file attachments from the run log", () => {
     const onSaveArtifactFile = vi.fn();
     renderPanel(

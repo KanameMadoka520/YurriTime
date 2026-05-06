@@ -158,13 +158,35 @@ export function AiRunLogPanel({
   const [scopeFilter, setScopeFilter] = useState<AiRunScopeFilter>("all");
 
   const deferredSearchText = useDeferredValue(searchText);
-  const filteredRuns = filterAiRuns(runs, {
-    searchText: deferredSearchText,
-    feature: featureFilter,
-    status: statusFilter,
-    providerType: providerTypeFilter,
-    scope: scopeFilter,
-  });
+  const sourceFileNameById = useMemo(
+    () => new Map(sourceFiles.map(file => [file.id, file.filename])),
+    [sourceFiles]
+  );
+  const sourceFileNameByRunId = useMemo(() => {
+    const result = new Map<string, string>();
+    for (const run of runs) {
+      const sourceFile = parseAiRunSourceFile(run);
+      if (!sourceFile) continue;
+      const filename = sourceFileNameById.get(sourceFile.fileId);
+      if (filename) {
+        result.set(run.id, filename);
+      }
+    }
+    return result;
+  }, [runs, sourceFileNameById]);
+  const filteredRuns = filterAiRuns(
+    runs,
+    {
+      searchText: deferredSearchText,
+      feature: featureFilter,
+      status: statusFilter,
+      providerType: providerTypeFilter,
+      scope: scopeFilter,
+    },
+    {
+      sourceFileNamesByRunId: sourceFileNameByRunId,
+    }
+  );
   const groupedRuns = useMemo(
     () => groupAiRunsByDate(filteredRuns),
     [filteredRuns]
@@ -237,10 +259,6 @@ export function AiRunLogPanel({
         scopeLabel: runLogScopeLabel,
       }),
     [filteredRuns, runLogScopeLabel]
-  );
-  const sourceFileNameById = useMemo(
-    () => new Map(sourceFiles.map(file => [file.id, file.filename])),
-    [sourceFiles]
   );
 
   useEffect(() => {
