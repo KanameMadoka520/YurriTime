@@ -2708,6 +2708,14 @@ export default function DataSafety() {
                     当前勾选大小 {formatBytes(selectedAttachmentImportBytes)}，
                     含重复 {selectedAttachmentImportDuplicateCount} 个。
                   </p>
+                  <div className="rounded-lg border border-border/50 bg-background/40 p-3 text-xs text-muted-foreground">
+                    <p className="font-medium text-foreground">当前执行摘要</p>
+                    <p className="mt-1">
+                      本次如果立即恢复，将写入 {selectedAttachmentImportItems.length} 个附件，
+                      约 {formatBytes(selectedAttachmentImportBytes)}，
+                      重复项 {selectedAttachmentImportDuplicateCount} 个。
+                    </p>
+                  </div>
                 </div>
               </div>
             ) : null}
