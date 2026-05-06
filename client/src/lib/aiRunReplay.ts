@@ -1,4 +1,5 @@
 import type { AiRunFeature, AiRunRecord } from "@shared/ai";
+import { parseAiRunSourceFile } from "./aiRunSources";
 
 export type AiRunReplayPlan =
   | {
@@ -58,23 +59,6 @@ export type AiRunReplayPlan =
       workflowHorizon: "day" | "week";
       workflowObjective: string;
     };
-
-function parseFileInput(
-  inputText: string,
-  expectedPrefix: string
-): { fileId: number; content: string } | null {
-  const [prefix, rawFileId, ...rest] = inputText.split(":");
-  const fileId = Number(rawFileId);
-
-  if (prefix !== expectedPrefix || !Number.isFinite(fileId) || fileId <= 0) {
-    return null;
-  }
-
-  return {
-    fileId,
-    content: rest.join(":").trim(),
-  };
-}
 
 function shortenText(value: string, maxLength = 64) {
   const trimmed = value.trim();
@@ -136,46 +120,46 @@ export function parseAiRunReplayPlan(
         : null;
     }
     case "file-analysis": {
-      const parsed = parseFileInput(run.inputText, "file");
+      const parsed = parseAiRunSourceFile(run);
       return parsed
         ? {
             feature: "file-analysis",
             sectionId: "ai-memory-file",
             fileId: parsed.fileId,
-            filePrompt: parsed.content,
+            filePrompt: parsed.prompt,
           }
         : null;
     }
     case "file-record-preview": {
-      const parsed = parseFileInput(run.inputText, "file-record-preview");
+      const parsed = parseAiRunSourceFile(run);
       return parsed
         ? {
             feature: "file-record-preview",
             sectionId: "ai-memory-file",
             fileId: parsed.fileId,
-            filePrompt: parsed.content,
+            filePrompt: parsed.prompt,
           }
         : null;
     }
     case "file-query": {
-      const parsed = parseFileInput(run.inputText, "file-query");
-      return parsed && parsed.content
+      const parsed = parseAiRunSourceFile(run);
+      return parsed && parsed.prompt
         ? {
             feature: "file-query",
             sectionId: "ai-memory-file",
             fileId: parsed.fileId,
-            fileQuestion: parsed.content,
+            fileQuestion: parsed.prompt,
           }
         : null;
     }
     case "file-workflow": {
-      const parsed = parseFileInput(run.inputText, "file-workflow");
+      const parsed = parseAiRunSourceFile(run);
       return parsed
         ? {
             feature: "file-workflow",
             sectionId: "ai-memory-file",
             fileId: parsed.fileId,
-            filePrompt: parsed.content,
+            filePrompt: parsed.prompt,
           }
         : null;
     }

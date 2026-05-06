@@ -49,6 +49,15 @@ describe("aiRunReplay", () => {
     });
   });
 
+  it("rejects file replay plans when the feature and input prefix diverge", () => {
+    expect(
+      parseAiRunReplayPlan({
+        feature: "file-analysis",
+        inputText: "file-query:12:prefix mismatch",
+      })
+    ).toBeNull();
+  });
+
   it("rejects unsupported or malformed runs", () => {
     expect(
       parseAiRunReplayPlan({
