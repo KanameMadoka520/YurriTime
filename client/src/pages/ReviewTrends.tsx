@@ -60,6 +60,7 @@ import {
 } from "@/lib/customRecordFieldAnalytics";
 import { summarizeCustomRecordTemplateQuality } from "@/lib/customRecordTemplateQuality";
 import { buildCustomRecordTemplateOptimizationHref } from "@/lib/customRecordTemplateOptimization";
+import { buildCustomRecordsHref } from "@/lib/recordsRoute";
 import { buildReviewHref, parseReviewRoute } from "@/lib/reviewRoute";
 import { Link, useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
@@ -772,6 +773,14 @@ export default function ReviewTrends() {
       selectedRecordType,
     ]
   );
+  const customFieldTrendBackfillHref = useMemo(() => {
+    if (!selectedCustomFieldTrendOption) return null;
+
+    return buildCustomRecordsHref({
+      templateId: selectedCustomFieldTrendOption.templateId,
+      highlightField: selectedCustomFieldTrendOption.fieldKey,
+    });
+  }, [selectedCustomFieldTrendOption]);
   const templateQualitySummary = useMemo(
     () => summarizeCustomRecordTemplateQuality(customRecordTemplates),
     [customRecordTemplates]
@@ -1496,6 +1505,13 @@ export default function ReviewTrends() {
               <Button asChild size="sm" variant="secondary">
                 <Link href={customRecordReviewAiHref}>AI 生成记录复盘</Link>
               </Button>
+              {customFieldTrendBackfillHref ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={customFieldTrendBackfillHref}>
+                    补录趋势字段
+                  </Link>
+                </Button>
+              ) : null}
               {weakestTemplateOptimizationHref ? (
                 <Button asChild size="sm" variant="outline">
                   <Link href={weakestTemplateOptimizationHref}>

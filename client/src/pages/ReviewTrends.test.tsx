@@ -728,6 +728,7 @@ describe("ReviewTrends", () => {
     expect(actionCard.textContent).toContain("下载复盘 JSON");
     expect(actionCard.textContent).toContain("下载复盘 Markdown");
     expect(actionCard.textContent).toContain("AI 生成记录复盘");
+    expect(actionCard.textContent).toContain("补录趋势字段");
     expect(actionCard.textContent).toContain("模板质量均分");
 
     const reviewLink = screen.getByRole("link", {
@@ -746,6 +747,14 @@ describe("ReviewTrends", () => {
     expect(optimizeHref.searchParams.get("draftText")).toContain(
       "优化 YurriTime 自定义记录模板"
     );
+
+    const backfillLink = screen.getByRole("link", {
+      name: "补录趋势字段",
+    }) as HTMLAnchorElement;
+    const backfillHref = new URL(backfillLink.href);
+    expect(backfillHref.pathname).toBe("/records");
+    expect(backfillHref.searchParams.get("templateId")).toBe("template_mood");
+    expect(backfillHref.searchParams.get("highlightField")).toBe("mood");
   });
 
   it("passes AI governance review summary into custom review insights", async () => {
