@@ -2754,8 +2754,14 @@ function writeLocalBackupPayload(
 ): BackupInfo {
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   const safeLabel = normalizeBackupLabel(label);
-  const filename = assertSafeBackupFilename(`${timestamp}-${safeLabel}.json`);
   const backupDir = getBackupDirPath();
+  const baseName = `${timestamp}-${safeLabel}`;
+  let filename = assertSafeBackupFilename(`${baseName}.json`);
+  let counter = 2;
+  while (fs.existsSync(path.join(backupDir, filename))) {
+    filename = assertSafeBackupFilename(`${baseName}-${counter}.json`);
+    counter += 1;
+  }
   const backupPath = path.join(backupDir, filename);
 
   writeJsonFileAtomic(backupPath, payload);

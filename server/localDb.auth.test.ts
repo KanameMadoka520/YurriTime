@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { COOKIE_NAME } from "../shared/const";
 import type { TrpcContext } from "./_core/context";
 
@@ -795,6 +795,32 @@ describe("local multi-user auth", () => {
         recursive: true,
         force: true,
       });
+    }
+  }, 15000);
+
+  it("does not overwrite backups created in the same millisecond with the same label", async () => {
+    const localDb = await localDbPromise;
+    const backupDir = path.join(tempDir, "backups");
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-05-06T00:00:00.000Z"));
+
+    try {
+      const first = await localDb.createLocalBackup("same-label");
+      const firstPath = path.join(backupDir, first.filename);
+      const firstContent = fs.readFileSync(firstPath, "utf-8");
+      const second = await localDb.createLocalBackup("same-label");
+      const secondPath = path.join(backupDir, second.filename);
+
+      expect(first.filename).toBe("2026-05-06T00-00-00-000Z-same-label.json");
+      expect(second.filename).toBe(
+        "2026-05-06T00-00-00-000Z-same-label-2.json"
+      );
+      expect(first.filename).not.toBe(second.filename);
+      expect(fs.existsSync(firstPath)).toBe(true);
+      expect(fs.existsSync(secondPath)).toBe(true);
+      expect(fs.readFileSync(firstPath, "utf-8")).toBe(firstContent);
+    } finally {
+      vi.useRealTimers();
     }
   }, 15000);
 
