@@ -45,6 +45,15 @@ function getTemplateImportInput() {
   ) as HTMLInputElement;
 }
 
+function createDeferredText() {
+  let resolve!: (value: string) => void;
+  const promise = new Promise<string>(innerResolve => {
+    resolve = innerResolve;
+  });
+
+  return { promise, resolve };
+}
+
 vi.mock("sonner", () => ({
   toast: mocks.toast,
 }));
@@ -742,6 +751,92 @@ describe("CustomRecords", () => {
       { key: CUSTOM_RECORD_TEMPLATES_KEY },
       expect.any(String)
     );
+    expect(mocks.toast.success).toHaveBeenCalledWith("已合并导入 1 个模板");
+  });
+
+  it("ignores stale template package reads after a newer package is selected", async () => {
+    const slowPackageJson = JSON.stringify(
+      buildCustomRecordTemplatePackage(
+        [
+          {
+            id: "slow_imported_template",
+            name: "慢速模板",
+            description: "old import",
+            recordType: "slow",
+            defaultTitle: "慢速模板",
+            defaultUnit: "",
+            defaultTags: ["slow"],
+            fields: [],
+          },
+        ],
+        "2026-04-20T11:00:00.000Z"
+      )
+    );
+    const fastPackageJson = JSON.stringify(
+      buildCustomRecordTemplatePackage(
+        [
+          {
+            id: "fast_imported_template",
+            name: "快速模板",
+            description: "new import",
+            recordType: "fast",
+            defaultTitle: "快速模板",
+            defaultUnit: "",
+            defaultTags: ["fast"],
+            fields: [],
+          },
+        ],
+        "2026-04-20T11:05:00.000Z"
+      )
+    );
+    const slowRead = createDeferredText();
+    const fastRead = createDeferredText();
+    const slowFile = new File([""], "slow-templates.json", {
+      type: "application/json",
+    });
+    const fastFile = new File([""], "fast-templates.json", {
+      type: "application/json",
+    });
+    Object.defineProperty(slowFile, "text", {
+      configurable: true,
+      value: vi.fn(() => slowRead.promise),
+    });
+    Object.defineProperty(fastFile, "text", {
+      configurable: true,
+      value: vi.fn(() => fastRead.promise),
+    });
+
+    render(<CustomRecords />);
+
+    fireEvent.click(screen.getByRole("button", { name: "合并导入" }));
+    const fileInput = getTemplateImportInput();
+    fireEvent.change(fileInput, { target: { files: [slowFile] } });
+    fireEvent.change(fileInput, { target: { files: [fastFile] } });
+
+    fastRead.resolve(fastPackageJson);
+
+    await waitFor(() => {
+      expect(mocks.settingsSetMutateAsync).toHaveBeenCalledWith({
+        key: CUSTOM_RECORD_TEMPLATES_KEY,
+        value: expect.any(String),
+      });
+    });
+
+    slowRead.resolve(slowPackageJson);
+    await slowRead.promise;
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mocks.settingsSetMutateAsync).toHaveBeenCalledTimes(1);
+    const savedValue = mocks.settingsSetMutateAsync.mock.calls.at(-1)?.[0]
+      ?.value as string;
+    const savedTemplates = parseCustomRecordTemplates(savedValue);
+    expect(
+      savedTemplates.some(template => template.id === "fast_imported_template")
+    ).toBe(true);
+    expect(
+      savedTemplates.some(template => template.id === "slow_imported_template")
+    ).toBe(false);
     expect(mocks.toast.success).toHaveBeenCalledWith("已合并导入 1 个模板");
   });
 

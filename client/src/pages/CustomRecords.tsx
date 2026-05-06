@@ -596,6 +596,7 @@ export default function CustomRecords() {
     });
   const templateImportInputRef = useRef<HTMLInputElement | null>(null);
   const pendingTemplateImportModeRef = useRef<"merge" | "replace">("merge");
+  const templateImportReadSequenceRef = useRef(0);
   const starterTemplatesById = useMemo(
     () =>
       new Map(
@@ -1218,12 +1219,17 @@ export default function CustomRecords() {
   const handleImportTemplates = async (
     event: ChangeEvent<HTMLInputElement>
   ) => {
+    const readSequence = templateImportReadSequenceRef.current + 1;
+    templateImportReadSequenceRef.current = readSequence;
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
 
     try {
       const raw = await file.text();
+      if (templateImportReadSequenceRef.current !== readSequence) {
+        return;
+      }
       const importedPackage = parseCustomRecordTemplatePackage(raw);
       const mode = pendingTemplateImportModeRef.current;
       if (
@@ -1240,14 +1246,23 @@ export default function CustomRecords() {
         importedTemplates: importedPackage.templates,
         mode,
       });
+      if (templateImportReadSequenceRef.current !== readSequence) {
+        return;
+      }
 
       await persistTemplates(nextTemplates);
+      if (templateImportReadSequenceRef.current !== readSequence) {
+        return;
+      }
       toast.success(
         mode === "replace"
           ? `已替换导入 ${importedPackage.templates.length} 个模板`
           : `已合并导入 ${importedPackage.templates.length} 个模板`
       );
     } catch (error) {
+      if (templateImportReadSequenceRef.current !== readSequence) {
+        return;
+      }
       toast.error(error instanceof Error ? error.message : "模板包导入失败");
     }
   };
