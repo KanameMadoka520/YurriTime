@@ -147,6 +147,22 @@ function formatFileRouteIntentLabel(intent: FileManagerRouteIntentKind) {
   }
 }
 
+type FileScopeFilter = "all" | "unprocessed" | "processed" | "ai-artifacts";
+
+function formatFileScopeFilterLabel(filter: FileScopeFilter) {
+  switch (filter) {
+    case "unprocessed":
+      return "未 AI 处理";
+    case "processed":
+      return "已 AI 处理";
+    case "ai-artifacts":
+      return "AI 产物";
+    case "all":
+    default:
+      return "全部";
+  }
+}
+
 function buildFileRouteIntentAiHref(input: {
   file: {
     id: number;
@@ -222,6 +238,8 @@ export default function FileManager() {
   const [exportingBulkPackage, setExportingBulkPackage] = useState(false);
   const [workflowFileId, setWorkflowFileId] = useState<number | null>(null);
   const [highlightFileId, setHighlightFileId] = useState<number | null>(null);
+  const [fileScopeFilter, setFileScopeFilter] =
+    useState<FileScopeFilter>("all");
   const [routeFileIntent, setRouteFileIntent] = useState<{
     fileId: number;
     intent: FileManagerRouteIntentKind;
@@ -287,6 +305,47 @@ export default function FileManager() {
     }
     return result;
   }, [aiRuns]);
+  const aiArtifactSourceByFileId = useMemo(() => {
+    const result = new Map<number, ReturnType<typeof parseAiArtifactFileSource>>();
+    for (const file of files) {
+      const source = parseAiArtifactFileSource(file.notes);
+      if (source) {
+        result.set(file.id, source);
+      }
+    }
+    return result;
+  }, [files]);
+  const filteredFiles = useMemo(() => {
+    switch (fileScopeFilter) {
+      case "unprocessed":
+        return files.filter(
+          file =>
+            !latestAiRunByFileId.has(file.id) &&
+            !aiArtifactSourceByFileId.has(file.id)
+        );
+      case "processed":
+        return files.filter(file => latestAiRunByFileId.has(file.id));
+      case "ai-artifacts":
+        return files.filter(file => aiArtifactSourceByFileId.has(file.id));
+      case "all":
+      default:
+        return files;
+    }
+  }, [aiArtifactSourceByFileId, fileScopeFilter, files, latestAiRunByFileId]);
+  const fileScopeCounts = useMemo(
+    () => ({
+      all: files.length,
+      unprocessed: files.filter(
+        file =>
+          !latestAiRunByFileId.has(file.id) &&
+          !aiArtifactSourceByFileId.has(file.id)
+      ).length,
+      processed: files.filter(file => latestAiRunByFileId.has(file.id)).length,
+      aiArtifacts: files.filter(file => aiArtifactSourceByFileId.has(file.id))
+        .length,
+    }),
+    [aiArtifactSourceByFileId, files, latestAiRunByFileId]
+  );
   const highlightedFileExists =
     highlightFileId != null && files.some(file => file.id === highlightFileId);
 
@@ -1171,10 +1230,12 @@ export default function FileManager() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => setSelectedFileIds(files.map(file => file.id))}
-                  disabled={files.length === 0}
+                  onClick={() =>
+                    setSelectedFileIds(filteredFiles.map(file => file.id))
+                  }
+                  disabled={filteredFiles.length === 0}
                 >
-                  全选
+                  全选当前
                 </Button>
                 <Button
                   size="sm"
@@ -1272,27 +1333,60 @@ export default function FileManager() {
                 </EmptyContent>
               </Empty>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[48px]">选择</TableHead>
-                    <TableHead>文件</TableHead>
-                    <TableHead>分类</TableHead>
-                    <TableHead>大小</TableHead>
-                    <TableHead>时间</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {files.map(file => {
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        ["all", fileScopeCounts.all],
+                        ["unprocessed", fileScopeCounts.unprocessed],
+                        ["processed", fileScopeCounts.processed],
+                        ["ai-artifacts", fileScopeCounts.aiArtifacts],
+                      ] as const
+                    ).map(([filter, count]) => (
+                      <Button
+                        key={filter}
+                        size="sm"
+                        variant={
+                          fileScopeFilter === filter ? "default" : "outline"
+                        }
+                        onClick={() => setFileScopeFilter(filter)}
+                      >
+                        {formatFileScopeFilterLabel(filter)} · {count}
+                      </Button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    当前显示 {filteredFiles.length} / {files.length} 个文件
+                  </p>
+                </div>
+                {filteredFiles.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border/60 bg-background/35 px-4 py-8 text-sm text-muted-foreground">
+                    当前筛选“{formatFileScopeFilterLabel(fileScopeFilter)}”
+                    没有匹配文件。
+                  </div>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="w-[48px]">选择</TableHead>
+                        <TableHead>文件</TableHead>
+                        <TableHead>分类</TableHead>
+                        <TableHead>大小</TableHead>
+                        <TableHead>时间</TableHead>
+                        <TableHead className="text-right">操作</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredFiles.map(file => {
                     const isImage = (file.mimeType ?? "").startsWith("image/");
                     const Icon = isImage ? ImageIcon : FileText;
                     const createdAt = file.createdAt
                       ? new Date(file.createdAt as any).toLocaleString("zh-CN")
                       : "-";
                     const latestAiRun = latestAiRunByFileId.get(file.id);
-                    const aiArtifactSource = parseAiArtifactFileSource(
-                      file.notes
+                    const aiArtifactSource = aiArtifactSourceByFileId.get(
+                      file.id
                     );
                     return (
                       <TableRow
@@ -1455,9 +1549,11 @@ export default function FileManager() {
                         </TableCell>
                       </TableRow>
                     );
-                  })}
-                </TableBody>
-              </Table>
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </div>
             )}
           </CardContent>
         </Card>

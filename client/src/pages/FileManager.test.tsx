@@ -385,6 +385,55 @@ describe("FileManager", () => {
     expect(href.searchParams.get("runId")).toBe("run_artifact_1");
   });
 
+  it("filters files by AI processing state and AI artifact source", () => {
+    mocks.files = [
+      ...mocks.files,
+      {
+        id: 9,
+        filename: "artifact.md",
+        mimeType: "text/markdown",
+        category: "ai-artifact",
+        notes:
+          "AI 运行产物：runId=run_artifact_1，feature=file-workflow，step=1，title=摘要",
+        size: 512,
+        createdAt: "2026-04-18T12:30:00.000Z",
+        url: "https://example.test/artifact.md",
+      },
+    ];
+    mocks.runs = [
+      {
+        id: "run_file_7",
+        feature: "file-analysis",
+        status: "completed",
+        inputText: "file:7:分析",
+        updatedAt: "2026-04-18T11:00:00.000Z",
+        createdAt: "2026-04-18T11:00:00.000Z",
+      },
+    ];
+
+    render(<FileManager />);
+
+    expect(screen.getByText("当前显示 3 / 3 个文件")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "未 AI 处理 · 1" }));
+    expect(screen.queryByTestId("file-row-7")).toBeNull();
+    expect(screen.getByTestId("file-row-8")).toBeTruthy();
+    expect(screen.queryByTestId("file-row-9")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "全选当前" }));
+    expect(screen.getByText("已选 1 个")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "已 AI 处理 · 1" }));
+    expect(screen.getByTestId("file-row-7")).toBeTruthy();
+    expect(screen.queryByTestId("file-row-8")).toBeNull();
+    expect(screen.queryByTestId("file-row-9")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "AI 产物 · 1" }));
+    expect(screen.queryByTestId("file-row-7")).toBeNull();
+    expect(screen.queryByTestId("file-row-8")).toBeNull();
+    expect(screen.getByTestId("file-row-9")).toBeTruthy();
+  });
+
   it("hydrates upload route params and uploads the selected file with the prefilled metadata", async () => {
     const file = new File(["hello world"], "weekly-note.txt", {
       type: "text/plain",
@@ -1094,7 +1143,7 @@ describe("FileManager", () => {
     try {
       render(<FileManager />);
 
-      fireEvent.click(screen.getByRole("button", { name: "全选" }));
+      fireEvent.click(screen.getByRole("button", { name: "全选当前" }));
       fireEvent.click(screen.getByRole("button", { name: "导出选中包" }));
 
       await waitFor(async () => {
@@ -1148,7 +1197,7 @@ describe("FileManager", () => {
     try {
       render(<FileManager />);
 
-      fireEvent.click(screen.getByRole("button", { name: "全选" }));
+      fireEvent.click(screen.getByRole("button", { name: "全选当前" }));
       fireEvent.click(screen.getByRole("button", { name: "导出选中包" }));
 
       await waitFor(() => {
@@ -1190,7 +1239,7 @@ describe("FileManager", () => {
     try {
       render(<FileManager />);
 
-      fireEvent.click(screen.getByRole("button", { name: "全选" }));
+      fireEvent.click(screen.getByRole("button", { name: "全选当前" }));
       fireEvent.click(screen.getByRole("button", { name: "导出选中包" }));
 
       expect(mocks.toast.error).toHaveBeenCalledWith(
