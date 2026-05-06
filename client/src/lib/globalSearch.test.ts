@@ -109,6 +109,60 @@ describe("buildGlobalSearchSections", () => {
     expect(sections.some(section => section.key === "runs")).toBe(true);
   });
 
+  it("matches AI runs by traceable ids, artifacts, operations, and errors", () => {
+    const run = createRun("run_source_123");
+    const traceableRun: AiRunRecord = {
+      ...run,
+      summary: "",
+      inputText: "review:普通输入",
+      responseText: "",
+      error: "provider timeout",
+      artifacts: [
+        {
+          title: "traceable artifact",
+          content: "artifact body",
+        },
+      ],
+      operations: [
+        {
+          kind: "addCustomRecord",
+          data: {
+            date: "2026-04-12",
+            recordType: "source",
+            title: "source record title",
+            value: null,
+            unit: "",
+            tags: ["traceable"],
+            notes: "operation note",
+          },
+        },
+      ],
+    };
+
+    for (const query of [
+      "run_source_123",
+      "traceable artifact",
+      "source record title",
+      "provider timeout",
+    ]) {
+      const sections = buildGlobalSearchSections({
+        query,
+        runs: [traceableRun],
+        customRecords: [],
+        files: [],
+        problems: [],
+        contests: [],
+      });
+
+      expect(sections.find(section => section.key === "runs")?.items).toEqual([
+        expect.objectContaining({
+          id: "run:run_source_123",
+          kind: "ai-run",
+        }),
+      ]);
+    }
+  });
+
   it("adds AI analysis actions for file search results", () => {
     const sections = buildGlobalSearchSections({
       query: "review",
