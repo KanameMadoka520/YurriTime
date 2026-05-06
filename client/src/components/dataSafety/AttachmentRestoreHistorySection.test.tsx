@@ -18,6 +18,14 @@ function createHistoryItem(): DataSafetyAttachmentRestoreRecord {
       "a.txt::text/plain::1::notes::::1111111111111111",
       "b.txt::text/plain::1::notes::::2222222222222222",
     ],
+    restoredAiArtifactSources: [
+      {
+        filename: "a.txt",
+        runId: "run_artifact_1",
+        step: 2,
+        title: "执行摘要",
+      },
+    ],
     createdAt: "2026-04-15T08:00:00.000Z",
   };
 }
@@ -60,6 +68,8 @@ describe("AttachmentRestoreHistorySection", () => {
     expect(screen.getByText(/部分跳过/)).toBeTruthy();
     expect(screen.getAllByText(/内容指纹回放/).length).toBeGreaterThan(0);
     expect(screen.getByText(/已保存 2 个内容指纹/)).toBeTruthy();
+    expect(screen.getByText(/AI 产物来源/)).toBeTruthy();
+    expect(screen.getByText(/执行摘要 · run_artifact_1 · 步骤 2/)).toBeTruthy();
     expect(screen.getByText(/回放风险：需复核/)).toBeTruthy();
     expect(screen.getByText(/降低重名文件误选风险/)).toBeTruthy();
   });

@@ -35,6 +35,7 @@ import {
   formatAttachmentRestorePlanReportMarkdown,
 } from "@/lib/attachmentRestorePlanReport";
 import { buildAttachmentPackageIntegrityReport } from "@/lib/attachmentPackageIntegrity";
+import { parseAiArtifactFileSource } from "@/lib/fileSources";
 import {
   ShieldCheck,
   Upload,
@@ -1554,6 +1555,29 @@ export default function DataSafety() {
             restoredFingerprints: restoredItems.map(
               item => item.replayFingerprint
             ),
+            restoredAiArtifactSources: restoredItems
+              .map(item => {
+                const source = parseAiArtifactFileSource(item.notes);
+                return source
+                  ? {
+                      filename: item.filename,
+                      runId: source.runId,
+                      step: source.step,
+                      title: source.title,
+                    }
+                  : null;
+              })
+              .filter(
+                (
+                  source
+                ): source is {
+                  filename: string;
+                  runId: string;
+                  step: number | null;
+                  title: string | null;
+                } => Boolean(source)
+              )
+              .slice(0, 24),
           })
         );
       } catch {

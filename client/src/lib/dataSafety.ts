@@ -21,6 +21,17 @@ const dataSafetyAttachmentRestoreRecordSchema = z.object({
     .array(z.string().min(1).max(5000))
     .max(200)
     .default([]),
+  restoredAiArtifactSources: z
+    .array(
+      z.object({
+        filename: z.string().min(1).max(256),
+        runId: z.string().min(1).max(128),
+        step: z.number().int().min(1).max(999).nullable().default(null),
+        title: z.string().min(1).max(256).nullable().default(null),
+      })
+    )
+    .max(24)
+    .default([]),
   createdAt: z.string().min(1).max(64),
 });
 
@@ -99,6 +110,7 @@ export function appendAttachmentRestoreHistoryRecord(
         selectedCategories: input.selectedCategories,
         restoredFiles: input.restoredFiles,
         restoredFingerprints: input.restoredFingerprints,
+        restoredAiArtifactSources: input.restoredAiArtifactSources,
         createdAt,
       },
       ...current,

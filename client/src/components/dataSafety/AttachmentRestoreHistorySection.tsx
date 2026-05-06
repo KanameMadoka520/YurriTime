@@ -93,6 +93,23 @@ export function AttachmentRestoreHistorySection({
               <p className="mt-1 text-xs text-muted-foreground">
                 文件：{summarizeAttachmentRestorePreview(item.restoredFiles)}
               </p>
+              {item.restoredAiArtifactSources.length > 0 ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  AI 产物来源：
+                  {item.restoredAiArtifactSources
+                    .slice(0, 2)
+                    .map(
+                      source =>
+                        `${source.title ?? source.filename} · ${source.runId}${
+                          source.step ? ` · 步骤 ${source.step}` : ""
+                        }`
+                    )
+                    .join(" / ")}
+                  {item.restoredAiArtifactSources.length > 2
+                    ? ` 等 ${item.restoredAiArtifactSources.length} 个`
+                    : ""}
+                </p>
+              ) : null}
               <div className="mt-2 rounded-lg border border-border/50 bg-background/40 p-2 text-xs text-muted-foreground">
                 <p className="font-medium text-foreground">
                   回放风险：{summary.riskLabel}

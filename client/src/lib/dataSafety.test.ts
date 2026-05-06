@@ -26,6 +26,14 @@ describe("dataSafety", () => {
         "a::text/plain::1::notes::",
         "b::text/plain::2::::",
       ],
+      restoredAiArtifactSources: [
+        {
+          filename: "a.txt",
+          runId: "run_artifact_1",
+          step: 2,
+          title: "执行摘要",
+        },
+      ],
       createdAt: "2026-04-14T08:00:00.000Z",
     });
 
@@ -38,6 +46,14 @@ describe("dataSafety", () => {
       restoredFingerprints: [
         "a::text/plain::1::notes::",
         "b::text/plain::2::::",
+      ],
+      restoredAiArtifactSources: [
+        {
+          filename: "a.txt",
+          runId: "run_artifact_1",
+          step: 2,
+          title: "执行摘要",
+        },
       ],
     });
     expect(
