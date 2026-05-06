@@ -1250,12 +1250,19 @@ describe("DataSafety user import integration", () => {
     expect(container.textContent).toContain("算法：1 场 / 1 题");
     expect(screen.getByText("当前账号影响")).toBeTruthy();
     expect(container.textContent).toContain("当前账号最多变为 43 条结构化记录");
+    expect(container.textContent).toContain(
+      "合并导入会写入 1 项设置，其中 1 项覆盖同名设置、0 项新增；导入后设置总数预计为 2。"
+    );
+    expect(container.textContent).not.toContain("实际总数可能更低");
 
     fireEvent.click(screen.getByRole("button", { name: "替换导入" }));
 
     await waitFor(() => {
       expect(container.textContent).toContain("替换导入会先清空当前用户");
     });
+    expect(container.textContent).toContain(
+      "替换导入会先清空当前 2 项设置，再写入 1 项设置。"
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "开始导入" }));
 
@@ -1288,6 +1295,9 @@ describe("DataSafety user import integration", () => {
 
     expect(screen.getByText("最近导入回执")).toBeTruthy();
     expect(container.textContent).toContain("alice-export.json 已完成替换导入");
+    expect(container.textContent).toContain(
+      "写入 4 条结构化记录、1 项设置和 1 个文件记录。"
+    );
     expect(container.textContent).toContain(
       "2026-05-05T09-59-59-000Z-pre-import.json"
     );

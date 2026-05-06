@@ -461,6 +461,9 @@ describe("UserDataImportExportSection", () => {
     expect(container.textContent).toContain(
       "替换导入会先移除当前 38 条结构化记录"
     );
+    expect(container.textContent).toContain(
+      "替换导入会先清空当前 2 项设置，再写入 1 项设置。"
+    );
     expect(container.textContent).toContain("有 2 个文件记录缺少可恢复二进制");
     expect(container.textContent).toContain("28 条结构化（-10）");
   });
