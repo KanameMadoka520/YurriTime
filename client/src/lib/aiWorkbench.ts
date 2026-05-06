@@ -1,5 +1,6 @@
 import type { AutomationJobRecord } from "@shared/automation";
 import type { AiRunRecord } from "@shared/ai";
+import { parseAiRunSourceFile } from "./aiRunSources";
 import type { AiDraftInboxItem } from "./aiWorkspace";
 
 export type WorkbenchFile = {
@@ -46,23 +47,6 @@ function toTime(value: string | Date | null | undefined) {
   if (!value) return 0;
   const date = value instanceof Date ? value : new Date(value);
   return Number.isNaN(date.getTime()) ? 0 : date.getTime();
-}
-
-function extractFileIdFromRun(run: Pick<AiRunRecord, "feature" | "inputText">) {
-  switch (run.feature) {
-    case "file-record-preview":
-    case "file-query":
-    case "file-workflow": {
-      const [_feature, fileId] = run.inputText.split(":");
-      return Number(fileId);
-    }
-    case "file-analysis": {
-      const [_prefix, fileId] = run.inputText.split(":");
-      return Number(fileId);
-    }
-    default:
-      return null;
-  }
 }
 
 function buildNextActions(input: {
@@ -212,9 +196,9 @@ export function buildAiWorkbenchState(input: {
 
   const processedFileIds = new Set<number>();
   for (const run of input.runs) {
-    const fileId = extractFileIdFromRun(run);
-    if (fileId && Number.isFinite(fileId)) {
-      processedFileIds.add(fileId);
+    const sourceFile = parseAiRunSourceFile(run);
+    if (sourceFile) {
+      processedFileIds.add(sourceFile.fileId);
     }
   }
 
