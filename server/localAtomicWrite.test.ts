@@ -46,6 +46,25 @@ describe("local atomic write", () => {
     );
   });
 
+  it("attempts to fsync the parent directory after the final rename", () => {
+    const dir = createTempDir();
+    const target = path.join(dir, "store.json");
+    const openSpy = vi.spyOn(fs, "openSync");
+    const fsyncSpy = vi.spyOn(fs, "fsyncSync");
+
+    writeTextFileAtomic(target, "durable");
+
+    const dirOpenIndex = openSpy.mock.calls.findIndex(
+      ([targetPath, flags]) => targetPath === dir && flags === "r"
+    );
+    expect(dirOpenIndex).toBeGreaterThanOrEqual(0);
+
+    const dirOpenResult = openSpy.mock.results[dirOpenIndex];
+    if (dirOpenResult?.type === "return") {
+      expect(fsyncSpy).toHaveBeenCalledWith(dirOpenResult.value);
+    }
+  });
+
   it("keeps the original file when the final rename fails", () => {
     const dir = createTempDir();
     const target = path.join(dir, "store.json");

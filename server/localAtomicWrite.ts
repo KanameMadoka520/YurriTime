@@ -13,6 +13,25 @@ function buildTempPath(filePath: string) {
   );
 }
 
+function fsyncDirectoryBestEffort(dir: string) {
+  let fd: number | null = null;
+  try {
+    fd = fs.openSync(dir, "r");
+    fs.fsyncSync(fd);
+  } catch {
+    // Some platforms/filesystems do not support directory fsync; the file
+    // itself is still fsynced before rename, so this is a durability upgrade.
+  } finally {
+    if (fd != null) {
+      try {
+        fs.closeSync(fd);
+      } catch {
+        // Best effort cleanup after directory sync attempts.
+      }
+    }
+  }
+}
+
 export function writeTextFileAtomic(filePath: string, content: string) {
   const dir = path.dirname(filePath);
   fs.mkdirSync(dir, { recursive: true });
@@ -27,6 +46,7 @@ export function writeTextFileAtomic(filePath: string, content: string) {
     fs.closeSync(fd);
     fd = null;
     fs.renameSync(tempPath, filePath);
+    fsyncDirectoryBestEffort(dir);
   } catch (error) {
     if (fd != null) {
       try {
