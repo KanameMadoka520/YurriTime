@@ -180,6 +180,21 @@ describe("AiRunLogPanel", () => {
     expect(href.searchParams.get("draftText")).toContain("自定义记录");
   });
 
+  it("links file-based runs back to their source file", () => {
+    renderPanel([
+      createRun({
+        id: "run_file_source",
+        feature: "file-workflow",
+        inputText: "file-workflow:42:根据文件生成推进工作流",
+      }),
+    ]);
+
+    expect(screen.getByText(/来源文件 #42/)).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "打开文件" }).getAttribute("href")
+    ).toBe("/files?fileId=42");
+  });
+
   it("saves individual artifacts as file attachments from the run log", () => {
     const onSaveArtifactFile = vi.fn();
     renderPanel(

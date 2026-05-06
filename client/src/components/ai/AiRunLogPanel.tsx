@@ -51,6 +51,7 @@ import {
   canCreateCustomRecordFromAiRun,
   getAiRunStructuredRecordLabel,
 } from "@/lib/aiRunStructuredRecords";
+import { parseAiRunSourceFile } from "@/lib/aiRunSources";
 import {
   buildAiRunLogReviewHref,
   buildSingleAiRunReviewHref,
@@ -340,6 +341,7 @@ export function AiRunLogPanel({
   const renderRunCard = (run: AiRunRecord) => {
     const canSaveStructuredRecord = canCreateCustomRecordFromAiRun(run);
     const structuredRecordSaved = capturedStructuredRunIds.has(run.id);
+    const sourceFile = parseAiRunSourceFile(run);
 
     return (
       <div
@@ -367,6 +369,17 @@ export function AiRunLogPanel({
               {run.provider.providerLabel} · {run.provider.model} ·{" "}
               {formatRunTime(run.createdAt)}
             </p>
+            {sourceFile ? (
+              <p className="text-xs text-muted-foreground">
+                来源文件 #{sourceFile.fileId} ·{" "}
+                <a
+                  className="underline underline-offset-2 hover:text-foreground"
+                  href={`/files?fileId=${sourceFile.fileId}`}
+                >
+                  打开文件
+                </a>
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap gap-2">
