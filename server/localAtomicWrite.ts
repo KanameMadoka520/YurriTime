@@ -32,9 +32,14 @@ function fsyncDirectoryBestEffort(dir: string) {
   }
 }
 
-export function writeTextFileAtomic(filePath: string, content: string) {
+export function writeTextFileAtomic(
+  filePath: string,
+  content: string,
+  options?: { overwrite?: boolean }
+) {
   const dir = path.dirname(filePath);
   fs.mkdirSync(dir, { recursive: true });
+  const overwrite = options?.overwrite ?? true;
 
   const tempPath = buildTempPath(filePath);
   let fd: number | null = null;
@@ -45,7 +50,12 @@ export function writeTextFileAtomic(filePath: string, content: string) {
     fs.fsyncSync(fd);
     fs.closeSync(fd);
     fd = null;
-    fs.renameSync(tempPath, filePath);
+    if (overwrite) {
+      fs.renameSync(tempPath, filePath);
+    } else {
+      fs.linkSync(tempPath, filePath);
+      fs.unlinkSync(tempPath);
+    }
     fsyncDirectoryBestEffort(dir);
   } catch (error) {
     if (fd != null) {
@@ -60,6 +70,10 @@ export function writeTextFileAtomic(filePath: string, content: string) {
   }
 }
 
-export function writeJsonFileAtomic(filePath: string, payload: unknown) {
-  writeTextFileAtomic(filePath, JSON.stringify(payload, null, 2));
+export function writeJsonFileAtomic(
+  filePath: string,
+  payload: unknown,
+  options?: { overwrite?: boolean }
+) {
+  writeTextFileAtomic(filePath, JSON.stringify(payload, null, 2), options);
 }

@@ -2811,20 +2811,25 @@ function writeLocalBackupPayload(
   const baseName = `${timestamp}-${safeLabel}`;
   let filename = assertSafeBackupFilename(`${baseName}.json`);
   let counter = 2;
-  while (fs.existsSync(path.join(backupDir, filename))) {
-    filename = assertSafeBackupFilename(`${baseName}-${counter}.json`);
-    counter += 1;
+
+  while (true) {
+    const backupPath = path.join(backupDir, filename);
+    try {
+      writeJsonFileAtomic(backupPath, payload, { overwrite: false });
+      const stats = fs.statSync(backupPath);
+      return {
+        filename,
+        createdAt: stats.mtime.toISOString(),
+        size: stats.size,
+      };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+        throw error;
+      }
+      filename = assertSafeBackupFilename(`${baseName}-${counter}.json`);
+      counter += 1;
+    }
   }
-  const backupPath = path.join(backupDir, filename);
-
-  writeJsonFileAtomic(backupPath, payload);
-
-  const stats = fs.statSync(backupPath);
-  return {
-    filename,
-    createdAt: stats.mtime.toISOString(),
-    size: stats.size,
-  };
 }
 
 function getLocalBackupFileInfo(filename: string) {

@@ -65,6 +65,19 @@ describe("local atomic write", () => {
     }
   });
 
+  it("can write atomically without overwriting an existing target", () => {
+    const dir = createTempDir();
+    const target = path.join(dir, "backup.json");
+
+    writeTextFileAtomic(target, "first", { overwrite: false });
+
+    expect(() =>
+      writeTextFileAtomic(target, "second", { overwrite: false })
+    ).toThrow();
+    expect(fs.readFileSync(target, "utf-8")).toBe("first");
+    expect(listTempFiles(dir)).toEqual([]);
+  });
+
   it("keeps the original file when the final rename fails", () => {
     const dir = createTempDir();
     const target = path.join(dir, "store.json");
