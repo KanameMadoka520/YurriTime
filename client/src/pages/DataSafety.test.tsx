@@ -1369,6 +1369,45 @@ describe("DataSafety backup preview integration", () => {
     expect(screen.getByRole("button", { name: "恢复选中附件" })).toBeDisabled();
     expect(screen.getByText("发现冲突")).toBeTruthy();
   });
+
+  it("confirms attachment restore before mutating local files", async () => {
+    const confirmSpy = vi
+      .spyOn(window, "confirm")
+      .mockImplementation(() => true);
+    const uploadMutation = mocks.createMutation();
+    const uploadSpy = uploadMutation.mutateAsync;
+    mocks.createMutation = () => uploadMutation;
+
+    try {
+      render(<DataSafety />);
+      const attachmentFile = new File(
+        [JSON.stringify(createAttachmentPackagePayload("new-note.txt"))],
+        "new-attachments.json",
+        { type: "application/json" }
+      );
+
+      fireEvent.change(screen.getByLabelText("选择附件备份包"), {
+        target: { files: [attachmentFile] },
+      });
+
+      await waitFor(() => {
+        expect(screen.getByText("当前文件：new-attachments.json")).toBeTruthy();
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "恢复选中附件" }));
+
+      await waitFor(() => {
+        expect(confirmSpy).toHaveBeenCalled();
+      });
+      expect(uploadSpy).toHaveBeenCalled();
+    } finally {
+      confirmSpy.mockRestore();
+      mocks.createMutation = () => ({
+        isPending: false,
+        mutateAsync: vi.fn(async () => undefined),
+      });
+    }
+  });
 });
 
 describe("DataSafety user import integration", () => {

@@ -622,6 +622,11 @@ export default function DataSafety() {
         : [],
     [attachmentImportPlan, selectedAttachmentImportKeys]
   );
+  const selectedAttachmentImportBytes = useMemo(
+    () =>
+      selectedAttachmentImportItems.reduce((sum, item) => sum + item.size, 0),
+    [selectedAttachmentImportItems]
+  );
   const currentImportPreview = useMemo(
     () =>
       importPayload == null
@@ -1525,6 +1530,28 @@ export default function DataSafety() {
     }
     if (attachmentImportPlan.blockedCount > 0) {
       toast.error("当前冲突策略要求先处理重复附件，请切换策略或调整勾选后再恢复");
+      return;
+    }
+    if (
+      !window.confirm(
+        [
+          `将恢复 ${selectedAttachmentImportItems.length} 个附件，约 ${formatBytes(
+            selectedAttachmentImportBytes
+          )}。`,
+          `当前策略：${
+            attachmentImportConflictStrategy === "skip_duplicates"
+              ? "跳过重复"
+              : attachmentImportConflictStrategy === "import_all"
+                ? "全部导入"
+                : "发现冲突即阻断"
+          }。`,
+          attachmentImportPlan.duplicateCount > 0
+            ? `当前计划共识别到 ${attachmentImportPlan.duplicateCount} 个重复附件。`
+            : "当前计划未识别到重复附件。",
+          "确认后将开始写入本地附件数据。",
+        ].join("\n")
+      )
+    ) {
       return;
     }
 
