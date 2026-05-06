@@ -100,6 +100,27 @@ describe("filterAiRuns", () => {
     ).toEqual(["run_preview"]);
   });
 
+  it("matches multiple search terms and supports pipe-separated alternatives", () => {
+    expect(
+      filterAiRuns(
+        runs,
+        createFilters({ searchText: "anthropic timeout" })
+      ).map(run => run.id)
+    ).toEqual(["run_failed"]);
+
+    expect(
+      filterAiRuns(runs, createFilters({ searchText: "超时|timeout" })).map(
+        run => run.id
+      )
+    ).toEqual(["run_failed"]);
+
+    expect(
+      filterAiRuns(runs, createFilters({ searchText: "ollama timeout" })).map(
+        run => run.id
+      )
+    ).toEqual([]);
+  });
+
   it("combines status, feature and provider filters", () => {
     expect(
       filterAiRuns(

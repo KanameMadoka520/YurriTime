@@ -186,7 +186,7 @@ describe("AiRunLogPanel", () => {
         id: "run_timeout_2",
         feature: "planning",
         status: "failed",
-        error: "供应商超时，网络重试失败",
+        error: "Request timeout after 30s",
         updatedAt: "2026-05-01T09:20:00.000Z",
       }),
       createRun({

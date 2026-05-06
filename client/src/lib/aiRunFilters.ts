@@ -61,6 +61,10 @@ function buildAiRunSearchText(run: AiRunRecord) {
 
 export function filterAiRuns(runs: AiRunRecord[], filters: AiRunFilterState) {
   const normalizedSearch = filters.searchText.trim().toLocaleLowerCase();
+  const searchTerms = normalizedSearch
+    .split(/\s+/)
+    .map(term => term.split("|").filter(Boolean))
+    .filter(term => term.length > 0);
 
   return runs.filter(run => {
     if (filters.feature !== "all" && run.feature !== filters.feature) {
@@ -94,10 +98,13 @@ export function filterAiRuns(runs: AiRunRecord[], filters: AiRunFilterState) {
       return false;
     }
 
-    if (normalizedSearch.length === 0) {
+    if (searchTerms.length === 0) {
       return true;
     }
 
-    return buildAiRunSearchText(run).includes(normalizedSearch);
+    const runSearchText = buildAiRunSearchText(run);
+    return searchTerms.every(term =>
+      term.some(alternative => runSearchText.includes(alternative))
+    );
   });
 }

@@ -108,25 +108,45 @@ function normalizeIssueCluster(issueText: string) {
   const lower = normalized.toLowerCase();
 
   if (/json|parse|解析/.test(lower)) {
-    return { key: "json-parse", label: "JSON 解析失败", searchText: "解析" };
+    return {
+      key: "json-parse",
+      label: "JSON 解析失败",
+      searchText: "json|parse|解析",
+    };
   }
   if (/timeout|timed out|超时|etimedout/.test(lower)) {
-    return { key: "provider-timeout", label: "供应商超时", searchText: "超时" };
+    return {
+      key: "provider-timeout",
+      label: "供应商超时",
+      searchText: "timeout|超时",
+    };
   }
   if (/rate limit|quota|429|限流|配额/.test(lower)) {
-    return { key: "rate-limit", label: "限流/配额", searchText: "限流" };
+    return {
+      key: "rate-limit",
+      label: "限流/配额",
+      searchText: "rate|quota|429|限流|配额",
+    };
   }
   if (/approval|审批|确认|写入范围|请确认/.test(lower)) {
-    return { key: "approval-warning", label: "审批警告", searchText: "确认" };
+    return {
+      key: "approval-warning",
+      label: "审批警告",
+      searchText: "approval|审批|确认",
+    };
   }
   if (/empty|空响应|返回为空|no content/.test(lower)) {
-    return { key: "empty-response", label: "空响应", searchText: "空" };
+    return {
+      key: "empty-response",
+      label: "空响应",
+      searchText: "empty|空|返回为空",
+    };
   }
   if (/network|fetch|连接|connect|econn|dns/.test(lower)) {
     return {
       key: "network-error",
       label: "网络连接失败",
-      searchText: "连接",
+      searchText: "network|connect|连接",
     };
   }
 
