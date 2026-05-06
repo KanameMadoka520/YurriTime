@@ -199,6 +199,7 @@ export default function FileManager() {
   const utils = trpc.useUtils();
   const [uploadOpen, setUploadOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [isReadingUpload, setIsReadingUpload] = useState(false);
   const [selectedFileIds, setSelectedFileIds] = useState<number[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [category, setCategory] = useState("");
@@ -208,6 +209,7 @@ export default function FileManager() {
     typeof parseUserFileImportPackage
   > | null>(null);
   const importPackageReadSequenceRef = useRef(0);
+  const uploadReadSequenceRef = useRef(0);
   const [skipDuplicateImports, setSkipDuplicateImports] = useState(true);
   const [selectedImportCategoryKeys, setSelectedImportCategoryKeys] = useState<
     string[]
@@ -439,30 +441,61 @@ export default function FileManager() {
     );
   };
 
+  const resetUploadForm = () => {
+    setSelectedFile(null);
+    setCategory("");
+    setNotes("");
+  };
+
+  const closeUploadDialog = () => {
+    uploadReadSequenceRef.current += 1;
+    setIsReadingUpload(false);
+    resetUploadForm();
+    setUploadOpen(false);
+  };
+
   const handleUpload = async () => {
     if (!selectedFile) {
       toast.error("请先选择一个文件");
       return;
     }
 
-    try {
-      const base64Data = await readFileAsBase64(selectedFile);
-      await uploadMutation.mutateAsync({
-        filename: selectedFile.name,
-        base64Data,
-        mimeType: selectedFile.type || "application/octet-stream",
-        size: selectedFile.size,
-        category: category.trim() || undefined,
-        notes: notes.trim() || undefined,
-      });
+    const readSequence = uploadReadSequenceRef.current + 1;
+    uploadReadSequenceRef.current = readSequence;
+    const fileSnapshot = selectedFile;
+    const categorySnapshot = category.trim() || undefined;
+    const notesSnapshot = notes.trim() || undefined;
+    setIsReadingUpload(true);
 
-      setSelectedFile(null);
-      setCategory("");
-      setNotes("");
+    try {
+      const base64Data = await readFileAsBase64(fileSnapshot);
+      if (uploadReadSequenceRef.current !== readSequence) {
+        return;
+      }
+      await uploadMutation.mutateAsync({
+        filename: fileSnapshot.name,
+        base64Data,
+        mimeType: fileSnapshot.type || "application/octet-stream",
+        size: fileSnapshot.size,
+        category: categorySnapshot,
+        notes: notesSnapshot,
+      });
+      if (uploadReadSequenceRef.current !== readSequence) {
+        return;
+      }
+
+      resetUploadForm();
       setUploadOpen(false);
       toast.success("上传成功");
     } catch (error: unknown) {
+      if (uploadReadSequenceRef.current !== readSequence) {
+        return;
+      }
       toast.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (uploadReadSequenceRef.current === readSequence) {
+        setIsReadingUpload(false);
+      }
     }
   };
 
@@ -1000,7 +1033,16 @@ export default function FileManager() {
                   </DialogContent>
                 </Dialog>
 
-                <Dialog open={uploadOpen} onOpenChange={setUploadOpen}>
+                <Dialog
+                  open={uploadOpen}
+                  onOpenChange={open => {
+                    if (!open) {
+                      closeUploadDialog();
+                      return;
+                    }
+                    setUploadOpen(true);
+                  }}
+                >
                   <DialogTrigger asChild>
                     <Button size="sm" className="gap-2">
                       <Upload size={16} />
@@ -1022,9 +1064,12 @@ export default function FileManager() {
                           id="upload-file-input"
                           type="file"
                           aria-label="选择上传文件"
-                          onChange={e =>
-                            setSelectedFile(e.target.files?.[0] ?? null)
-                          }
+                          disabled={isReadingUpload || uploadMutation.isPending}
+                          onChange={e => {
+                            uploadReadSequenceRef.current += 1;
+                            setIsReadingUpload(false);
+                            setSelectedFile(e.target.files?.[0] ?? null);
+                          }}
                         />
                         <p className="text-xs text-muted-foreground">
                           当前选择：
@@ -1063,7 +1108,7 @@ export default function FileManager() {
                       <Button
                         type="button"
                         variant="outline"
-                        onClick={() => setUploadOpen(false)}
+                        onClick={closeUploadDialog}
                         disabled={uploadMutation.isPending}
                       >
                         取消
@@ -1071,9 +1116,13 @@ export default function FileManager() {
                       <Button
                         type="button"
                         onClick={handleUpload}
-                        disabled={uploadMutation.isPending}
+                        disabled={isReadingUpload || uploadMutation.isPending}
                       >
-                        {uploadMutation.isPending ? "上传中..." : "上传"}
+                        {isReadingUpload
+                          ? "读取中..."
+                          : uploadMutation.isPending
+                            ? "上传中..."
+                            : "上传"}
                       </Button>
                     </DialogFooter>
                   </DialogContent>

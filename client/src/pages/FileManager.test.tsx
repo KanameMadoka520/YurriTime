@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -68,6 +69,43 @@ function installDataUrlFileReader() {
   vi.stubGlobal("FileReader", MockFileReader as unknown as typeof FileReader);
   return () => {
     vi.stubGlobal("FileReader", originalFileReader);
+  };
+}
+
+function installDeferredDataUrlFileReader() {
+  const originalFileReader = globalThis.FileReader;
+  const readers: MockFileReader[] = [];
+
+  class MockFileReader {
+    result: string | ArrayBuffer | null = null;
+    error: DOMException | null = null;
+    onload: ((this: FileReader, ev: ProgressEvent<FileReader>) => any) | null =
+      null;
+    onerror: ((this: FileReader, ev: ProgressEvent<FileReader>) => any) | null =
+      null;
+
+    readAsDataURL() {
+      readers.push(this);
+    }
+  }
+
+  vi.stubGlobal("FileReader", MockFileReader as unknown as typeof FileReader);
+
+  return {
+    resolveNext(dataUrl: string) {
+      const reader = readers.shift();
+      if (!reader) {
+        throw new Error("No pending FileReader");
+      }
+      reader.result = dataUrl;
+      reader.onload?.call(
+        reader as unknown as FileReader,
+        {} as ProgressEvent<FileReader>
+      );
+    },
+    restore() {
+      vi.stubGlobal("FileReader", originalFileReader);
+    },
   };
 }
 
@@ -318,6 +356,38 @@ describe("FileManager", () => {
       expect(mocks.toast.success).toHaveBeenCalledWith("上传成功");
     } finally {
       restoreFileReader();
+    }
+  });
+
+  it("cancels a pending upload file read when the upload dialog closes", async () => {
+    const file = new File(["should not upload"], "slow-note.txt", {
+      type: "text/plain",
+    });
+    const fileReader = installDeferredDataUrlFileReader();
+
+    try {
+      render(<FileManager />);
+
+      fireEvent.click(screen.getByRole("button", { name: "上传文件" }));
+
+      const dialog = screen.getByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText("选择上传文件"), {
+        target: { files: [file] },
+      });
+      fireEvent.click(within(dialog).getByRole("button", { name: "上传" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "取消" }));
+
+      await act(async () => {
+        fileReader.resolveNext(
+          "data:text/plain;base64,c2hvdWxkIG5vdCB1cGxvYWQ="
+        );
+        await Promise.resolve();
+      });
+
+      expect(mocks.uploadMutateAsync).not.toHaveBeenCalled();
+      expect(mocks.toast.success).not.toHaveBeenCalledWith("上传成功");
+    } finally {
+      fileReader.restore();
     }
   });
 
