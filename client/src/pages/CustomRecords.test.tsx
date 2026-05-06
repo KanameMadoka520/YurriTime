@@ -23,6 +23,7 @@ import CustomRecords from "./CustomRecords";
 
 const mocks = vi.hoisted(() => ({
   customRecords: [] as unknown[],
+  templateSettingsRaw: null as string | null,
   invalidateCustomRecords: vi.fn(),
   settingsSetData: vi.fn(),
   settingsSetMutateAsync: vi.fn(),
@@ -131,9 +132,10 @@ vi.mock("@/lib/trpc", () => ({
           isSuccess: true,
           data:
             key === CUSTOM_RECORD_TEMPLATES_KEY
-              ? serializeCustomRecordTemplates(
+              ? (mocks.templateSettingsRaw ??
+                serializeCustomRecordTemplates(
                   getStarterCustomRecordTemplates()
-                )
+                ))
               : key === AI_ASSISTANT_ASSETS_KEY
                 ? serializeAiWorkspaceAssets(getDefaultAiWorkspaceAssets())
                 : null,
@@ -154,6 +156,7 @@ describe("CustomRecords", () => {
     vi.clearAllMocks();
     window.history.replaceState({}, "", "/records");
     mocks.scrolledElementIds = [];
+    mocks.templateSettingsRaw = null;
     Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
       configurable: true,
       value: function scrollIntoView(this: HTMLElement) {
@@ -404,7 +407,73 @@ describe("CustomRecords", () => {
       'input[id^="template-field-label-"]'
     ) as HTMLInputElement;
     expect(highlightedLabelInput.value).toBe("节点标题");
-    expect(highlightedField?.textContent).toContain("字段分析已定位到此字段");
+    expect(highlightedField?.textContent).toContain("已定位到此字段");
+  });
+
+  it("quick fixes weak templates and opens the editor for review", async () => {
+    const weakTemplate = {
+      id: "weak_template",
+      name: "空白模板",
+      description: "",
+      recordType: "weak",
+      defaultTitle: "",
+      defaultUnit: "",
+      defaultTags: [],
+      fields: [],
+    };
+    mocks.templateSettingsRaw = serializeCustomRecordTemplates([
+      ...getStarterCustomRecordTemplates(),
+      weakTemplate,
+    ]);
+
+    render(<CustomRecords />);
+
+    const weakCard = screen.getByTestId(
+      "custom-record-template-card-weak_template"
+    );
+    expect(weakCard.textContent).toContain("没有结构化字段");
+
+    fireEvent.click(
+      screen.getByTestId(
+        "custom-record-template-quick-fix-button-weak_template"
+      )
+    );
+
+    await waitFor(() => {
+      expect(mocks.settingsSetMutateAsync).toHaveBeenCalledWith({
+        key: CUSTOM_RECORD_TEMPLATES_KEY,
+        value: expect.any(String),
+      });
+    });
+
+    const savedValue = mocks.settingsSetMutateAsync.mock.calls.at(-1)?.[0]
+      ?.value as string;
+    const savedTemplates = parseCustomRecordTemplates(savedValue);
+    const fixedTemplate = savedTemplates.find(
+      template => template.id === "weak_template"
+    );
+    expect(fixedTemplate?.defaultTags).toEqual(["weak"]);
+    expect(fixedTemplate?.fields).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "title",
+          slot: "title",
+          required: true,
+        }),
+        expect.objectContaining({
+          key: "notes",
+          slot: "notes",
+        }),
+      ])
+    );
+    expect(screen.getByText("编辑记录模板")).toBeTruthy();
+    const highlightedField = document.querySelector(
+      '[data-highlighted-template-editor-field="true"]'
+    ) as HTMLElement;
+    expect(highlightedField?.textContent).toContain("已定位到此字段");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已应用模板快速修复，请复核后继续调整"
+    );
   });
 
   it("shows template quality scoring in the template library", () => {

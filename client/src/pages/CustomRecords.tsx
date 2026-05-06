@@ -227,6 +227,107 @@ function listMissingRequiredTemplateFields(
   );
 }
 
+function buildTemplateQualityQuickFix(
+  template: CustomRecordTemplate,
+  issueId: string
+) {
+  const nextTemplate: CustomRecordTemplate = {
+    ...template,
+    defaultTags: [...template.defaultTags],
+    fields: template.fields.map(field => ({ ...field })),
+  };
+  let highlightFieldKey = "";
+
+  const ensureDefaultTag = () => {
+    if (nextTemplate.defaultTags.length > 0) return;
+    const fallbackTag =
+      nextTemplate.recordType.trim() ||
+      inferCustomRecordTemplateCategory(nextTemplate);
+    nextTemplate.defaultTags = [fallbackTag];
+  };
+
+  const addPresetField = (kind: TemplateFieldPresetKind) => {
+    const field = createTemplateFieldPreset(kind, nextTemplate.fields);
+    nextTemplate.fields = [...nextTemplate.fields, field];
+    highlightFieldKey = field.key;
+    return field;
+  };
+
+  switch (issueId) {
+    case "no-fields": {
+      addPresetField("title");
+      addPresetField("notes");
+      ensureDefaultTag();
+      highlightFieldKey = nextTemplate.fields[0]?.key ?? "";
+      break;
+    }
+    case "missing-title-source": {
+      const titleField = nextTemplate.fields.find(
+        field => field.slot === "title"
+      );
+      if (titleField) {
+        nextTemplate.defaultTitle = nextTemplate.name.trim() || "记录";
+        highlightFieldKey = titleField.key;
+      } else {
+        addPresetField("title");
+      }
+      break;
+    }
+    case "no-required-fields": {
+      const requiredField =
+        nextTemplate.fields.find(field => field.slot === "title") ??
+        nextTemplate.fields[0] ??
+        null;
+      if (requiredField) {
+        nextTemplate.fields = nextTemplate.fields.map(field =>
+          field.id === requiredField.id ? { ...field, required: true } : field
+        );
+        highlightFieldKey = requiredField.key;
+      }
+      break;
+    }
+    case "missing-default-tags": {
+      ensureDefaultTag();
+      break;
+    }
+    case "select-without-options": {
+      const targetField = nextTemplate.fields.find(
+        field => field.type === "select" && field.options.length === 0
+      );
+      if (targetField) {
+        nextTemplate.fields = nextTemplate.fields.map(field =>
+          field.id === targetField.id
+            ? { ...field, options: ["todo", "doing", "done", "blocked"] }
+            : field
+        );
+        highlightFieldKey = targetField.key;
+      }
+      break;
+    }
+    case "weak-placeholders": {
+      nextTemplate.fields = nextTemplate.fields.map(field =>
+        field.placeholder.trim()
+          ? field
+          : { ...field, placeholder: `请填写${field.label}` }
+      );
+      highlightFieldKey =
+        nextTemplate.fields.find(field => field.placeholder.trim())?.key ?? "";
+      break;
+    }
+    case "low-review-value": {
+      addPresetField("status");
+      break;
+    }
+    default:
+      break;
+  }
+
+  return {
+    template: nextTemplate,
+    highlightFieldKey,
+  };
+}
+
 function downloadTextFile(filename: string, content: string, type: string) {
   const blob = new Blob([content], {
     type,
@@ -839,6 +940,23 @@ export default function CustomRecords() {
     setTemplateForm(createTemplateFormState(template));
     setHighlightTemplateEditorFieldKey(fieldKey);
     setTemplateEditorOpen(true);
+  };
+
+  const handleTemplateQualityQuickFix = async (
+    template: CustomRecordTemplate,
+    issueId: string
+  ) => {
+    const fixed = buildTemplateQualityQuickFix(template, issueId);
+    const nextTemplates = templates.map(item =>
+      item.id === template.id ? fixed.template : item
+    );
+
+    await persistTemplates(nextTemplates);
+    setEditingTemplateId(fixed.template.id);
+    setTemplateForm(createTemplateFormState(fixed.template));
+    setHighlightTemplateEditorFieldKey(fixed.highlightFieldKey);
+    setTemplateEditorOpen(true);
+    toast.success("已应用模板快速修复，请复核后继续调整");
   };
 
   const handleTemplateRecommendationAction = (
@@ -1697,7 +1815,7 @@ export default function CustomRecords() {
                       >
                         {highlightTemplateEditorFieldKey === field.key ? (
                           <div className="rounded-lg border border-cyan-300/70 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-800 dark:border-cyan-800/60 dark:text-cyan-100">
-                            字段分析已定位到此字段，优先检查字段类型、选项、必填和映射位置。
+                            已定位到此字段，优先检查字段类型、选项、必填和映射位置。
                           </div>
                         ) : null}
                         <div className="grid gap-3 lg:grid-cols-2">
@@ -2417,9 +2535,25 @@ export default function CustomRecords() {
                         ) : null}
                       </div>
                       {qualityReport?.issues.length ? (
-                        <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
-                          {qualityReport.issues[0].label}：
-                          {qualityReport.issues[0].description}
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                          <span>
+                            {qualityReport.issues[0].label}：
+                            {qualityReport.issues[0].description}
+                          </span>
+                          <Button
+                            data-testid={`custom-record-template-quick-fix-button-${template.id}`}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              void handleTemplateQualityQuickFix(
+                                template,
+                                qualityReport.issues[0].id
+                              )
+                            }
+                          >
+                            快速修复
+                          </Button>
                         </div>
                       ) : null}
 
