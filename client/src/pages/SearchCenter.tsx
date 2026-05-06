@@ -481,6 +481,37 @@ export default function SearchCenter() {
                 ? `，关键词：${deferredQuery.trim()}`
                 : "，未输入时展示最近内容"}
             </p>
+            {sections.length > 0 ? (
+              <div
+                className="flex flex-wrap gap-2"
+                data-testid="search-section-filters"
+              >
+                {sections.map(section => (
+                  <Button
+                    key={section.key}
+                    type="button"
+                    size="sm"
+                    variant={
+                      routeIntent.section === section.key ? "secondary" : "outline"
+                    }
+                    onClick={() =>
+                      setLocation(
+                        buildSearchCenterHref({
+                          query: deferredQuery,
+                          section:
+                            routeIntent.section === section.key
+                              ? null
+                              : (section.key as typeof routeIntent.section),
+                        }),
+                        { replace: true }
+                      )
+                    }
+                  >
+                    {section.title} · {section.items.length}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
             <div
               className="flex flex-wrap gap-2"
               data-testid="search-summary-actions"

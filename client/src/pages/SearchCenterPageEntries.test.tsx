@@ -244,6 +244,43 @@ describe("SearchCenter primary page entries", () => {
     );
   });
 
+  it("writes section filters back into the route from the search summary", async () => {
+    mocks.runs = [
+      {
+        id: "run_filter_target",
+        feature: "review",
+        status: "completed",
+        createdAt: "2026-04-12T12:00:00.000Z",
+        updatedAt: "2026-04-12T12:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "week:搜索定位",
+        summary: "搜索定位运行",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: null,
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "OpenAI",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+          configFingerprint: "test",
+        },
+      },
+    ];
+    render(<SearchCenter />);
+
+    fireEvent.click(screen.getByRole("button", { name: "AI Runs · 1" }));
+    expect(mocks.setLocation).toHaveBeenLastCalledWith(
+      "/search?section=runs",
+      { replace: true }
+    );
+  });
+
   it("highlights and scrolls to a route-targeted result section", async () => {
     vi.useRealTimers();
     mocks.runs = [
