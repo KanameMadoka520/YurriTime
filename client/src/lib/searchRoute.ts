@@ -1,6 +1,7 @@
 export type SearchCenterRouteIntent = {
   query: string;
   section: SearchCenterSectionKey | null;
+  view: "all" | "section";
 };
 
 export const SEARCH_CENTER_SECTION_KEYS = [
@@ -43,10 +44,12 @@ export function parseSearchCenterRoute(
   search: string | null | undefined
 ): SearchCenterRouteIntent {
   const params = getSearchParams(search);
+  const section = parseSearchCenterSection(params.get("section"));
 
   return {
     query: params.get("q")?.trim() || params.get("query")?.trim() || "",
-    section: parseSearchCenterSection(params.get("section")),
+    section,
+    view: section ? "section" : "all",
   };
 }
 

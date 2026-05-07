@@ -292,6 +292,11 @@ describe("SearchCenter primary page entries", () => {
     fireEvent.click(screen.getByRole("button", { name: "AI 汇总结果" }));
     const aiSummaryHref = String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? "");
     expect(aiSummaryHref).toContain("/ai?");
+
+    fireEvent.click(screen.getByRole("button", { name: "查看全部结果" }));
+    expect(mocks.setLocation).toHaveBeenLastCalledWith("/search", {
+      replace: true,
+    });
   });
 
   it("copies the current search link with query and section", async () => {
@@ -341,6 +346,11 @@ describe("SearchCenter primary page entries", () => {
     await Promise.resolve();
     const copied = mocks.clipboardWriteText.mock.calls.at(-1)?.[0] ?? "";
     expect(copied).toContain("/search?section=runs");
+
+    fireEvent.click(screen.getByRole("button", { name: "复制摘要" }));
+    await Promise.resolve();
+    const summaryCopied = mocks.clipboardWriteText.mock.calls.at(-1)?.[0] ?? "";
+    expect(summaryCopied).toContain("当前分组：AI Runs");
   });
 
   it("copies a section-scoped summary that includes the active group", async () => {

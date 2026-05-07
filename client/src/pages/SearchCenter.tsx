@@ -324,10 +324,10 @@ export default function SearchCenter() {
   );
   const visibleSections = useMemo(
     () =>
-      routeIntent.section
+      routeIntent.view === "section" && routeIntent.section
         ? sections.filter(section => section.key === routeIntent.section)
         : sections,
-    [routeIntent.section, sections]
+    [routeIntent.section, routeIntent.view, sections]
   );
   const visibleTotalCount = visibleSections.reduce(
     (sum, section) => sum + section.items.length,
@@ -376,7 +376,7 @@ export default function SearchCenter() {
       await copyTextToClipboard(
         `${origin}${buildSearchCenterHref({
           query: deferredQuery,
-          section: routeIntent.section,
+          section: routeIntent.view === "section" ? routeIntent.section : null,
         })}`
       );
       toast.success("已复制搜索链接");
@@ -504,11 +504,12 @@ export default function SearchCenter() {
             </div>
             <p className="text-xs text-muted-foreground">
               当前共{" "}
-              {routeIntent.section ? visibleTotalCount : totalCount} 条结果
-              {routeIntent.section
+              {routeIntent.view === "section" ? visibleTotalCount : totalCount}{" "}
+              条结果
+              {routeIntent.view === "section"
                 ? `，当前分组：${
                     visibleSections[0]?.title ?? routeIntent.section
-                  }`
+                  }，适合固定分享该分组视图`
                 : deferredQuery.trim()
                   ? `，关键词：${deferredQuery.trim()}`
                   : "，未输入时展示最近内容"}
@@ -542,6 +543,24 @@ export default function SearchCenter() {
                     {section.title} · {section.items.length}
                   </Button>
                 ))}
+                {routeIntent.view === "section" ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      setLocation(
+                        buildSearchCenterHref({
+                          query: deferredQuery,
+                          section: null,
+                        }),
+                        { replace: true }
+                      )
+                    }
+                  >
+                    查看全部结果
+                  </Button>
+                ) : null}
               </div>
             ) : null}
             <div

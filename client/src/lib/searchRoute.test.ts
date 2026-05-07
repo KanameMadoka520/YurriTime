@@ -6,14 +6,17 @@ describe("searchRoute", () => {
     expect(parseSearchCenterRoute("?q=%E7%BC%BA%E4%BA%A7%E7%89%A9")).toEqual({
       query: "缺产物",
       section: null,
+      view: "all",
     });
     expect(parseSearchCenterRoute("query=%E8%AF%81%E6%8D%AE")).toEqual({
       query: "证据",
       section: null,
+      view: "all",
     });
     expect(parseSearchCenterRoute("?q=run&section=runs")).toEqual({
       query: "run",
       section: "runs",
+      view: "section",
     });
     expect(
       parseSearchCenterRoute(
@@ -22,10 +25,17 @@ describe("searchRoute", () => {
     ).toEqual({
       query: "缺验证",
       section: "evidence-gaps",
+      view: "section",
+    });
+    expect(parseSearchCenterRoute("?section=recent-files")).toEqual({
+      query: "",
+      section: "recent-files",
+      view: "section",
     });
     expect(parseSearchCenterRoute("?q=run&section=unsafe")).toEqual({
       query: "run",
       section: null,
+      view: "all",
     });
   });
 
