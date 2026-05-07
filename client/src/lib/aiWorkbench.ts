@@ -1,7 +1,10 @@
 import type { AutomationJobRecord } from "@shared/automation";
 import type { AiRunRecord } from "@shared/ai";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
-import { buildAiRunLogInsights } from "./aiRunInsights";
+import {
+  buildAiRunLogInsights,
+  type AiRunIssueCluster,
+} from "./aiRunInsights";
 import { parseAiRunSourceFile } from "./aiRunSources";
 import type { AiDraftInboxItem } from "./aiWorkspace";
 
@@ -45,6 +48,7 @@ export type WorkbenchState = {
   pendingPreviewRuns: AiRunRecord[];
   actionableJobs: AutomationJobRecord[];
   recentFilesNeedingAttention: WorkbenchFile[];
+  issueClusters: AiRunIssueCluster[];
   nextActions: WorkbenchNextAction[];
   summary: {
     draftInboxCount: number;
@@ -302,6 +306,7 @@ export function buildAiWorkbenchState(input: {
     pendingPreviewRuns,
     actionableJobs,
     recentFilesNeedingAttention,
+    issueClusters: buildAiRunLogInsights(sortedRuns).issueClusters.slice(0, 3),
     nextActions,
     summary: {
       draftInboxCount: input.draftInboxItems.length,

@@ -278,4 +278,22 @@ describe("AiWorkbenchPanel", () => {
     expect(callbacks.onOpenRun).toHaveBeenCalledWith("run_preview_warning");
     expect(callbacks.onOpenRun).toHaveBeenCalledWith("run_timeout_recent");
   });
+
+  it("renders an issue cluster overview card", () => {
+    renderWorkbench({
+      runs: [
+        createRun({
+          id: "run_timeout_recent",
+          status: "failed",
+          error: "供应商超时，请稍后重试",
+          updatedAt: "2026-04-12T22:20:00.000Z",
+        }),
+      ],
+    });
+
+    const card = screen.getByTestId("ai-workbench-issue-clusters");
+    expect(card.textContent).toContain("问题簇速览");
+    expect(card.textContent).toContain("供应商超时");
+    expect(card.textContent).toContain("1 次命中");
+  });
 });

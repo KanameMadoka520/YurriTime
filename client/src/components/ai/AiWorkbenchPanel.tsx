@@ -283,6 +283,61 @@ export function AiWorkbenchPanel({
           </div>
         ) : null}
 
+        {state.issueClusters.length > 0 ? (
+          <div
+            className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-4"
+            data-testid="ai-workbench-issue-clusters"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-sm font-medium">问题簇速览</p>
+                <p className="text-xs text-muted-foreground">
+                  直接看最近最常见的失败与警告模式，优先缩短排障路径。
+                </p>
+              </div>
+              <Badge variant="outline">{state.issueClusters.length} 项</Badge>
+            </div>
+            <div className="mt-3 grid gap-2 lg:grid-cols-2">
+              {state.issueClusters.map(cluster => (
+                <div
+                  key={cluster.key}
+                  className="rounded-xl border border-border/60 bg-background/55 p-3"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <p className="truncate text-sm font-medium">
+                        {cluster.label}
+                      </p>
+                      <p className="line-clamp-2 text-xs text-muted-foreground">
+                        {cluster.count} 次命中，失败 {cluster.failedCount}，警告{" "}
+                        {cluster.warningCount}。
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          if (cluster.primaryRunId) {
+                            onOpenRun(cluster.primaryRunId);
+                          }
+                        }}
+                      >
+                        {cluster.primaryActionLabel}
+                      </Button>
+                      <Button size="sm" variant="outline" asChild>
+                        <a href={buildAiAssistantHref({ sectionId: "ai-run-log" })}>
+                          查看日志
+                        </a>
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         <Accordion
           type="multiple"
           defaultValue={[

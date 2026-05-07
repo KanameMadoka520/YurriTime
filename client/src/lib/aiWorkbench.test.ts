@@ -266,5 +266,9 @@ describe("buildAiWorkbenchState", () => {
       actionLabel: "打开运行",
       runId: "run_timeout_recent",
     });
+    expect(state.issueClusters.map(cluster => cluster.key)).toEqual([
+      "approval-warning",
+      "provider-timeout",
+    ]);
   });
 });
