@@ -380,6 +380,7 @@ export function DashboardAiGovernanceCard({
                             : baseline.warningCountDelta
                         }`
                       : "相对基线：暂无",
+                    "请输出：1）这个 provider/model 当前最值得优先看的 3 条运行现象；2）更像网络问题、模型问题还是解析/提示词问题；3）是否值得立即保存一条新健康基线。",
                   ].join("\n"),
                 });
                 return (

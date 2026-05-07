@@ -213,6 +213,9 @@ describe("DashboardAiGovernanceCard", () => {
     expect(providerCardHref.searchParams.get("draftText")).toContain(
       "OpenAI / gpt-4.1-mini"
     );
+    expect(providerCardHref.searchParams.get("draftText")).toContain(
+      "当前最值得优先看的 3 条运行现象"
+    );
     const providerReviewLink = within(providerHealth).getByRole("link", {
       name: /AI 复盘 Provider/,
     });
