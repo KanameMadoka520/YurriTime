@@ -1373,6 +1373,9 @@ describe("DataSafety backup preview integration", () => {
     });
     expect(screen.getByRole("button", { name: "恢复选中附件" })).toBeDisabled();
     expect(screen.getByText("发现冲突")).toBeTruthy();
+    expect(
+      screen.getByText(/阻断项 0 个。/)
+    ).toBeTruthy();
   });
 
   it("confirms attachment restore before mutating local files", async () => {

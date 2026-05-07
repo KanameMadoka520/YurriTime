@@ -2713,7 +2713,13 @@ export default function DataSafety() {
                     <p className="mt-1">
                       本次如果立即恢复，将写入 {selectedAttachmentImportItems.length} 个附件，
                       约 {formatBytes(selectedAttachmentImportBytes)}，
-                      重复项 {selectedAttachmentImportDuplicateCount} 个。
+                      重复项 {selectedAttachmentImportDuplicateCount} 个，
+                      阻断项{" "}
+                      {
+                        selectedAttachmentImportItems.filter(
+                          item => item.resolution === "blocked"
+                        ).length
+                      } 个。
                     </p>
                   </div>
                 </div>
