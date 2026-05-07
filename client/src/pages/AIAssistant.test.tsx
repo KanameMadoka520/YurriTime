@@ -129,8 +129,23 @@ vi.mock("@/components/ai/AiPreviewCard", () => ({
 }));
 
 vi.mock("@/components/ai/AiRunLogPanel", () => ({
-  AiRunLogPanel: (props: { activeRunId?: string | null }) => (
-    <div id="ai-run-log" data-active-run-id={props.activeRunId ?? ""}>
+  AiRunLogPanel: (props: {
+    activeRunId?: string | null;
+    initialFilters?: {
+      searchText?: string;
+      feature?: string;
+      status?: string;
+      providerType?: string;
+    };
+  }) => (
+    <div
+      id="ai-run-log"
+      data-active-run-id={props.activeRunId ?? ""}
+      data-run-log-search={props.initialFilters?.searchText ?? ""}
+      data-run-log-feature={props.initialFilters?.feature ?? ""}
+      data-run-log-status={props.initialFilters?.status ?? ""}
+      data-run-log-provider-type={props.initialFilters?.providerType ?? ""}
+    >
       run-log
     </div>
   ),
@@ -538,6 +553,25 @@ describe("AIAssistant route hydration", () => {
       });
     });
 
+    expect(mocks.setLocation).toHaveBeenCalledWith("/ai", { replace: true });
+  });
+
+  it("hydrates run log filter params into the run log panel and clears the URL", async () => {
+    window.history.replaceState(
+      {},
+      "",
+      "/ai?section=ai-run-log&runLogSearch=timeout&runLogProviderType=openai-responses&runLogStatus=failed"
+    );
+
+    render(<AIAssistant />);
+
+    expect(screen.getByText("run-log")).toBeTruthy();
+    const runLog = document.getElementById("ai-run-log");
+    expect(runLog?.getAttribute("data-run-log-search")).toBe("timeout");
+    expect(runLog?.getAttribute("data-run-log-provider-type")).toBe(
+      "openai-responses"
+    );
+    expect(runLog?.getAttribute("data-run-log-status")).toBe("failed");
     expect(mocks.setLocation).toHaveBeenCalledWith("/ai", { replace: true });
   });
 

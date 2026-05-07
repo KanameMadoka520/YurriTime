@@ -166,6 +166,26 @@ export function AiRunLogPanel({
   >(initialFilters?.providerType ?? "all");
   const [scopeFilter, setScopeFilter] = useState<AiRunScopeFilter>("all");
 
+  useEffect(() => {
+    if (initialFilters?.searchText != null) {
+      setSearchText(initialFilters.searchText);
+    }
+    if (initialFilters?.feature != null) {
+      setFeatureFilter(initialFilters.feature);
+    }
+    if (initialFilters?.status != null) {
+      setStatusFilter(initialFilters.status);
+    }
+    if (initialFilters?.providerType != null) {
+      setProviderTypeFilter(initialFilters.providerType);
+    }
+  }, [
+    initialFilters?.feature,
+    initialFilters?.providerType,
+    initialFilters?.searchText,
+    initialFilters?.status,
+  ]);
+
   const deferredSearchText = useDeferredValue(searchText);
   const sourceFileNameById = useMemo(
     () => new Map(sourceFiles.map(file => [file.id, file.filename])),

@@ -303,5 +303,8 @@ describe("AiWorkbenchPanel", () => {
     );
     expect(href.searchParams.get("section")).toBe("ai-run-log");
     expect(href.searchParams.get("runLogSearch")).toContain("timeout");
+    expect(href.searchParams.get("runLogProviderType")).toBe(
+      "openai-responses"
+    );
   });
 });

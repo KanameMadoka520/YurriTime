@@ -174,6 +174,84 @@ describe("AiRunLogPanel", () => {
     expect(screen.queryByText("run_completed_review")).toBeNull();
   });
 
+  it("reacts to updated initial filters after the panel is mounted", async () => {
+    const view = renderPanel(
+      [
+        createRun({
+          id: "run_failed_plan",
+          feature: "planning",
+          status: "failed",
+          error: "供应商超时",
+        }),
+        createRun({
+          id: "run_completed_review",
+          feature: "review",
+          status: "completed",
+          summary: "正常完成",
+        }),
+      ],
+      {
+        initialFilters: {
+          searchText: "",
+          feature: "all",
+          status: "all",
+          providerType: "all",
+        },
+      }
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("当前显示 2 / 2 条运行记录")).toBeTruthy();
+    });
+
+    view.rerender(
+      <AiRunLogPanel
+        runs={[
+          createRun({
+            id: "run_failed_plan",
+            feature: "planning",
+            status: "failed",
+            error: "供应商超时",
+          }),
+          createRun({
+            id: "run_completed_review",
+            feature: "review",
+            status: "completed",
+            summary: "正常完成",
+          }),
+        ]}
+        activeRunId={null}
+        isUndoPending={false}
+        isSavingArtifact={false}
+        isSavingArtifactFile={false}
+        isSavingWorkspaceAsset={false}
+        isSavingStructuredRecord={false}
+        isRerunningRun={false}
+        capturedStructuredRunIds={new Set()}
+        onViewPreview={vi.fn()}
+        onOpenRun={vi.fn()}
+        onReuseRunInput={vi.fn()}
+        onRerunRun={vi.fn()}
+        onUndoRun={vi.fn()}
+        onSaveRunRecipe={vi.fn()}
+        onSaveMemoryCard={vi.fn()}
+        onSaveStructuredRecord={vi.fn()}
+        onSaveArtifact={vi.fn()}
+        onSaveArtifactFile={vi.fn()}
+        initialFilters={{
+          searchText: "超时",
+          feature: "planning",
+          status: "failed",
+          providerType: "openai-responses",
+        }}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("当前显示 1 / 2 条运行记录")).toBeTruthy();
+    });
+  });
+
   it("adds a per-run AI review entry that carries the run id and failure context", () => {
     renderPanel([
       createRun({

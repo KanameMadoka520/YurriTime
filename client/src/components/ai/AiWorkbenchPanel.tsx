@@ -330,6 +330,10 @@ export function AiWorkbenchPanel({
                           href={buildAiAssistantHref({
                             sectionId: "ai-run-log",
                             runLogSearch: cluster.searchText,
+                            runLogProviderType:
+                              cluster.providers[0]?.includes("OpenAI")
+                                ? "openai-responses"
+                                : null,
                           })}
                         >
                           查看日志

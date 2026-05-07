@@ -353,6 +353,8 @@ export function DashboardAiGovernanceCard({
                   sectionId: "ai-run-log",
                   runLogSearch: provider.latestError ?? provider.label,
                   runLogProviderType: provider.providerType,
+                  runLogFeature:
+                    provider.latestError?.includes("规划") ? "planning" : null,
                   runLogStatus: "failed",
                 });
                 return (
