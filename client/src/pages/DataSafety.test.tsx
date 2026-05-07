@@ -1404,6 +1404,9 @@ describe("DataSafety backup preview integration", () => {
       await waitFor(() => {
         expect(confirmSpy).toHaveBeenCalled();
       });
+      expect(confirmSpy.mock.calls.at(-1)?.[0]).toContain(
+        "将恢复 1 个附件，约 4 B。"
+      );
       expect(uploadSpy).toHaveBeenCalled();
     } finally {
       confirmSpy.mockRestore();
