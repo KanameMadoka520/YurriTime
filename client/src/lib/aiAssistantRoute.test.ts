@@ -189,6 +189,22 @@ describe("aiAssistantRoute", () => {
     });
   });
 
+  it("drops all-valued run log filters when building hrefs", () => {
+    const href = buildAiAssistantHref({
+      sectionId: "ai-run-log",
+      runLogSearch: "",
+      runLogProviderType: "all",
+      runLogFeature: "all",
+      runLogStatus: "all",
+    });
+    const params = getHrefParams(href);
+
+    expect(params.get("section")).toBe("ai-run-log");
+    expect(params.has("runLogProviderType")).toBe(false);
+    expect(params.has("runLogFeature")).toBe(false);
+    expect(params.has("runLogStatus")).toBe(false);
+  });
+
   it("builds partial automation provenance deep links without inventing missing fields", () => {
     const href = buildAiAssistantHref({
       automationStarter: "planning",

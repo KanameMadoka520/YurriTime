@@ -292,6 +292,17 @@ export function AiRunLogPanel({
       }),
     [filteredRuns, runLogScopeLabel]
   );
+  const currentRunLogHref = useMemo(
+    () =>
+      buildAiAssistantHref({
+        sectionId: "ai-run-log",
+        runLogSearch: searchText,
+        runLogFeature: featureFilter,
+        runLogStatus: statusFilter,
+        runLogProviderType: providerTypeFilter,
+      }),
+    [featureFilter, providerTypeFilter, searchText, statusFilter]
+  );
 
   useEffect(() => {
     setExpandedDateGroups(current => {
@@ -394,6 +405,16 @@ export function AiRunLogPanel({
       toast.success("已导出 AI 运行洞察 CSV");
     } catch {
       toast.error("导出 AI 运行洞察 CSV 失败");
+    }
+  };
+  const handleCopyRunLogViewLink = async () => {
+    try {
+      const origin =
+        typeof window === "undefined" ? "" : window.location.origin;
+      await copyTextToClipboard(`${origin}${currentRunLogHref}`);
+      toast.success("已复制运行日志视图链接");
+    } catch {
+      toast.error("复制运行日志视图链接失败");
     }
   };
   const handleRunIssueClusterPrimaryAction = (
@@ -834,10 +855,24 @@ export function AiRunLogPanel({
                   <p className="text-xs text-muted-foreground">
                     当前显示 {filteredRuns.length} / {runs.length} 条运行记录
                   </p>
+                  <p className="text-xs text-muted-foreground">
+                    当前过滤：{runLogScopeLabel}
+                  </p>
                 </div>
-                <Button size="sm" variant="outline" onClick={resetFilters}>
-                  重置筛选
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      void handleCopyRunLogViewLink();
+                    }}
+                  >
+                    复制当前视图链接
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={resetFilters}>
+                    重置筛选
+                  </Button>
+                </div>
               </div>
 
               <div className="mt-4 grid gap-3 lg:grid-cols-[2fr_repeat(4,minmax(0,1fr))]">

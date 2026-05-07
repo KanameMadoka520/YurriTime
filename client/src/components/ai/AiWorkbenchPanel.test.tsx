@@ -306,5 +306,6 @@ describe("AiWorkbenchPanel", () => {
     expect(href.searchParams.get("runLogProviderType")).toBe(
       "openai-responses"
     );
+    expect(href.searchParams.get("runLogFeature")).toBe("planning");
   });
 });

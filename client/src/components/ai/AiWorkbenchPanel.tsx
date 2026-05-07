@@ -334,6 +334,10 @@ export function AiWorkbenchPanel({
                               cluster.providers[0]?.includes("OpenAI")
                                 ? "openai-responses"
                                 : null,
+                            runLogFeature:
+                              cluster.features[0] === "AI 规划"
+                                ? "planning"
+                                : null,
                           })}
                         >
                           查看日志

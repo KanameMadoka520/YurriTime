@@ -289,6 +289,9 @@ export function buildAiWorkbenchState(input: {
       runId: cluster.primaryRunId ?? undefined,
       href: buildAiAssistantHref({
         sectionId: "ai-run-log",
+        runLogSearch: cluster.searchText,
+        runLogProviderType:
+          cluster.providers[0]?.includes("OpenAI") ? "openai-responses" : null,
       }),
       issueClusterKey: cluster.key,
       priority: cluster.primaryAction === "open-preview" ? 1 : 2 + index,

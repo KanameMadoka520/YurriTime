@@ -72,6 +72,31 @@ function renderPanel(
 }
 
 describe("AiRunLogPanel", () => {
+  it("copies a shareable view link for the current filters", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn(async () => undefined) },
+      configurable: true,
+    });
+
+    renderPanel([
+      createRun({
+        id: "run_failed_plan",
+        feature: "planning",
+        status: "failed",
+        error: "供应商超时",
+      }),
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "复制当前视图链接" }));
+    await Promise.resolve();
+
+    const copied = (navigator.clipboard.writeText as any).mock.calls.at(-1)?.[0] ?? "";
+    expect(copied).toContain("/ai?section=ai-run-log");
+    expect(copied).not.toContain("runLogFeature=all");
+    expect(copied).not.toContain("runLogStatus=all");
+    expect(copied).not.toContain("runLogProviderType=all");
+  });
+
   it("exports the filtered run log and sends review through the preview route", async () => {
     renderPanel([
       createRun({

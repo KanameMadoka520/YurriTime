@@ -217,6 +217,16 @@ function appendPositiveIntParam(
   params.set(key, String(value));
 }
 
+function appendRunLogFilterParam(
+  params: URLSearchParams,
+  key: string,
+  value: string | null | undefined
+) {
+  const trimmed = value?.trim();
+  if (!trimmed || trimmed === "all") return;
+  params.set(key, trimmed);
+}
+
 function inferProjectAutomationRuleKind(
   starter: AutomationStarterKind | null | undefined
 ) {
@@ -416,9 +426,9 @@ export function buildAiAssistantHref(input: AiAssistantHrefInput = {}) {
   appendStringParam(params, "runId", input.runId);
   appendFileIdParam(params, "fileId", input.fileId);
   appendStringParam(params, "runLogSearch", input.runLogSearch);
-  appendStringParam(params, "runLogProviderType", input.runLogProviderType);
-  appendStringParam(params, "runLogFeature", input.runLogFeature);
-  appendStringParam(params, "runLogStatus", input.runLogStatus);
+  appendRunLogFilterParam(params, "runLogProviderType", input.runLogProviderType);
+  appendRunLogFilterParam(params, "runLogFeature", input.runLogFeature);
+  appendRunLogFilterParam(params, "runLogStatus", input.runLogStatus);
   appendStringParam(params, "draftText", input.draftText);
 
   if (

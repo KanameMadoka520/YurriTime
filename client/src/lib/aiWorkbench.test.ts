@@ -265,6 +265,7 @@ describe("buildAiWorkbenchState", () => {
       id: "issue-cluster:provider-timeout",
       actionLabel: "打开运行",
       runId: "run_timeout_recent",
+      href: expect.stringContaining("runLogSearch=timeout"),
     });
     expect(state.issueClusters.map(cluster => cluster.key)).toEqual([
       "approval-warning",

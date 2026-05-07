@@ -217,6 +217,7 @@ describe("DashboardAiGovernanceCard", () => {
     expect(providerCardHref.searchParams.get("runLogSearch")).toContain(
       "供应商超时"
     );
+    expect(providerCardHref.searchParams.get("runLogFeature")).toBeNull();
     const providerReviewLink = within(providerHealth).getByRole("link", {
       name: /AI 复盘 Provider/,
     });
