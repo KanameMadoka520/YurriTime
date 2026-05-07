@@ -1564,8 +1564,13 @@ export default function DataSafety() {
           attachmentImportPlan.duplicateCount > 0
             ? `当前计划共识别到 ${attachmentImportPlan.duplicateCount} 个重复附件。`
             : "当前计划未识别到重复附件。",
+          selectedAttachmentImportSummary?.advice[0]
+            ? `当前执行建议：${selectedAttachmentImportSummary.advice[0]}`
+            : null,
           "确认后将开始写入本地附件数据。",
-        ].join("\n")
+        ]
+          .filter(Boolean)
+          .join("\n")
       )
     ) {
       return;

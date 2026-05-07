@@ -142,11 +142,13 @@ describe("attachmentRestorePlanReport", () => {
         selectedBytes: 1024,
         duplicateSelectedCount: 0,
         blockedSelectedCount: 0,
+        advice: ["当前勾选项可以直接执行恢复。"],
       },
     });
     expect(JSON.stringify(json)).not.toContain("contentBase64");
     expect(JSON.stringify(json)).not.toContain("private restore note");
     expect(JSON.stringify(json)).not.toContain("fingerprint-note");
+    expect(JSON.stringify(json)).toContain("当前勾选项可以直接执行恢复。");
   });
 
   it("formats a markdown plan for review before restore", () => {
@@ -160,6 +162,7 @@ describe("attachmentRestorePlanReport", () => {
     expect(markdown).toContain("当前勾选阻断：0");
     expect(markdown).toContain("## 内容自检");
     expect(markdown).toContain("## 当前执行建议");
+    expect(markdown).toContain("当前勾选项可以直接执行恢复。");
     expect(markdown).toContain("自检状态：大文件复核");
     expect(markdown).toContain("有效附件：2 / 2");
     expect(markdown).toContain("指纹不符：0");
