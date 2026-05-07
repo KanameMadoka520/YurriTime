@@ -14,6 +14,7 @@ import {
   planUserFilePackageImport,
   serializeUserFilePackage,
   serializeUserFilesPackage,
+  summarizeUserFileImportSelection,
   summarizeUserFileImportPlan,
 } from "./filePackages";
 
@@ -731,5 +732,52 @@ describe("filePackages", () => {
     });
 
     expect(first).not.toBe(second);
+  });
+
+  it("summarizes the currently selected import subset", () => {
+    const plan = planUserFilePackageImport({
+      existingFiles: [
+        {
+          filename: "dup.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+        },
+      ],
+      importedFiles: [
+        {
+          filename: "dup.txt",
+          mimeType: "text/plain",
+          size: 1,
+          category: "notes",
+          notes: null,
+          createdAt: null,
+          contentBase64: "YQ==",
+        },
+        {
+          filename: "new.txt",
+          mimeType: "text/plain",
+          size: 4,
+          category: null,
+          notes: null,
+          createdAt: null,
+          contentBase64: "dGVzdA==",
+        },
+      ],
+      conflictStrategy: "abort_on_conflict",
+    });
+
+    expect(
+      summarizeUserFileImportSelection({
+        plan,
+        selectedSelectionKeys: [plan.items[0]!.selectionKey, plan.items[1]!.selectionKey],
+      })
+    ).toEqual({
+      selectedCount: 2,
+      selectedBytes: 5,
+      duplicateSelectedCount: 1,
+      blockedSelectedCount: 1,
+    });
   });
 });

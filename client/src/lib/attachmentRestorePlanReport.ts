@@ -2,6 +2,7 @@ import { formatBytes } from "./formatBytes";
 import type { AttachmentPackageIntegrityReport } from "./attachmentPackageIntegrity";
 import {
   formatUserFileImportCategoryLabel,
+  summarizeUserFileImportSelection,
   type UserFileImportDuplicateNameGroup,
   type UserFileImportPackage,
   type UserFileImportPlan,
@@ -32,14 +33,13 @@ function summarizeSelectedItems(input: AttachmentRestorePlanReportInput) {
   const selectedItems = input.plan.items.filter(item =>
     selected.has(item.selectionKey)
   );
+  const selectionSummary = summarizeUserFileImportSelection({
+    plan: input.plan,
+    selectedSelectionKeys: input.selectedSelectionKeys,
+  });
 
   return {
-    selectedCount: selectedItems.length,
-    selectedBytes: selectedItems.reduce((sum, item) => sum + item.size, 0),
-    duplicateSelectedCount: selectedItems.filter(item => item.duplicate).length,
-    blockedSelectedCount: selectedItems.filter(
-      item => item.resolution === "blocked"
-    ).length,
+    ...selectionSummary,
     items: selectedItems.slice(0, 20).map(item => ({
       filename: item.filename,
       mimeType: item.mimeType ?? null,

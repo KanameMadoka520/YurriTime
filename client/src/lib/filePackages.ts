@@ -119,6 +119,13 @@ export type UserFileImportDuplicateNameGroup = {
   selectionKeys: string[];
 };
 
+export type UserFileImportSelectionSummary = {
+  selectedCount: number;
+  selectedBytes: number;
+  duplicateSelectedCount: number;
+  blockedSelectedCount: number;
+};
+
 export const USER_FILE_IMPORT_UNCATEGORIZED_KEY = "__uncategorized__";
 
 function createUserFilePackageSource(input: {
@@ -583,6 +590,25 @@ export function listUserFileImportDuplicateNameGroups(
       return left.filename.localeCompare(right.filename);
     })
     .slice(0, Math.max(0, limit));
+}
+
+export function summarizeUserFileImportSelection(input: {
+  plan: Pick<UserFileImportPlan, "items">;
+  selectedSelectionKeys: readonly string[];
+}): UserFileImportSelectionSummary {
+  const selected = new Set(input.selectedSelectionKeys);
+  const selectedItems = input.plan.items.filter(item =>
+    selected.has(item.selectionKey)
+  );
+
+  return {
+    selectedCount: selectedItems.length,
+    selectedBytes: selectedItems.reduce((sum, item) => sum + item.size, 0),
+    duplicateSelectedCount: selectedItems.filter(item => item.duplicate).length,
+    blockedSelectedCount: selectedItems.filter(
+      item => item.resolution === "blocked"
+    ).length,
+  };
 }
 
 export function findUserFileImportSelectionKeysByFilenames(
