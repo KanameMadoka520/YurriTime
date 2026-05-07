@@ -1428,6 +1428,23 @@ describe("ReviewTrends", () => {
     expect(syncedHref).not.toContain("template_mood%3A%3Amood");
   });
 
+  it("falls back when the route field trend no longer exists", async () => {
+    window.history.pushState(
+      {},
+      "",
+      "/review?period=week&recordType=mood&fieldTrend=template_missing%3A%3Amood"
+    );
+
+    render(<ReviewTrends />);
+    await screen.findByTestId("review-trends-chart-boundary");
+
+    await waitFor(() => {
+      expect(latestChartProps().selectedCustomFieldTrendId).toBe(
+        "template_mood::mood"
+      );
+    });
+  });
+
   it("copies the current review view link", async () => {
     render(<ReviewTrends />);
     await screen.findByTestId("review-trends-chart-boundary");
