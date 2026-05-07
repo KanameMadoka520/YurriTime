@@ -780,6 +780,7 @@ describe("filePackages", () => {
       blockedSelectedCount: 1,
       estimatedRestoreSeconds: 1,
       estimatedRestoreLabel: "约 1 秒",
+      advice: ["当前勾选中包含重复附件，恢复前建议再次确认是否需要保留重复内容。"],
     });
   });
 });

@@ -1367,6 +1367,9 @@ describe("DataSafety backup preview integration", () => {
       screen.getByText(/本次如果立即恢复，将写入 1 个附件，约 4 B，重复项 1 个。/)
     ).toBeTruthy();
     expect(screen.getByText(/预计耗时 约 1 秒。/)).toBeTruthy();
+    expect(
+      screen.getByText(/建议：当前勾选中包含重复附件，恢复前建议再次确认是否需要保留重复内容。/)
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "发现冲突即阻断" }));
     await waitFor(() => {

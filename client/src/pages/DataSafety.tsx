@@ -2735,6 +2735,11 @@ export default function DataSafety() {
                       {selectedAttachmentImportSummary?.estimatedRestoreLabel ??
                         "未知"}。
                     </p>
+                    {selectedAttachmentImportSummary?.advice[0] ? (
+                      <p className="mt-2">
+                        建议：{selectedAttachmentImportSummary.advice[0]}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               </div>

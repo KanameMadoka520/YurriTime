@@ -126,6 +126,7 @@ export type UserFileImportSelectionSummary = {
   blockedSelectedCount: number;
   estimatedRestoreSeconds: number;
   estimatedRestoreLabel: string;
+  advice: string[];
 };
 
 export const USER_FILE_IMPORT_UNCATEGORIZED_KEY = "__uncategorized__";
@@ -623,6 +624,21 @@ export function summarizeUserFileImportSelection(input: {
       : estimatedRestoreSeconds < 60
         ? `约 ${estimatedRestoreSeconds} 秒`
         : `约 ${Math.ceil(estimatedRestoreSeconds / 60)} 分钟`;
+  const advice: string[] = [];
+
+  if (selectedImportItems.length === 0) {
+    advice.push("当前没有可实际写入的附件，请调整勾选或冲突策略。");
+  } else if (selectedItems.some(item => item.duplicate)) {
+    advice.push("当前勾选中包含重复附件，恢复前建议再次确认是否需要保留重复内容。");
+  } else {
+    advice.push("当前勾选项可以直接执行恢复。");
+  }
+
+  if (estimatedRestoreSeconds >= 60) {
+    advice.push(
+      `当前勾选预计耗时 ${estimatedRestoreLabel}，建议保持页面打开并避免同时导入其他大文件。`
+    );
+  }
 
   return {
     selectedCount: selectedItems.length,
@@ -633,6 +649,7 @@ export function summarizeUserFileImportSelection(input: {
     ).length,
     estimatedRestoreSeconds,
     estimatedRestoreLabel,
+    advice,
   };
 }
 
