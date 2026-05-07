@@ -141,6 +141,39 @@ describe("AiRunLogPanel", () => {
     );
   });
 
+  it("applies initial run log filters from deep-link state", async () => {
+    renderPanel(
+      [
+        createRun({
+          id: "run_failed_plan",
+          feature: "planning",
+          status: "failed",
+          error: "供应商超时",
+        }),
+        createRun({
+          id: "run_completed_review",
+          feature: "review",
+          status: "completed",
+          summary: "正常完成",
+        }),
+      ],
+      {
+        initialFilters: {
+          searchText: "超时",
+          feature: "planning",
+          status: "failed",
+          providerType: "openai-responses",
+        },
+      }
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("当前显示 1 / 2 条运行记录")).toBeTruthy();
+    });
+    expect(screen.getByText("run_failed_plan")).toBeTruthy();
+    expect(screen.queryByText("run_completed_review")).toBeNull();
+  });
+
   it("adds a per-run AI review entry that carries the run id and failure context", () => {
     renderPanel([
       createRun({
