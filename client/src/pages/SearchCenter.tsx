@@ -368,6 +368,21 @@ export default function SearchCenter() {
       toast.error("复制搜索摘要失败");
     }
   };
+  const handleCopySearchLink = async () => {
+    try {
+      const origin =
+        typeof window === "undefined" ? "" : window.location.origin;
+      await copyTextToClipboard(
+        `${origin}${buildSearchCenterHref({
+          query: deferredQuery,
+          section: routeIntent.section,
+        })}`
+      );
+      toast.success("已复制搜索链接");
+    } catch {
+      toast.error("复制搜索链接失败");
+    }
+  };
   const handleDownloadSearchSummary = () => {
     try {
       const datePart = new Date().toISOString().slice(0, 10);
@@ -532,6 +547,16 @@ export default function SearchCenter() {
               className="flex flex-wrap gap-2"
               data-testid="search-summary-actions"
             >
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  void handleCopySearchLink();
+                }}
+              >
+                复制搜索链接
+              </Button>
               <Button
                 type="button"
                 size="sm"

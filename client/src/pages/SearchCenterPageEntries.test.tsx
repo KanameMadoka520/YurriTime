@@ -14,6 +14,7 @@ import SearchCenter from "./SearchCenter";
 const mocks = vi.hoisted(() => ({
   setLocation: vi.fn(),
   scrollIntoView: vi.fn(),
+  clipboardWriteText: vi.fn(async (_value: string) => undefined),
   notificationItems: [] as unknown[],
   runs: [] as unknown[],
   customRecords: [] as unknown[],
@@ -141,6 +142,13 @@ describe("SearchCenter primary page entries", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  beforeEach(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: mocks.clipboardWriteText },
+      configurable: true,
+    });
   });
 
   it.each([
@@ -284,6 +292,17 @@ describe("SearchCenter primary page entries", () => {
     fireEvent.click(screen.getByRole("button", { name: "AI 汇总结果" }));
     const aiSummaryHref = String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? "");
     expect(aiSummaryHref).toContain("/ai?");
+  });
+
+  it("copies the current search link with query and section", async () => {
+    window.history.replaceState({}, "", "/search?q=backup&section=runs");
+    render(<SearchCenter />);
+
+    fireEvent.click(screen.getByRole("button", { name: "复制搜索链接" }));
+    await Promise.resolve();
+
+    const copied = mocks.clipboardWriteText.mock.calls.at(-1)?.[0] ?? "";
+    expect(copied).toContain("/search?q=backup&section=runs");
   });
 
   it("highlights and scrolls to a route-targeted result section", async () => {
