@@ -123,6 +123,12 @@ type AiRunLogPanelProps = {
     title: string,
     content: string
   ) => Promise<unknown>;
+  initialFilters?: Partial<{
+    searchText: string;
+    feature: AiRunRecord["feature"] | "all";
+    status: AiRunRecord["status"] | "all";
+    providerType: AiRunRecord["provider"]["providerType"] | "all";
+  }>;
 };
 
 export function AiRunLogPanel({
@@ -146,17 +152,18 @@ export function AiRunLogPanel({
   onSaveStructuredRecord,
   onSaveArtifact,
   onSaveArtifactFile,
+  initialFilters,
 }: AiRunLogPanelProps) {
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useState(initialFilters?.searchText ?? "");
   const [featureFilter, setFeatureFilter] = useState<
     "all" | AiRunRecord["feature"]
-  >("all");
+  >(initialFilters?.feature ?? "all");
   const [statusFilter, setStatusFilter] = useState<
     "all" | AiRunRecord["status"]
-  >("all");
+  >(initialFilters?.status ?? "all");
   const [providerTypeFilter, setProviderTypeFilter] = useState<
     "all" | AiRunRecord["provider"]["providerType"]
-  >("all");
+  >(initialFilters?.providerType ?? "all");
   const [scopeFilter, setScopeFilter] = useState<AiRunScopeFilter>("all");
 
   const deferredSearchText = useDeferredValue(searchText);

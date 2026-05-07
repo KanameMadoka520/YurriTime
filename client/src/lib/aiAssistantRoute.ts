@@ -64,6 +64,10 @@ export type AiAssistantRouteIntent = {
   runId: string | null;
   fileId: string | null;
   sectionId: AiAssistantSectionId | null;
+  runLogSearch: string;
+  runLogProviderType: string | null;
+  runLogFeature: string | null;
+  runLogStatus: string | null;
   draftText: string;
   reviewPeriod: "week" | "month" | null;
   reviewFocus: string;
@@ -103,6 +107,10 @@ export type AiAssistantHrefInput = Partial<{
   runId: string | null;
   fileId: string | number | null;
   sectionId: AiAssistantSectionId | null;
+  runLogSearch: string | null;
+  runLogProviderType: string | null;
+  runLogFeature: string | null;
+  runLogStatus: string | null;
   draftText: string | null;
   reviewPeriod: "week" | "month" | null;
   reviewFocus: string | null;
@@ -224,6 +232,10 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
   const runId = params.get("runId")?.trim() || null;
   const fileId = parseFileId(params.get("fileId"));
   const sectionId = parseEnumParam(params, "section", AI_ASSISTANT_SECTION_IDS);
+  const runLogSearch = parseTextParam(params, "runLogSearch");
+  const runLogProviderType = params.get("runLogProviderType")?.trim() || null;
+  const runLogFeature = params.get("runLogFeature")?.trim() || null;
+  const runLogStatus = params.get("runLogStatus")?.trim() || null;
   const draftText = parseTextParam(params, "draftText");
   const reviewPeriod = parseEnumParam(params, "reviewPeriod", REVIEW_PERIODS);
   const reviewFocus = parseTextParam(params, "reviewFocus");
@@ -295,6 +307,10 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
     runId,
     fileId,
     sectionId,
+    runLogSearch,
+    runLogProviderType,
+    runLogFeature,
+    runLogStatus,
     draftText,
     reviewPeriod,
     reviewFocus,
@@ -322,9 +338,13 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
     action,
     autoRun,
     consumed: Boolean(
-      runId ||
+        runId ||
         fileId ||
         sectionId ||
+        runLogSearch ||
+        runLogProviderType ||
+        runLogFeature ||
+        runLogStatus ||
         draftText ||
         reviewPeriod ||
         reviewFocus ||
@@ -395,6 +415,10 @@ export function buildAiAssistantHref(input: AiAssistantHrefInput = {}) {
 
   appendStringParam(params, "runId", input.runId);
   appendFileIdParam(params, "fileId", input.fileId);
+  appendStringParam(params, "runLogSearch", input.runLogSearch);
+  appendStringParam(params, "runLogProviderType", input.runLogProviderType);
+  appendStringParam(params, "runLogFeature", input.runLogFeature);
+  appendStringParam(params, "runLogStatus", input.runLogStatus);
   appendStringParam(params, "draftText", input.draftText);
 
   if (

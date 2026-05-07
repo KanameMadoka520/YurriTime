@@ -163,6 +163,32 @@ describe("aiAssistantRoute", () => {
     });
   });
 
+  it("parses and builds run log filter params for deep links", () => {
+    const href = buildAiAssistantHref({
+      sectionId: "ai-run-log",
+      runLogSearch: "timeout",
+      runLogProviderType: "openai-responses",
+      runLogFeature: "planning",
+      runLogStatus: "failed",
+    });
+    const params = getHrefParams(href);
+
+    expect(params.get("section")).toBe("ai-run-log");
+    expect(params.get("runLogSearch")).toBe("timeout");
+    expect(params.get("runLogProviderType")).toBe("openai-responses");
+    expect(params.get("runLogFeature")).toBe("planning");
+    expect(params.get("runLogStatus")).toBe("failed");
+
+    expect(parseAiAssistantRoute(getHrefSearch(href))).toMatchObject({
+      sectionId: "ai-run-log",
+      runLogSearch: "timeout",
+      runLogProviderType: "openai-responses",
+      runLogFeature: "planning",
+      runLogStatus: "failed",
+      consumed: true,
+    });
+  });
+
   it("builds partial automation provenance deep links without inventing missing fields", () => {
     const href = buildAiAssistantHref({
       automationStarter: "planning",

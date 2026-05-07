@@ -209,12 +209,13 @@ describe("DashboardAiGovernanceCard", () => {
       "https://example.test"
     );
     expect(providerCardHref.pathname).toBe("/ai");
-    expect(providerCardHref.searchParams.get("action")).toBe("inbox-preview");
-    expect(providerCardHref.searchParams.get("draftText")).toContain(
-      "OpenAI / gpt-4.1-mini"
+    expect(providerCardHref.searchParams.get("section")).toBe("ai-run-log");
+    expect(providerCardHref.searchParams.get("runLogProviderType")).toBe(
+      "openai-responses"
     );
-    expect(providerCardHref.searchParams.get("draftText")).toContain(
-      "当前最值得优先看的 3 条运行现象"
+    expect(providerCardHref.searchParams.get("runLogStatus")).toBe("failed");
+    expect(providerCardHref.searchParams.get("runLogSearch")).toContain(
+      "供应商超时"
     );
     const providerReviewLink = within(providerHealth).getByRole("link", {
       name: /AI 复盘 Provider/,

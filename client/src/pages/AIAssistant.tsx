@@ -4668,6 +4668,20 @@ export default function AIAssistant() {
               <AiRunLogPanel
                 runs={runs}
                 sourceFiles={files}
+                initialFilters={{
+                  searchText: routeIntent.runLogSearch,
+                  feature:
+                    (routeIntent.runLogFeature as AiRunRecord["feature"] | "all" | null) ??
+                    "all",
+                  status:
+                    (routeIntent.runLogStatus as AiRunRecord["status"] | "all" | null) ??
+                    "all",
+                  providerType:
+                    (routeIntent.runLogProviderType as
+                      | AiRunRecord["provider"]["providerType"]
+                      | "all"
+                      | null) ?? "all",
+                }}
                 activeRunId={activeRunId}
                 isUndoPending={undoMutation.isPending}
                 isSavingArtifact={saveArtifactMutation.isPending}
