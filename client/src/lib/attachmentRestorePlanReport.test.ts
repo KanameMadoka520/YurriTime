@@ -144,6 +144,13 @@ describe("attachmentRestorePlanReport", () => {
         blockedSelectedCount: 0,
         advice: ["当前勾选项可以直接执行恢复。"],
       },
+      selectionSummary: {
+        selectedCount: 1,
+        selectedBytes: 1024,
+        duplicateSelectedCount: 0,
+        blockedSelectedCount: 0,
+        estimatedRestoreLabel: "约 1 秒",
+      },
     });
     expect(JSON.stringify(json)).not.toContain("contentBase64");
     expect(JSON.stringify(json)).not.toContain("private restore note");

@@ -1561,11 +1561,16 @@ export default function DataSafety() {
                 ? "全部导入"
                 : "发现冲突即阻断"
           }。`,
-          attachmentImportPlan.duplicateCount > 0
-            ? `当前计划共识别到 ${attachmentImportPlan.duplicateCount} 个重复附件。`
+          selectedAttachmentImportSummary?.duplicateSelectedCount
+            ? `当前勾选中包含 ${selectedAttachmentImportSummary.duplicateSelectedCount} 个重复附件。`
+            : attachmentImportPlan.duplicateCount > 0
+              ? `当前计划共识别到 ${attachmentImportPlan.duplicateCount} 个重复附件。`
             : "当前计划未识别到重复附件。",
-          selectedAttachmentImportSummary?.advice[0]
-            ? `当前执行建议：${selectedAttachmentImportSummary.advice[0]}`
+          selectedAttachmentImportSummary &&
+          selectedAttachmentImportSummary.advice.length > 0
+            ? `当前执行建议：\n${selectedAttachmentImportSummary.advice
+                .map(item => `- ${item}`)
+                .join("\n")}`
             : null,
           "确认后将开始写入本地附件数据。",
         ]
@@ -2421,13 +2426,13 @@ export default function DataSafety() {
                     <>
                       <p>
                         恢复大小：
-                        {formatBytes(attachmentImportPlanSummary.importBytes)} /
-                        总计{" "}
+                        {formatBytes(selectedAttachmentImportBytes)} / 总计{" "}
                         {formatBytes(attachmentImportPlanSummary.totalBytes)}
                       </p>
                       <p>
                         预计耗时：
-                        {attachmentImportPlanSummary.estimatedRestoreLabel}
+                        {selectedAttachmentImportSummary?.estimatedRestoreLabel ??
+                          attachmentImportPlanSummary.estimatedRestoreLabel}
                       </p>
                       <p>
                         分类覆盖：
@@ -2459,6 +2464,9 @@ export default function DataSafety() {
                   <div className="mt-3 rounded-lg border border-border/50 bg-background/40 p-3 text-xs text-muted-foreground">
                     <p className="font-medium text-foreground">
                       {attachmentImportPlanSummary.statusDescription}
+                    </p>
+                    <p className="mt-1">
+                      以下建议基于整包计划；“当前执行摘要”仅反映你当前勾选的恢复子集。
                     </p>
                     <div className="mt-2 space-y-1">
                       {attachmentImportPlanSummary.advice.map(item => (
@@ -2740,10 +2748,13 @@ export default function DataSafety() {
                       {selectedAttachmentImportSummary?.estimatedRestoreLabel ??
                         "未知"}。
                     </p>
-                    {selectedAttachmentImportSummary?.advice[0] ? (
-                      <p className="mt-2">
-                        建议：{selectedAttachmentImportSummary.advice[0]}
-                      </p>
+                    {selectedAttachmentImportSummary &&
+                    selectedAttachmentImportSummary.advice.length > 0 ? (
+                      <div className="mt-2 space-y-1">
+                        {selectedAttachmentImportSummary.advice.map(item => (
+                          <p key={item}>- {item}</p>
+                        ))}
+                      </div>
                     ) : null}
                   </div>
                 </div>

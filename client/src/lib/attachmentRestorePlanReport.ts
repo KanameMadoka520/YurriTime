@@ -126,6 +126,15 @@ export function formatAttachmentRestorePlanReportJson(
           }
         : null,
       selection,
+      selectionSummary: {
+        selectedCount: selection.selectedCount,
+        selectedBytes: selection.selectedBytes,
+        duplicateSelectedCount: selection.duplicateSelectedCount,
+        blockedSelectedCount: selection.blockedSelectedCount,
+        estimatedRestoreSeconds: selection.estimatedRestoreSeconds,
+        estimatedRestoreLabel: selection.estimatedRestoreLabel,
+        advice: selection.advice,
+      },
       duplicateNameGroups: (input.duplicateNameGroups ?? []).map(group => ({
         filename: group.filename,
         count: group.count,

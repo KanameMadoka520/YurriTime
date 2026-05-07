@@ -1356,6 +1356,9 @@ describe("DataSafety backup preview integration", () => {
     expect(screen.getByText("检测到重复：1 个")).toBeTruthy();
     expect(screen.getByText("重复跳过")).toBeTruthy();
     expect(screen.getByText(/当前勾选大小 0 B，含重复 0 个/)).toBeTruthy();
+    expect(
+      screen.getByText(/以下建议基于整包计划；“当前执行摘要”仅反映你当前勾选的恢复子集。/)
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "全部导入" }));
     await waitFor(() => {
@@ -1368,7 +1371,7 @@ describe("DataSafety backup preview integration", () => {
     ).toBeTruthy();
     expect(screen.getByText(/预计耗时 约 1 秒。/)).toBeTruthy();
     expect(
-      screen.getByText(/建议：当前勾选中包含重复附件，恢复前建议再次确认是否需要保留重复内容。/)
+      screen.getByText(/- 当前勾选中包含重复附件，恢复前建议再次确认是否需要保留重复内容。/)
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "发现冲突即阻断" }));
@@ -1415,7 +1418,10 @@ describe("DataSafety backup preview integration", () => {
         "将恢复 1 个附件，约 4 B。"
       );
       expect(confirmSpy.mock.calls.at(-1)?.[0]).toContain(
-        "当前执行建议：当前勾选项可以直接执行恢复。"
+        "当前勾选中包含 0 个重复附件。"
+      );
+      expect(confirmSpy.mock.calls.at(-1)?.[0]).toContain(
+        "当前执行建议：\n- 当前勾选项可以直接执行恢复。"
       );
       expect(uploadSpy).toHaveBeenCalled();
     } finally {
