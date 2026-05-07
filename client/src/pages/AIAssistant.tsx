@@ -258,6 +258,96 @@ type AiRoutingPreferences = Record<AiProviderRouteScope, string | null>;
 
 const NEW_AI_PROVIDER_PROFILE_ID = "__new__";
 
+const AI_PROVIDER_ROUTE_SCOPE_OPTIONS: Array<{
+  scope: AiProviderRouteScope;
+  label: string;
+}> = [
+  { scope: "preview", label: "自然语言预览" },
+  { scope: "records", label: "记录提取/文件问答" },
+  { scope: "analysis", label: "文件分析" },
+  { scope: "review", label: "周/月复盘" },
+  { scope: "planning", label: "计划生成" },
+  { scope: "memory", label: "记忆问答" },
+  { scope: "alerts", label: "提醒生成" },
+  { scope: "workflow", label: "多步工作流" },
+  { scope: "configTest", label: "连接测试" },
+];
+
+const AI_PROVIDER_ROUTING_PRESETS: Array<{
+  key: string;
+  label: string;
+  description: string;
+  resolve: (profiles: AiConfigProfileView[]) => Partial<AiRoutingPreferences>;
+}> = [
+  {
+    key: "local-first",
+    label: "本地优先",
+    description: "优先把记录提取、分析和提醒分配给本地模型。",
+    resolve: profiles => {
+      const localProfile =
+        profiles.find(profile => profile.baseUrl.includes("127.0.0.1")) ??
+        profiles.find(profile => profile.baseUrl.includes("host.docker.internal")) ??
+        null;
+      return localProfile
+        ? {
+            preview: localProfile.id,
+            records: localProfile.id,
+            analysis: localProfile.id,
+            memory: localProfile.id,
+            alerts: localProfile.id,
+          }
+        : {};
+    },
+  },
+  {
+    key: "quality-first",
+    label: "质量优先",
+    description: "优先把复盘、计划和工作流分配给更像云端推理的 Provider。",
+    resolve: profiles => {
+      const hostedProfile =
+        profiles.find(
+          profile =>
+            profile.baseUrl.startsWith("https://") &&
+            !profile.baseUrl.includes("127.0.0.1")
+        ) ?? null;
+      return hostedProfile
+        ? {
+            review: hostedProfile.id,
+            planning: hostedProfile.id,
+            workflow: hostedProfile.id,
+          }
+        : {};
+    },
+  },
+];
+
+function buildSuggestedRoutingPreferences(
+  profiles: AiConfigProfileView[]
+): Partial<AiRoutingPreferences> {
+  const localProfile =
+    profiles.find(profile => profile.baseUrl.includes("127.0.0.1")) ??
+    profiles.find(profile => profile.baseUrl.includes("host.docker.internal")) ??
+    null;
+  const hostedProfile =
+    profiles.find(
+      profile =>
+        profile.baseUrl.startsWith("https://") &&
+        !profile.baseUrl.includes("127.0.0.1")
+    ) ?? null;
+
+  return {
+    preview: localProfile?.id ?? null,
+    records: localProfile?.id ?? null,
+    analysis: localProfile?.id ?? null,
+    memory: localProfile?.id ?? null,
+    alerts: localProfile?.id ?? null,
+    review: hostedProfile?.id ?? null,
+    planning: hostedProfile?.id ?? null,
+    workflow: hostedProfile?.id ?? null,
+    configTest: hostedProfile?.id ?? localProfile?.id ?? null,
+  };
+}
+
 type AiAutomationRouteSeed = {
   key: string;
   sectionId?:
@@ -388,6 +478,12 @@ function toConfigForm(config?: Partial<AiConfigForm>): AiConfigForm {
     ...createDefaultConfigForm(),
     ...config,
   };
+}
+
+function getEditableProfileId(editingProfileId: string | null) {
+  return editingProfileId && editingProfileId !== NEW_AI_PROVIDER_PROFILE_ID
+    ? editingProfileId
+    : undefined;
 }
 
 function SectionFallback({
@@ -2011,25 +2107,28 @@ export default function AIAssistant() {
     );
   };
 
-  const handleConfigSubmit = async () => {
+  const buildConfigMutationPayload = () => {
     const preflight = validateAiConfigPreflight(form);
     if (!preflight.ok) {
-      toast.error(preflight.error);
-      return;
+      return {
+        ok: false as const,
+        error: preflight.error,
+      };
     }
     const blockingMessage =
       getAiProviderSetupBlockingMessage(providerSetupHint);
     if (blockingMessage) {
-      toast.error(blockingMessage);
-      return;
+      return {
+        ok: false as const,
+        error: blockingMessage,
+      };
     }
 
-    await saveConfigMutation.mutateAsync({
+    return {
+      ok: true as const,
+      payload: {
       action: "upsert",
-      profileId:
-        editingProfileId && editingProfileId !== NEW_AI_PROVIDER_PROFILE_ID
-          ? editingProfileId
-          : undefined,
+        profileId: getEditableProfileId(editingProfileId),
       enabled: form.enabled,
       providerType: form.providerType,
       providerLabel: form.providerLabel.trim(),
@@ -2040,37 +2139,29 @@ export default function AIAssistant() {
       extraHeadersJson: form.extraHeadersJson,
       systemPrompt: form.systemPrompt,
       temperature: preflight.temperature,
-    });
+      },
+    };
+  };
+
+  const handleConfigSubmit = async () => {
+    const result = buildConfigMutationPayload();
+    if (!result.ok) {
+      toast.error(result.error);
+      return;
+    }
+
+    await saveConfigMutation.mutateAsync(result.payload);
   };
 
   const handleTestConnection = async () => {
-    const preflight = validateAiConfigPreflight(form);
-    if (!preflight.ok) {
-      toast.error(preflight.error);
-      return;
-    }
-    const blockingMessage =
-      getAiProviderSetupBlockingMessage(providerSetupHint);
-    if (blockingMessage) {
-      toast.error(blockingMessage);
+    const result = buildConfigMutationPayload();
+    if (!result.ok) {
+      toast.error(result.error);
       return;
     }
 
     await testConnectionMutation.mutateAsync({
-      profileId:
-        editingProfileId && editingProfileId !== NEW_AI_PROVIDER_PROFILE_ID
-          ? editingProfileId
-          : undefined,
-      enabled: form.enabled,
-      providerType: form.providerType,
-      providerLabel: form.providerLabel.trim(),
-      baseUrl: form.baseUrl.trim(),
-      apiKey: form.apiKey.trim() || undefined,
-      model: form.model.trim(),
-      anthropicVersion: form.anthropicVersion.trim(),
-      extraHeadersJson: form.extraHeadersJson,
-      systemPrompt: form.systemPrompt,
-      temperature: preflight.temperature,
+      ...result.payload,
     });
   };
 
@@ -2143,6 +2234,20 @@ export default function AIAssistant() {
     const nextRoutingPreferences = {
       ...routingPreferences,
       [scope]: profileId === "__default__" ? null : profileId,
+    };
+    setRoutingPreferences(nextRoutingPreferences);
+    await saveConfigMutation.mutateAsync({
+      action: "set-routing",
+      routingPreferences: nextRoutingPreferences,
+    });
+  };
+
+  const handleApplyRoutingPreset = async (
+    resolvePreset: (profiles: AiConfigProfileView[]) => Partial<AiRoutingPreferences>
+  ) => {
+    const nextRoutingPreferences = {
+      ...routingPreferences,
+      ...resolvePreset(providerProfiles),
     };
     setRoutingPreferences(nextRoutingPreferences);
     await saveConfigMutation.mutateAsync({
@@ -4164,20 +4269,36 @@ export default function AIAssistant() {
                   为不同 AI 能力指定首选 Provider。未指定时继续使用主用档案，再按回退链尝试。
                 </p>
               </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    void handleApplyRoutingPreset(buildSuggestedRoutingPreferences)
+                  }
+                >
+                  自动建议
+                </Button>
+                {AI_PROVIDER_ROUTING_PRESETS.map(preset => (
+                  <Button
+                    key={preset.key}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleApplyRoutingPreset(preset.resolve)}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+              <div className="mt-2 text-xs text-muted-foreground space-y-1">
+                {AI_PROVIDER_ROUTING_PRESETS.map(preset => (
+                  <p key={`${preset.key}-desc`}>{preset.label}：{preset.description}</p>
+                ))}
+              </div>
               <div className="mt-3 grid gap-3 lg:grid-cols-2">
-                {(
-                  [
-                    ["preview", "自然语言预览"],
-                    ["records", "记录提取/文件问答"],
-                    ["analysis", "文件分析"],
-                    ["review", "周/月复盘"],
-                    ["planning", "计划生成"],
-                    ["memory", "记忆问答"],
-                    ["alerts", "提醒生成"],
-                    ["workflow", "多步工作流"],
-                    ["configTest", "连接测试"],
-                  ] as Array<[AiProviderRouteScope, string]>
-                ).map(([scope, label]) => (
+                {AI_PROVIDER_ROUTE_SCOPE_OPTIONS.map(({ scope, label }) => (
                   <div key={scope} className="space-y-2">
                     <Label>{label}</Label>
                     <Select
