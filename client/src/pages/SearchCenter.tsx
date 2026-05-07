@@ -339,6 +339,7 @@ export default function SearchCenter() {
         query: deferredQuery,
         sections: visibleSections,
         totalCount: visibleTotalCount,
+        activeSectionTitle: visibleSections[0]?.title ?? null,
       }),
     [deferredQuery, visibleSections, visibleTotalCount]
   );

@@ -74,4 +74,30 @@ describe("globalSearchExport", () => {
     expect(url.searchParams.get("draftText")).toContain("搜索结果摘要");
     expect(url.searchParams.get("draftText")).toContain("不要臆造");
   });
+
+  it("includes the active section title in markdown summaries when provided", () => {
+    const markdown = formatGlobalSearchSummaryMarkdown({
+      query: "",
+      sections: [
+        {
+          key: "runs",
+          title: "AI Runs",
+          items: [
+            {
+              id: "run_1",
+              kind: "ai-run",
+              title: "运行一",
+              subtitle: "测试",
+              href: "/ai?runId=run_1",
+              badge: "AI Runs",
+            },
+          ],
+        },
+      ],
+      totalCount: 1,
+      activeSectionTitle: "AI Runs",
+    });
+
+    expect(markdown).toContain("- 当前分组：AI Runs");
+  });
 });

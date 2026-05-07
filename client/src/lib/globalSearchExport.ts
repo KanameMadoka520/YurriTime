@@ -30,6 +30,7 @@ export function formatGlobalSearchSummaryMarkdown(input: {
   query: string;
   sections: readonly GlobalSearchSection[];
   totalCount: number;
+  activeSectionTitle?: string | null;
 }) {
   const query = normalizeQuery(input.query);
   const sectionsWithItems = input.sections.filter(
@@ -41,6 +42,9 @@ export function formatGlobalSearchSummaryMarkdown(input: {
     "# YurriTime 搜索结果摘要",
     "",
     `- 关键词：${query || "未输入"}`,
+    ...(input.activeSectionTitle
+      ? [`- 当前分组：${input.activeSectionTitle}`]
+      : []),
     `- 结果总数：${input.totalCount} 条`,
     `- 分组数：${sectionsWithItems.length} 个`,
     ...sectionsWithItems.map(
