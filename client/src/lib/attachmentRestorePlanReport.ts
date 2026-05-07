@@ -149,6 +149,10 @@ export function formatAttachmentRestorePlanReportMarkdown(
     input.summary.advice.length > 0
       ? input.summary.advice.map(item => `- ${item}`)
       : ["- 无"];
+  const selectionAdvice =
+    selection.advice.length > 0
+      ? selection.advice.map(item => `- ${item}`)
+      : ["- 无"];
   const selectedItems =
     selection.items.length > 0
       ? selection.items.map(
@@ -221,6 +225,9 @@ export function formatAttachmentRestorePlanReportMarkdown(
     "",
     "## 风险建议",
     ...advice,
+    "",
+    "## 当前执行建议",
+    ...selectionAdvice,
     "",
     "## 勾选样本",
     ...selectedItems,

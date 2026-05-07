@@ -159,6 +159,7 @@ describe("attachmentRestorePlanReport", () => {
     expect(markdown).toContain("当前勾选重复：0");
     expect(markdown).toContain("当前勾选阻断：0");
     expect(markdown).toContain("## 内容自检");
+    expect(markdown).toContain("## 当前执行建议");
     expect(markdown).toContain("自检状态：大文件复核");
     expect(markdown).toContain("有效附件：2 / 2");
     expect(markdown).toContain("指纹不符：0");
