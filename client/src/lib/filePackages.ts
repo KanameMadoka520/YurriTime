@@ -124,6 +124,8 @@ export type UserFileImportSelectionSummary = {
   selectedBytes: number;
   duplicateSelectedCount: number;
   blockedSelectedCount: number;
+  estimatedRestoreSeconds: number;
+  estimatedRestoreLabel: string;
 };
 
 export const USER_FILE_IMPORT_UNCATEGORIZED_KEY = "__uncategorized__";
@@ -601,6 +603,27 @@ export function summarizeUserFileImportSelection(input: {
     selected.has(item.selectionKey)
   );
 
+  const selectedImportItems = selectedItems.filter(
+    item => item.resolution === "import"
+  );
+  const selectedImportBytes = selectedImportItems.reduce(
+    (sum, item) => sum + item.size,
+    0
+  );
+  const estimatedRestoreSeconds =
+    selectedImportItems.length === 0
+      ? 0
+      : Math.ceil(
+          selectedImportItems.length * 0.4 +
+            selectedImportBytes / (5 * 1024 * 1024)
+        );
+  const estimatedRestoreLabel =
+    estimatedRestoreSeconds === 0
+      ? "无需恢复"
+      : estimatedRestoreSeconds < 60
+        ? `约 ${estimatedRestoreSeconds} 秒`
+        : `约 ${Math.ceil(estimatedRestoreSeconds / 60)} 分钟`;
+
   return {
     selectedCount: selectedItems.length,
     selectedBytes: selectedItems.reduce((sum, item) => sum + item.size, 0),
@@ -608,6 +631,8 @@ export function summarizeUserFileImportSelection(input: {
     blockedSelectedCount: selectedItems.filter(
       item => item.resolution === "blocked"
     ).length,
+    estimatedRestoreSeconds,
+    estimatedRestoreLabel,
   };
 }
 

@@ -29,6 +29,7 @@ import {
   listUserFileImportCategories,
   parseUserFileImportPackage,
   planUserFilePackageImport,
+  summarizeUserFileImportSelection,
   summarizeUserFileImportPlan,
   type UserFileImportConflictStrategy,
 } from "@/lib/filePackages";
@@ -631,6 +632,16 @@ export default function DataSafety() {
     () =>
       selectedAttachmentImportItems.filter(item => item.duplicate).length,
     [selectedAttachmentImportItems]
+  );
+  const selectedAttachmentImportSummary = useMemo(
+    () =>
+      attachmentImportPlan
+        ? summarizeUserFileImportSelection({
+            plan: attachmentImportPlan,
+            selectedSelectionKeys: selectedAttachmentImportKeys,
+          })
+        : null,
+    [attachmentImportPlan, selectedAttachmentImportKeys]
   );
   const currentImportPreview = useMemo(
     () =>
@@ -2720,7 +2731,9 @@ export default function DataSafety() {
                           item => item.resolution === "blocked"
                         ).length
                       } 个，
-                      预计耗时 {attachmentImportPlanSummary?.estimatedRestoreLabel ?? "未知"}。
+                      预计耗时{" "}
+                      {selectedAttachmentImportSummary?.estimatedRestoreLabel ??
+                        "未知"}。
                     </p>
                   </div>
                 </div>

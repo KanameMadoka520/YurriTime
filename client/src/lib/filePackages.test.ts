@@ -778,6 +778,8 @@ describe("filePackages", () => {
       selectedBytes: 5,
       duplicateSelectedCount: 1,
       blockedSelectedCount: 1,
+      estimatedRestoreSeconds: 1,
+      estimatedRestoreLabel: "约 1 秒",
     });
   });
 });
