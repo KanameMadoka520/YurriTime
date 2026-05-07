@@ -1526,6 +1526,11 @@ describe("ReviewTrends", () => {
     expect(screen.getByTestId("review-preset-panel").textContent).toContain(
       "还没有保存任何复盘预设"
     );
+    expect(
+      JSON.stringify(
+        mocks.settingsSetData.mock.calls.at(-1)?.[1] ?? null
+      )
+    ).not.toContain("失败保存预设");
   });
 
   it("switches the page from weekly to monthly trend buckets", async () => {
