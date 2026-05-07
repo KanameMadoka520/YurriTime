@@ -32,6 +32,7 @@ import {
   type AiRunArtifact,
   type AiRunFeature,
   type AiProviderProfile,
+  type AiProviderRouteScope,
   type AiRunRecord,
 } from "../shared/ai";
 import {
@@ -90,6 +91,7 @@ const DEFAULT_AI_CONFIG_STATE: AiConfigProfilesState =
     version: 2,
     activeProfileId: null,
     fallbackProfileIds: [],
+    routingPreferences: {},
     profiles: [],
   });
 
@@ -1996,14 +1998,37 @@ type ResolvedAiProvider = {
   snapshot: ReturnType<typeof buildProviderSnapshotFromProfile>;
 };
 
-async function resolveAiProvidersForUser(userId: number) {
+function getScopedPreferredProfile(
+  state: AiConfigProfilesState,
+  scope?: AiProviderRouteScope
+) {
+  if (!scope) return null;
+  const preferredProfileId = state.routingPreferences?.[scope] ?? null;
+  if (!preferredProfileId) return null;
+  return (
+    state.profiles.find(profile => profile.id === preferredProfileId) ?? null
+  );
+}
+
+async function resolveAiProvidersForUser(
+  userId: number,
+  scope?: AiProviderRouteScope
+) {
   const state = await getStoredAiConfigState(userId);
   const activeProfile = getActiveAiProfile(state);
   if (!activeProfile) {
     throw new Error("请先创建并保存至少一个 AI provider 配置");
   }
 
-  const prioritizedProfiles = listConfiguredAiProfilesInPriorityOrder(state);
+  const scopedPreferredProfile = getScopedPreferredProfile(state, scope);
+  const prioritizedProfiles = [
+    scopedPreferredProfile,
+    ...listConfiguredAiProfilesInPriorityOrder(state),
+  ].filter((profile, index, collection): profile is AiProviderProfile => {
+    if (!profile) return false;
+    return collection.findIndex(item => item?.id === profile.id) === index;
+  });
+
   return prioritizedProfiles.map(profile => ({
     profile,
     snapshot: buildProviderSnapshotFromProfile(profile),
@@ -2012,9 +2037,10 @@ async function resolveAiProvidersForUser(userId: number) {
 
 async function executeWithAiProviderFallback<T>(
   userId: number,
+  scope: AiProviderRouteScope | undefined,
   executor: (resolved: ResolvedAiProvider) => Promise<T>
 ) {
-  const providers = await resolveAiProvidersForUser(userId);
+  const providers = await resolveAiProvidersForUser(userId, scope);
   let lastError: unknown = null;
 
   for (const resolved of providers) {
@@ -2040,43 +2066,53 @@ async function getPrimaryProviderSnapshotForUser(userId: number) {
 
 async function executeAiChatWithFallback(
   userId: number,
+  scope: AiProviderRouteScope,
   buildMessages: (
     profile: AiProviderProfile
   ) => Promise<Array<{ role: "system" | "user" | "assistant"; content: string }>> |
     Array<{ role: "system" | "user" | "assistant"; content: string }>
 ) {
-  return executeWithAiProviderFallback(userId, async ({ profile, snapshot }) => {
-    const messages = await buildMessages(profile);
-    const responseText = await callChatCompletion(profile, messages);
-    return {
-      profile,
-      provider: snapshot,
-      responseText,
-    };
-  });
+  return executeWithAiProviderFallback(
+    userId,
+    scope,
+    async ({ profile, snapshot }) => {
+      const messages = await buildMessages(profile);
+      const responseText = await callChatCompletion(profile, messages);
+      return {
+        profile,
+        provider: snapshot,
+        responseText,
+      };
+    }
+  );
 }
 
 async function executeAiStreamWithFallback(
   userId: number,
+  scope: AiProviderRouteScope,
   buildMessages: (
     profile: AiProviderProfile
   ) => Promise<Array<{ role: "system" | "user" | "assistant"; content: string }>> |
     Array<{ role: "system" | "user" | "assistant"; content: string }>,
   onDelta: (delta: string) => Promise<void> | void
 ) {
-  return executeWithAiProviderFallback(userId, async ({ profile, snapshot }) => {
-    const messages = await buildMessages(profile);
-    let responseText = "";
-    await streamChatCompletion(profile, messages, async delta => {
-      responseText += delta;
-      await onDelta(delta);
-    });
-    return {
-      profile,
-      provider: snapshot,
-      responseText,
-    };
-  });
+  return executeWithAiProviderFallback(
+    userId,
+    scope,
+    async ({ profile, snapshot }) => {
+      const messages = await buildMessages(profile);
+      let responseText = "";
+      await streamChatCompletion(profile, messages, async delta => {
+        responseText += delta;
+        await onDelta(delta);
+      });
+      return {
+        profile,
+        provider: snapshot,
+        responseText,
+      };
+    }
+  );
 }
 
 async function getStoredAiConfig(userId: number) {
@@ -2612,6 +2648,7 @@ export async function getAiConfigState(userId: number) {
   const state = await getStoredAiConfigState(userId);
   const activeProfile = getActiveAiProfile(state);
   const fallbackProfiles = getFallbackAiProfiles(state);
+  const runs = await getStoredAiRuns(userId);
   return {
     config: {
       ...(activeProfile ?? DEFAULT_AI_CONFIG),
@@ -2620,7 +2657,31 @@ export async function getAiConfigState(userId: number) {
     hasApiKey: Boolean(activeProfile?.apiKey),
     activeProfileId: activeProfile?.id ?? null,
     fallbackProfileIds: fallbackProfiles.map(profile => profile.id),
+    routingPreferences: state.routingPreferences,
     profiles: state.profiles.map(profile => ({
+      ...(function () {
+        const matchingRuns = runs.filter(run =>
+          providerSnapshotMatchesProfile(run.provider, profile)
+        );
+        const latestConfigTest =
+          matchingRuns.find(run => run.feature === "config-test") ?? null;
+        const latestWorkflowRun =
+          matchingRuns.find(run => run.feature !== "config-test") ?? null;
+
+        return {
+          latestTestedAt:
+            latestConfigTest?.updatedAt ?? latestConfigTest?.createdAt ?? null,
+          latestRunAt:
+            latestWorkflowRun?.updatedAt ?? latestWorkflowRun?.createdAt ?? null,
+          latestRunStatus: latestWorkflowRun?.status ?? null,
+          latestError:
+            latestConfigTest?.status === "failed"
+              ? latestConfigTest.error
+              : latestWorkflowRun?.status === "failed"
+                ? latestWorkflowRun.error
+                : null,
+        };
+      })(),
       ...profile,
       apiKey: "",
       hasApiKey: Boolean(profile.apiKey),
@@ -2808,6 +2869,15 @@ export async function saveAiConfig(
     const nextState = sanitizeProfilesState({
       ...state,
       fallbackProfileIds: mutationInput.fallbackProfileIds,
+    });
+    await setStoredAiConfigState(userId, nextState);
+    return getAiConfigState(userId);
+  }
+
+  if (mutationInput.action === "set-routing") {
+    const nextState = sanitizeProfilesState({
+      ...state,
+      routingPreferences: mutationInput.routingPreferences,
     });
     await setStoredAiConfigState(userId, nextState);
     return getAiConfigState(userId);
@@ -3075,6 +3145,7 @@ export async function createAiPreviewFromFile(
     const fileText = await getExtractedFileText(userId, file);
     const { responseText, provider } = await executeAiChatWithFallback(
       userId,
+      "records",
       profile => [
         {
           role: "system",
@@ -3133,6 +3204,7 @@ export async function askAiFileQuestion(
     const fileText = await getExtractedFileText(userId, file);
     const { responseText, provider } = await executeAiChatWithFallback(
       userId,
+      "records",
       profile => [
         {
           role: "system",
@@ -3176,6 +3248,7 @@ export async function generateAiReview(
     const dataContext = await buildUserDataContext(userId);
     const { responseText, provider } = await executeAiChatWithFallback(
       userId,
+      "review",
       profile => [
         {
           role: "system",
@@ -3221,6 +3294,15 @@ async function streamCompletedTextRun(
   try {
     const { responseText, provider } = await executeAiStreamWithFallback(
       userId,
+      feature === "review"
+        ? "review"
+        : feature === "memory-query"
+          ? "memory"
+          : feature === "alerts"
+            ? "alerts"
+            : feature === "file-analysis"
+              ? "analysis"
+              : "records",
       buildMessages,
       onDelta
     );
@@ -3284,6 +3366,7 @@ export async function generateAiPlan(
     const dataContext = await buildUserDataContext(userId);
     const { responseText, provider } = await executeAiChatWithFallback(
       userId,
+      "planning",
       profile => [
         {
           role: "system",
@@ -3323,6 +3406,7 @@ export async function askAiMemoryQuestion(userId: number, question: string) {
     const dataContext = await buildUserDataContext(userId);
     const { responseText, provider } = await executeAiChatWithFallback(
       userId,
+      "memory",
       profile => [
         {
           role: "system",
@@ -3389,6 +3473,7 @@ export async function generateAiAlerts(userId: number) {
     const dataContext = await buildUserDataContext(userId);
     const { responseText, provider } = await executeAiChatWithFallback(
       userId,
+      "alerts",
       profile => [
         {
           role: "system",
@@ -3454,6 +3539,7 @@ export async function analyzeAiFile(
     const fileText = await getExtractedFileText(userId, file);
     const { responseText, provider } = await executeAiChatWithFallback(
       userId,
+      "analysis",
       profile => [
         {
           role: "system",
@@ -3575,7 +3661,10 @@ export async function runAiFileWorkflow(
   try {
     const fileText = await getExtractedFileText(userId, file);
     const { provider, responseText: workflowResponseText } =
-      await executeWithAiProviderFallback(userId, async ({ profile, snapshot }) => {
+      await executeWithAiProviderFallback(
+        userId,
+        "workflow",
+        async ({ profile, snapshot }) => {
         const analysisResponse = await callChatCompletion(profile, [
           {
             role: "system",
@@ -3618,14 +3707,15 @@ export async function runAiFileWorkflow(
           },
         ]);
 
-        return {
-          provider: snapshot,
-          responseText: JSON.stringify({
-            analysisResponse,
-            recordResponse,
-          }),
-        };
-      });
+          return {
+            provider: snapshot,
+            responseText: JSON.stringify({
+              analysisResponse,
+              recordResponse,
+            }),
+          };
+        }
+      );
     const parsedWorkflowPayload = JSON.parse(workflowResponseText) as {
       analysisResponse: string;
       recordResponse: string;
@@ -3680,7 +3770,10 @@ export async function runAiWorkflow(
     const dataContext = await buildUserDataContext(userId);
     const dataContextText = buildDataContextText(dataContext);
     const { provider, responseText: workflowResponseText } =
-      await executeWithAiProviderFallback(userId, async ({ profile, snapshot }) => {
+      await executeWithAiProviderFallback(
+        userId,
+        "workflow",
+        async ({ profile, snapshot }) => {
         const reviewSummary = await callChatCompletion(profile, [
           {
             role: "system",
@@ -3712,14 +3805,15 @@ export async function runAiWorkflow(
           },
         ]);
 
-        return {
-          provider: snapshot,
-          responseText: JSON.stringify({
-            reviewSummary,
-            planningResponse,
-          }),
-        };
-      });
+          return {
+            provider: snapshot,
+            responseText: JSON.stringify({
+              reviewSummary,
+              planningResponse,
+            }),
+          };
+        }
+      );
     const parsedWorkflowPayload = JSON.parse(workflowResponseText) as {
       reviewSummary: string;
       planningResponse: string;

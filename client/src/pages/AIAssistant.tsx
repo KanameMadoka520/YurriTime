@@ -237,7 +237,24 @@ type AiConfigProfileView = AiConfig & {
   hasApiKey: boolean;
   isActive: boolean;
   isFallback: boolean;
+  latestTestedAt: string | null;
+  latestRunAt: string | null;
+  latestRunStatus: AiRunRecord["status"] | null;
+  latestError: string | null;
 };
+
+type AiProviderRouteScope =
+  | "configTest"
+  | "preview"
+  | "records"
+  | "analysis"
+  | "review"
+  | "planning"
+  | "memory"
+  | "alerts"
+  | "workflow";
+
+type AiRoutingPreferences = Record<AiProviderRouteScope, string | null>;
 
 const NEW_AI_PROVIDER_PROFILE_ID = "__new__";
 
@@ -631,6 +648,18 @@ export default function AIAssistant() {
   const [streamingFile, setStreamingFile] = useState(false);
   const [streamingFileQuestion, setStreamingFileQuestion] = useState(false);
   const [streamingAlerts, setStreamingAlerts] = useState(false);
+  const [routingPreferences, setRoutingPreferences] =
+    useState<AiRoutingPreferences>({
+      configTest: null,
+      preview: null,
+      records: null,
+      analysis: null,
+      review: null,
+      planning: null,
+      memory: null,
+      alerts: null,
+      workflow: null,
+    });
   const [editingProfileId, setEditingProfileId] = useState<string | null>(null);
   const [selectedFallbackProfileIds, setSelectedFallbackProfileIds] = useState<
     string[]
@@ -755,6 +784,10 @@ export default function AIAssistant() {
         ? configQuery.data.fallbackProfileIds
         : profiles.filter(profile => profile.isFallback).map(profile => profile.id)
     );
+    setRoutingPreferences(prev => ({
+      ...prev,
+      ...(configQuery.data.routingPreferences ?? {}),
+    }));
     setEditingProfileId(current =>
       current === NEW_AI_PROVIDER_PROFILE_ID
         ? current
@@ -2101,6 +2134,21 @@ export default function AIAssistant() {
     if (editingProfileId === profileId) {
       setEditingProfileId(null);
     }
+  };
+
+  const handleRoutingPreferenceChange = async (
+    scope: AiProviderRouteScope,
+    profileId: string
+  ) => {
+    const nextRoutingPreferences = {
+      ...routingPreferences,
+      [scope]: profileId === "__default__" ? null : profileId,
+    };
+    setRoutingPreferences(nextRoutingPreferences);
+    await saveConfigMutation.mutateAsync({
+      action: "set-routing",
+      routingPreferences: nextRoutingPreferences,
+    });
   };
 
   const handleCopyProviderSetupReport = async () => {
@@ -4025,6 +4073,24 @@ export default function AIAssistant() {
                               {profile.model || "未填写模型"} ·{" "}
                               {profile.baseUrl || "未填写 Base URL"}
                             </p>
+                            <p className="text-[11px] text-muted-foreground">
+                              最近测试：
+                              {profile.latestTestedAt
+                                ? profile.latestTestedAt.replace("T", " ").slice(0, 16)
+                                : "未测试"}
+                              {" · "}最近运行：
+                              {profile.latestRunAt
+                                ? profile.latestRunAt.replace("T", " ").slice(0, 16)
+                                : "暂无"}
+                              {profile.latestRunStatus
+                                ? ` · 状态 ${profile.latestRunStatus}`
+                                : ""}
+                            </p>
+                            {profile.latestError ? (
+                              <p className="text-[11px] text-amber-600">
+                                最近错误：{profile.latestError}
+                              </p>
+                            ) : null}
                           </div>
                           <div className="flex flex-wrap gap-2">
                             <Button
@@ -4086,6 +4152,54 @@ export default function AIAssistant() {
                     Ollama/LM Studio，再保存为第一个档案。
                   </div>
                 )}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-border/60 bg-background/40 p-4">
+              <div>
+                <p className="text-sm font-medium text-foreground">
+                  能力路由
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  为不同 AI 能力指定首选 Provider。未指定时继续使用主用档案，再按回退链尝试。
+                </p>
+              </div>
+              <div className="mt-3 grid gap-3 lg:grid-cols-2">
+                {(
+                  [
+                    ["preview", "自然语言预览"],
+                    ["records", "记录提取/文件问答"],
+                    ["analysis", "文件分析"],
+                    ["review", "周/月复盘"],
+                    ["planning", "计划生成"],
+                    ["memory", "记忆问答"],
+                    ["alerts", "提醒生成"],
+                    ["workflow", "多步工作流"],
+                    ["configTest", "连接测试"],
+                  ] as Array<[AiProviderRouteScope, string]>
+                ).map(([scope, label]) => (
+                  <div key={scope} className="space-y-2">
+                    <Label>{label}</Label>
+                    <Select
+                      value={routingPreferences[scope] ?? "__default__"}
+                      onValueChange={value =>
+                        void handleRoutingPreferenceChange(scope, value)
+                      }
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__default__">跟随主用/回退链</SelectItem>
+                        {providerProfiles.map(profile => (
+                          <SelectItem key={`${scope}-${profile.id}`} value={profile.id}>
+                            {profile.providerLabel || profile.model || profile.id}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ))}
               </div>
             </div>
 

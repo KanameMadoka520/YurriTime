@@ -43,10 +43,41 @@ export const aiProviderProfileSchema = aiConfigSchema.extend({
 
 export type AiProviderProfile = z.infer<typeof aiProviderProfileSchema>;
 
+export const aiProviderRouteScopeSchema = z.enum([
+  "configTest",
+  "preview",
+  "records",
+  "analysis",
+  "review",
+  "planning",
+  "memory",
+  "alerts",
+  "workflow",
+]);
+
+export type AiProviderRouteScope = z.infer<typeof aiProviderRouteScopeSchema>;
+
+export const aiProviderRoutingPreferencesSchema = z.object({
+  configTest: aiProviderProfileIdSchema.nullable().default(null),
+  preview: aiProviderProfileIdSchema.nullable().default(null),
+  records: aiProviderProfileIdSchema.nullable().default(null),
+  analysis: aiProviderProfileIdSchema.nullable().default(null),
+  review: aiProviderProfileIdSchema.nullable().default(null),
+  planning: aiProviderProfileIdSchema.nullable().default(null),
+  memory: aiProviderProfileIdSchema.nullable().default(null),
+  alerts: aiProviderProfileIdSchema.nullable().default(null),
+  workflow: aiProviderProfileIdSchema.nullable().default(null),
+});
+
+export type AiProviderRoutingPreferences = z.infer<
+  typeof aiProviderRoutingPreferencesSchema
+>;
+
 export const aiConfigProfilesStateSchema = z.object({
   version: z.literal(2).default(2),
   activeProfileId: aiProviderProfileIdSchema.nullable().default(null),
   fallbackProfileIds: z.array(aiProviderProfileIdSchema).max(4).default([]),
+  routingPreferences: aiProviderRoutingPreferencesSchema.default({}),
   profiles: z.array(aiProviderProfileSchema).max(12).default([]),
 });
 
@@ -72,11 +103,17 @@ export const aiConfigDeleteProfileInputSchema = z.object({
   profileId: aiProviderProfileIdSchema,
 });
 
+export const aiConfigSetRoutingInputSchema = z.object({
+  action: z.literal("set-routing"),
+  routingPreferences: aiProviderRoutingPreferencesSchema,
+});
+
 export const aiConfigMutationInputSchema = z.union([
   aiConfigUpsertInputSchema,
   aiConfigSetPrimaryInputSchema,
   aiConfigSetFallbacksInputSchema,
   aiConfigDeleteProfileInputSchema,
+  aiConfigSetRoutingInputSchema,
 ]);
 
 export type AiConfigMutationInput = z.input<
