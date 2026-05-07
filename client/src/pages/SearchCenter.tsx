@@ -487,10 +487,15 @@ export default function SearchCenter() {
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              当前共 {totalCount} 条结果
-              {deferredQuery.trim()
-                ? `，关键词：${deferredQuery.trim()}`
-                : "，未输入时展示最近内容"}
+              当前共{" "}
+              {routeIntent.section ? visibleTotalCount : totalCount} 条结果
+              {routeIntent.section
+                ? `，当前分组：${
+                    visibleSections[0]?.title ?? routeIntent.section
+                  }`
+                : deferredQuery.trim()
+                  ? `，关键词：${deferredQuery.trim()}`
+                  : "，未输入时展示最近内容"}
             </p>
             {sections.length > 0 ? (
               <div

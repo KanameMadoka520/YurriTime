@@ -279,6 +279,7 @@ describe("SearchCenter primary page entries", () => {
       "/search?section=runs",
       { replace: true }
     );
+    expect(screen.getByText(/当前共 1 条结果，当前分组：AI Runs/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "AI 汇总结果" }));
     const aiSummaryHref = String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? "");
