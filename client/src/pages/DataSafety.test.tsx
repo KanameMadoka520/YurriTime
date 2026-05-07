@@ -1366,6 +1366,7 @@ describe("DataSafety backup preview integration", () => {
     expect(
       screen.getByText(/本次如果立即恢复，将写入 1 个附件，约 4 B，重复项 1 个。/)
     ).toBeTruthy();
+    expect(screen.getByText(/预计耗时 约 1 秒。/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "发现冲突即阻断" }));
     await waitFor(() => {

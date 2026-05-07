@@ -2719,7 +2719,8 @@ export default function DataSafety() {
                         selectedAttachmentImportItems.filter(
                           item => item.resolution === "blocked"
                         ).length
-                      } 个。
+                      } 个，
+                      预计耗时 {attachmentImportPlanSummary?.estimatedRestoreLabel ?? "未知"}。
                     </p>
                   </div>
                 </div>
