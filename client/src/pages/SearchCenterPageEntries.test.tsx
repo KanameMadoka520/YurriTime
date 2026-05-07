@@ -305,6 +305,44 @@ describe("SearchCenter primary page entries", () => {
     expect(copied).toContain("/search?q=backup&section=runs");
   });
 
+  it("treats section-only views as stable shareable views", async () => {
+    mocks.runs = [
+      {
+        id: "run_section_only",
+        feature: "review",
+        status: "completed",
+        createdAt: "2026-04-12T12:00:00.000Z",
+        updatedAt: "2026-04-12T12:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "week:section-only",
+        summary: "固定分组视图",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: null,
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "OpenAI",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+          configFingerprint: "test",
+        },
+      },
+    ];
+    window.history.replaceState({}, "", "/search?section=runs");
+    render(<SearchCenter />);
+
+    expect(screen.getByText(/当前共 1 条结果，当前分组：AI Runs/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "复制搜索链接" }));
+    await Promise.resolve();
+    const copied = mocks.clipboardWriteText.mock.calls.at(-1)?.[0] ?? "";
+    expect(copied).toContain("/search?section=runs");
+  });
+
   it("highlights and scrolls to a route-targeted result section", async () => {
     vi.useRealTimers();
     mocks.runs = [
