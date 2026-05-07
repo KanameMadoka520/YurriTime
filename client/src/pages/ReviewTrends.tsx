@@ -1407,12 +1407,22 @@ export default function ReviewTrends() {
                   <Button
                     type="button"
                     size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setReviewPresetLabelInput("");
+                    }}
+                  >
+                    使用默认命名
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
                     variant="outline"
                     onClick={() => {
                       void handleSaveCurrentPreset();
                     }}
                   >
-                    保存当前为预设
+                    {activeReviewPreset ? "更新当前预设" : "保存当前为预设"}
                   </Button>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">

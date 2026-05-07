@@ -1499,6 +1499,9 @@ describe("ReviewTrends", () => {
     expect(latestChartProps().selectedCustomFieldTrendId).toBe(
       "template_mood::mood"
     );
+    expect(
+      screen.getByRole("button", { name: "更新当前预设" })
+    ).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("预设名称"), {
       target: { value: "每周情绪复盘" },
@@ -1510,6 +1513,11 @@ describe("ReviewTrends", () => {
     expect(screen.getByTestId("review-preset-panel").textContent).toContain(
       "每周情绪复盘"
     );
+
+    fireEvent.click(screen.getByRole("button", { name: "使用默认命名" }));
+    expect(
+      (screen.getByLabelText("预设名称") as HTMLInputElement).value
+    ).toBe("");
 
     fireEvent.click(
       screen.getByRole("button", {
