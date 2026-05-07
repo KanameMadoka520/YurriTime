@@ -343,6 +343,43 @@ describe("SearchCenter primary page entries", () => {
     expect(copied).toContain("/search?section=runs");
   });
 
+  it("copies a section-scoped summary that includes the active group", async () => {
+    mocks.runs = [
+      {
+        id: "run_section_summary",
+        feature: "review",
+        status: "completed",
+        createdAt: "2026-04-12T12:00:00.000Z",
+        updatedAt: "2026-04-12T12:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "week:section-summary",
+        summary: "分组摘要测试",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: null,
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "OpenAI",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+          configFingerprint: "test",
+        },
+      },
+    ];
+    window.history.replaceState({}, "", "/search?section=runs");
+    render(<SearchCenter />);
+
+    fireEvent.click(screen.getByRole("button", { name: "复制摘要" }));
+    await Promise.resolve();
+    const copied = mocks.clipboardWriteText.mock.calls.at(-1)?.[0] ?? "";
+    expect(copied).toContain("当前分组：AI Runs");
+  });
+
   it("highlights and scrolls to a route-targeted result section", async () => {
     vi.useRealTimers();
     mocks.runs = [
