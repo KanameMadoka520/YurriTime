@@ -1202,6 +1202,25 @@ export default function ReviewTrends() {
       toast.error("删除复盘预设失败");
     }
   };
+  const handleCopyActivePresetLink = async () => {
+    if (!activeReviewPreset) return;
+
+    try {
+      const origin =
+        typeof window === "undefined" ? "" : window.location.origin;
+      await copyTextToClipboard(
+        `${origin}${buildReviewHref({
+          period: activeReviewPreset.period,
+          recordType: activeReviewPreset.recordType,
+          fieldTrend: activeReviewPreset.fieldTrend,
+          preset: activeReviewPreset.id,
+        })}`
+      );
+      toast.success("已复制预设链接");
+    } catch {
+      toast.error("复制预设链接失败");
+    }
+  };
   const handleCopyCurrentReviewLink = async () => {
     try {
       const origin =
@@ -1404,6 +1423,18 @@ export default function ReviewTrends() {
                   />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
+                  {activeReviewPreset ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        void handleCopyActivePresetLink();
+                      }}
+                    >
+                      复制预设链接
+                    </Button>
+                  ) : null}
                   <Button
                     type="button"
                     size="sm"

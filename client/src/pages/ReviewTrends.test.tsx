@@ -1519,6 +1519,12 @@ describe("ReviewTrends", () => {
       (screen.getByLabelText("预设名称") as HTMLInputElement).value
     ).toBe("");
 
+    fireEvent.click(screen.getByRole("button", { name: "复制预设链接" }));
+    await Promise.resolve();
+    const presetCopied = mocks.clipboardWriteText.mock.calls.at(-1)?.[0] ?? "";
+    expect(presetCopied).toContain("preset=review-preset-");
+    expect(presetCopied).toContain("template_mood%3A%3Amood");
+
     fireEvent.click(
       screen.getByRole("button", {
         name: /删除预设 每周情绪复盘/,
