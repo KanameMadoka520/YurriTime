@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { groupAiRunsByDate } from "@/lib/aiRunGroups";
 import {
   formatFeatureLabel,

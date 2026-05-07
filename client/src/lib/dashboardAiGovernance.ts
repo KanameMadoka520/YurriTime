@@ -1210,22 +1210,24 @@ export function buildDashboardAiGovernanceReviewHref(
     summary.providerHealthBaseline?.baselineRecord
       ? [
           `最近基线：${summary.providerHealthBaseline.baselineRecord.title}`,
-          ...summary.providerHealthBaseline.items.map(
-            item =>
-              `- ${item.label} / ${item.model} / 方向 ${item.direction} / 成功率变化 ${
-                item.successRateDelta == null
-                  ? "新接口"
-                  : `${item.successRateDelta}%`
-              } / 失败变化 ${
-                item.failedCountDelta == null
-                  ? "新接口"
-                  : item.failedCountDelta
-              } / 警告变化 ${
-                item.warningCountDelta == null
-                  ? "新接口"
-                  : item.warningCountDelta
-              }`
-          ).join("\n"),
+          summary.providerHealthBaseline.items
+            .map(
+              item =>
+                `- ${item.label} / ${item.model} / 方向 ${item.direction} / 成功率变化 ${
+                  item.successRateDelta == null
+                    ? "新接口"
+                    : `${item.successRateDelta}%`
+                } / 失败变化 ${
+                  item.failedCountDelta == null
+                    ? "新接口"
+                    : item.failedCountDelta
+                } / 警告变化 ${
+                  item.warningCountDelta == null
+                    ? "新接口"
+                    : item.warningCountDelta
+                }`
+            )
+            .join("\n"),
         ].join("\n")
       : "暂无已保存的 Provider 健康基线。",
     "请输出：1）今天先处理哪 3 件事；2）每件事的验收标准；3）需要保存为记忆、配方或自定义记录的内容；4）哪些操作必须人工审批。",

@@ -33,6 +33,62 @@ export const aiConfigInputSchema = aiConfigSchema.extend({
 
 export type AiConfigInput = z.infer<typeof aiConfigInputSchema>;
 
+export const aiProviderProfileIdSchema = z.string().trim().min(1).max(64);
+
+export const aiProviderProfileSchema = aiConfigSchema.extend({
+  id: aiProviderProfileIdSchema,
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1),
+});
+
+export type AiProviderProfile = z.infer<typeof aiProviderProfileSchema>;
+
+export const aiConfigProfilesStateSchema = z.object({
+  version: z.literal(2).default(2),
+  activeProfileId: aiProviderProfileIdSchema.nullable().default(null),
+  fallbackProfileIds: z.array(aiProviderProfileIdSchema).max(4).default([]),
+  profiles: z.array(aiProviderProfileSchema).max(12).default([]),
+});
+
+export type AiConfigProfilesState = z.infer<typeof aiConfigProfilesStateSchema>;
+
+export const aiConfigUpsertInputSchema = aiConfigInputSchema.extend({
+  action: z.literal("upsert").default("upsert"),
+  profileId: aiProviderProfileIdSchema.optional(),
+});
+
+export const aiConfigSetPrimaryInputSchema = z.object({
+  action: z.literal("set-primary"),
+  profileId: aiProviderProfileIdSchema,
+});
+
+export const aiConfigSetFallbacksInputSchema = z.object({
+  action: z.literal("set-fallbacks"),
+  fallbackProfileIds: z.array(aiProviderProfileIdSchema).max(4).default([]),
+});
+
+export const aiConfigDeleteProfileInputSchema = z.object({
+  action: z.literal("delete-profile"),
+  profileId: aiProviderProfileIdSchema,
+});
+
+export const aiConfigMutationInputSchema = z.union([
+  aiConfigUpsertInputSchema,
+  aiConfigSetPrimaryInputSchema,
+  aiConfigSetFallbacksInputSchema,
+  aiConfigDeleteProfileInputSchema,
+]);
+
+export type AiConfigMutationInput = z.input<
+  typeof aiConfigMutationInputSchema
+>;
+
+export const aiConfigTestInputSchema = aiConfigInputSchema.extend({
+  profileId: aiProviderProfileIdSchema.optional(),
+});
+
+export type AiConfigTestInput = z.input<typeof aiConfigTestInputSchema>;
+
 const contestOperationSchema = z.object({
   date: z.string().min(1).max(32),
   platform: z.string().min(1).max(32),
@@ -197,6 +253,7 @@ export const aiAppliedOperationSchema = z.object({
 export type AiAppliedOperation = z.infer<typeof aiAppliedOperationSchema>;
 
 export const aiProviderSnapshotSchema = z.object({
+  profileId: z.string().max(64).optional(),
   providerType: aiProviderTypeSchema,
   providerLabel: z.string().max(64),
   baseUrl: z.string().max(512),

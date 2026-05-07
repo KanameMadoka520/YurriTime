@@ -1,8 +1,17 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  type ChangeEvent,
+} from "react";
 import { motion } from "framer-motion";
 import { TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import DeferredSection from "@/components/DeferredSection";
 import { trpc } from "@/lib/trpc";
 import {
@@ -1405,12 +1414,12 @@ export default function ReviewTrends() {
                 </p>
                 <div className="mt-3 space-y-2">
                   <Label htmlFor="review-preset-label">预设名称</Label>
-                  <Input
-                    id="review-preset-label"
-                    value={reviewPresetLabelInput}
-                    onChange={event =>
-                      setReviewPresetLabelInput(event.target.value)
-                    }
+                    <Input
+                      id="review-preset-label"
+                      value={reviewPresetLabelInput}
+                      onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                        setReviewPresetLabelInput(event.target.value)
+                      }
                     placeholder={
                       activeReviewPreset?.label ||
                       buildReviewPresetLabel({

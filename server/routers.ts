@@ -15,7 +15,11 @@ import * as automation from "./automation";
 import { storageDelete, storagePut } from "./storage";
 import { nanoid } from "nanoid";
 import { ENV } from "./_core/env";
-import { aiConfigInputSchema, aiPreviewSchema } from "../shared/ai";
+import {
+  aiConfigMutationInputSchema,
+  aiConfigTestInputSchema,
+  aiPreviewSchema,
+} from "../shared/ai";
 import { automationRulesInputSchema } from "../shared/automation";
 
 const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
@@ -321,10 +325,10 @@ export const appRouter = router({
       ai.getAiConfigState(ctx.user.id)
     ),
     setConfig: protectedProcedure
-      .input(aiConfigInputSchema)
+      .input(aiConfigMutationInputSchema)
       .mutation(({ ctx, input }) => ai.saveAiConfig(ctx.user.id, input)),
     testConnection: protectedProcedure
-      .input(aiConfigInputSchema)
+      .input(aiConfigTestInputSchema)
       .mutation(({ ctx, input }) => ai.testAiConnection(ctx.user.id, input)),
     listRuns: protectedProcedure.query(({ ctx }) => ai.listAiRuns(ctx.user.id)),
     previewInbox: protectedProcedure

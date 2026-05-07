@@ -13,6 +13,9 @@ import type {
   InsertSleepRecord,
 } from "../drizzle/schema";
 import {
+  aiConfigMutationInputSchema,
+  aiConfigProfilesStateSchema,
+  aiConfigTestInputSchema,
   aiConfigInputSchema,
   aiConfigSchema,
   aiPreviewSchema,
@@ -21,10 +24,14 @@ import {
   type AiAppliedOperation,
   type AiConfig,
   type AiConfigInput,
+  type AiConfigMutationInput,
+  type AiConfigProfilesState,
+  type AiConfigTestInput,
   type AiDraftOperation,
   type AiPreview,
   type AiRunArtifact,
   type AiRunFeature,
+  type AiProviderProfile,
   type AiRunRecord,
 } from "../shared/ai";
 import {
@@ -37,12 +44,15 @@ import * as db from "./db";
 import { getLocalUploadAbsolutePath, getUploadsPublicRoot } from "./storage";
 
 const AI_CONFIG_SETTING_KEY = "ai-config-v1";
+const AI_CONFIG_PROFILES_SETTING_KEY = "ai-config-profiles-v2";
 const AI_RUN_LOG_SETTING_KEY = "ai-run-log-v1";
 const AI_FILE_CACHE_SETTING_KEY = "ai-file-cache-v1";
 const AI_ASSISTANT_ASSETS_KEY = "ai-assistant-assets-v1";
 const MAX_STORED_RUNS = 15;
 const MAX_STORED_FILE_CACHE_ENTRIES = 4;
 const MAX_STORED_FILE_CACHE_TEXT = 10000;
+const MAX_AI_PROVIDER_PROFILES = 12;
+const MAX_AI_FALLBACK_PROFILES = 4;
 const CUSTOM_RECORD_META_START = "[[YURRITIME_CUSTOM_RECORD_META]]";
 const CUSTOM_RECORD_META_END = "[[/YURRITIME_CUSTOM_RECORD_META]]";
 
@@ -74,6 +84,14 @@ const DEFAULT_AI_CONFIG: AiConfig = aiConfigSchema.parse({
   systemPrompt: "",
   temperature: 0.2,
 });
+
+const DEFAULT_AI_CONFIG_STATE: AiConfigProfilesState =
+  aiConfigProfilesStateSchema.parse({
+    version: 2,
+    activeProfileId: null,
+    fallbackProfileIds: [],
+    profiles: [],
+  });
 
 const SCHEDULE_CATEGORY_COLORS: Record<string, string> = {
   study: "#3b82f6",
@@ -207,11 +225,23 @@ function parseJsonSetting<T>(
 
 function buildProviderSnapshot(config: AiConfig) {
   return {
+    profileId: "",
     providerType: config.providerType,
     providerLabel: config.providerLabel,
     baseUrl: config.baseUrl,
     model: config.model,
     configFingerprint: buildProviderConfigFingerprint(config),
+  };
+}
+
+function buildProviderSnapshotFromProfile(profile: AiProviderProfile) {
+  return {
+    profileId: profile.id,
+    providerType: profile.providerType,
+    providerLabel: profile.providerLabel,
+    baseUrl: profile.baseUrl,
+    model: profile.model,
+    configFingerprint: buildProviderConfigFingerprint(profile),
   };
 }
 
@@ -787,7 +817,11 @@ function providerSnapshotMatchesConfig(
   provider:
     | Pick<
         AiRunRecord["provider"],
-        "providerType" | "baseUrl" | "model" | "configFingerprint"
+        | "profileId"
+        | "providerType"
+        | "baseUrl"
+        | "model"
+        | "configFingerprint"
       >
     | null
     | undefined,
@@ -798,6 +832,17 @@ function providerSnapshotMatchesConfig(
     return false;
   }
   return provider.configFingerprint === buildProviderConfigFingerprint(config);
+}
+
+function providerSnapshotMatchesProfile(
+  provider: Pick<AiRunRecord["provider"], "profileId" | "configFingerprint">,
+  profile: AiProviderProfile
+) {
+  if (provider.profileId) {
+    return provider.profileId === profile.id;
+  }
+
+  return provider.configFingerprint === buildProviderConfigFingerprint(profile);
 }
 
 function getTodayDateString() {
@@ -1946,6 +1991,94 @@ async function callChatCompletion(
   return extractProviderText(config.providerType, payload);
 }
 
+type ResolvedAiProvider = {
+  profile: AiProviderProfile;
+  snapshot: ReturnType<typeof buildProviderSnapshotFromProfile>;
+};
+
+async function resolveAiProvidersForUser(userId: number) {
+  const state = await getStoredAiConfigState(userId);
+  const activeProfile = getActiveAiProfile(state);
+  if (!activeProfile) {
+    throw new Error("请先创建并保存至少一个 AI provider 配置");
+  }
+
+  const prioritizedProfiles = listConfiguredAiProfilesInPriorityOrder(state);
+  return prioritizedProfiles.map(profile => ({
+    profile,
+    snapshot: buildProviderSnapshotFromProfile(profile),
+  }));
+}
+
+async function executeWithAiProviderFallback<T>(
+  userId: number,
+  executor: (resolved: ResolvedAiProvider) => Promise<T>
+) {
+  const providers = await resolveAiProvidersForUser(userId);
+  let lastError: unknown = null;
+
+  for (const resolved of providers) {
+    try {
+      ensureAiConfigUsable(resolved.profile);
+      return await executor(resolved);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError ?? new Error("没有可用的 AI provider");
+}
+
+async function getPrimaryProviderSnapshotForUser(userId: number) {
+  try {
+    const providers = await resolveAiProvidersForUser(userId);
+    return providers[0]?.snapshot ?? buildProviderSnapshot(DEFAULT_AI_CONFIG);
+  } catch {
+    return buildProviderSnapshot(DEFAULT_AI_CONFIG);
+  }
+}
+
+async function executeAiChatWithFallback(
+  userId: number,
+  buildMessages: (
+    profile: AiProviderProfile
+  ) => Promise<Array<{ role: "system" | "user" | "assistant"; content: string }>> |
+    Array<{ role: "system" | "user" | "assistant"; content: string }>
+) {
+  return executeWithAiProviderFallback(userId, async ({ profile, snapshot }) => {
+    const messages = await buildMessages(profile);
+    const responseText = await callChatCompletion(profile, messages);
+    return {
+      profile,
+      provider: snapshot,
+      responseText,
+    };
+  });
+}
+
+async function executeAiStreamWithFallback(
+  userId: number,
+  buildMessages: (
+    profile: AiProviderProfile
+  ) => Promise<Array<{ role: "system" | "user" | "assistant"; content: string }>> |
+    Array<{ role: "system" | "user" | "assistant"; content: string }>,
+  onDelta: (delta: string) => Promise<void> | void
+) {
+  return executeWithAiProviderFallback(userId, async ({ profile, snapshot }) => {
+    const messages = await buildMessages(profile);
+    let responseText = "";
+    await streamChatCompletion(profile, messages, async delta => {
+      responseText += delta;
+      await onDelta(delta);
+    });
+    return {
+      profile,
+      provider: snapshot,
+      responseText,
+    };
+  });
+}
+
 async function getStoredAiConfig(userId: number) {
   const raw = await db.getUserSetting(userId, AI_CONFIG_SETTING_KEY);
   return parseJsonSetting(raw, DEFAULT_AI_CONFIG, aiConfigSchema);
@@ -1957,6 +2090,136 @@ async function setStoredAiConfig(userId: number, config: AiConfig) {
     AI_CONFIG_SETTING_KEY,
     JSON.stringify(config)
   );
+}
+
+function normalizeAiProviderProfile(
+  input: AiConfig,
+  options?: {
+    id?: string;
+    createdAt?: string;
+    updatedAt?: string;
+  }
+): AiProviderProfile {
+  const now = new Date().toISOString();
+  return {
+    ...aiConfigSchema.parse(input),
+    id: options?.id?.trim() || randomUUID(),
+    createdAt: options?.createdAt ?? now,
+    updatedAt: options?.updatedAt ?? now,
+  };
+}
+
+function migrateLegacyAiConfigToState(config: AiConfig): AiConfigProfilesState {
+  const shouldCreateDefaultProfile = Boolean(
+    config.providerLabel.trim() ||
+      config.baseUrl.trim() ||
+      config.model.trim() ||
+      config.apiKey.trim() ||
+      config.enabled
+  );
+
+  if (!shouldCreateDefaultProfile) {
+    return { ...DEFAULT_AI_CONFIG_STATE };
+  }
+
+  const profile = normalizeAiProviderProfile(config, {
+    id: "primary",
+  });
+
+  return aiConfigProfilesStateSchema.parse({
+    version: 2,
+    activeProfileId: profile.id,
+    fallbackProfileIds: [],
+    profiles: [profile],
+  });
+}
+
+function sanitizeProfilesState(
+  state: AiConfigProfilesState
+): AiConfigProfilesState {
+  const profiles = state.profiles.slice(0, MAX_AI_PROVIDER_PROFILES);
+  const profileIds = new Set(profiles.map(profile => profile.id));
+  const activeProfileId =
+    state.activeProfileId && profileIds.has(state.activeProfileId)
+      ? state.activeProfileId
+      : profiles[0]?.id ?? null;
+  const fallbackProfileIds = state.fallbackProfileIds.filter(
+    profileId =>
+      profileIds.has(profileId) &&
+      profileId !== activeProfileId
+  ).slice(0, MAX_AI_FALLBACK_PROFILES);
+
+  return aiConfigProfilesStateSchema.parse({
+    version: 2,
+    activeProfileId,
+    fallbackProfileIds,
+    profiles,
+  });
+}
+
+async function getStoredAiConfigState(userId: number) {
+  const raw = await db.getUserSetting(userId, AI_CONFIG_PROFILES_SETTING_KEY);
+  if (raw) {
+    return sanitizeProfilesState(
+      parseJsonSetting(raw, DEFAULT_AI_CONFIG_STATE, aiConfigProfilesStateSchema)
+    );
+  }
+
+  const legacyConfig = await getStoredAiConfig(userId);
+  const migrated = migrateLegacyAiConfigToState(legacyConfig);
+  await setStoredAiConfigState(userId, migrated);
+  return migrated;
+}
+
+async function setStoredAiConfigState(
+  userId: number,
+  state: AiConfigProfilesState
+) {
+  const sanitized = sanitizeProfilesState(state);
+  await db.setUserSetting(
+    userId,
+    AI_CONFIG_PROFILES_SETTING_KEY,
+    JSON.stringify(sanitized)
+  );
+
+  const activeProfile =
+    sanitized.profiles.find(profile => profile.id === sanitized.activeProfileId) ??
+    null;
+  await setStoredAiConfig(userId, activeProfile ?? DEFAULT_AI_CONFIG);
+}
+
+function getActiveAiProfile(state: AiConfigProfilesState) {
+  if (!state.activeProfileId) return null;
+  return state.profiles.find(profile => profile.id === state.activeProfileId) ?? null;
+}
+
+function getFallbackAiProfiles(state: AiConfigProfilesState) {
+  const lookup = new Map(state.profiles.map(profile => [profile.id, profile]));
+  return state.fallbackProfileIds
+    .map(profileId => lookup.get(profileId) ?? null)
+    .filter((profile): profile is AiProviderProfile => Boolean(profile));
+}
+
+function listConfiguredAiProfilesInPriorityOrder(state: AiConfigProfilesState) {
+  const activeProfile = getActiveAiProfile(state);
+  const fallbackProfiles = getFallbackAiProfiles(state);
+  const seen = new Set<string>();
+  const ordered = [activeProfile, ...fallbackProfiles]
+    .filter((profile): profile is AiProviderProfile => Boolean(profile))
+    .filter(profile => {
+      if (seen.has(profile.id)) return false;
+      seen.add(profile.id);
+      return true;
+    });
+
+  for (const profile of state.profiles) {
+    if (!seen.has(profile.id)) {
+      ordered.push(profile);
+      seen.add(profile.id);
+    }
+  }
+
+  return ordered;
 }
 
 async function getStoredFileCache(userId: number) {
@@ -2346,13 +2609,24 @@ async function undoAppliedOperation(
 }
 
 export async function getAiConfigState(userId: number) {
-  const config = await getStoredAiConfig(userId);
+  const state = await getStoredAiConfigState(userId);
+  const activeProfile = getActiveAiProfile(state);
+  const fallbackProfiles = getFallbackAiProfiles(state);
   return {
     config: {
-      ...config,
+      ...(activeProfile ?? DEFAULT_AI_CONFIG),
       apiKey: "",
     },
-    hasApiKey: Boolean(config.apiKey),
+    hasApiKey: Boolean(activeProfile?.apiKey),
+    activeProfileId: activeProfile?.id ?? null,
+    fallbackProfileIds: fallbackProfiles.map(profile => profile.id),
+    profiles: state.profiles.map(profile => ({
+      ...profile,
+      apiKey: "",
+      hasApiKey: Boolean(profile.apiKey),
+      isActive: profile.id === state.activeProfileId,
+      isFallback: state.fallbackProfileIds.includes(profile.id),
+    })),
   };
 }
 
@@ -2375,15 +2649,16 @@ export async function getAiSystemHealth(
 
   for (const userId of ids) {
     try {
-      const config = await getStoredAiConfig(userId);
-      if (!config.enabled) {
+      const state = await getStoredAiConfigState(userId);
+      const activeProfile = getActiveAiProfile(state);
+      if (!activeProfile?.enabled) {
         continue;
       }
 
       enabledUsers += 1;
 
       try {
-        ensureAiConfigUsable(config);
+        ensureAiConfigUsable(activeProfile);
         validConfigUsers += 1;
       } catch {
         invalidConfigUsers += 1;
@@ -2393,7 +2668,7 @@ export async function getAiSystemHealth(
 
       const runs = await getStoredAiRuns(userId);
       const matchingRuns = runs.filter(run =>
-        providerSnapshotMatchesConfig(run.provider, config)
+        providerSnapshotMatchesProfile(run.provider, activeProfile)
       );
       const latestConfigTest = matchingRuns.find(
         run => run.feature === "config-test"
@@ -2479,40 +2754,143 @@ export async function getAiSystemHealth(
   });
 }
 
-export async function saveAiConfig(userId: number, input: AiConfigInput) {
-  const parsedInput = aiConfigInputSchema.parse(input);
-  const existing = await getStoredAiConfig(userId);
+export async function saveAiConfig(
+  userId: number,
+  input: AiConfigInput | AiConfigMutationInput
+) {
+  const parsedInput = aiConfigMutationInputSchema.safeParse(input);
+
+  if (!parsedInput.success) {
+    const legacyParsedInput = aiConfigInputSchema.parse(input);
+    const state = await getStoredAiConfigState(userId);
+    const activeProfile = getActiveAiProfile(state);
+    const currentProfile = activeProfile ?? DEFAULT_AI_CONFIG;
+    const nextConfig = aiConfigSchema.parse({
+      ...currentProfile,
+      ...legacyParsedInput,
+      apiKey:
+        legacyParsedInput.apiKey === undefined ||
+        legacyParsedInput.apiKey.trim().length === 0
+          ? currentProfile.apiKey
+          : legacyParsedInput.apiKey.trim(),
+    });
+    const profileId = activeProfile?.id ?? randomUUID();
+    const nextProfile = normalizeAiProviderProfile(nextConfig, {
+      id: profileId,
+      createdAt: activeProfile?.createdAt,
+    });
+    const profiles = [
+      nextProfile,
+      ...state.profiles.filter(profile => profile.id !== profileId),
+    ].slice(0, MAX_AI_PROVIDER_PROFILES);
+    const nextState = sanitizeProfilesState({
+      ...state,
+      profiles,
+      activeProfileId: profileId,
+    });
+    await setStoredAiConfigState(userId, nextState);
+    return getAiConfigState(userId);
+  }
+
+  const state = await getStoredAiConfigState(userId);
+  const mutationInput = parsedInput.data;
+
+  if (mutationInput.action === "set-primary") {
+    const nextState = sanitizeProfilesState({
+      ...state,
+      activeProfileId: mutationInput.profileId,
+    });
+    await setStoredAiConfigState(userId, nextState);
+    return getAiConfigState(userId);
+  }
+
+  if (mutationInput.action === "set-fallbacks") {
+    const nextState = sanitizeProfilesState({
+      ...state,
+      fallbackProfileIds: mutationInput.fallbackProfileIds,
+    });
+    await setStoredAiConfigState(userId, nextState);
+    return getAiConfigState(userId);
+  }
+
+  if (mutationInput.action === "delete-profile") {
+    const profiles = state.profiles.filter(
+      profile => profile.id !== mutationInput.profileId
+    );
+    const nextState = sanitizeProfilesState({
+      ...state,
+      profiles,
+      activeProfileId:
+        state.activeProfileId === mutationInput.profileId
+          ? profiles[0]?.id ?? null
+          : state.activeProfileId,
+      fallbackProfileIds: state.fallbackProfileIds.filter(
+        profileId => profileId !== mutationInput.profileId
+      ),
+    });
+    await setStoredAiConfigState(userId, nextState);
+    return getAiConfigState(userId);
+  }
+
+  const activeProfile = getActiveAiProfile(state);
+  const currentProfile =
+    (mutationInput.profileId
+      ? state.profiles.find(profile => profile.id === mutationInput.profileId)
+      : null) ?? activeProfile;
+  const baseConfig = currentProfile ?? DEFAULT_AI_CONFIG;
   const nextConfig = aiConfigSchema.parse({
-    ...existing,
-    ...parsedInput,
+    ...baseConfig,
+    ...mutationInput,
     apiKey:
-      parsedInput.apiKey === undefined || parsedInput.apiKey.trim().length === 0
-        ? existing.apiKey
-        : parsedInput.apiKey.trim(),
+      mutationInput.apiKey === undefined ||
+      mutationInput.apiKey.trim().length === 0
+        ? baseConfig.apiKey
+        : mutationInput.apiKey.trim(),
   });
-  await setStoredAiConfig(userId, nextConfig);
-  return {
-    config: {
-      ...nextConfig,
-      apiKey: "",
-    },
-    hasApiKey: Boolean(nextConfig.apiKey),
-  };
+  const profileId = currentProfile?.id ?? randomUUID();
+  const nextProfile = normalizeAiProviderProfile(nextConfig, {
+    id: profileId,
+    createdAt: currentProfile?.createdAt,
+  });
+  const profiles = [
+    nextProfile,
+    ...state.profiles.filter(profile => profile.id !== profileId),
+  ].slice(0, MAX_AI_PROVIDER_PROFILES);
+  const nextState = sanitizeProfilesState({
+    ...state,
+    profiles,
+    activeProfileId: profileId,
+  });
+  await setStoredAiConfigState(userId, nextState);
+  return getAiConfigState(userId);
 }
 
-export async function testAiConnection(userId: number, input: AiConfigInput) {
-  const parsedInput = aiConfigInputSchema.parse(input);
-  const existing = await getStoredAiConfig(userId);
+export async function testAiConnection(userId: number, input: AiConfigTestInput) {
+  const parsedInput = aiConfigTestInputSchema.parse(input);
+  const state = await getStoredAiConfigState(userId);
+  const targetProfile =
+    (parsedInput.profileId
+      ? state.profiles.find(profile => profile.id === parsedInput.profileId)
+      : null) ?? getActiveAiProfile(state);
+  const baseConfig = targetProfile ?? DEFAULT_AI_CONFIG;
   const mergedConfig = aiConfigSchema.parse({
-    ...existing,
+    ...baseConfig,
     ...parsedInput,
     apiKey:
       parsedInput.apiKey === undefined || parsedInput.apiKey.trim().length === 0
-        ? existing.apiKey
+        ? baseConfig.apiKey
         : parsedInput.apiKey.trim(),
   });
 
-  const provider = buildProviderSnapshot(mergedConfig);
+  const provider = targetProfile
+    ? buildProviderSnapshotFromProfile(
+        normalizeAiProviderProfile(mergedConfig, {
+          id: targetProfile.id,
+          createdAt: targetProfile.createdAt,
+          updatedAt: targetProfile.updatedAt,
+        })
+      )
+    : buildProviderSnapshot(mergedConfig);
   const inputText = "Connection test";
 
   try {
@@ -2638,21 +3016,26 @@ export async function createAiPreviewFromText(
   userId: number,
   inputText: string
 ) {
-  const config = await getStoredAiConfig(userId);
-  const provider = buildProviderSnapshot(config);
-
   try {
-    ensureAiConfigUsable(config);
-    const responseText = await callChatCompletion(config, [
-      {
-        role: "system",
-        content: buildInboxPrompt(inputText, config),
-      },
-      {
-        role: "user",
-        content: inputText,
-      },
-    ]);
+    const { responseText, provider } = await executeWithAiProviderFallback(
+      userId,
+      async ({ profile, snapshot }) => {
+        const responseText = await callChatCompletion(profile, [
+          {
+            role: "system",
+            content: buildInboxPrompt(inputText, profile),
+          },
+          {
+            role: "user",
+            content: inputText,
+          },
+        ]);
+        return {
+          responseText,
+          provider: snapshot,
+        };
+      }
+    );
     const parsed = aiPreviewSchema.parse(
       JSON.parse(extractJsonPayload(responseText))
     );
@@ -2665,7 +3048,14 @@ export async function createAiPreviewFromText(
       responseText
     );
   } catch (error) {
-    await createFailedRun(userId, "inbox-preview", provider, inputText, error);
+    const fallbackProvider = buildProviderSnapshot(DEFAULT_AI_CONFIG);
+    await createFailedRun(
+      userId,
+      "inbox-preview",
+      fallbackProvider,
+      inputText,
+      error
+    );
     throw error;
   }
 }
@@ -2674,8 +3064,6 @@ export async function createAiPreviewFromFile(
   userId: number,
   input: { fileId: number; prompt?: string }
 ) {
-  const config = await getStoredAiConfig(userId);
-  const provider = buildProviderSnapshot(config);
   const file = await db.getUserFileById(input.fileId, userId);
   const inputText = `file-record-preview:${input.fileId}:${input.prompt ?? ""}`;
 
@@ -2684,26 +3072,28 @@ export async function createAiPreviewFromFile(
   }
 
   try {
-    ensureAiConfigUsable(config);
     const fileText = await getExtractedFileText(userId, file);
-    const responseText = await callChatCompletion(config, [
-      {
-        role: "system",
-        content: buildFileRecordPreviewPrompt(
-          file.filename,
-          file.mimeType ?? "application/octet-stream",
-          input.prompt?.trim() ?? "",
-          fileText,
-          config
-        ),
-      },
-      {
-        role: "user",
-        content:
-          input.prompt?.trim() ||
-          `请从文件 ${file.filename} 提取可保存的记录草稿`,
-      },
-    ]);
+    const { responseText, provider } = await executeAiChatWithFallback(
+      userId,
+      profile => [
+        {
+          role: "system",
+          content: buildFileRecordPreviewPrompt(
+            file.filename,
+            file.mimeType ?? "application/octet-stream",
+            input.prompt?.trim() ?? "",
+            fileText,
+            profile
+          ),
+        },
+        {
+          role: "user",
+          content:
+            input.prompt?.trim() ||
+            `请从文件 ${file.filename} 提取可保存的记录草稿`,
+        },
+      ]
+    );
     const parsed = aiPreviewSchema.parse(
       JSON.parse(extractJsonPayload(responseText))
     );
@@ -2716,6 +3106,7 @@ export async function createAiPreviewFromFile(
       responseText
     );
   } catch (error) {
+    const provider = await getPrimaryProviderSnapshotForUser(userId);
     await createFailedRun(
       userId,
       "file-record-preview",
@@ -2731,8 +3122,6 @@ export async function askAiFileQuestion(
   userId: number,
   input: { fileId: number; question: string }
 ) {
-  const config = await getStoredAiConfig(userId);
-  const provider = buildProviderSnapshot(config);
   const file = await db.getUserFileById(input.fileId, userId);
   const inputText = `file-query:${input.fileId}:${input.question}`;
 
@@ -2741,24 +3130,26 @@ export async function askAiFileQuestion(
   }
 
   try {
-    ensureAiConfigUsable(config);
     const fileText = await getExtractedFileText(userId, file);
-    const responseText = await callChatCompletion(config, [
-      {
-        role: "system",
-        content: buildFileQuestionPrompt(
-          file.filename,
-          file.mimeType ?? "application/octet-stream",
-          input.question,
-          fileText,
-          config
-        ),
-      },
-      {
-        role: "user",
-        content: input.question,
-      },
-    ]);
+    const { responseText, provider } = await executeAiChatWithFallback(
+      userId,
+      profile => [
+        {
+          role: "system",
+          content: buildFileQuestionPrompt(
+            file.filename,
+            file.mimeType ?? "application/octet-stream",
+            input.question,
+            fileText,
+            profile
+          ),
+        },
+        {
+          role: "user",
+          content: input.question,
+        },
+      ]
+    );
 
     return createCompletedRun(
       userId,
@@ -2769,6 +3160,7 @@ export async function askAiFileQuestion(
       provider
     );
   } catch (error) {
+    const provider = await getPrimaryProviderSnapshotForUser(userId);
     await createFailedRun(userId, "file-query", provider, inputText, error);
     throw error;
   }
@@ -2778,28 +3170,28 @@ export async function generateAiReview(
   userId: number,
   input: { period: "week" | "month"; focus?: string }
 ) {
-  const config = await getStoredAiConfig(userId);
-  const provider = buildProviderSnapshot(config);
   const inputText = `${input.period}:${input.focus ?? ""}`;
 
   try {
-    ensureAiConfigUsable(config);
     const dataContext = await buildUserDataContext(userId);
-    const responseText = await callChatCompletion(config, [
-      {
-        role: "system",
-        content: buildReviewPrompt(
-          input.period,
-          input.focus?.trim() ?? "",
-          buildDataContextText(dataContext),
-          config
-        ),
-      },
-      {
-        role: "user",
-        content: `请生成${input.period === "week" ? "周" : "月"}复盘`,
-      },
-    ]);
+    const { responseText, provider } = await executeAiChatWithFallback(
+      userId,
+      profile => [
+        {
+          role: "system",
+          content: buildReviewPrompt(
+            input.period,
+            input.focus?.trim() ?? "",
+            buildDataContextText(dataContext),
+            profile
+          ),
+        },
+        {
+          role: "user",
+          content: `请生成${input.period === "week" ? "周" : "月"}复盘`,
+        },
+      ]
+    );
 
     return createCompletedRun(
       userId,
@@ -2810,6 +3202,7 @@ export async function generateAiReview(
       provider
     );
   } catch (error) {
+    const provider = await getPrimaryProviderSnapshotForUser(userId);
     await createFailedRun(userId, "review", provider, inputText, error);
     throw error;
   }
@@ -2819,19 +3212,18 @@ async function streamCompletedTextRun(
   userId: number,
   feature: AiRunFeature,
   inputText: string,
-  messages: Array<{ role: "system" | "user" | "assistant"; content: string }>,
+  buildMessages: (
+    profile: AiProviderProfile
+  ) => Promise<Array<{ role: "system" | "user" | "assistant"; content: string }>> |
+    Array<{ role: "system" | "user" | "assistant"; content: string }>,
   onDelta: (delta: string) => Promise<void> | void
 ) {
-  const config = await getStoredAiConfig(userId);
-  const provider = buildProviderSnapshot(config);
-  ensureAiConfigUsable(config);
-
-  let responseText = "";
   try {
-    await streamChatCompletion(config, messages, async delta => {
-      responseText += delta;
-      await onDelta(delta);
-    });
+    const { responseText, provider } = await executeAiStreamWithFallback(
+      userId,
+      buildMessages,
+      onDelta
+    );
 
     const run = await createCompletedRun(
       userId,
@@ -2847,6 +3239,7 @@ async function streamCompletedTextRun(
       responseText,
     };
   } catch (error) {
+    const provider = await getPrimaryProviderSnapshotForUser(userId);
     await createFailedRun(userId, feature, provider, inputText, error);
     throw error;
   }
@@ -2857,20 +3250,19 @@ export async function streamAiReview(
   input: { period: "week" | "month"; focus?: string },
   onDelta: (delta: string) => Promise<void> | void
 ) {
-  const config = await getStoredAiConfig(userId);
   const dataContext = await buildUserDataContext(userId);
   return streamCompletedTextRun(
     userId,
     "review",
     `${input.period}:${input.focus ?? ""}`,
-    [
+    profile => [
       {
         role: "system",
         content: buildReviewPrompt(
           input.period,
           input.focus?.trim() ?? "",
           buildDataContextText(dataContext),
-          config
+          profile
         ),
       },
       {
@@ -2886,28 +3278,28 @@ export async function generateAiPlan(
   userId: number,
   input: { goal: string; horizon: "day" | "week" }
 ) {
-  const config = await getStoredAiConfig(userId);
-  const provider = buildProviderSnapshot(config);
   const inputText = `${input.horizon}:${input.goal}`;
 
   try {
-    ensureAiConfigUsable(config);
     const dataContext = await buildUserDataContext(userId);
-    const responseText = await callChatCompletion(config, [
-      {
-        role: "system",
-        content: buildPlanningPrompt(
-          input.horizon,
-          input.goal,
-          buildDataContextText(dataContext),
-          config
-        ),
-      },
-      {
-        role: "user",
-        content: input.goal,
-      },
-    ]);
+    const { responseText, provider } = await executeAiChatWithFallback(
+      userId,
+      profile => [
+        {
+          role: "system",
+          content: buildPlanningPrompt(
+            input.horizon,
+            input.goal,
+            buildDataContextText(dataContext),
+            profile
+          ),
+        },
+        {
+          role: "user",
+          content: input.goal,
+        },
+      ]
+    );
     const parsed = aiPreviewSchema.parse(
       JSON.parse(extractJsonPayload(responseText))
     );
@@ -2920,32 +3312,32 @@ export async function generateAiPlan(
       responseText
     );
   } catch (error) {
+    const provider = await getPrimaryProviderSnapshotForUser(userId);
     await createFailedRun(userId, "planning", provider, inputText, error);
     throw error;
   }
 }
 
 export async function askAiMemoryQuestion(userId: number, question: string) {
-  const config = await getStoredAiConfig(userId);
-  const provider = buildProviderSnapshot(config);
-
   try {
-    ensureAiConfigUsable(config);
     const dataContext = await buildUserDataContext(userId);
-    const responseText = await callChatCompletion(config, [
-      {
-        role: "system",
-        content: buildMemoryPrompt(
-          question,
-          buildDataContextText(dataContext),
-          config
-        ),
-      },
-      {
-        role: "user",
-        content: question,
-      },
-    ]);
+    const { responseText, provider } = await executeAiChatWithFallback(
+      userId,
+      profile => [
+        {
+          role: "system",
+          content: buildMemoryPrompt(
+            question,
+            buildDataContextText(dataContext),
+            profile
+          ),
+        },
+        {
+          role: "user",
+          content: question,
+        },
+      ]
+    );
 
     return createCompletedRun(
       userId,
@@ -2956,6 +3348,7 @@ export async function askAiMemoryQuestion(userId: number, question: string) {
       provider
     );
   } catch (error) {
+    const provider = await getPrimaryProviderSnapshotForUser(userId);
     await createFailedRun(userId, "memory-query", provider, question, error);
     throw error;
   }
@@ -2966,19 +3359,18 @@ export async function streamAiMemoryQuestion(
   question: string,
   onDelta: (delta: string) => Promise<void> | void
 ) {
-  const config = await getStoredAiConfig(userId);
   const dataContext = await buildUserDataContext(userId);
   return streamCompletedTextRun(
     userId,
     "memory-query",
     question,
-    [
+    profile => [
       {
         role: "system",
         content: buildMemoryPrompt(
           question,
           buildDataContextText(dataContext),
-          config
+          profile
         ),
       },
       {
@@ -2991,23 +3383,23 @@ export async function streamAiMemoryQuestion(
 }
 
 export async function generateAiAlerts(userId: number) {
-  const config = await getStoredAiConfig(userId);
-  const provider = buildProviderSnapshot(config);
   const inputText = "alerts";
 
   try {
-    ensureAiConfigUsable(config);
     const dataContext = await buildUserDataContext(userId);
-    const responseText = await callChatCompletion(config, [
-      {
-        role: "system",
-        content: buildAlertsPrompt(buildDataContextText(dataContext), config),
-      },
-      {
-        role: "user",
-        content: "请给出当前最值得提醒的事项",
-      },
-    ]);
+    const { responseText, provider } = await executeAiChatWithFallback(
+      userId,
+      profile => [
+        {
+          role: "system",
+          content: buildAlertsPrompt(buildDataContextText(dataContext), profile),
+        },
+        {
+          role: "user",
+          content: "请给出当前最值得提醒的事项",
+        },
+      ]
+    );
 
     return createCompletedRun(
       userId,
@@ -3018,6 +3410,7 @@ export async function generateAiAlerts(userId: number) {
       provider
     );
   } catch (error) {
+    const provider = await getPrimaryProviderSnapshotForUser(userId);
     await createFailedRun(userId, "alerts", provider, inputText, error);
     throw error;
   }
@@ -3027,16 +3420,15 @@ export async function streamAiAlerts(
   userId: number,
   onDelta: (delta: string) => Promise<void> | void
 ) {
-  const config = await getStoredAiConfig(userId);
   const dataContext = await buildUserDataContext(userId);
   return streamCompletedTextRun(
     userId,
     "alerts",
     "alerts",
-    [
+    profile => [
       {
         role: "system",
-        content: buildAlertsPrompt(buildDataContextText(dataContext), config),
+        content: buildAlertsPrompt(buildDataContextText(dataContext), profile),
       },
       {
         role: "user",
@@ -3051,8 +3443,6 @@ export async function analyzeAiFile(
   userId: number,
   input: { fileId: number; prompt?: string }
 ) {
-  const config = await getStoredAiConfig(userId);
-  const provider = buildProviderSnapshot(config);
   const file = await db.getUserFileById(input.fileId, userId);
   const inputText = `file:${input.fileId}:${input.prompt ?? ""}`;
 
@@ -3061,24 +3451,26 @@ export async function analyzeAiFile(
   }
 
   try {
-    ensureAiConfigUsable(config);
     const fileText = await getExtractedFileText(userId, file);
-    const responseText = await callChatCompletion(config, [
-      {
-        role: "system",
-        content: buildFileAnalysisPrompt(
-          file.filename,
-          file.mimeType ?? "application/octet-stream",
-          input.prompt?.trim() ?? "",
-          fileText,
-          config
-        ),
-      },
-      {
-        role: "user",
-        content: input.prompt?.trim() || `请分析文件 ${file.filename}`,
-      },
-    ]);
+    const { responseText, provider } = await executeAiChatWithFallback(
+      userId,
+      profile => [
+        {
+          role: "system",
+          content: buildFileAnalysisPrompt(
+            file.filename,
+            file.mimeType ?? "application/octet-stream",
+            input.prompt?.trim() ?? "",
+            fileText,
+            profile
+          ),
+        },
+        {
+          role: "user",
+          content: input.prompt?.trim() || `请分析文件 ${file.filename}`,
+        },
+      ]
+    );
 
     return createCompletedRun(
       userId,
@@ -3089,6 +3481,7 @@ export async function analyzeAiFile(
       provider
     );
   } catch (error) {
+    const provider = await getPrimaryProviderSnapshotForUser(userId);
     await createFailedRun(userId, "file-analysis", provider, inputText, error);
     throw error;
   }
@@ -3099,7 +3492,6 @@ export async function streamAiFileAnalysis(
   input: { fileId: number; prompt?: string },
   onDelta: (delta: string) => Promise<void> | void
 ) {
-  const config = await getStoredAiConfig(userId);
   const file = await db.getUserFileById(input.fileId, userId);
   const inputText = `file:${input.fileId}:${input.prompt ?? ""}`;
 
@@ -3112,7 +3504,7 @@ export async function streamAiFileAnalysis(
     userId,
     "file-analysis",
     inputText,
-    [
+    profile => [
       {
         role: "system",
         content: buildFileAnalysisPrompt(
@@ -3120,7 +3512,7 @@ export async function streamAiFileAnalysis(
           file.mimeType ?? "application/octet-stream",
           input.prompt?.trim() ?? "",
           fileText,
-          config
+          profile
         ),
       },
       {
@@ -3137,7 +3529,6 @@ export async function streamAiFileQuestion(
   input: { fileId: number; question: string },
   onDelta: (delta: string) => Promise<void> | void
 ) {
-  const config = await getStoredAiConfig(userId);
   const file = await db.getUserFileById(input.fileId, userId);
   const inputText = `file-query:${input.fileId}:${input.question}`;
 
@@ -3150,7 +3541,7 @@ export async function streamAiFileQuestion(
     userId,
     "file-query",
     inputText,
-    [
+    profile => [
       {
         role: "system",
         content: buildFileQuestionPrompt(
@@ -3158,7 +3549,7 @@ export async function streamAiFileQuestion(
           file.mimeType ?? "application/octet-stream",
           input.question,
           fileText,
-          config
+          profile
         ),
       },
       {
@@ -3174,8 +3565,6 @@ export async function runAiFileWorkflow(
   userId: number,
   input: { fileId: number; prompt?: string }
 ) {
-  const config = await getStoredAiConfig(userId);
-  const provider = buildProviderSnapshot(config);
   const file = await db.getUserFileById(input.fileId, userId);
   const inputText = `file-workflow:${input.fileId}:${input.prompt ?? ""}`;
 
@@ -3184,49 +3573,65 @@ export async function runAiFileWorkflow(
   }
 
   try {
-    ensureAiConfigUsable(config);
     const fileText = await getExtractedFileText(userId, file);
-    const analysisResponse = await callChatCompletion(config, [
-      {
-        role: "system",
-        content: buildFileAnalysisPrompt(
-          file.filename,
-          file.mimeType ?? "application/octet-stream",
-          input.prompt?.trim() ?? "",
-          fileText,
-          config
-        ),
-      },
-      {
-        role: "user",
-        content:
-          input.prompt?.trim() || `请先总结文件 ${file.filename} 的关键信息`,
-      },
-    ]);
+    const { provider, responseText: workflowResponseText } =
+      await executeWithAiProviderFallback(userId, async ({ profile, snapshot }) => {
+        const analysisResponse = await callChatCompletion(profile, [
+          {
+            role: "system",
+            content: buildFileAnalysisPrompt(
+              file.filename,
+              file.mimeType ?? "application/octet-stream",
+              input.prompt?.trim() ?? "",
+              fileText,
+              profile
+            ),
+          },
+          {
+            role: "user",
+            content:
+              input.prompt?.trim() || `请先总结文件 ${file.filename} 的关键信息`,
+          },
+        ]);
 
-    const recordResponse = await callChatCompletion(config, [
-      {
-        role: "system",
-        content: buildFileRecordPreviewPrompt(
-          file.filename,
-          file.mimeType ?? "application/octet-stream",
-          [
-            input.prompt?.trim(),
-            `请参考这段文件摘要再生成记录草稿：${trimArtifactContent(analysisResponse, 1500)}`,
-          ]
-            .filter(Boolean)
-            .join("\n"),
-          fileText,
-          config
-        ),
-      },
-      {
-        role: "user",
-        content:
-          input.prompt?.trim() ||
-          `请基于文件内容和摘要，为 ${file.filename} 生成可确认的记录草稿`,
-      },
-    ]);
+        const recordResponse = await callChatCompletion(profile, [
+          {
+            role: "system",
+            content: buildFileRecordPreviewPrompt(
+              file.filename,
+              file.mimeType ?? "application/octet-stream",
+              [
+                input.prompt?.trim(),
+                `请参考这段文件摘要再生成记录草稿：${trimArtifactContent(analysisResponse, 1500)}`,
+              ]
+                .filter(Boolean)
+                .join("\n"),
+              fileText,
+              profile
+            ),
+          },
+          {
+            role: "user",
+            content:
+              input.prompt?.trim() ||
+              `请基于文件内容和摘要，为 ${file.filename} 生成可确认的记录草稿`,
+          },
+        ]);
+
+        return {
+          provider: snapshot,
+          responseText: JSON.stringify({
+            analysisResponse,
+            recordResponse,
+          }),
+        };
+      });
+    const parsedWorkflowPayload = JSON.parse(workflowResponseText) as {
+      analysisResponse: string;
+      recordResponse: string;
+    };
+    const analysisResponse = parsedWorkflowPayload.analysisResponse;
+    const recordResponse = parsedWorkflowPayload.recordResponse;
     const parsed = aiPreviewSchema.parse(
       JSON.parse(extractJsonPayload(recordResponse))
     );
@@ -3255,6 +3660,7 @@ export async function runAiFileWorkflow(
       ]
     );
   } catch (error) {
+    const provider = await getPrimaryProviderSnapshotForUser(userId);
     await createFailedRun(userId, "file-workflow", provider, inputText, error);
     throw error;
   }
@@ -3268,45 +3674,58 @@ export async function runAiWorkflow(
     horizon: "day" | "week";
   }
 ) {
-  const config = await getStoredAiConfig(userId);
-  const provider = buildProviderSnapshot(config);
   const inputText = `${input.period}:${input.horizon}:${input.objective}`;
 
   try {
-    ensureAiConfigUsable(config);
     const dataContext = await buildUserDataContext(userId);
     const dataContextText = buildDataContextText(dataContext);
+    const { provider, responseText: workflowResponseText } =
+      await executeWithAiProviderFallback(userId, async ({ profile, snapshot }) => {
+        const reviewSummary = await callChatCompletion(profile, [
+          {
+            role: "system",
+            content: buildWorkflowReviewPrompt(
+              input.period,
+              input.objective,
+              dataContextText
+            ),
+          },
+          {
+            role: "user",
+            content: input.objective,
+          },
+        ]);
 
-    const reviewSummary = await callChatCompletion(config, [
-      {
-        role: "system",
-        content: buildWorkflowReviewPrompt(
-          input.period,
-          input.objective,
-          dataContextText
-        ),
-      },
-      {
-        role: "user",
-        content: input.objective,
-      },
-    ]);
+        const planningResponse = await callChatCompletion(profile, [
+          {
+            role: "system",
+            content: buildWorkflowPlanningPrompt(
+              input.horizon,
+              input.objective,
+              reviewSummary,
+              dataContextText
+            ),
+          },
+          {
+            role: "user",
+            content: input.objective,
+          },
+        ]);
 
-    const planningResponse = await callChatCompletion(config, [
-      {
-        role: "system",
-        content: buildWorkflowPlanningPrompt(
-          input.horizon,
-          input.objective,
-          reviewSummary,
-          dataContextText
-        ),
-      },
-      {
-        role: "user",
-        content: input.objective,
-      },
-    ]);
+        return {
+          provider: snapshot,
+          responseText: JSON.stringify({
+            reviewSummary,
+            planningResponse,
+          }),
+        };
+      });
+    const parsedWorkflowPayload = JSON.parse(workflowResponseText) as {
+      reviewSummary: string;
+      planningResponse: string;
+    };
+    const reviewSummary = parsedWorkflowPayload.reviewSummary;
+    const planningResponse = parsedWorkflowPayload.planningResponse;
     const parsed = aiPreviewSchema.parse(
       JSON.parse(extractJsonPayload(planningResponse))
     );
@@ -3335,6 +3754,7 @@ export async function runAiWorkflow(
       ]
     );
   } catch (error) {
+    const provider = await getPrimaryProviderSnapshotForUser(userId);
     await createFailedRun(userId, "workflow", provider, inputText, error);
     throw error;
   }

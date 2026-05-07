@@ -409,7 +409,7 @@ export function planUserFilePackageImport(input: {
       existingFingerprints.has(fingerprint) ||
       importedFingerprints.has(fingerprint);
     importedFingerprints.add(fingerprint);
-    const resolution =
+    const resolution: "import" | "skip" | "blocked" =
       duplicate && conflictStrategy === "abort_on_conflict"
         ? "blocked"
         : duplicate && conflictStrategy === "skip_duplicates"

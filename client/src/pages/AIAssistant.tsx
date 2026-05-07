@@ -19,7 +19,7 @@ import {
   createStarterAutomationRule,
 } from "@/lib/aiAutomationRecipes";
 import type { AutomationRule } from "@shared/automation";
-import type { AiProviderType, AiRunRecord } from "@shared/ai";
+import type { AiConfig, AiProviderType, AiRunRecord } from "@shared/ai";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -203,7 +203,17 @@ import {
   type AiProviderSetupPreset,
 } from "@/lib/aiProviderSetup";
 import { motion } from "framer-motion";
-import { Bot, Copy, Save, Sparkles, TestTube2, Wand2 } from "lucide-react";
+import {
+  Bot,
+  Copy,
+  Plus,
+  Save,
+  Sparkles,
+  Star,
+  TestTube2,
+  Trash2,
+  Wand2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useLocation, useSearch } from "wouter";
 
@@ -219,6 +229,17 @@ type AiConfigForm = {
   systemPrompt: string;
   temperature: string;
 };
+
+type AiConfigProfileView = AiConfig & {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  hasApiKey: boolean;
+  isActive: boolean;
+  isFallback: boolean;
+};
+
+const NEW_AI_PROVIDER_PROFILE_ID = "__new__";
 
 type AiAutomationRouteSeed = {
   key: string;
@@ -442,6 +463,20 @@ export default function AIAssistant() {
     retry: false,
     refetchOnWindowFocus: false,
   });
+  const providerProfiles = useMemo(
+    () =>
+      (configQuery.data?.profiles ?? []).map(
+        profile =>
+          ({
+            ...profile,
+            temperature:
+              typeof profile.temperature === "number"
+                ? profile.temperature
+                : 0.2,
+          }) satisfies AiConfigProfileView
+      ),
+    [configQuery.data?.profiles]
+  );
   const runsQuery = trpc.ai.listRuns.useQuery(undefined, {
     retry: false,
     refetchOnWindowFocus: false,
@@ -596,6 +631,10 @@ export default function AIAssistant() {
   const [streamingFile, setStreamingFile] = useState(false);
   const [streamingFileQuestion, setStreamingFileQuestion] = useState(false);
   const [streamingAlerts, setStreamingAlerts] = useState(false);
+  const [editingProfileId, setEditingProfileId] = useState<string | null>(null);
+  const [selectedFallbackProfileIds, setSelectedFallbackProfileIds] = useState<
+    string[]
+  >([]);
   const [workspaceAssets, setWorkspaceAssets] = useState<AiWorkspaceAssets>(
     getDefaultAiWorkspaceAssets
   );
@@ -659,6 +698,10 @@ export default function AIAssistant() {
     useState(false);
   const [hasHydratedImportHistory, setHasHydratedImportHistory] =
     useState(false);
+  const routeIntent = useMemo(
+    () => parseAiAssistantRoute(routeSearch),
+    [routeSearch]
+  );
   const routeProtectedDraftFieldsRef = useRef<AiRouteProtectedDraftFields>({});
   const pendingRouteAutoRunRef = useRef<{
     key: string;
@@ -692,14 +735,41 @@ export default function AIAssistant() {
 
   useEffect(() => {
     if (!configQuery.data) return;
+    const profiles = Array.isArray(configQuery.data.profiles)
+      ? configQuery.data.profiles
+      : [];
+    const activeProfileId =
+      configQuery.data.activeProfileId ??
+      profiles.find(profile => profile.isActive)?.id ??
+      null;
+    const editingProfile =
+      (editingProfileId && editingProfileId !== NEW_AI_PROVIDER_PROFILE_ID
+        ? profiles.find(profile => profile.id === editingProfileId)
+        : null) ??
+      (activeProfileId
+        ? profiles.find(profile => profile.id === activeProfileId)
+        : null);
+
+    setSelectedFallbackProfileIds(
+      Array.isArray(configQuery.data.fallbackProfileIds)
+        ? configQuery.data.fallbackProfileIds
+        : profiles.filter(profile => profile.isFallback).map(profile => profile.id)
+    );
+    setEditingProfileId(current =>
+      current === NEW_AI_PROVIDER_PROFILE_ID
+        ? current
+        : editingProfile?.id ?? activeProfileId
+    );
     setForm(
       toConfigForm({
-        ...configQuery.data.config,
+        ...(editingProfile ?? configQuery.data.config),
         apiKey: "",
-        temperature: String(configQuery.data.config.temperature ?? 0.2),
+        temperature: String(
+          (editingProfile ?? configQuery.data.config).temperature ?? 0.2
+        ),
       })
     );
-  }, [configQuery.data]);
+  }, [configQuery.data, editingProfileId]);
 
   useEffect(() => {
     if (!aiDraftsQuery.isSuccess || hasHydratedDrafts) return;
@@ -780,8 +850,6 @@ export default function AIAssistant() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-
-    const routeIntent = parseAiAssistantRoute(routeSearch);
     const hasRouteParams = routeSearch.trim().length > 0;
     const shouldAutoRunRoute = routeIntent.autoRun && routeIntent.action;
 
@@ -1924,6 +1992,11 @@ export default function AIAssistant() {
     }
 
     await saveConfigMutation.mutateAsync({
+      action: "upsert",
+      profileId:
+        editingProfileId && editingProfileId !== NEW_AI_PROVIDER_PROFILE_ID
+          ? editingProfileId
+          : undefined,
       enabled: form.enabled,
       providerType: form.providerType,
       providerLabel: form.providerLabel.trim(),
@@ -1951,6 +2024,10 @@ export default function AIAssistant() {
     }
 
     await testConnectionMutation.mutateAsync({
+      profileId:
+        editingProfileId && editingProfileId !== NEW_AI_PROVIDER_PROFILE_ID
+          ? editingProfileId
+          : undefined,
       enabled: form.enabled,
       providerType: form.providerType,
       providerLabel: form.providerLabel.trim(),
@@ -1980,6 +2057,50 @@ export default function AIAssistant() {
       ...prev,
       ...buildAiProviderPresetFormPatch(preset),
     }));
+  };
+
+  const handleCreateNewProviderDraft = () => {
+    setEditingProfileId(NEW_AI_PROVIDER_PROFILE_ID);
+    setForm(createDefaultConfigForm());
+  };
+
+  const handleSelectProviderProfile = (profile: AiConfigProfileView) => {
+    setEditingProfileId(profile.id);
+    setForm(
+      toConfigForm({
+        ...profile,
+        apiKey: "",
+        temperature: String(profile.temperature ?? 0.2),
+      })
+    );
+  };
+
+  const handleSetPrimaryProvider = async (profileId: string) => {
+    await saveConfigMutation.mutateAsync({
+      action: "set-primary",
+      profileId,
+    });
+  };
+
+  const handleToggleFallbackProvider = async (profileId: string) => {
+    const nextFallbackIds = selectedFallbackProfileIds.includes(profileId)
+      ? selectedFallbackProfileIds.filter(id => id !== profileId)
+      : [...selectedFallbackProfileIds, profileId];
+    setSelectedFallbackProfileIds(nextFallbackIds);
+    await saveConfigMutation.mutateAsync({
+      action: "set-fallbacks",
+      fallbackProfileIds: nextFallbackIds,
+    });
+  };
+
+  const handleDeleteProviderProfile = async (profileId: string) => {
+    await saveConfigMutation.mutateAsync({
+      action: "delete-profile",
+      profileId,
+    });
+    if (editingProfileId === profileId) {
+      setEditingProfileId(null);
+    }
   };
 
   const handleCopyProviderSetupReport = async () => {
@@ -3855,6 +3976,119 @@ export default function AIAssistant() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 pb-5">
+            <div className="rounded-xl border border-border/60 bg-background/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-medium text-foreground">
+                    Provider 档案
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    可维护主用模型与最多 4 个回退模型，本地和云端接口可以混合配置。
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleCreateNewProviderDraft}
+                >
+                  <Plus size={14} />
+                  新建档案
+                </Button>
+              </div>
+
+              <div className="mt-3 space-y-2">
+                {providerProfiles.length ? (
+                  providerProfiles.map(profile => (
+                      <div
+                        key={profile.id}
+                        className="rounded-lg border border-border/50 bg-background/30 p-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-sm font-medium text-foreground">
+                                {profile.providerLabel || "未命名 Provider"}
+                              </span>
+                              <Badge variant="outline">{profile.providerType}</Badge>
+                              {profile.isActive ? (
+                                <Badge variant="secondary">主用</Badge>
+                              ) : null}
+                              {profile.isFallback ? (
+                                <Badge variant="secondary">回退</Badge>
+                              ) : null}
+                              {profile.hasApiKey ? (
+                                <Badge variant="outline">已保存 Key</Badge>
+                              ) : null}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              {profile.model || "未填写模型"} ·{" "}
+                              {profile.baseUrl || "未填写 Base URL"}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={
+                                editingProfileId === profile.id
+                                  ? "default"
+                                  : "outline"
+                              }
+                              onClick={() => handleSelectProviderProfile(profile)}
+                            >
+                              编辑
+                            </Button>
+                            {!profile.isActive ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  void handleSetPrimaryProvider(profile.id)
+                                }
+                              >
+                                <Star size={14} />
+                                设为主用
+                              </Button>
+                            ) : null}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                void handleToggleFallbackProvider(profile.id)
+                              }
+                              disabled={profile.isActive}
+                            >
+                              {profile.isFallback ? "取消回退" : "加入回退"}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                void handleDeleteProviderProfile(profile.id)
+                              }
+                              disabled={providerProfiles.length <= 1}
+                            >
+                              <Trash2 size={14} />
+                              删除
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  )
+                ) : (
+                  <div className="rounded-lg border border-dashed border-border/50 px-3 py-4 text-sm text-muted-foreground">
+                    还没有保存任何 Provider 档案。可以先用预设填入本地
+                    Ollama/LM Studio，再保存为第一个档案。
+                  </div>
+                )}
+              </div>
+            </div>
+
             <div className="flex flex-wrap gap-2">
               {AI_PROVIDER_SETUP_PRESETS.map(preset => (
                 <Button
@@ -3876,7 +4110,10 @@ export default function AIAssistant() {
                 }
               />
               <div>
-                <p className="text-sm font-medium">启用 AI 功能</p>
+                <p className="text-sm font-medium">
+                  启用 AI 功能
+                  {editingProfileId ? " · 正在编辑已保存档案" : " · 正在编辑新档案"}
+                </p>
                 <p className="text-xs text-muted-foreground">
                   连接测试可以在未启用前执行，但自然语言预览需要启用后使用。
                 </p>
