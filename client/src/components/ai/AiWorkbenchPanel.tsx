@@ -326,7 +326,12 @@ export function AiWorkbenchPanel({
                         {cluster.primaryActionLabel}
                       </Button>
                       <Button size="sm" variant="outline" asChild>
-                        <a href={buildAiAssistantHref({ sectionId: "ai-run-log" })}>
+                        <a
+                          href={buildAiAssistantHref({
+                            sectionId: "ai-run-log",
+                            runLogSearch: cluster.searchText,
+                          })}
+                        >
                           查看日志
                         </a>
                       </Button>

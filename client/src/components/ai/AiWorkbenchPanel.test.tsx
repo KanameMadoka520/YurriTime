@@ -295,5 +295,13 @@ describe("AiWorkbenchPanel", () => {
     expect(card.textContent).toContain("问题簇速览");
     expect(card.textContent).toContain("供应商超时");
     expect(card.textContent).toContain("1 次命中");
+
+    const href = new URL(
+      within(card).getByRole("link", { name: "查看日志" }).getAttribute("href") ??
+        "/ai",
+      "https://example.test"
+    );
+    expect(href.searchParams.get("section")).toBe("ai-run-log");
+    expect(href.searchParams.get("runLogSearch")).toContain("timeout");
   });
 });
