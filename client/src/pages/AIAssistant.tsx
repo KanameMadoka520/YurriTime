@@ -499,6 +499,13 @@ export default function AIAssistant() {
       ),
     [configQuery.data?.profiles]
   );
+  const unassignedRoutingScopes = useMemo(
+    () =>
+      AI_PROVIDER_ROUTE_SCOPE_OPTIONS.filter(
+        option => !routingPreferences[option.scope]
+      ),
+    [routingPreferences]
+  );
   const runsQuery = trpc.ai.listRuns.useQuery(undefined, {
     retry: false,
     refetchOnWindowFocus: false,
@@ -4180,6 +4187,21 @@ export default function AIAssistant() {
                 </p>
                 <p className="text-xs text-muted-foreground">
                   为不同 AI 能力指定首选 Provider。未指定时继续使用主用档案，再按回退链尝试。
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  当前已分配{" "}
+                  {AI_PROVIDER_ROUTE_SCOPE_OPTIONS.length -
+                    unassignedRoutingScopes.length}
+                  /{AI_PROVIDER_ROUTE_SCOPE_OPTIONS.length} 个能力路由
+                  {unassignedRoutingScopes.length > 0
+                    ? `，仍未分配：${unassignedRoutingScopes
+                        .slice(0, 3)
+                        .map(item => item.label)
+                        .join("、")}${
+                        unassignedRoutingScopes.length > 3 ? " 等" : ""
+                      }`
+                    : "，已完成全部能力分配"}
+                  。
                 </p>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">

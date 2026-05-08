@@ -2116,6 +2116,50 @@ async function executeAiStreamWithFallback(
   );
 }
 
+async function executeCompletedTextFeature(
+  userId: number,
+  input: {
+    feature: AiRunFeature;
+    scope: AiProviderRouteScope;
+    inputText: string;
+    summaryLineCount?: number;
+    buildMessages:
+      | ((
+          profile: AiProviderProfile
+        ) => Promise<
+          Array<{ role: "system" | "user" | "assistant"; content: string }>
+        >)
+      | ((
+          profile: AiProviderProfile
+        ) => Array<{ role: "system" | "user" | "assistant"; content: string }>);
+  }
+) {
+  try {
+    const { responseText, provider } = await executeAiChatWithFallback(
+      userId,
+      input.scope,
+      input.buildMessages
+    );
+
+    return createCompletedRun(
+      userId,
+      input.feature,
+      input.inputText,
+      responseText
+        .split("\n")
+        .slice(0, input.summaryLineCount ?? 3)
+        .join(" ")
+        .trim(),
+      responseText,
+      provider
+    );
+  } catch (error) {
+    const provider = await getPrimaryProviderSnapshotForUser(userId);
+    await createFailedRun(userId, input.feature, provider, input.inputText, error);
+    throw error;
+  }
+}
+
 async function getStoredAiConfig(userId: number) {
   const raw = await db.getUserSetting(userId, AI_CONFIG_SETTING_KEY);
   return parseJsonSetting(raw, DEFAULT_AI_CONFIG, aiConfigSchema);
@@ -3201,42 +3245,28 @@ export async function askAiFileQuestion(
     throw new Error("文件不存在");
   }
 
-  try {
-    const fileText = await getExtractedFileText(userId, file);
-    const { responseText, provider } = await executeAiChatWithFallback(
-      userId,
-      "records",
-      profile => [
-        {
-          role: "system",
-          content: buildFileQuestionPrompt(
-            file.filename,
-            file.mimeType ?? "application/octet-stream",
-            input.question,
-            fileText,
-            profile
-          ),
-        },
-        {
-          role: "user",
-          content: input.question,
-        },
-      ]
-    );
-
-    return createCompletedRun(
-      userId,
-      "file-query",
-      inputText,
-      responseText.split("\n").slice(0, 3).join(" ").trim(),
-      responseText,
-      provider
-    );
-  } catch (error) {
-    const provider = await getPrimaryProviderSnapshotForUser(userId);
-    await createFailedRun(userId, "file-query", provider, inputText, error);
-    throw error;
-  }
+  const fileText = await getExtractedFileText(userId, file);
+  return executeCompletedTextFeature(userId, {
+    feature: "file-query",
+    scope: "records",
+    inputText,
+    buildMessages: profile => [
+      {
+        role: "system",
+        content: buildFileQuestionPrompt(
+          file.filename,
+          file.mimeType ?? "application/octet-stream",
+          input.question,
+          fileText,
+          profile
+        ),
+      },
+      {
+        role: "user",
+        content: input.question,
+      },
+    ],
+  });
 }
 
 export async function generateAiReview(
@@ -3244,42 +3274,28 @@ export async function generateAiReview(
   input: { period: "week" | "month"; focus?: string }
 ) {
   const inputText = `${input.period}:${input.focus ?? ""}`;
-
-  try {
-    const dataContext = await buildUserDataContext(userId);
-    const { responseText, provider } = await executeAiChatWithFallback(
-      userId,
-      "review",
-      profile => [
-        {
-          role: "system",
-          content: buildReviewPrompt(
-            input.period,
-            input.focus?.trim() ?? "",
-            buildDataContextText(dataContext),
-            profile
-          ),
-        },
-        {
-          role: "user",
-          content: `请生成${input.period === "week" ? "周" : "月"}复盘`,
-        },
-      ]
-    );
-
-    return createCompletedRun(
-      userId,
-      "review",
-      inputText,
-      responseText.split("\n").slice(0, 4).join(" ").trim(),
-      responseText,
-      provider
-    );
-  } catch (error) {
-    const provider = await getPrimaryProviderSnapshotForUser(userId);
-    await createFailedRun(userId, "review", provider, inputText, error);
-    throw error;
-  }
+  const dataContext = await buildUserDataContext(userId);
+  return executeCompletedTextFeature(userId, {
+    feature: "review",
+    scope: "review",
+    inputText,
+    summaryLineCount: 4,
+    buildMessages: profile => [
+      {
+        role: "system",
+        content: buildReviewPrompt(
+          input.period,
+          input.focus?.trim() ?? "",
+          buildDataContextText(dataContext),
+          profile
+        ),
+      },
+      {
+        role: "user",
+        content: `请生成${input.period === "week" ? "周" : "月"}复盘`,
+      },
+    ],
+  });
 }
 
 async function streamCompletedTextRun(
@@ -3395,40 +3411,26 @@ export async function generateAiPlan(
 }
 
 export async function askAiMemoryQuestion(userId: number, question: string) {
-  try {
-    const dataContext = await buildUserDataContext(userId);
-    const { responseText, provider } = await executeAiChatWithFallback(
-      userId,
-      "memory",
-      profile => [
-        {
-          role: "system",
-          content: buildMemoryPrompt(
-            question,
-            buildDataContextText(dataContext),
-            profile
-          ),
-        },
-        {
-          role: "user",
-          content: question,
-        },
-      ]
-    );
-
-    return createCompletedRun(
-      userId,
-      "memory-query",
-      question,
-      responseText.split("\n").slice(0, 3).join(" ").trim(),
-      responseText,
-      provider
-    );
-  } catch (error) {
-    const provider = await getPrimaryProviderSnapshotForUser(userId);
-    await createFailedRun(userId, "memory-query", provider, question, error);
-    throw error;
-  }
+  const dataContext = await buildUserDataContext(userId);
+  return executeCompletedTextFeature(userId, {
+    feature: "memory-query",
+    scope: "memory",
+    inputText: question,
+    buildMessages: profile => [
+      {
+        role: "system",
+        content: buildMemoryPrompt(
+          question,
+          buildDataContextText(dataContext),
+          profile
+        ),
+      },
+      {
+        role: "user",
+        content: question,
+      },
+    ],
+  });
 }
 
 export async function streamAiMemoryQuestion(
@@ -3461,37 +3463,22 @@ export async function streamAiMemoryQuestion(
 
 export async function generateAiAlerts(userId: number) {
   const inputText = "alerts";
-
-  try {
-    const dataContext = await buildUserDataContext(userId);
-    const { responseText, provider } = await executeAiChatWithFallback(
-      userId,
-      "alerts",
-      profile => [
-        {
-          role: "system",
-          content: buildAlertsPrompt(buildDataContextText(dataContext), profile),
-        },
-        {
-          role: "user",
-          content: "请给出当前最值得提醒的事项",
-        },
-      ]
-    );
-
-    return createCompletedRun(
-      userId,
-      "alerts",
-      inputText,
-      responseText.split("\n").slice(0, 3).join(" ").trim(),
-      responseText,
-      provider
-    );
-  } catch (error) {
-    const provider = await getPrimaryProviderSnapshotForUser(userId);
-    await createFailedRun(userId, "alerts", provider, inputText, error);
-    throw error;
-  }
+  const dataContext = await buildUserDataContext(userId);
+  return executeCompletedTextFeature(userId, {
+    feature: "alerts",
+    scope: "alerts",
+    inputText,
+    buildMessages: profile => [
+      {
+        role: "system",
+        content: buildAlertsPrompt(buildDataContextText(dataContext), profile),
+      },
+      {
+        role: "user",
+        content: "请给出当前最值得提醒的事项",
+      },
+    ],
+  });
 }
 
 export async function streamAiAlerts(
@@ -3528,42 +3515,28 @@ export async function analyzeAiFile(
     throw new Error("文件不存在");
   }
 
-  try {
-    const fileText = await getExtractedFileText(userId, file);
-    const { responseText, provider } = await executeAiChatWithFallback(
-      userId,
-      "analysis",
-      profile => [
-        {
-          role: "system",
-          content: buildFileAnalysisPrompt(
-            file.filename,
-            file.mimeType ?? "application/octet-stream",
-            input.prompt?.trim() ?? "",
-            fileText,
-            profile
-          ),
-        },
-        {
-          role: "user",
-          content: input.prompt?.trim() || `请分析文件 ${file.filename}`,
-        },
-      ]
-    );
-
-    return createCompletedRun(
-      userId,
-      "file-analysis",
-      inputText,
-      responseText.split("\n").slice(0, 3).join(" ").trim(),
-      responseText,
-      provider
-    );
-  } catch (error) {
-    const provider = await getPrimaryProviderSnapshotForUser(userId);
-    await createFailedRun(userId, "file-analysis", provider, inputText, error);
-    throw error;
-  }
+  const fileText = await getExtractedFileText(userId, file);
+  return executeCompletedTextFeature(userId, {
+    feature: "file-analysis",
+    scope: "analysis",
+    inputText,
+    buildMessages: profile => [
+      {
+        role: "system",
+        content: buildFileAnalysisPrompt(
+          file.filename,
+          file.mimeType ?? "application/octet-stream",
+          input.prompt?.trim() ?? "",
+          fileText,
+          profile
+        ),
+      },
+      {
+        role: "user",
+        content: input.prompt?.trim() || `请分析文件 ${file.filename}`,
+      },
+    ],
+  });
 }
 
 export async function streamAiFileAnalysis(
