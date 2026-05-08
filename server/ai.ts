@@ -2947,6 +2947,30 @@ export async function saveAiConfig(
     return getAiConfigState(userId);
   }
 
+  if (mutationInput.action === "clone-profile") {
+    const sourceProfile = state.profiles.find(
+      profile => profile.id === mutationInput.profileId
+    );
+    if (!sourceProfile) {
+      throw new Error("AI provider profile not found");
+    }
+
+    const clonedProfile = normalizeAiProviderProfile(sourceProfile, {
+      id: randomUUID(),
+    });
+    const profiles = [
+      clonedProfile,
+      ...state.profiles.filter(profile => profile.id !== sourceProfile.id),
+    ].slice(0, MAX_AI_PROVIDER_PROFILES);
+    const nextState = sanitizeProfilesState({
+      ...state,
+      profiles,
+      activeProfileId: clonedProfile.id,
+    });
+    await setStoredAiConfigState(userId, nextState);
+    return getAiConfigState(userId);
+  }
+
   const activeProfile = getActiveAiProfile(state);
   const currentProfile =
     (mutationInput.profileId

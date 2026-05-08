@@ -2135,6 +2135,13 @@ export default function AIAssistant() {
     }
   };
 
+  const handleCloneProviderProfile = async (profileId: string) => {
+    await saveConfigMutation.mutateAsync({
+      action: "clone-profile",
+      profileId,
+    });
+  };
+
   const handleRoutingPreferenceChange = async (
     scope: AiProviderRouteScope,
     profileId: string
@@ -4046,6 +4053,7 @@ export default function AIAssistant() {
           handleCreateNewProviderDraft={handleCreateNewProviderDraft}
           handleSelectProviderProfile={handleSelectProviderProfile}
           handleSetPrimaryProvider={handleSetPrimaryProvider}
+          handleCloneProviderProfile={handleCloneProviderProfile}
           handleToggleFallbackProvider={handleToggleFallbackProvider}
           handleDeleteProviderProfile={handleDeleteProviderProfile}
           handleRoutingPreferenceChange={handleRoutingPreferenceChange}

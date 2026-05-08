@@ -103,6 +103,11 @@ export const aiConfigDeleteProfileInputSchema = z.object({
   profileId: aiProviderProfileIdSchema,
 });
 
+export const aiConfigCloneProfileInputSchema = z.object({
+  action: z.literal("clone-profile"),
+  profileId: aiProviderProfileIdSchema,
+});
+
 export const aiConfigSetRoutingInputSchema = z.object({
   action: z.literal("set-routing"),
   routingPreferences: aiProviderRoutingPreferencesSchema,
@@ -113,6 +118,7 @@ export const aiConfigMutationInputSchema = z.union([
   aiConfigSetPrimaryInputSchema,
   aiConfigSetFallbacksInputSchema,
   aiConfigDeleteProfileInputSchema,
+  aiConfigCloneProfileInputSchema,
   aiConfigSetRoutingInputSchema,
 ]);
 
