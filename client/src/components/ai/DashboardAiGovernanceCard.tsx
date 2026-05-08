@@ -318,6 +318,40 @@ export function DashboardAiGovernanceCard({
           ))}
         </div>
 
+        {summary.providerRoutingChecklist.length > 0 ? (
+          <div className="rounded-xl border border-border/60 bg-background/35 p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">Provider 路由优先清单</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  用最少步骤先补齐覆盖不足、再处理失败偏多的能力路由。
+                </p>
+              </div>
+              <Badge variant="outline">
+                {summary.providerRoutingChecklist.length} 项
+              </Badge>
+            </div>
+            <div className="mt-3 grid gap-2 md:grid-cols-2">
+              {summary.providerRoutingChecklist.map(item => (
+                <div
+                  key={item.id}
+                  className="rounded-lg border border-border/60 bg-background/40 p-3"
+                >
+                  <p className="text-sm font-medium">{item.title}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {item.body}
+                  </p>
+                  <div className="mt-3">
+                    <Button asChild size="sm" variant="outline">
+                      <a href={item.href}>打开</a>
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         {summary.providerHealth.length > 0 ? (
           <div
             className="rounded-xl border border-border/60 bg-background/35 p-4"

@@ -199,6 +199,12 @@ export type DashboardAiGovernanceSummary = {
   providerHealthBaseline: DashboardAiGovernanceProviderHealthBaseline | null;
   providerRoutingAssignedCount: number;
   providerRoutingTotalCount: number;
+  providerRoutingChecklist: Array<{
+    id: string;
+    title: string;
+    body: string;
+    href: string;
+  }>;
   issueQueue: DashboardAiGovernanceIssue[];
   criticalIssueCount: number;
   recommendations: DashboardAiGovernanceRecommendation[];
@@ -940,6 +946,32 @@ export function buildDashboardAiGovernanceSummary(
     input.providerRoutingPreferences ?? {}
   ).filter(Boolean).length;
   const providerRoutingTotalCount = 9;
+  const providerRoutingChecklist = [
+    providerRoutingAssignedCount < providerRoutingTotalCount
+      ? {
+          id: "routing-coverage",
+          title: `补齐路由覆盖 ${providerRoutingAssignedCount}/${providerRoutingTotalCount}`,
+          body: "优先给复盘、规划、记录提取等高频能力指定首选 Provider。",
+          href: buildAiAssistantHref({ sectionId: "ai-provider-config" }),
+        }
+      : null,
+    runInsights.failedCount > 0
+      ? {
+          id: "routing-failures",
+          title: `复核 ${runInsights.failedCount} 次失败运行的路由归属`,
+          body: "检查失败的能力是否应切换到更稳定或更擅长该任务的 Provider。",
+          href: RUN_LOG_HREF,
+        }
+      : null,
+    providerRoutingAssignedCount > 0
+      ? {
+          id: "routing-review",
+          title: "检查已分配能力的最近执行体检",
+          body: "确认最近失败偏高的能力没有持续指向不合适的 Provider。",
+          href: buildAiAssistantHref({ sectionId: "ai-provider-config" }),
+        }
+      : null,
+  ].filter((item): item is NonNullable<typeof item> => Boolean(item));
   const planEvidenceDebt = input.planEvidenceGapQueue ?? null;
   const planEvidenceDebtScore = planEvidenceDebt?.debtScore ?? 0;
 
@@ -1006,6 +1038,7 @@ export function buildDashboardAiGovernanceSummary(
     providerHealthBaseline,
     providerRoutingAssignedCount,
     providerRoutingTotalCount,
+    providerRoutingChecklist,
     issueQueue,
     criticalIssueCount:
       runInsights.failedCount +
