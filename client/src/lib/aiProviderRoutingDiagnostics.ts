@@ -19,6 +19,7 @@ export type AiProviderRoutingDiagnostic = {
   hasHighFailureRatio: boolean;
   suggestedProfileId: string | null;
   suggestedProfileLabel: string | null;
+  suggestionReason: string | null;
 };
 
 export function buildAiProviderRoutingDiagnostics(input: {
@@ -66,6 +67,11 @@ export function buildAiProviderRoutingDiagnostics(input: {
       suggestedProfileLabel: suggestedProfile
         ? (profileNameById.get(suggestedProfile.id) ?? suggestedProfile.id)
         : null,
+      suggestionReason: !assignedProfileId
+        ? "当前未指定首选 Provider"
+        : scopeRuns.length >= 2 && recentFailedCount / scopeRuns.length >= 0.5
+          ? "最近失败率偏高"
+          : null,
     } satisfies AiProviderRoutingDiagnostic;
   });
 }

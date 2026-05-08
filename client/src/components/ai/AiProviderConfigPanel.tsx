@@ -92,6 +92,16 @@ function formatIsoPreview(value: string | null) {
   return value ? value.replace("T", " ").slice(0, 16) : "未测试";
 }
 
+function buildRoutingSuggestionText(input: {
+  suggestionReason: string | null;
+  suggestedProfileLabel: string | null;
+}) {
+  if (!input.suggestionReason) return null;
+  return `建议：${input.suggestionReason}，可考虑切换到 ${
+    input.suggestedProfileLabel ?? "其它 Provider"
+  }。`;
+}
+
 export function AiProviderConfigPanel({
   form,
   setForm,
@@ -340,33 +350,32 @@ export function AiProviderConfigPanel({
             ))}
           </div>
           <div className="mt-4 grid gap-2 md:grid-cols-2">
-            {routingDiagnostics.map(item => (
-              <div
-                key={`diagnostic-${item.scope}`}
-                className="rounded-lg border border-border/50 bg-background/30 p-2 text-xs text-muted-foreground"
-              >
-                <p className="font-medium text-foreground">{item.label}</p>
-                <p className="mt-1">
-                  当前路由：
-                  {item.assignedProfileLabel ?? "跟随主用/回退链"}
-                </p>
-                <p className="mt-1">
-                  最近运行 {item.recentRunCount} 次，失败 {item.recentFailedCount} 次
-                  {item.latestStatus ? `，最新状态 ${item.latestStatus}` : ""}
-                </p>
-                {item.isUnassigned ? (
-                  <p className="mt-1 text-amber-600">
-                    建议：当前未指定首选 Provider，可先分配到
-                    {item.suggestedProfileLabel ?? "主用接口"}。
+            {routingDiagnostics.map(item => {
+              const suggestionText = buildRoutingSuggestionText({
+                suggestionReason: item.suggestionReason,
+                suggestedProfileLabel: item.suggestedProfileLabel,
+              });
+
+              return (
+                <div
+                  key={`diagnostic-${item.scope}`}
+                  className="rounded-lg border border-border/50 bg-background/30 p-2 text-xs text-muted-foreground"
+                >
+                  <p className="font-medium text-foreground">{item.label}</p>
+                  <p className="mt-1">
+                    当前路由：
+                    {item.assignedProfileLabel ?? "跟随主用/回退链"}
                   </p>
-                ) : item.hasHighFailureRatio ? (
-                  <p className="mt-1 text-amber-600">
-                    建议：最近失败偏多，可考虑切换到
-                    {item.suggestedProfileLabel ?? "其它 Provider"} 试跑。
+                  <p className="mt-1">
+                    最近运行 {item.recentRunCount} 次，失败 {item.recentFailedCount} 次
+                    {item.latestStatus ? `，最新状态 ${item.latestStatus}` : ""}
                   </p>
-                ) : null}
-              </div>
-            ))}
+                  {suggestionText ? (
+                    <p className="mt-1 text-amber-600">{suggestionText}</p>
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         </div>
 
