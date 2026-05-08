@@ -21,6 +21,7 @@ import {
   type AiProviderRoutingProfile,
   type AiProviderRoutingPreferences,
 } from "@/lib/aiProviderRouting";
+import { buildAiProviderRoutingDiagnostics } from "@/lib/aiProviderRoutingDiagnostics";
 import type { AiConfig, AiProviderRouteScope, AiProviderType, AiRunRecord } from "@shared/ai";
 import { Copy, Plus, Save, Sparkles, Star, TestTube2, Trash2 } from "lucide-react";
 
@@ -56,6 +57,7 @@ type AiProviderConfigPanelProps = {
   editingProfileId: string | null;
   isNewDraft: boolean;
   profiles: AiConfigProfileView[];
+  runs: AiRunRecord[];
   routingPreferences: AiProviderRoutingPreferences;
   unassignedRoutingScopes: Array<{ scope: AiProviderRouteScope; label: string }>;
   providerSetupHint: AiProviderSetupHint;
@@ -96,6 +98,7 @@ export function AiProviderConfigPanel({
   editingProfileId,
   isNewDraft,
   profiles,
+  runs,
   routingPreferences,
   unassignedRoutingScopes,
   providerSetupHint,
@@ -118,6 +121,11 @@ export function AiProviderConfigPanel({
   saveConfigPending,
   testConnectionPending,
 }: AiProviderConfigPanelProps) {
+  const routingDiagnostics = buildAiProviderRoutingDiagnostics({
+    profiles,
+    routingPreferences,
+    runs,
+  });
   const handleApplyPreset = (preset: AiProviderSetupPreset) => {
     setForm(prev => ({
       ...prev,
@@ -328,6 +336,24 @@ export function AiProviderConfigPanel({
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 grid gap-2 md:grid-cols-2">
+            {routingDiagnostics.map(item => (
+              <div
+                key={`diagnostic-${item.scope}`}
+                className="rounded-lg border border-border/50 bg-background/30 p-2 text-xs text-muted-foreground"
+              >
+                <p className="font-medium text-foreground">{item.label}</p>
+                <p className="mt-1">
+                  当前路由：
+                  {item.assignedProfileLabel ?? "跟随主用/回退链"}
+                </p>
+                <p className="mt-1">
+                  最近运行 {item.recentRunCount} 次，失败 {item.recentFailedCount} 次
+                  {item.latestStatus ? `，最新状态 ${item.latestStatus}` : ""}
+                </p>
               </div>
             ))}
           </div>

@@ -4062,6 +4062,7 @@ export default function AIAssistant() {
           editingProfileId={editingProfileId}
           isNewDraft={editingProfileId === NEW_AI_PROVIDER_PROFILE_ID}
           profiles={providerProfiles}
+          runs={runs}
           routingPreferences={routingPreferences}
           unassignedRoutingScopes={unassignedRoutingScopes}
           providerSetupHint={providerSetupHint}
