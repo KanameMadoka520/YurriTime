@@ -668,6 +668,8 @@ function buildRecommendations(input: {
   staleApprovals: number;
   highRiskApprovals: number;
   mediumRiskApprovals: number;
+  providerRoutingAssignedCount: number;
+  providerRoutingTotalCount: number;
   duplicateAssetGroups: number;
   staleMemoryCards: number;
   untaggedMemoryCards: number;
@@ -714,6 +716,19 @@ function buildRecommendations(input: {
       title: `复盘 ${input.failedRuns} 次失败运行`,
       body: "优先检查 provider、模型、JSON 解析、文件读取和提示词约束是否稳定。",
       href: RUN_LOG_HREF,
+    });
+  }
+
+  if (
+    input.providerRoutingAssignedCount > 0 &&
+    input.providerRoutingAssignedCount < input.providerRoutingTotalCount
+  ) {
+    recommendations.push({
+      id: "provider-routing-coverage",
+      severity: "info",
+      title: `补齐 AI 能力路由 ${input.providerRoutingAssignedCount}/${input.providerRoutingTotalCount}`,
+      body: "把复盘、规划、记录提取等能力明确绑定到合适 Provider，能减少默认回退带来的波动。",
+      href: buildAiAssistantHref({ sectionId: "ai-provider-config" }),
     });
   }
 
@@ -950,6 +965,8 @@ export function buildDashboardAiGovernanceSummary(
     staleApprovals: runInsights.stalePreviewCount,
     highRiskApprovals: approvalRisks.high,
     mediumRiskApprovals: approvalRisks.medium,
+    providerRoutingAssignedCount,
+    providerRoutingTotalCount,
     duplicateAssetGroups: workspaceInventory.duplicateTitleGroups.length,
     staleMemoryCards: workspaceInventory.staleMemoryCards.length,
     untaggedMemoryCards: workspaceInventory.untaggedMemoryCards.length,

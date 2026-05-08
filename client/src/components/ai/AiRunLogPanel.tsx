@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   aiProviderTypeSchema,
+  mapAiRunFeatureToRouteScope,
   aiRunFeatureSchema,
   aiRunStatusSchema,
   type AiRunRecord,
@@ -73,6 +74,29 @@ const SCOPE_OPTIONS: Array<{ value: AiRunScopeFilter; label: string }> = [
   { value: "has-error", label: "有错误" },
   { value: "has-applied", label: "已应用过写入" },
 ];
+
+function formatRouteScopeLabel(scope: ReturnType<typeof mapAiRunFeatureToRouteScope>) {
+  switch (scope) {
+    case "configTest":
+      return "连接测试";
+    case "preview":
+      return "预览";
+    case "records":
+      return "记录";
+    case "analysis":
+      return "分析";
+    case "review":
+      return "复盘";
+    case "planning":
+      return "规划";
+    case "memory":
+      return "记忆";
+    case "alerts":
+      return "提醒";
+    case "workflow":
+      return "工作流";
+  }
+}
 
 function downloadTextFile(filename: string, content: string, type: string) {
   const blob = new Blob([content], { type });
@@ -464,6 +488,7 @@ export function AiRunLogPanel({
     const sourceFileName = sourceFile
       ? sourceFileNameById.get(sourceFile.fileId)
       : null;
+    const routeScope = mapAiRunFeatureToRouteScope(run.feature);
 
     return (
       <div
@@ -480,6 +505,9 @@ export function AiRunLogPanel({
               <p className="text-sm font-medium">
                 {formatFeatureLabel(run.feature)}
               </p>
+              <Badge variant="outline">
+                {formatRouteScopeLabel(routeScope)}
+              </Badge>
               <Badge className={getRunStatusTone(run.status)}>
                 {formatRunStatus(run.status)}
               </Badge>
