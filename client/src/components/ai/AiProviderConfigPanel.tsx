@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { AI_PROVIDER_SETUP_PRESETS, buildAiProviderPresetFormPatch, type AiProviderSetupHint, type AiProviderSetupPreset } from "@/lib/aiProviderSetup";
+import type { AiProviderConfigImportPreview } from "@/lib/aiProviderConfigImport";
 import {
   AI_PROVIDER_ROUTE_SCOPE_OPTIONS,
   AI_PROVIDER_ROUTING_PRESETS,
@@ -64,7 +65,8 @@ type AiProviderConfigPanelProps = {
   importDialogOpen: boolean;
   setImportDialogOpen: Dispatch<SetStateAction<boolean>>;
   importJson: string;
-  setImportJson: Dispatch<SetStateAction<string>>;
+  importPreview: AiProviderConfigImportPreview | null;
+  handleImportJsonChange: (value: string) => void;
   editingProfileId: string | null;
   isNewDraft: boolean;
   profiles: AiConfigProfileView[];
@@ -121,7 +123,8 @@ export function AiProviderConfigPanel({
   importDialogOpen,
   setImportDialogOpen,
   importJson,
-  setImportJson,
+  importPreview,
+  handleImportJsonChange,
   editingProfileId,
   isNewDraft,
   profiles,
@@ -205,10 +208,28 @@ export function AiProviderConfigPanel({
                     </p>
                     <Textarea
                       value={importJson}
-                      onChange={event => setImportJson(event.currentTarget.value)}
+                      onChange={event =>
+                        handleImportJsonChange(event.currentTarget.value)
+                      }
                       rows={12}
                       placeholder='{"type":"yurritime-ai-provider-config", ...}'
                     />
+                    {importPreview ? (
+                      <div className="rounded-lg border border-border/50 bg-background/30 p-3 text-xs text-muted-foreground">
+                        <p className="font-medium text-foreground">导入前摘要</p>
+                        <p className="mt-1">档案数：{importPreview.profileCount}</p>
+                        <p className="mt-1">
+                          主用档案：{importPreview.activeProfileLabel ?? "无"}
+                        </p>
+                        <p className="mt-1">回退档案：{importPreview.fallbackCount}</p>
+                        <p className="mt-1">
+                          路由覆盖：{importPreview.routingAssignedCount}/9
+                        </p>
+                        <p className="mt-1">
+                          Provider：{importPreview.providerLabels.join("、")}
+                        </p>
+                      </div>
+                    ) : null}
                     <div className="flex justify-end gap-2">
                       <Button
                         type="button"

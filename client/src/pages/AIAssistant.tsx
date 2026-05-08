@@ -212,6 +212,11 @@ import {
   type AiProviderRoutingProfile,
   type AiProviderRoutingPreferences,
 } from "@/lib/aiProviderRouting";
+import {
+  buildAiProviderConfigImportPreview,
+  parseAiProviderConfigImportPayload,
+  type AiProviderConfigImportPreview,
+} from "@/lib/aiProviderConfigImport";
 import { motion } from "framer-motion";
 import {
   Bot,
@@ -671,6 +676,10 @@ export default function AIAssistant() {
   const [streamingAlerts, setStreamingAlerts] = useState(false);
   const [importConfigDialogOpen, setImportConfigDialogOpen] = useState(false);
   const [importConfigJson, setImportConfigJson] = useState("");
+  const [importConfigPreview, setImportConfigPreview] =
+    useState<AiProviderConfigImportPreview | null>(null);
+  const [importConfigPreview, setImportConfigPreview] =
+    useState<AiProviderConfigImportPreview | null>(null);
   const [routingPreferences, setRoutingPreferences] =
     useState<AiRoutingPreferences>({
       configTest: null,
@@ -2177,12 +2186,30 @@ export default function AIAssistant() {
   const handleImportProviderConfigPackage = async () => {
     const raw = importConfigJson.trim();
     if (!raw) return;
+    const parsedPayload = parseAiProviderConfigImportPayload(raw);
 
     await importConfigPackageMutation.mutateAsync({
-      payload: JSON.parse(raw),
+      payload: parsedPayload,
     });
     setImportConfigDialogOpen(false);
     setImportConfigJson("");
+    setImportConfigPreview(null);
+  };
+
+  const handleImportConfigJsonChange = (value: string) => {
+    setImportConfigJson(value);
+    const trimmed = value.trim();
+    if (!trimmed) {
+      setImportConfigPreview(null);
+      return;
+    }
+
+    try {
+      const payload = parseAiProviderConfigImportPayload(trimmed);
+      setImportConfigPreview(buildAiProviderConfigImportPreview(payload));
+    } catch {
+      setImportConfigPreview(null);
+    }
   };
 
   const persistRoutingPreferences = async (
@@ -4105,7 +4132,8 @@ export default function AIAssistant() {
           importDialogOpen={importConfigDialogOpen}
           setImportDialogOpen={setImportConfigDialogOpen}
           importJson={importConfigJson}
-          setImportJson={setImportConfigJson}
+          importPreview={importConfigPreview}
+          handleImportJsonChange={handleImportConfigJsonChange}
           editingProfileId={editingProfileId}
           isNewDraft={editingProfileId === NEW_AI_PROVIDER_PROFILE_ID}
           profiles={providerProfiles}
