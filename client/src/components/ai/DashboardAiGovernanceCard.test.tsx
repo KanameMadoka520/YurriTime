@@ -128,6 +128,8 @@ const summary: DashboardAiGovernanceSummary = {
       },
     ],
   },
+  providerRoutingAssignedCount: 6,
+  providerRoutingTotalCount: 9,
   issueQueue: [
     {
       id: "provider-openai",
@@ -184,6 +186,8 @@ describe("DashboardAiGovernanceCard", () => {
     expect(card.textContent).toContain("失败运行");
     expect(card.textContent).toContain("高风险审批");
     expect(card.textContent).toContain("证据债务");
+    expect(card.textContent).toContain("路由覆盖");
+    expect(card.textContent).toContain("补齐 AI 能力路由");
 
     const trend = screen.getByTestId("dashboard-ai-governance-snapshot-trend");
     expect(trend.textContent).toContain("治理快照趋势");

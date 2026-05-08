@@ -196,8 +196,6 @@ import {
   serializeNotificationCenterState,
 } from "@/lib/notificationCenter";
 import {
-  AI_PROVIDER_SETUP_PRESETS,
-  buildAiProviderPresetFormPatch,
   buildAiProviderSetupHint,
   formatAiProviderConnectionTestPlanMarkdown,
   formatAiProviderSetupHintJson,
@@ -206,7 +204,6 @@ import {
   getAiProviderSetupBlockingMessage,
   summarizeAiProviderValidationChecks,
   validateAiConfigPreflight,
-  type AiProviderSetupPreset,
 } from "@/lib/aiProviderSetup";
 import {
   AI_PROVIDER_ROUTE_SCOPE_OPTIONS,
@@ -2092,13 +2089,6 @@ export default function AIAssistant() {
     await previewMutation.mutateAsync({
       text: trimmedText,
     });
-  };
-
-  const applyPreset = (preset: AiProviderSetupPreset) => {
-    setForm(prev => ({
-      ...prev,
-      ...buildAiProviderPresetFormPatch(preset),
-    }));
   };
 
   const handleCreateNewProviderDraft = () => {
