@@ -1,0 +1,584 @@
+import type { Dispatch, SetStateAction } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { AI_PROVIDER_SETUP_PRESETS, buildAiProviderPresetFormPatch, type AiProviderSetupHint, type AiProviderSetupPreset } from "@/lib/aiProviderSetup";
+import {
+  AI_PROVIDER_ROUTE_SCOPE_OPTIONS,
+  AI_PROVIDER_ROUTING_PRESETS,
+  buildSuggestedRoutingPreferences,
+  type AiProviderRoutingProfile,
+  type AiProviderRoutingPreferences,
+} from "@/lib/aiProviderRouting";
+import type { AiConfig, AiProviderRouteScope, AiProviderType, AiRunRecord } from "@shared/ai";
+import { Copy, Plus, Save, Sparkles, Star, TestTube2, Trash2 } from "lucide-react";
+
+type AiConfigForm = {
+  enabled: boolean;
+  providerType: AiProviderType;
+  providerLabel: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  anthropicVersion: string;
+  extraHeadersJson: string;
+  systemPrompt: string;
+  temperature: string;
+};
+
+type AiConfigProfileView = AiConfig & {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  hasApiKey: boolean;
+  isActive: boolean;
+  isFallback: boolean;
+  latestTestedAt: string | null;
+  latestRunAt: string | null;
+  latestRunStatus: AiRunRecord["status"] | null;
+  latestError: string | null;
+};
+
+type AiProviderConfigPanelProps = {
+  form: AiConfigForm;
+  setForm: Dispatch<SetStateAction<AiConfigForm>>;
+  editingProfileId: string | null;
+  isNewDraft: boolean;
+  profiles: AiConfigProfileView[];
+  routingPreferences: AiProviderRoutingPreferences;
+  unassignedRoutingScopes: Array<{ scope: AiProviderRouteScope; label: string }>;
+  providerSetupHint: AiProviderSetupHint;
+  providerValidationSummary: { ok: number; warning: number; action: number; total: number };
+  handleCreateNewProviderDraft: () => void;
+  handleSelectProviderProfile: (profile: AiConfigProfileView) => void;
+  handleSetPrimaryProvider: (profileId: string) => Promise<void>;
+  handleToggleFallbackProvider: (profileId: string) => Promise<void>;
+  handleDeleteProviderProfile: (profileId: string) => Promise<void>;
+  handleRoutingPreferenceChange: (
+    scope: AiProviderRouteScope,
+    profileId: string
+  ) => Promise<void>;
+  handleApplyRoutingPreset: (
+    resolvePreset: (
+      profiles: AiProviderRoutingProfile[]
+    ) => Partial<AiProviderRoutingPreferences>
+  ) => Promise<void>;
+  handleCopyProviderSetupReport: () => Promise<void>;
+  handleCopyProviderSetupJson: () => Promise<void>;
+  handleCopyProviderConnectionTestPlan: () => Promise<void>;
+  handleCopyProviderTroubleshootingPrompt: () => Promise<void>;
+  handleConfigSubmit: () => Promise<void>;
+  handleTestConnection: () => Promise<void>;
+  saveConfigPending: boolean;
+  testConnectionPending: boolean;
+};
+
+function formatIsoPreview(value: string | null) {
+  return value ? value.replace("T", " ").slice(0, 16) : "未测试";
+}
+
+export function AiProviderConfigPanel({
+  form,
+  setForm,
+  editingProfileId,
+  isNewDraft,
+  profiles,
+  routingPreferences,
+  unassignedRoutingScopes,
+  providerSetupHint,
+  providerValidationSummary,
+  handleCreateNewProviderDraft,
+  handleSelectProviderProfile,
+  handleSetPrimaryProvider,
+  handleToggleFallbackProvider,
+  handleDeleteProviderProfile,
+  handleRoutingPreferenceChange,
+  handleApplyRoutingPreset,
+  handleCopyProviderSetupReport,
+  handleCopyProviderSetupJson,
+  handleCopyProviderConnectionTestPlan,
+  handleCopyProviderTroubleshootingPrompt,
+  handleConfigSubmit,
+  handleTestConnection,
+  saveConfigPending,
+  testConnectionPending,
+}: AiProviderConfigPanelProps) {
+  const handleApplyPreset = (preset: AiProviderSetupPreset) => {
+    setForm(prev => ({
+      ...prev,
+      ...buildAiProviderPresetFormPatch(preset),
+    }));
+  };
+
+  return (
+    <Card className="glass-card border-0">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base font-semibold flex items-center gap-2">
+          <Sparkles size={18} className="text-sky-500" />
+          AI 配置
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 pb-5">
+        <div className="rounded-xl border border-border/60 bg-background/40 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-medium text-foreground">Provider 档案</p>
+              <p className="text-xs text-muted-foreground">
+                可维护主用模型与最多 4 个回退模型，本地和云端接口可以混合配置。
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={handleCreateNewProviderDraft}
+            >
+              <Plus size={14} />
+              新建档案
+            </Button>
+          </div>
+
+          <div className="mt-3 space-y-2">
+            {profiles.length ? (
+              profiles.map(profile => (
+                <div
+                  key={profile.id}
+                  className="rounded-lg border border-border/50 bg-background/30 p-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium text-foreground">
+                          {profile.providerLabel || "未命名 Provider"}
+                        </span>
+                        <Badge variant="outline">{profile.providerType}</Badge>
+                        {profile.isActive ? (
+                          <Badge variant="secondary">主用</Badge>
+                        ) : null}
+                        {profile.isFallback ? (
+                          <Badge variant="secondary">回退</Badge>
+                        ) : null}
+                        {profile.hasApiKey ? (
+                          <Badge variant="outline">已保存 Key</Badge>
+                        ) : null}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {profile.model || "未填写模型"} ·{" "}
+                        {profile.baseUrl || "未填写 Base URL"}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        最近测试：{formatIsoPreview(profile.latestTestedAt)}{" "}
+                        · 最近运行：{formatIsoPreview(profile.latestRunAt)}
+                        {profile.latestRunStatus
+                          ? ` · 状态 ${profile.latestRunStatus}`
+                          : ""}
+                      </p>
+                      {profile.latestError ? (
+                        <p className="text-[11px] text-amber-600">
+                          最近错误：{profile.latestError}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={editingProfileId === profile.id ? "default" : "outline"}
+                        onClick={() => handleSelectProviderProfile(profile)}
+                      >
+                        编辑
+                      </Button>
+                      {!profile.isActive ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void handleSetPrimaryProvider(profile.id)}
+                        >
+                          <Star size={14} />
+                          设为主用
+                        </Button>
+                      ) : null}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleToggleFallbackProvider(profile.id)}
+                        disabled={profile.isActive}
+                      >
+                        {profile.isFallback ? "取消回退" : "加入回退"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleDeleteProviderProfile(profile.id)}
+                        disabled={profiles.length <= 1}
+                      >
+                        <Trash2 size={14} />
+                        删除
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="rounded-lg border border-dashed border-border/50 px-3 py-4 text-sm text-muted-foreground">
+                还没有保存任何 Provider 档案。可以先用预设填入本地
+                Ollama/LM Studio，再保存为第一个档案。
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border/60 bg-background/40 p-4">
+          <div>
+            <p className="text-sm font-medium text-foreground">能力路由</p>
+            <p className="text-xs text-muted-foreground">
+              为不同 AI 能力指定首选 Provider。未指定时继续使用主用档案，再按回退链尝试。
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              当前已分配 {AI_PROVIDER_ROUTE_SCOPE_OPTIONS.length - unassignedRoutingScopes.length}/
+              {AI_PROVIDER_ROUTE_SCOPE_OPTIONS.length} 个能力路由
+              {unassignedRoutingScopes.length > 0
+                ? `，仍未分配：${unassignedRoutingScopes
+                    .slice(0, 3)
+                    .map(item => item.label)
+                    .join("、")}${unassignedRoutingScopes.length > 3 ? " 等" : ""}`
+                : "，已完成全部能力分配"}
+              。
+            </p>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => void handleApplyRoutingPreset(buildSuggestedRoutingPreferences)}
+            >
+              自动建议
+            </Button>
+            {AI_PROVIDER_ROUTING_PRESETS.map(preset => (
+              <Button
+                key={preset.key}
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleApplyRoutingPreset(preset.resolve)}
+              >
+                {preset.label}
+              </Button>
+            ))}
+          </div>
+          <div className="mt-2 text-xs text-muted-foreground space-y-1">
+            {AI_PROVIDER_ROUTING_PRESETS.map(preset => (
+              <p key={`${preset.key}-desc`}>
+                {preset.label}：{preset.description}
+              </p>
+            ))}
+          </div>
+          <div className="mt-3 grid gap-3 lg:grid-cols-2">
+            {AI_PROVIDER_ROUTE_SCOPE_OPTIONS.map(({ scope, label }) => (
+              <div key={scope} className="space-y-2">
+                <Label>{label}</Label>
+                <Select
+                  value={routingPreferences[scope] ?? "__default__"}
+                  onValueChange={value => void handleRoutingPreferenceChange(scope, value)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__default__">跟随主用/回退链</SelectItem>
+                    {profiles.map(profile => (
+                      <SelectItem key={`${scope}-${profile.id}`} value={profile.id}>
+                        {profile.providerLabel || profile.model || profile.id}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {AI_PROVIDER_SETUP_PRESETS.map(preset => (
+            <Button key={preset.label} size="sm" variant="outline" onClick={() => handleApplyPreset(preset)}>
+              {preset.label}
+            </Button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/40 px-4 py-3">
+          <Checkbox
+            checked={form.enabled}
+            onCheckedChange={checked =>
+              setForm(prev => ({ ...prev, enabled: checked === true }))
+            }
+          />
+          <div>
+            <p className="text-sm font-medium">
+              启用 AI 功能
+              {isNewDraft ? " · 正在编辑新档案" : " · 正在编辑已保存档案"}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              连接测试可以在未启用前执行，但自然语言预览需要启用后使用。
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="space-y-2">
+            <Label>接口协议</Label>
+            <Select
+              value={form.providerType}
+              onValueChange={value =>
+                setForm(prev => ({ ...prev, providerType: value as AiProviderType }))
+              }
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="openai-responses">OpenAI Responses</SelectItem>
+                <SelectItem value="openai-chat-completions">
+                  OpenAI Chat Completions
+                </SelectItem>
+                <SelectItem value="openai-completions">OpenAI Completions</SelectItem>
+                <SelectItem value="openai-compatible-chat">
+                  OpenAI Compatible Chat
+                </SelectItem>
+                <SelectItem value="anthropic-messages">Anthropic Messages</SelectItem>
+                <SelectItem value="ollama-chat">Ollama Chat</SelectItem>
+                <SelectItem value="ollama-openai-chat">
+                  Ollama OpenAI-Compatible Chat
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>Provider 标签</Label>
+            <Input
+              value={form.providerLabel}
+              onChange={event =>
+                setForm(prev => ({ ...prev, providerLabel: event.target.value }))
+              }
+              placeholder="例如：Ollama / OpenAI / LM Studio"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>模型名</Label>
+            <Input
+              value={form.model}
+              onChange={event => setForm(prev => ({ ...prev, model: event.target.value }))}
+              placeholder="例如：gpt-4o-mini / qwen2.5:14b-instruct"
+            />
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-border/60 bg-background/40 p-4 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-medium text-foreground">
+              {providerSetupHint.label} 配置提示
+            </p>
+            <Badge variant="outline">
+              API Key：
+              {providerSetupHint.apiKeyRequirement === "required"
+                ? "必填"
+                : providerSetupHint.apiKeyRequirement === "not-needed"
+                  ? "通常不需要"
+                  : "按网关要求"}
+            </Badge>
+            <Badge variant="outline">{providerSetupHint.networkScopeLabel}</Badge>
+            <Badge
+              variant={
+                providerSetupHint.validationStatus === "ready"
+                  ? "outline"
+                  : "secondary"
+              }
+            >
+              校验：{providerValidationSummary.ok} 通过 /{" "}
+              {providerValidationSummary.warning} 提醒 /{" "}
+              {providerValidationSummary.action} 需处理
+            </Badge>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void handleCopyProviderSetupReport()}
+            >
+              <Copy size={14} />
+              复制诊断
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void handleCopyProviderSetupJson()}
+            >
+              <Copy size={14} />
+              复制 JSON
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void handleCopyProviderConnectionTestPlan()}
+            >
+              <Copy size={14} />
+              复制测试计划
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => void handleCopyProviderTroubleshootingPrompt()}
+            >
+              <Copy size={14} />
+              复制排查提示
+            </Button>
+          </div>
+          {providerSetupHint.endpointPreview ? (
+            <p className="mt-2 break-all">实际请求端点预览：{providerSetupHint.endpointPreview}</p>
+          ) : null}
+          <p className="mt-2">{providerSetupHint.privacyNote}</p>
+          <p className="mt-2">适用：{providerSetupHint.strengths.join("；")}</p>
+          <p className="mt-1">模型示例：{providerSetupHint.modelExamples.join(" / ")}</p>
+          <p className="mt-1">注意：{providerSetupHint.cautions.join("；")}</p>
+          <div className="mt-3 grid gap-2 md:grid-cols-2">
+            {providerSetupHint.setupChecklist.map(item => (
+              <div
+                key={item.key}
+                className="rounded-lg border border-border/50 bg-background/30 p-2"
+              >
+                <p className="font-medium text-foreground">{item.label}</p>
+                <p className="mt-1">{item.detail}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 grid gap-2 md:grid-cols-2">
+            {providerSetupHint.validationChecks.map(check => (
+              <div
+                key={check.key}
+                className="rounded-lg border border-border/50 bg-background/40 p-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-foreground">{check.label}</span>
+                  <Badge
+                    variant={check.status === "ok" ? "outline" : "secondary"}
+                  >
+                    {check.status === "ok"
+                      ? "通过"
+                      : check.status === "warning"
+                        ? "提醒"
+                        : "需处理"}
+                  </Badge>
+                </div>
+                <p className="mt-1">{check.detail}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[1fr_220px]">
+          <div className="space-y-2">
+            <Label>Base URL</Label>
+            <Input
+              value={form.baseUrl}
+              onChange={event =>
+                setForm(prev => ({ ...prev, baseUrl: event.target.value }))
+              }
+              placeholder="例如：http://127.0.0.1:11434/v1"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>温度</Label>
+            <Input
+              value={form.temperature}
+              onChange={event =>
+                setForm(prev => ({ ...prev, temperature: event.target.value }))
+              }
+              placeholder="0.2"
+            />
+          </div>
+        </div>
+
+        {form.providerType === "anthropic-messages" ? (
+          <div className="space-y-2">
+            <Label>Anthropic Version</Label>
+            <Input
+              value={form.anthropicVersion}
+              onChange={event =>
+                setForm(prev => ({ ...prev, anthropicVersion: event.target.value }))
+              }
+              placeholder="2023-06-01"
+            />
+          </div>
+        ) : null}
+
+        <div className="space-y-2">
+          <Label>API Key</Label>
+          <Input
+            type="password"
+            value={form.apiKey}
+            onChange={event =>
+              setForm(prev => ({ ...prev, apiKey: event.target.value }))
+            }
+            placeholder={profiles.some(profile => profile.hasApiKey) ? "已保存，留空则保持不变" : "本地模型通常可以留空"}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label>额外 Headers JSON（可选）</Label>
+          <Textarea
+            value={form.extraHeadersJson}
+            onChange={event =>
+              setForm(prev => ({ ...prev, extraHeadersJson: event.target.value }))
+            }
+            rows={3}
+            placeholder='例如：{"HTTP-Referer":"http://localhost:18899","X-Title":"YurriTime"}'
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label>附加系统提示词</Label>
+          <Textarea
+            value={form.systemPrompt}
+            onChange={event =>
+              setForm(prev => ({ ...prev, systemPrompt: event.target.value }))
+            }
+            rows={4}
+            placeholder="例如：优先生成中文总结；对不确定字段宁可退化为 custom record。"
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => void handleConfigSubmit()} disabled={saveConfigPending}>
+            <Save />
+            {saveConfigPending ? "保存中..." : "保存配置"}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => void handleTestConnection()}
+            disabled={testConnectionPending}
+          >
+            <TestTube2 />
+            {testConnectionPending ? "测试中..." : "连接测试"}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
