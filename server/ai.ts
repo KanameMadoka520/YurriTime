@@ -16,6 +16,7 @@ import {
   aiConfigMutationInputSchema,
   aiConfigProfilesStateSchema,
   aiConfigTestInputSchema,
+  mapAiRunFeatureToRouteScope,
   aiConfigInputSchema,
   aiConfigSchema,
   aiPreviewSchema,
@@ -3294,15 +3295,7 @@ async function streamCompletedTextRun(
   try {
     const { responseText, provider } = await executeAiStreamWithFallback(
       userId,
-      feature === "review"
-        ? "review"
-        : feature === "memory-query"
-          ? "memory"
-          : feature === "alerts"
-            ? "alerts"
-            : feature === "file-analysis"
-              ? "analysis"
-              : "records",
+      mapAiRunFeatureToRouteScope(feature),
       buildMessages,
       onDelta
     );

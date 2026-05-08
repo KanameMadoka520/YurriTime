@@ -3,6 +3,7 @@ import { summarizeAiApprovalRisks } from "./aiApprovalRisk";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
 import { formatFeatureLabel, formatRunStatus } from "./aiDisplay";
 import type { AiPlanEvidenceGapQueue } from "./aiPlanEvidenceGaps";
+import type { AiProviderRoutingPreferences } from "./aiProviderRouting";
 import { buildAiRunLogInsights } from "./aiRunInsights";
 import type { AiWorkspaceAssets } from "./aiWorkspace";
 import { buildAiWorkspaceInventory } from "./aiWorkspaceInventory";
@@ -196,6 +197,8 @@ export type DashboardAiGovernanceSummary = {
   snapshotTrend: DashboardAiGovernanceSnapshotTrend;
   providerHealth: DashboardAiGovernanceProviderHealth[];
   providerHealthBaseline: DashboardAiGovernanceProviderHealthBaseline | null;
+  providerRoutingAssignedCount: number;
+  providerRoutingTotalCount: number;
   issueQueue: DashboardAiGovernanceIssue[];
   criticalIssueCount: number;
   recommendations: DashboardAiGovernanceRecommendation[];
@@ -204,6 +207,7 @@ export type DashboardAiGovernanceSummary = {
 type DashboardAiGovernanceInput = {
   runs: readonly AiRunRecord[];
   workspaceAssets: AiWorkspaceAssets;
+  providerRoutingPreferences?: Partial<AiProviderRoutingPreferences> | null;
   planEvidenceGapQueue?: DashboardAiGovernancePlanEvidenceDebt | null;
   governanceSnapshotRecords?: readonly DashboardAiGovernanceSnapshotRecord[];
   generatedAt?: Date | string | null;
@@ -917,6 +921,10 @@ export function buildDashboardAiGovernanceSummary(
       records: input.governanceSnapshotRecords ?? [],
     }
   );
+  const providerRoutingAssignedCount = Object.values(
+    input.providerRoutingPreferences ?? {}
+  ).filter(Boolean).length;
+  const providerRoutingTotalCount = 9;
   const planEvidenceDebt = input.planEvidenceGapQueue ?? null;
   const planEvidenceDebtScore = planEvidenceDebt?.debtScore ?? 0;
 
@@ -979,6 +987,8 @@ export function buildDashboardAiGovernanceSummary(
     snapshotTrend,
     providerHealth,
     providerHealthBaseline,
+    providerRoutingAssignedCount,
+    providerRoutingTotalCount,
     issueQueue,
     criticalIssueCount:
       runInsights.failedCount +
@@ -1012,6 +1022,7 @@ export function formatDashboardAiGovernanceMarkdown(
     `- 快照均分：${summary.snapshotTrend.averageScore}`,
     `- 处置队列：${summary.issueQueue.length}`,
     `- Provider 数：${summary.providerHealth.length}`,
+    `- 路由覆盖：${summary.providerRoutingAssignedCount}/${summary.providerRoutingTotalCount}`,
     `- 生成时间：${summary.generatedAt}`,
     "",
     "## 判断",
@@ -1112,6 +1123,8 @@ export function formatDashboardAiGovernanceCsv(
     csvLine(["snapshotScoreDelta", summary.snapshotTrend.scoreDelta ?? ""]),
     csvLine(["issueQueueCount", summary.issueQueue.length]),
     csvLine(["providerCount", summary.providerHealth.length]),
+    csvLine(["providerRoutingAssignedCount", summary.providerRoutingAssignedCount]),
+    csvLine(["providerRoutingTotalCount", summary.providerRoutingTotalCount]),
     csvLine([
       "providerBaselineChangedCount",
       summary.providerHealthBaseline?.changedCount ?? "",

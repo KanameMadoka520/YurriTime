@@ -254,6 +254,32 @@ export const aiRunFeatureSchema = z.enum([
 ]);
 export type AiRunFeature = z.infer<typeof aiRunFeatureSchema>;
 
+export function mapAiRunFeatureToRouteScope(
+  feature: AiRunFeature
+): AiProviderRouteScope {
+  switch (feature) {
+    case "review":
+      return "review";
+    case "planning":
+      return "planning";
+    case "memory-query":
+      return "memory";
+    case "alerts":
+      return "alerts";
+    case "file-analysis":
+      return "analysis";
+    case "workflow":
+    case "file-workflow":
+      return "workflow";
+    case "config-test":
+      return "configTest";
+    case "inbox-preview":
+    case "file-record-preview":
+    case "file-query":
+      return "records";
+  }
+}
+
 export const aiRunStatusSchema = z.enum([
   "tested",
   "completed",
