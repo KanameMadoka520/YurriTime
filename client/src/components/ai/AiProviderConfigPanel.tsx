@@ -3,6 +3,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -54,6 +61,10 @@ type AiConfigProfileView = AiConfig & {
 type AiProviderConfigPanelProps = {
   form: AiConfigForm;
   setForm: Dispatch<SetStateAction<AiConfigForm>>;
+  importDialogOpen: boolean;
+  setImportDialogOpen: Dispatch<SetStateAction<boolean>>;
+  importJson: string;
+  setImportJson: Dispatch<SetStateAction<string>>;
   editingProfileId: string | null;
   isNewDraft: boolean;
   profiles: AiConfigProfileView[];
@@ -107,6 +118,10 @@ function buildRoutingSuggestionText(input: {
 export function AiProviderConfigPanel({
   form,
   setForm,
+  importDialogOpen,
+  setImportDialogOpen,
+  importJson,
+  setImportJson,
   editingProfileId,
   isNewDraft,
   profiles,
@@ -173,14 +188,45 @@ export function AiProviderConfigPanel({
               >
                 导出配置
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => void handleImportProviderConfigPackage()}
-              >
-                导入配置
-              </Button>
+              <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button type="button" size="sm" variant="outline">
+                    导入配置
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-xl">
+                  <DialogHeader>
+                    <DialogTitle>导入 AI Provider 配置</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-3">
+                    <p className="text-sm text-muted-foreground">
+                      粘贴 `yurritime-ai-provider-config` JSON 包，导入后会覆盖当前
+                      Provider 档案、回退链和能力路由。
+                    </p>
+                    <Textarea
+                      value={importJson}
+                      onChange={event => setImportJson(event.currentTarget.value)}
+                      rows={12}
+                      placeholder='{"type":"yurritime-ai-provider-config", ...}'
+                    />
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setImportDialogOpen(false)}
+                      >
+                        取消
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={() => void handleImportProviderConfigPackage()}
+                      >
+                        导入
+                      </Button>
+                    </div>
+                  </div>
+                </DialogContent>
+              </Dialog>
               <Button
                 type="button"
                 size="sm"

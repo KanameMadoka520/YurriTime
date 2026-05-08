@@ -669,6 +669,8 @@ export default function AIAssistant() {
   const [streamingFile, setStreamingFile] = useState(false);
   const [streamingFileQuestion, setStreamingFileQuestion] = useState(false);
   const [streamingAlerts, setStreamingAlerts] = useState(false);
+  const [importConfigDialogOpen, setImportConfigDialogOpen] = useState(false);
+  const [importConfigJson, setImportConfigJson] = useState("");
   const [routingPreferences, setRoutingPreferences] =
     useState<AiRoutingPreferences>({
       configTest: null,
@@ -2173,12 +2175,14 @@ export default function AIAssistant() {
   };
 
   const handleImportProviderConfigPackage = async () => {
-    const raw = window.prompt("粘贴 AI Provider 配置包 JSON");
-    if (!raw?.trim()) return;
+    const raw = importConfigJson.trim();
+    if (!raw) return;
 
     await importConfigPackageMutation.mutateAsync({
       payload: JSON.parse(raw),
     });
+    setImportConfigDialogOpen(false);
+    setImportConfigJson("");
   };
 
   const persistRoutingPreferences = async (
@@ -4098,6 +4102,10 @@ export default function AIAssistant() {
         <AiProviderConfigPanel
           form={form}
           setForm={setForm}
+          importDialogOpen={importConfigDialogOpen}
+          setImportDialogOpen={setImportConfigDialogOpen}
+          importJson={importConfigJson}
+          setImportJson={setImportConfigJson}
           editingProfileId={editingProfileId}
           isNewDraft={editingProfileId === NEW_AI_PROVIDER_PROFILE_ID}
           profiles={providerProfiles}
