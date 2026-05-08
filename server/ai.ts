@@ -13,12 +13,11 @@ import type {
   InsertSleepRecord,
 } from "../drizzle/schema";
 import {
-  aiConfigMutationInputSchema,
   aiConfigProfilesStateSchema,
   aiConfigTestInputSchema,
   mapAiRunFeatureToRouteScope,
+  aiConfigMutationInputSchema,
   aiConfigInputSchema,
-  aiConfigSchema,
   aiPreviewSchema,
   aiRunLogSchema,
   aiRunRecordSchema,
@@ -42,6 +41,17 @@ import {
   type AiMemoryCard,
 } from "../shared/aiMemory";
 import { systemAiHealthSchema, type SystemAiHealth } from "../shared/system";
+import {
+  DEFAULT_AI_CONFIG,
+  DEFAULT_AI_CONFIG_STATE,
+  getActiveAiProfile,
+  getFallbackAiProfiles,
+  getScopedPreferredProfile,
+  listConfiguredAiProfilesInPriorityOrder,
+  migrateLegacyAiConfigToState,
+  normalizeAiProviderProfile,
+  sanitizeProfilesState,
+} from "./aiProviderState";
 import * as db from "./db";
 import { getLocalUploadAbsolutePath, getUploadsPublicRoot } from "./storage";
 
@@ -53,8 +63,6 @@ const AI_ASSISTANT_ASSETS_KEY = "ai-assistant-assets-v1";
 const MAX_STORED_RUNS = 15;
 const MAX_STORED_FILE_CACHE_ENTRIES = 4;
 const MAX_STORED_FILE_CACHE_TEXT = 10000;
-const MAX_AI_PROVIDER_PROFILES = 12;
-const MAX_AI_FALLBACK_PROFILES = 4;
 const CUSTOM_RECORD_META_START = "[[YURRITIME_CUSTOM_RECORD_META]]";
 const CUSTOM_RECORD_META_END = "[[/YURRITIME_CUSTOM_RECORD_META]]";
 
@@ -73,28 +81,6 @@ const aiFileCacheSchema = z
   .max(MAX_STORED_FILE_CACHE_ENTRIES);
 
 type AiFileCacheEntry = z.infer<typeof aiFileCacheEntrySchema>;
-
-const DEFAULT_AI_CONFIG: AiConfig = aiConfigSchema.parse({
-  enabled: false,
-  providerType: "openai-compatible-chat",
-  providerLabel: "Custom",
-  baseUrl: "",
-  apiKey: "",
-  model: "",
-  anthropicVersion: "2023-06-01",
-  extraHeadersJson: "",
-  systemPrompt: "",
-  temperature: 0.2,
-});
-
-const DEFAULT_AI_CONFIG_STATE: AiConfigProfilesState =
-  aiConfigProfilesStateSchema.parse({
-    version: 2,
-    activeProfileId: null,
-    fallbackProfileIds: [],
-    routingPreferences: {},
-    profiles: [],
-  });
 
 const SCHEDULE_CATEGORY_COLORS: Record<string, string> = {
   study: "#3b82f6",
@@ -1999,18 +1985,6 @@ type ResolvedAiProvider = {
   snapshot: ReturnType<typeof buildProviderSnapshotFromProfile>;
 };
 
-function getScopedPreferredProfile(
-  state: AiConfigProfilesState,
-  scope?: AiProviderRouteScope
-) {
-  if (!scope) return null;
-  const preferredProfileId = state.routingPreferences?.[scope] ?? null;
-  if (!preferredProfileId) return null;
-  return (
-    state.profiles.find(profile => profile.id === preferredProfileId) ?? null
-  );
-}
-
 async function resolveAiProvidersForUser(
   userId: number,
   scope?: AiProviderRouteScope
@@ -2173,71 +2147,6 @@ async function setStoredAiConfig(userId: number, config: AiConfig) {
   );
 }
 
-function normalizeAiProviderProfile(
-  input: AiConfig,
-  options?: {
-    id?: string;
-    createdAt?: string;
-    updatedAt?: string;
-  }
-): AiProviderProfile {
-  const now = new Date().toISOString();
-  return {
-    ...aiConfigSchema.parse(input),
-    id: options?.id?.trim() || randomUUID(),
-    createdAt: options?.createdAt ?? now,
-    updatedAt: options?.updatedAt ?? now,
-  };
-}
-
-function migrateLegacyAiConfigToState(config: AiConfig): AiConfigProfilesState {
-  const shouldCreateDefaultProfile = Boolean(
-    config.providerLabel.trim() ||
-      config.baseUrl.trim() ||
-      config.model.trim() ||
-      config.apiKey.trim() ||
-      config.enabled
-  );
-
-  if (!shouldCreateDefaultProfile) {
-    return { ...DEFAULT_AI_CONFIG_STATE };
-  }
-
-  const profile = normalizeAiProviderProfile(config, {
-    id: "primary",
-  });
-
-  return aiConfigProfilesStateSchema.parse({
-    version: 2,
-    activeProfileId: profile.id,
-    fallbackProfileIds: [],
-    profiles: [profile],
-  });
-}
-
-function sanitizeProfilesState(
-  state: AiConfigProfilesState
-): AiConfigProfilesState {
-  const profiles = state.profiles.slice(0, MAX_AI_PROVIDER_PROFILES);
-  const profileIds = new Set(profiles.map(profile => profile.id));
-  const activeProfileId =
-    state.activeProfileId && profileIds.has(state.activeProfileId)
-      ? state.activeProfileId
-      : profiles[0]?.id ?? null;
-  const fallbackProfileIds = state.fallbackProfileIds.filter(
-    profileId =>
-      profileIds.has(profileId) &&
-      profileId !== activeProfileId
-  ).slice(0, MAX_AI_FALLBACK_PROFILES);
-
-  return aiConfigProfilesStateSchema.parse({
-    version: 2,
-    activeProfileId,
-    fallbackProfileIds,
-    profiles,
-  });
-}
-
 async function getStoredAiConfigState(userId: number) {
   const raw = await db.getUserSetting(userId, AI_CONFIG_PROFILES_SETTING_KEY);
   if (raw) {
@@ -2263,44 +2172,10 @@ async function setStoredAiConfigState(
     JSON.stringify(sanitized)
   );
 
-  const activeProfile =
-    sanitized.profiles.find(profile => profile.id === sanitized.activeProfileId) ??
-    null;
-  await setStoredAiConfig(userId, activeProfile ?? DEFAULT_AI_CONFIG);
-}
-
-function getActiveAiProfile(state: AiConfigProfilesState) {
-  if (!state.activeProfileId) return null;
-  return state.profiles.find(profile => profile.id === state.activeProfileId) ?? null;
-}
-
-function getFallbackAiProfiles(state: AiConfigProfilesState) {
-  const lookup = new Map(state.profiles.map(profile => [profile.id, profile]));
-  return state.fallbackProfileIds
-    .map(profileId => lookup.get(profileId) ?? null)
-    .filter((profile): profile is AiProviderProfile => Boolean(profile));
-}
-
-function listConfiguredAiProfilesInPriorityOrder(state: AiConfigProfilesState) {
-  const activeProfile = getActiveAiProfile(state);
-  const fallbackProfiles = getFallbackAiProfiles(state);
-  const seen = new Set<string>();
-  const ordered = [activeProfile, ...fallbackProfiles]
-    .filter((profile): profile is AiProviderProfile => Boolean(profile))
-    .filter(profile => {
-      if (seen.has(profile.id)) return false;
-      seen.add(profile.id);
-      return true;
-    });
-
-  for (const profile of state.profiles) {
-    if (!seen.has(profile.id)) {
-      ordered.push(profile);
-      seen.add(profile.id);
-    }
-  }
-
-  return ordered;
+  await setStoredAiConfig(
+    userId,
+    getActiveAiProfile(sanitized) ?? DEFAULT_AI_CONFIG
+  );
 }
 
 async function getStoredFileCache(userId: number) {
