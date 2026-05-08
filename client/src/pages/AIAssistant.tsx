@@ -1164,8 +1164,9 @@ export default function AIAssistant() {
     onError: error => toast.error(error.message),
   });
   const importConfigPackageMutation = trpc.ai.importConfigPackage.useMutation({
-    onSuccess: async () => {
+    onSuccess: async result => {
       await utils.ai.getConfig.invalidate();
+      setEditingProfileId(result.activeProfileId ?? null);
       toast.success("AI Provider 配置已导入");
     },
     onError: error => toast.error(error.message),
