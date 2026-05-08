@@ -8,7 +8,7 @@ import {
   type AiProviderRouteScope,
 } from "../shared/ai";
 
-const MAX_AI_PROVIDER_PROFILES = 12;
+export const MAX_AI_PROVIDER_PROFILES = 12;
 const MAX_AI_FALLBACK_PROFILES = 4;
 
 export const DEFAULT_AI_CONFIG: AiConfig = aiConfigSchema.parse({

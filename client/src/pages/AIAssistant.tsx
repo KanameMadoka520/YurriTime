@@ -311,6 +311,16 @@ async function copyTextToClipboard(value: string) {
   document.body.removeChild(textarea);
 }
 
+function downloadTextFile(filename: string, content: string, type: string) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
 const loadAiPreviewCard = () =>
   import("@/components/ai/AiPreviewCard").then(module => ({
     default: module.AiPreviewCard,
@@ -1136,6 +1146,16 @@ export default function AIAssistant() {
       await utils.ai.getConfig.invalidate();
       setForm(prev => ({ ...prev, apiKey: "" }));
       toast.success("AI 配置已保存");
+    },
+    onError: error => toast.error(error.message),
+  });
+  const exportConfigPackageMutation = trpc.ai.exportConfigPackage.useMutation({
+    onError: error => toast.error(error.message),
+  });
+  const importConfigPackageMutation = trpc.ai.importConfigPackage.useMutation({
+    onSuccess: async () => {
+      await utils.ai.getConfig.invalidate();
+      toast.success("AI Provider 配置已导入");
     },
     onError: error => toast.error(error.message),
   });
@@ -2139,6 +2159,25 @@ export default function AIAssistant() {
     await saveConfigMutation.mutateAsync({
       action: "clone-profile",
       profileId,
+    });
+  };
+
+  const handleExportProviderConfigPackage = async () => {
+    const payload = await exportConfigPackageMutation.mutateAsync();
+    downloadTextFile(
+      "yurritime-ai-provider-config.json",
+      JSON.stringify(payload, null, 2),
+      "application/json;charset=utf-8"
+    );
+    toast.success("AI Provider 配置已导出");
+  };
+
+  const handleImportProviderConfigPackage = async () => {
+    const raw = window.prompt("粘贴 AI Provider 配置包 JSON");
+    if (!raw?.trim()) return;
+
+    await importConfigPackageMutation.mutateAsync({
+      payload: JSON.parse(raw),
     });
   };
 
@@ -4073,6 +4112,8 @@ export default function AIAssistant() {
           handleCloneProviderProfile={handleCloneProviderProfile}
           handleToggleFallbackProvider={handleToggleFallbackProvider}
           handleDeleteProviderProfile={handleDeleteProviderProfile}
+          handleExportProviderConfigPackage={handleExportProviderConfigPackage}
+          handleImportProviderConfigPackage={handleImportProviderConfigPackage}
           handleRoutingPreferenceChange={handleRoutingPreferenceChange}
           handleApplyRoutingPreset={handleApplyRoutingPreset}
           handleResetRoutingPreferences={handleResetRoutingPreferences}

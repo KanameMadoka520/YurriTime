@@ -324,6 +324,14 @@ export const appRouter = router({
     getConfig: protectedProcedure.query(({ ctx }) =>
       ai.getAiConfigState(ctx.user.id)
     ),
+    exportConfigPackage: protectedProcedure.mutation(({ ctx }) =>
+      ai.exportAiProviderConfigPackage(ctx.user.id)
+    ),
+    importConfigPackage: protectedProcedure
+      .input(z.object({ payload: z.any() }))
+      .mutation(({ ctx, input }) =>
+        ai.importAiProviderConfigPackage(ctx.user.id, input.payload)
+      ),
     setConfig: protectedProcedure
       .input(aiConfigMutationInputSchema)
       .mutation(({ ctx, input }) => ai.saveAiConfig(ctx.user.id, input)),

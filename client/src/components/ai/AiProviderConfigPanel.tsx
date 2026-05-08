@@ -68,6 +68,8 @@ type AiProviderConfigPanelProps = {
   handleCloneProviderProfile: (profileId: string) => Promise<void>;
   handleToggleFallbackProvider: (profileId: string) => Promise<void>;
   handleDeleteProviderProfile: (profileId: string) => Promise<void>;
+  handleExportProviderConfigPackage: () => Promise<void>;
+  handleImportProviderConfigPackage: () => Promise<void>;
   handleRoutingPreferenceChange: (
     scope: AiProviderRouteScope,
     profileId: string
@@ -119,6 +121,8 @@ export function AiProviderConfigPanel({
   handleCloneProviderProfile,
   handleToggleFallbackProvider,
   handleDeleteProviderProfile,
+  handleExportProviderConfigPackage,
+  handleImportProviderConfigPackage,
   handleRoutingPreferenceChange,
   handleApplyRoutingPreset,
   handleResetRoutingPreferences,
@@ -160,15 +164,33 @@ export function AiProviderConfigPanel({
                 可维护主用模型与最多 4 个回退模型，本地和云端接口可以混合配置。
               </p>
             </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={handleCreateNewProviderDraft}
-            >
-              <Plus size={14} />
-              新建档案
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleExportProviderConfigPackage()}
+              >
+                导出配置
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleImportProviderConfigPackage()}
+              >
+                导入配置
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={handleCreateNewProviderDraft}
+              >
+                <Plus size={14} />
+                新建档案
+              </Button>
+            </div>
           </div>
 
           <div className="mt-3 space-y-2">

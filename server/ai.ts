@@ -15,9 +15,11 @@ import type {
 import {
   aiConfigProfilesStateSchema,
   aiConfigTestInputSchema,
+  aiProviderConfigPackageSchema,
   mapAiRunFeatureToRouteScope,
   aiConfigMutationInputSchema,
   aiConfigInputSchema,
+  aiConfigSchema,
   aiPreviewSchema,
   aiRunLogSchema,
   aiRunRecordSchema,
@@ -26,6 +28,7 @@ import {
   type AiConfigInput,
   type AiConfigMutationInput,
   type AiConfigProfilesState,
+  type AiProviderConfigPackage,
   type AiConfigTestInput,
   type AiDraftOperation,
   type AiPreview,
@@ -44,6 +47,7 @@ import { systemAiHealthSchema, type SystemAiHealth } from "../shared/system";
 import {
   DEFAULT_AI_CONFIG,
   DEFAULT_AI_CONFIG_STATE,
+  MAX_AI_PROVIDER_PROFILES,
   getActiveAiProfile,
   getFallbackAiProfiles,
   getScopedPreferredProfile,
@@ -2609,6 +2613,43 @@ export async function getAiConfigState(userId: number) {
       isFallback: state.fallbackProfileIds.includes(profile.id),
     })),
   };
+}
+
+export async function exportAiProviderConfigPackage(
+  userId: number
+): Promise<AiProviderConfigPackage> {
+  const state = await getStoredAiConfigState(userId);
+  return aiProviderConfigPackageSchema.parse({
+    type: "yurritime-ai-provider-config",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    activeProfileId: state.activeProfileId,
+    fallbackProfileIds: state.fallbackProfileIds,
+    routingPreferences: state.routingPreferences,
+    profiles: state.profiles,
+  });
+}
+
+export async function importAiProviderConfigPackage(
+  userId: number,
+  payload: unknown
+) {
+  const parsed = aiProviderConfigPackageSchema.parse(payload);
+  const nextState = sanitizeProfilesState({
+    version: 2,
+    activeProfileId: parsed.activeProfileId,
+    fallbackProfileIds: parsed.fallbackProfileIds,
+    routingPreferences: parsed.routingPreferences,
+    profiles: parsed.profiles.map(profile =>
+      normalizeAiProviderProfile(profile, {
+        id: profile.id,
+        createdAt: profile.createdAt,
+        updatedAt: profile.updatedAt,
+      })
+    ),
+  });
+  await setStoredAiConfigState(userId, nextState);
+  return getAiConfigState(userId);
 }
 
 export async function getAiSystemHealth(

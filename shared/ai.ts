@@ -113,6 +113,20 @@ export const aiConfigSetRoutingInputSchema = z.object({
   routingPreferences: aiProviderRoutingPreferencesSchema,
 });
 
+export const aiProviderConfigPackageSchema = z.object({
+  type: z.literal("yurritime-ai-provider-config"),
+  version: z.literal(1),
+  exportedAt: z.string().min(1),
+  activeProfileId: aiProviderProfileIdSchema.nullable().default(null),
+  fallbackProfileIds: z.array(aiProviderProfileIdSchema).max(4).default([]),
+  routingPreferences: aiProviderRoutingPreferencesSchema,
+  profiles: z.array(aiProviderProfileSchema).max(12).default([]),
+});
+
+export type AiProviderConfigPackage = z.infer<
+  typeof aiProviderConfigPackageSchema
+>;
+
 export const aiConfigMutationInputSchema = z.union([
   aiConfigUpsertInputSchema,
   aiConfigSetPrimaryInputSchema,
