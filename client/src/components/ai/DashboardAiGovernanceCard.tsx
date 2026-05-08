@@ -40,6 +40,9 @@ const APPROVAL_INBOX_HREF = buildAiAssistantHref({
 const WORKSPACE_ASSETS_HREF = buildAiAssistantHref({
   sectionId: "ai-workspace-assets",
 });
+const AI_CONFIG_HREF = buildAiAssistantHref({
+  sectionId: "ai-provider-config",
+});
 
 function downloadTextFile(filename: string, content: string, type: string) {
   const blob = new Blob([content], { type });
@@ -151,6 +154,13 @@ export function DashboardAiGovernanceCard({
       value: summary.planEvidenceDebtScore,
       detail: summary.planEvidenceDebt?.debtLabel ?? "暂无计划证据缺口",
       icon: ClipboardList,
+    },
+    {
+      label: "路由覆盖",
+      value: `${summary.providerRoutingAssignedCount}/${summary.providerRoutingTotalCount}`,
+      detail: "已指定能力级 Provider 路由",
+      icon: Bot,
+      href: AI_CONFIG_HREF,
     },
   ];
 
@@ -297,6 +307,13 @@ export function DashboardAiGovernanceCard({
               <p className="mt-2 text-xs leading-5 text-muted-foreground">
                 {metric.detail}
               </p>
+              {"href" in metric && metric.href ? (
+                <div className="mt-3">
+                  <Button asChild size="sm" variant="outline">
+                    <a href={metric.href}>打开</a>
+                  </Button>
+                </div>
+              ) : null}
             </div>
           ))}
         </div>

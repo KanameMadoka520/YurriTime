@@ -346,6 +346,12 @@ export default function Dashboard() {
       refetchOnWindowFocus: true,
       refetchInterval: 60_000,
     }).data ?? [];
+  const aiConfigState =
+    trpc.ai.getConfig.useQuery(undefined, {
+      enabled: Boolean(user),
+      retry: false,
+      refetchOnWindowFocus: false,
+    }).data ?? null;
   const files =
     trpc.file.list.useQuery(undefined, {
       enabled: Boolean(user),
@@ -725,10 +731,17 @@ export default function Dashboard() {
       buildDashboardAiGovernanceSummary({
         runs: aiRuns,
         workspaceAssets: aiWorkspaceAssets,
+        providerRoutingPreferences: aiConfigState?.routingPreferences ?? null,
         planEvidenceGapQueue: aiPlanEvidenceGapQueue,
         governanceSnapshotRecords: customRecords,
       }),
-    [aiPlanEvidenceGapQueue, aiRuns, aiWorkspaceAssets, customRecords]
+    [
+      aiConfigState?.routingPreferences,
+      aiPlanEvidenceGapQueue,
+      aiRuns,
+      aiWorkspaceAssets,
+      customRecords,
+    ]
   );
   const activeAiMemoryCards = useMemo(
     () => aiWorkspaceAssets.memoryCards.filter(card => !card.archived),

@@ -286,6 +286,7 @@ const AI_ASSISTANT_SCROLL_SECTION_MAP = {
   "ai-automation-rules": "ai-automation-panel",
   "ai-automation-evaluations": "ai-automation-panel",
   "ai-automation-jobs": "ai-automation-panel",
+  "ai-provider-config": "ai-provider-config",
 } as const;
 
 const QUICK_PROMPTS = [
@@ -4029,7 +4030,11 @@ export default function AIAssistant() {
           </Suspense>
         </div>
 
-        <Card className="glass-card border-0">
+        <Card
+          id="ai-provider-config"
+          ref={registerScrollTarget("ai-provider-config")}
+          className="glass-card border-0"
+        >
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Sparkles size={18} className="text-sky-500" />

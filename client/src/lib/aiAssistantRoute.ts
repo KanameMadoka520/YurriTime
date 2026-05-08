@@ -12,6 +12,7 @@ const AI_ASSISTANT_SECTION_IDS = [
   "ai-memory-file",
   "ai-alerts-workflow",
   "ai-pending-preview",
+  "ai-provider-config",
   "ai-run-log",
   "ai-workspace-assets",
 ] as const;
