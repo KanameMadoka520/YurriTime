@@ -4,6 +4,7 @@ import {
   type AiProviderRoutingPreferences,
   type AiProviderRoutingProfile,
 } from "./aiProviderRouting";
+import { mapAiRunFeatureToRouteScope } from "@shared/ai";
 
 export type AiProviderRoutingDiagnostic = {
   scope: (typeof AI_PROVIDER_ROUTE_SCOPE_OPTIONS)[number]["scope"];
@@ -14,32 +15,11 @@ export type AiProviderRoutingDiagnostic = {
   recentFailedCount: number;
   latestRunAt: string | null;
   latestStatus: AiRunRecord["status"] | null;
+  isUnassigned: boolean;
+  hasHighFailureRatio: boolean;
+  suggestedProfileId: string | null;
+  suggestedProfileLabel: string | null;
 };
-
-function mapFeatureToScope(feature: AiRunRecord["feature"]) {
-  switch (feature) {
-    case "review":
-      return "review";
-    case "planning":
-      return "planning";
-    case "memory-query":
-      return "memory";
-    case "alerts":
-      return "alerts";
-    case "file-analysis":
-      return "analysis";
-    case "workflow":
-    case "file-workflow":
-      return "workflow";
-    case "config-test":
-      return "configTest";
-    case "inbox-preview":
-      return "preview";
-    case "file-record-preview":
-    case "file-query":
-      return "records";
-  }
-}
 
 export function buildAiProviderRoutingDiagnostics(input: {
   profiles: Array<
@@ -58,10 +38,15 @@ export function buildAiProviderRoutingDiagnostics(input: {
 
   return AI_PROVIDER_ROUTE_SCOPE_OPTIONS.map(option => {
     const scopeRuns = input.runs.filter(
-      run => mapFeatureToScope(run.feature) === option.scope
+      run => mapAiRunFeatureToRouteScope(run.feature) === option.scope
     );
     const assignedProfileId = input.routingPreferences[option.scope] ?? null;
     const latestRun = scopeRuns[0] ?? null;
+    const recentFailedCount = scopeRuns.filter(run => run.status === "failed").length;
+    const suggestedProfile =
+      input.profiles.find(profile => profile.id !== assignedProfileId) ??
+      input.profiles[0] ??
+      null;
 
     return {
       scope: option.scope,
@@ -71,9 +56,16 @@ export function buildAiProviderRoutingDiagnostics(input: {
         ? (profileNameById.get(assignedProfileId) ?? assignedProfileId)
         : null,
       recentRunCount: scopeRuns.length,
-      recentFailedCount: scopeRuns.filter(run => run.status === "failed").length,
+      recentFailedCount,
       latestRunAt: latestRun?.updatedAt ?? latestRun?.createdAt ?? null,
       latestStatus: latestRun?.status ?? null,
+      isUnassigned: !assignedProfileId,
+      hasHighFailureRatio:
+        scopeRuns.length >= 2 && recentFailedCount / scopeRuns.length >= 0.5,
+      suggestedProfileId: suggestedProfile?.id ?? null,
+      suggestedProfileLabel: suggestedProfile
+        ? (profileNameById.get(suggestedProfile.id) ?? suggestedProfile.id)
+        : null,
     } satisfies AiProviderRoutingDiagnostic;
   });
 }

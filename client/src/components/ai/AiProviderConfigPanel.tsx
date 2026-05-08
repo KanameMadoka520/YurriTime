@@ -354,6 +354,17 @@ export function AiProviderConfigPanel({
                   最近运行 {item.recentRunCount} 次，失败 {item.recentFailedCount} 次
                   {item.latestStatus ? `，最新状态 ${item.latestStatus}` : ""}
                 </p>
+                {item.isUnassigned ? (
+                  <p className="mt-1 text-amber-600">
+                    建议：当前未指定首选 Provider，可先分配到
+                    {item.suggestedProfileLabel ?? "主用接口"}。
+                  </p>
+                ) : item.hasHighFailureRatio ? (
+                  <p className="mt-1 text-amber-600">
+                    建议：最近失败偏多，可考虑切换到
+                    {item.suggestedProfileLabel ?? "其它 Provider"} 试跑。
+                  </p>
+                ) : null}
               </div>
             ))}
           </div>
