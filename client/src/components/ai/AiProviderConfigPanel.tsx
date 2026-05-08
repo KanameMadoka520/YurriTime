@@ -66,6 +66,7 @@ type AiProviderConfigPanelProps = {
   setImportDialogOpen: Dispatch<SetStateAction<boolean>>;
   importJson: string;
   importPreview: AiProviderConfigImportPreview | null;
+  importError: string | null;
   handleImportJsonChange: (value: string) => void;
   editingProfileId: string | null;
   isNewDraft: boolean;
@@ -124,6 +125,7 @@ export function AiProviderConfigPanel({
   setImportDialogOpen,
   importJson,
   importPreview,
+  importError,
   handleImportJsonChange,
   editingProfileId,
   isNewDraft,
@@ -158,6 +160,14 @@ export function AiProviderConfigPanel({
     routingPreferences,
     runs,
   });
+  const handleImportFileSelect = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+    handleImportJsonChange(await file.text());
+    event.currentTarget.value = "";
+  };
   const handleApplyPreset = (preset: AiProviderSetupPreset) => {
     setForm(prev => ({
       ...prev,
@@ -206,6 +216,19 @@ export function AiProviderConfigPanel({
                       粘贴 `yurritime-ai-provider-config` JSON 包，导入后会覆盖当前
                       Provider 档案、回退链和能力路由。
                     </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button asChild type="button" size="sm" variant="outline">
+                        <label>
+                          选择 JSON 文件
+                          <input
+                            className="sr-only"
+                            type="file"
+                            accept="application/json,.json"
+                            onChange={handleImportFileSelect}
+                          />
+                        </label>
+                      </Button>
+                    </div>
                     <Textarea
                       value={importJson}
                       onChange={event =>
@@ -214,6 +237,11 @@ export function AiProviderConfigPanel({
                       rows={12}
                       placeholder='{"type":"yurritime-ai-provider-config", ...}'
                     />
+                    {importError ? (
+                      <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+                        {importError}
+                      </div>
+                    ) : null}
                     {importPreview ? (
                       <div className="rounded-lg border border-border/50 bg-background/30 p-3 text-xs text-muted-foreground">
                         <p className="font-medium text-foreground">导入前摘要</p>

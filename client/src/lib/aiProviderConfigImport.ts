@@ -2,6 +2,7 @@ import {
   aiProviderConfigPackageSchema,
   type AiProviderConfigPackage,
 } from "@shared/ai";
+import { ZodError } from "zod";
 
 export type AiProviderConfigImportPreview = {
   profileCount: number;
@@ -13,6 +14,16 @@ export type AiProviderConfigImportPreview = {
 
 export function parseAiProviderConfigImportPayload(raw: string) {
   return aiProviderConfigPackageSchema.parse(JSON.parse(raw));
+}
+
+export function formatAiProviderConfigImportError(error: unknown) {
+  if (error instanceof SyntaxError) {
+    return "配置包不是合法 JSON";
+  }
+  if (error instanceof ZodError) {
+    return "配置包结构无效，请确认是完整的 AI Provider 配置包";
+  }
+  return error instanceof Error ? error.message : "配置包解析失败";
 }
 
 export function buildAiProviderConfigImportPreview(

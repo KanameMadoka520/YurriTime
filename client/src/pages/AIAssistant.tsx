@@ -214,6 +214,7 @@ import {
 } from "@/lib/aiProviderRouting";
 import {
   buildAiProviderConfigImportPreview,
+  formatAiProviderConfigImportError,
   parseAiProviderConfigImportPayload,
   type AiProviderConfigImportPreview,
 } from "@/lib/aiProviderConfigImport";
@@ -678,8 +679,7 @@ export default function AIAssistant() {
   const [importConfigJson, setImportConfigJson] = useState("");
   const [importConfigPreview, setImportConfigPreview] =
     useState<AiProviderConfigImportPreview | null>(null);
-  const [importConfigPreview, setImportConfigPreview] =
-    useState<AiProviderConfigImportPreview | null>(null);
+  const [importConfigError, setImportConfigError] = useState<string | null>(null);
   const [routingPreferences, setRoutingPreferences] =
     useState<AiRoutingPreferences>({
       configTest: null,
@@ -2194,6 +2194,7 @@ export default function AIAssistant() {
     setImportConfigDialogOpen(false);
     setImportConfigJson("");
     setImportConfigPreview(null);
+    setImportConfigError(null);
   };
 
   const handleImportConfigJsonChange = (value: string) => {
@@ -2201,14 +2202,21 @@ export default function AIAssistant() {
     const trimmed = value.trim();
     if (!trimmed) {
       setImportConfigPreview(null);
+      setImportConfigError(null);
       return;
     }
 
     try {
       const payload = parseAiProviderConfigImportPayload(trimmed);
       setImportConfigPreview(buildAiProviderConfigImportPreview(payload));
+      setImportConfigError(null);
     } catch {
       setImportConfigPreview(null);
+      try {
+        parseAiProviderConfigImportPayload(trimmed);
+      } catch (error) {
+        setImportConfigError(formatAiProviderConfigImportError(error));
+      }
     }
   };
 
@@ -4133,6 +4141,7 @@ export default function AIAssistant() {
           setImportDialogOpen={setImportConfigDialogOpen}
           importJson={importConfigJson}
           importPreview={importConfigPreview}
+          importError={importConfigError}
           handleImportJsonChange={handleImportConfigJsonChange}
           editingProfileId={editingProfileId}
           isNewDraft={editingProfileId === NEW_AI_PROVIDER_PROFILE_ID}
