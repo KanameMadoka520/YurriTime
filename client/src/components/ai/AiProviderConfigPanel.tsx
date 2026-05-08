@@ -75,6 +75,7 @@ type AiProviderConfigPanelProps = {
       profiles: AiProviderRoutingProfile[]
     ) => Partial<AiProviderRoutingPreferences>
   ) => Promise<void>;
+  handleResetRoutingPreferences: () => Promise<void>;
   handleCopyProviderSetupReport: () => Promise<void>;
   handleCopyProviderSetupJson: () => Promise<void>;
   handleCopyProviderConnectionTestPlan: () => Promise<void>;
@@ -107,6 +108,7 @@ export function AiProviderConfigPanel({
   handleDeleteProviderProfile,
   handleRoutingPreferenceChange,
   handleApplyRoutingPreset,
+  handleResetRoutingPreferences,
   handleCopyProviderSetupReport,
   handleCopyProviderSetupJson,
   handleCopyProviderConnectionTestPlan,
@@ -278,6 +280,14 @@ export function AiProviderConfigPanel({
               onClick={() => void handleApplyRoutingPreset(buildSuggestedRoutingPreferences)}
             >
               自动建议
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void handleResetRoutingPreferences()}
+            >
+              清空路由
             </Button>
             {AI_PROVIDER_ROUTING_PRESETS.map(preset => (
               <Button

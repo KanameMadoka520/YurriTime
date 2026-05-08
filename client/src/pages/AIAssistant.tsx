@@ -2142,6 +2142,16 @@ export default function AIAssistant() {
     });
   };
 
+  const persistRoutingPreferences = async (
+    nextRoutingPreferences: AiProviderRoutingPreferences
+  ) => {
+    setRoutingPreferences(nextRoutingPreferences);
+    await saveConfigMutation.mutateAsync({
+      action: "set-routing",
+      routingPreferences: nextRoutingPreferences,
+    });
+  };
+
   const handleRoutingPreferenceChange = async (
     scope: AiProviderRouteScope,
     profileId: string
@@ -2150,11 +2160,7 @@ export default function AIAssistant() {
       ...routingPreferences,
       [scope]: profileId === "__default__" ? null : profileId,
     };
-    setRoutingPreferences(nextRoutingPreferences);
-    await saveConfigMutation.mutateAsync({
-      action: "set-routing",
-      routingPreferences: nextRoutingPreferences,
-    });
+    await persistRoutingPreferences(nextRoutingPreferences);
   };
 
   const handleApplyRoutingPreset = async (
@@ -2168,10 +2174,20 @@ export default function AIAssistant() {
       ...routingPreferences,
       ...resolvePreset(routingProfiles),
     };
-    setRoutingPreferences(nextRoutingPreferences);
-    await saveConfigMutation.mutateAsync({
-      action: "set-routing",
-      routingPreferences: nextRoutingPreferences,
+    await persistRoutingPreferences(nextRoutingPreferences);
+  };
+
+  const handleResetRoutingPreferences = async () => {
+    await persistRoutingPreferences({
+      configTest: null,
+      preview: null,
+      records: null,
+      analysis: null,
+      review: null,
+      planning: null,
+      memory: null,
+      alerts: null,
+      workflow: null,
     });
   };
 
@@ -4058,6 +4074,7 @@ export default function AIAssistant() {
           handleDeleteProviderProfile={handleDeleteProviderProfile}
           handleRoutingPreferenceChange={handleRoutingPreferenceChange}
           handleApplyRoutingPreset={handleApplyRoutingPreset}
+          handleResetRoutingPreferences={handleResetRoutingPreferences}
           handleCopyProviderSetupReport={handleCopyProviderSetupReport}
           handleCopyProviderSetupJson={handleCopyProviderSetupJson}
           handleCopyProviderConnectionTestPlan={handleCopyProviderConnectionTestPlan}
