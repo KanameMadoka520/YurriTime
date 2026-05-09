@@ -94,7 +94,7 @@ type AiProviderConfigPanelProps = {
   handleCloneProviderProfile: (profileId: string) => Promise<void>;
   handleToggleFallbackProvider: (profileId: string) => Promise<void>;
   handleDeleteProviderProfile: (profileId: string) => Promise<void>;
-  handleExportProviderConfigPackage: () => Promise<void>;
+  handleExportProviderConfigPackage: (includeSecrets?: boolean) => Promise<void>;
   handleImportProviderConfigPackage: () => Promise<void>;
   handleQuickAssignRouting: (
     scope: AiProviderRouteScope,
@@ -220,6 +220,14 @@ export function AiProviderConfigPanel({
                 onClick={() => void handleExportProviderConfigPackage()}
               >
                 导出配置
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleExportProviderConfigPackage(true)}
+              >
+                导出含密钥
               </Button>
               <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
                 <DialogTrigger asChild>

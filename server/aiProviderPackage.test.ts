@@ -68,6 +68,19 @@ describe("aiProviderPackage", () => {
     expect(exported.type).toBe("yurritime-ai-provider-config");
     expect(exported.activeProfileId).toBe("cloud");
     expect(exported.fallbackProfileIds).toEqual(["local"]);
+    expect(exported.profiles[1]?.apiKey).toBe("");
+
+    const exportedWithSecrets = exportAiProviderConfigPackagePayload(
+      {
+        version: 2,
+        activeProfileId: "cloud",
+        fallbackProfileIds: ["local"],
+        routingPreferences: payload.routingPreferences,
+        profiles: [...payload.profiles],
+      },
+      { includeSecrets: true }
+    );
+    expect(exportedWithSecrets.profiles[1]?.apiKey).toBe("secret");
   });
 
   it("imports replace mode exactly", () => {

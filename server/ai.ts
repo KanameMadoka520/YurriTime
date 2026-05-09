@@ -2054,10 +2054,11 @@ export async function getAiConfigState(userId: number) {
 }
 
 export async function exportAiProviderConfigPackage(
-  userId: number
+  userId: number,
+  options?: { includeSecrets?: boolean }
 ): Promise<AiProviderConfigPackage> {
   const state = await getStoredAiConfigState(userId);
-  return exportAiProviderConfigPackagePayload(state);
+  return exportAiProviderConfigPackagePayload(state, options);
 }
 
 export async function importAiProviderConfigPackage(

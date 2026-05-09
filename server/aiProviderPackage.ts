@@ -15,8 +15,10 @@ import {
 } from "./aiProviderState";
 
 export function exportAiProviderConfigPackagePayload(
-  state: AiConfigProfilesState
+  state: AiConfigProfilesState,
+  options?: { includeSecrets?: boolean }
 ): AiProviderConfigPackage {
+  const includeSecrets = options?.includeSecrets === true;
   return aiProviderConfigPackageSchema.parse({
     type: "yurritime-ai-provider-config",
     version: 1,
@@ -24,7 +26,10 @@ export function exportAiProviderConfigPackagePayload(
     activeProfileId: state.activeProfileId,
     fallbackProfileIds: state.fallbackProfileIds,
     routingPreferences: state.routingPreferences,
-    profiles: state.profiles,
+    profiles: state.profiles.map(profile => ({
+      ...profile,
+      apiKey: includeSecrets ? profile.apiKey : "",
+    })),
   });
 }
 

@@ -2181,14 +2181,22 @@ export default function AIAssistant() {
     });
   };
 
-  const handleExportProviderConfigPackage = async () => {
-    const payload = await exportConfigPackageMutation.mutateAsync();
+  const handleExportProviderConfigPackage = async (includeSecrets = false) => {
+    const payload = await exportConfigPackageMutation.mutateAsync({
+      includeSecrets,
+    });
     downloadTextFile(
-      "yurritime-ai-provider-config.json",
+      includeSecrets
+        ? "yurritime-ai-provider-config.secrets.json"
+        : "yurritime-ai-provider-config.json",
       JSON.stringify(payload, null, 2),
       "application/json;charset=utf-8"
     );
-    toast.success("AI Provider 配置已导出");
+    toast.success(
+      includeSecrets
+        ? "AI Provider 配置已连同密钥导出"
+        : "AI Provider 配置已脱敏导出"
+    );
   };
 
   const handleImportProviderConfigPackage = async () => {
