@@ -10,6 +10,7 @@ export type AiProviderConfigImportPreview = {
   activeProfileLabel: string | null;
   fallbackCount: number;
   routingAssignedCount: number;
+  secretProfileCount: number;
   providerLabels: string[];
 };
 
@@ -53,6 +54,7 @@ export function buildAiProviderConfigImportPreview(
       activeProfile?.providerLabel || activeProfile?.model || activeProfile?.id || null,
     fallbackCount: payload.fallbackProfileIds.length,
     routingAssignedCount,
+    secretProfileCount: payload.profiles.filter(profile => profile.apiKey.trim()).length,
     providerLabels: payload.profiles.map(
       profile => profile.providerLabel || profile.model || profile.id
     ),

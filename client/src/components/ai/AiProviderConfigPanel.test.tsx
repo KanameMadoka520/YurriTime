@@ -26,6 +26,7 @@ const baseProps: React.ComponentProps<typeof AiProviderConfigPanel> = {
     activeProfileLabel: "Cloud",
     fallbackCount: 1,
     routingAssignedCount: 9,
+    secretProfileCount: 1,
     providerLabels: ["Local", "Cloud"],
   },
   importImpact: {

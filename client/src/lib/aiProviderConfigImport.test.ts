@@ -85,6 +85,7 @@ describe("aiProviderConfigImport", () => {
     expect(preview.activeProfileLabel).toBe("Cloud");
     expect(preview.fallbackCount).toBe(1);
     expect(preview.routingAssignedCount).toBe(9);
+    expect(preview.secretProfileCount).toBe(1);
     expect(preview.providerLabels).toEqual(["Local", "Cloud"]);
     expect(impact.currentProfileCount).toBe(2);
     expect(impact.importedProfileCount).toBe(2);

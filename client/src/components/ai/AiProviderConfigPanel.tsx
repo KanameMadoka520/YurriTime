@@ -299,8 +299,16 @@ export function AiProviderConfigPanel({
                           路由覆盖：{importPreview.routingAssignedCount}/9
                         </p>
                         <p className="mt-1">
+                          含密钥档案：{importPreview.secretProfileCount}
+                        </p>
+                        <p className="mt-1">
                           Provider：{importPreview.providerLabels.join("、")}
                         </p>
+                        {importPreview.secretProfileCount > 0 ? (
+                          <p className="mt-2 text-amber-600">
+                            提示：当前导入包包含已保存 API Key，导入后会一并写入本地配置。
+                          </p>
+                        ) : null}
                         {importImpact ? (
                           <div className="mt-3 space-y-1">
                             <p>
