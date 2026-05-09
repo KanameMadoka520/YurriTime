@@ -62,6 +62,22 @@ export type AiRunLogPresetMaintenanceSignals = {
   totalIssues: number;
 };
 
+export type AiRunLogPresetDuplicateMergePreview = {
+  stateKey: string;
+  keptPreset: AiRunLogPreset;
+  removedPresets: AiRunLogPreset[];
+  mergedUsageCount: number;
+  mergedLastOpenedAt: string | null;
+  mergedPinned: boolean;
+};
+
+export type AiRunLogPresetMaintenancePreview = {
+  stalePresets: AiRunLogPreset[];
+  duplicateMergePreviews: AiRunLogPresetDuplicateMergePreview[];
+  removedByCleanupCount: number;
+  removedByMergeCount: number;
+};
+
 function normalizeAiRunLogPresetState(
   state: Partial<AiRunLogPresetState>
 ): AiRunLogPresetState {
@@ -436,33 +452,68 @@ export function formatAiRunLogPresetUsageSummary(
   return parts.join(" · ");
 }
 
+export function buildAiRunLogPresetMaintenancePreview(
+  presets: readonly AiRunLogPreset[],
+  options: {
+    now?: string;
+    staleAfterDays?: number;
+  } = {}
+): AiRunLogPresetMaintenancePreview {
+  const signals = buildAiRunLogPresetMaintenanceSignals(presets, options);
+  const duplicateMergePreviews = signals.duplicateGroups.flatMap(group => {
+    const sortedGroup = sortAiRunLogPresets(group.presets);
+    const keptPreset = sortedGroup[0];
+    if (!keptPreset) return [];
+
+    const lastOpenedAt =
+      sortedGroup
+        .map(preset => preset.lastOpenedAt)
+        .filter((value): value is string => Boolean(value))
+        .sort((left, right) => toTime(right) - toTime(left))[0] ?? null;
+
+    return [
+      {
+        stateKey: group.stateKey,
+        keptPreset,
+        removedPresets: sortedGroup.slice(1),
+        mergedUsageCount: sortedGroup.reduce(
+          (total, preset) => total + preset.usageCount,
+          0
+        ),
+        mergedLastOpenedAt: lastOpenedAt,
+        mergedPinned: sortedGroup.some(preset => preset.pinned),
+      } satisfies AiRunLogPresetDuplicateMergePreview,
+    ];
+  });
+
+  return {
+    stalePresets: signals.stalePresets,
+    duplicateMergePreviews,
+    removedByCleanupCount: signals.stalePresets.length,
+    removedByMergeCount: duplicateMergePreviews.reduce(
+      (total, preview) => total + preview.removedPresets.length,
+      0
+    ),
+  };
+}
+
 export function mergeAiRunLogPresetDuplicateGroups(
   presets: readonly AiRunLogPreset[],
   now = new Date().toISOString()
 ) {
-  const duplicateGroups =
-    buildAiRunLogPresetMaintenanceSignals(presets).duplicateGroups;
-  if (duplicateGroups.length === 0) return sortAiRunLogPresets(presets);
+  const duplicateMergePreviews =
+    buildAiRunLogPresetMaintenancePreview(presets).duplicateMergePreviews;
+  if (duplicateMergePreviews.length === 0) return sortAiRunLogPresets(presets);
 
   const mergedByStateKey = new Map<string, AiRunLogPreset>();
-  for (const group of duplicateGroups) {
-    const sortedGroup = sortAiRunLogPresets(group.presets);
-    const canonical = sortedGroup[0];
-    if (!canonical) continue;
-
-    mergedByStateKey.set(group.stateKey, {
-      ...canonical,
-      pinned: sortedGroup.some(preset => preset.pinned),
-      usageCount: sortedGroup.reduce(
-        (total, preset) => total + preset.usageCount,
-        0
-      ),
-      lastOpenedAt:
-        sortedGroup
-          .map(preset => preset.lastOpenedAt)
-          .filter((value): value is string => Boolean(value))
-          .sort((left, right) => toTime(right) - toTime(left))[0] ?? null,
-      createdAt: sortedGroup
+  for (const preview of duplicateMergePreviews) {
+    const allPresets = [preview.keptPreset, ...preview.removedPresets];
+    mergedByStateKey.set(preview.stateKey, {
+      ...preview.keptPreset,
+      pinned: preview.mergedPinned,
+      usageCount: preview.mergedUsageCount,
+      lastOpenedAt: preview.mergedLastOpenedAt,
+      createdAt: allPresets
         .map(preset => preset.createdAt)
         .sort((left, right) => toTime(left) - toTime(right))[0] ?? now,
       updatedAt: now,

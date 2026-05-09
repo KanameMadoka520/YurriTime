@@ -4,6 +4,7 @@ import {
   buildAiRunLogPresetDraftForIssueCluster,
   buildAiRunLogPresetDraftForRouteScope,
   buildAiRunLogPresetMaintenanceSignals,
+  buildAiRunLogPresetMaintenancePreview,
   createAiRunLogPreset,
   findMatchingAiRunLogPreset,
   formatAiRunLogPresetUsageSummary,
@@ -270,6 +271,72 @@ describe("aiRunLogPresets", () => {
       sourceLabel: "OpenAI",
       lastOpenedAt: "2026-05-08T00:00:00.000Z",
       updatedAt: "2026-05-09T00:00:00.000Z",
+    });
+  });
+
+  it("builds actionable maintenance previews before cleanup and merge", () => {
+    const stalePreset = createAiRunLogPreset({
+      label: "旧规划失败",
+      sourceType: "route-scope",
+      sourceLabel: "计划生成",
+      state: {
+        searchText: "timeout",
+        feature: "planning",
+        status: "failed",
+        routeScope: "planning",
+        scope: "has-error",
+      },
+      usageCount: 1,
+      lastOpenedAt: "2026-04-01T00:00:00.000Z",
+      now: "2026-04-01T00:00:00.000Z",
+    });
+    const providerPreset = createAiRunLogPreset({
+      label: "Provider 失败 · OpenAI",
+      sourceType: "provider-health",
+      sourceLabel: "OpenAI",
+      pinned: true,
+      state: {
+        searchText: "供应商超时",
+        status: "failed",
+        providerType: "openai-responses",
+      },
+      usageCount: 4,
+      lastOpenedAt: "2026-05-08T00:00:00.000Z",
+      now: "2026-05-01T00:00:00.000Z",
+    });
+    const providerCopyPreset = createAiRunLogPreset({
+      label: "OpenAI 失败副本",
+      sourceType: "manual",
+      sourceLabel: null,
+      state: {
+        searchText: "供应商超时",
+        status: "failed",
+        providerType: "openai-responses",
+      },
+      usageCount: 2,
+      lastOpenedAt: "2026-05-06T00:00:00.000Z",
+      now: "2026-05-02T00:00:00.000Z",
+    });
+
+    const preview = buildAiRunLogPresetMaintenancePreview(
+      [stalePreset, providerPreset, providerCopyPreset],
+      { now: "2026-05-09T00:00:00.000Z" }
+    );
+
+    expect(preview.removedByCleanupCount).toBe(1);
+    expect(preview.removedByMergeCount).toBe(1);
+    expect(preview.stalePresets.map(preset => preset.label)).toEqual([
+      "旧规划失败",
+    ]);
+    expect(preview.duplicateMergePreviews).toHaveLength(1);
+    expect(preview.duplicateMergePreviews[0]).toMatchObject({
+      keptPreset: expect.objectContaining({
+        label: "Provider 失败 · OpenAI",
+      }),
+      removedPresets: [expect.objectContaining({ label: "OpenAI 失败副本" })],
+      mergedUsageCount: 6,
+      mergedLastOpenedAt: "2026-05-08T00:00:00.000Z",
+      mergedPinned: true,
     });
   });
 

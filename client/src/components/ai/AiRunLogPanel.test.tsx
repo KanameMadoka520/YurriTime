@@ -447,6 +447,10 @@ describe("AiRunLogPanel", () => {
     expect(maintenance.textContent).toContain(
       "Provider 失败 · OpenAI / OpenAI 失败副本"
     );
+    expect(maintenance.textContent).toContain("执行预览");
+    expect(maintenance.textContent).toContain("将移除：旧规划失败");
+    expect(maintenance.textContent).toContain("将保留：Provider 失败 · OpenAI");
+    expect(maintenance.textContent).toContain("合并后已开 4 次");
   });
 
   it("can trigger stale cleanup and duplicate merge actions", () => {

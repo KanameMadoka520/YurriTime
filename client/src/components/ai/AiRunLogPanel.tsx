@@ -43,6 +43,7 @@ import {
 import { AI_PROVIDER_ROUTE_SCOPE_OPTIONS } from "@/lib/aiProviderRouting";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
+  buildAiRunLogPresetMaintenancePreview,
   buildAiRunLogPresetLabel,
   buildAiRunLogPresetMaintenanceSignals,
   formatAiRunLogPresetUsageSummary,
@@ -438,6 +439,10 @@ export function AiRunLogPanel({
   );
   const presetMaintenanceSignals = useMemo(
     () => buildAiRunLogPresetMaintenanceSignals(runLogPresets),
+    [runLogPresets]
+  );
+  const presetMaintenancePreview = useMemo(
+    () => buildAiRunLogPresetMaintenancePreview(runLogPresets),
     [runLogPresets]
   );
 
@@ -1174,6 +1179,48 @@ export function AiRunLogPanel({
                         。
                       </p>
                     ) : null}
+                    <div className="mt-3 space-y-2 rounded-lg border border-amber-500/15 bg-background/40 p-3">
+                      <p className="text-xs font-medium text-foreground">
+                        执行预览
+                      </p>
+                      {presetMaintenancePreview.stalePresets.length > 0 ? (
+                        <div className="space-y-1 text-xs text-muted-foreground">
+                          {presetMaintenancePreview.stalePresets
+                            .slice(0, 3)
+                            .map(preset => (
+                              <p key={preset.id}>
+                                将移除：
+                                {preset.label} ·{" "}
+                                {formatAiRunLogPresetSourceLabel(
+                                  preset.sourceType,
+                                  preset.sourceLabel
+                                )} ·{" "}
+                                {formatAiRunLogPresetUsageSummary(preset)}
+                              </p>
+                            ))}
+                        </div>
+                      ) : null}
+                      {presetMaintenancePreview.duplicateMergePreviews.length >
+                      0 ? (
+                        <div className="space-y-1 text-xs text-muted-foreground">
+                          {presetMaintenancePreview.duplicateMergePreviews
+                            .slice(0, 2)
+                            .map(preview => (
+                              <p key={preview.stateKey}>
+                                将保留：{preview.keptPreset.label}；合并：
+                                {preview.removedPresets
+                                  .map(preset => preset.label)
+                                  .join(" / ")}{" "}
+                                · 合并后
+                                {formatAiRunLogPresetUsageSummary({
+                                  usageCount: preview.mergedUsageCount,
+                                  lastOpenedAt: preview.mergedLastOpenedAt,
+                                })}
+                              </p>
+                            ))}
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
                 ) : null}
                 {runLogPresets.length > 0 ? (

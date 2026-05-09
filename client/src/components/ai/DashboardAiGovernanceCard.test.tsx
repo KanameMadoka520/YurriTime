@@ -492,6 +492,9 @@ describe("DashboardAiGovernanceCard", () => {
     expect(maintenance.textContent).toContain(
       "Provider 失败 · OpenAI / OpenAI 失败副本"
     );
+    expect(maintenance.textContent).toContain("执行预览");
+    expect(maintenance.textContent).toContain("清理后将移除：旧规划失败");
+    expect(maintenance.textContent).toContain("合并后将保留：Provider 失败 · OpenAI");
     const manageLink = within(maintenance).getByRole("link", {
       name: "打开日志预设管理",
     });

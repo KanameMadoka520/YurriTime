@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
+  buildAiRunLogPresetMaintenancePreview,
   buildAiRunLogPresetMaintenanceSignals,
   formatAiRunLogPresetSourceLabel,
   findMatchingAiRunLogPreset,
@@ -179,6 +180,8 @@ export function DashboardAiGovernanceCard({
   const runLogPresetMaintenance = buildAiRunLogPresetMaintenanceSignals(
     runLogPresets
   );
+  const runLogPresetMaintenancePreview =
+    buildAiRunLogPresetMaintenancePreview(runLogPresets);
   const metrics = [
     {
       label: "失败运行",
@@ -679,6 +682,35 @@ export function DashboardAiGovernanceCard({
                     。
                   </p>
                 ) : null}
+                <div className="mt-3 space-y-1 rounded-md border border-amber-500/15 bg-background/40 p-3">
+                  <p className="font-medium text-foreground">执行预览</p>
+                  {runLogPresetMaintenancePreview.stalePresets.length > 0 ? (
+                    <p>
+                      清理后将移除：
+                      {runLogPresetMaintenancePreview.stalePresets
+                        .slice(0, 2)
+                        .map(preset => preset.label)
+                        .join("、")}
+                      {runLogPresetMaintenancePreview.stalePresets.length > 2
+                        ? " 等"
+                        : ""}
+                      。
+                    </p>
+                  ) : null}
+                  {runLogPresetMaintenancePreview.duplicateMergePreviews.length >
+                  0 ? (
+                    <p>
+                      合并后将保留：
+                      {runLogPresetMaintenancePreview.duplicateMergePreviews
+                        .slice(0, 2)
+                        .map(preview => preview.keptPreset.label)
+                        .join("、")}
+                      ，累计删除
+                      {runLogPresetMaintenancePreview.removedByMergeCount}
+                      个副本。
+                    </p>
+                  ) : null}
+                </div>
               </div>
             ) : null}
             {recommendedRunLogPreset ? (
