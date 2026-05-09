@@ -195,8 +195,10 @@ import {
   findMatchingAiRunLogPreset,
   formatAiRunLogPresetSourceLabel,
   markAiRunLogPresetOpened,
+  mergeAiRunLogPresetDuplicateGroups,
   parseAiRunLogPresets,
   removeAiRunLogPreset,
+  removeStaleAiRunLogPresets,
   serializeAiRunLogPresets,
   toggleAiRunLogPresetPinned,
   upsertAiRunLogPreset,
@@ -4298,6 +4300,26 @@ export default function AIAssistant() {
     );
   };
 
+  const handleCleanupStaleAiRunLogPresets = () => {
+    const nextPresets = removeStaleAiRunLogPresets(aiRunLogPresets);
+    const removedCount = aiRunLogPresets.length - nextPresets.length;
+    if (removedCount <= 0) return;
+    persistAiRunLogPresets(
+      nextPresets,
+      `已清理 ${removedCount} 个长期未用的运行日志预设`
+    );
+  };
+
+  const handleMergeDuplicateAiRunLogPresets = () => {
+    const nextPresets = mergeAiRunLogPresetDuplicateGroups(aiRunLogPresets);
+    const mergedCount = aiRunLogPresets.length - nextPresets.length;
+    if (mergedCount <= 0) return;
+    persistAiRunLogPresets(
+      nextPresets,
+      `已合并 ${mergedCount} 个重复运行日志预设`
+    );
+  };
+
   const persistAiRunLogPresetRecommendationDismissals = (
     nextDismissals: Parameters<
       typeof serializeAiRunLogPresetRecommendationDismissals
@@ -5068,6 +5090,12 @@ export default function AIAssistant() {
                 onOpenRunLogPreset={handleOpenAiRunLogPreset}
                 onToggleRunLogPresetPinned={handleToggleAiRunLogPresetPinned}
                 onDeleteRunLogPreset={handleDeleteAiRunLogPreset}
+                onCleanupStaleRunLogPresets={
+                  handleCleanupStaleAiRunLogPresets
+                }
+                onMergeDuplicateRunLogPresets={
+                  handleMergeDuplicateAiRunLogPresets
+                }
                 isSavingRunLogPreset={saveRunLogPresetsSettingMutation.isPending}
               />
             </Suspense>

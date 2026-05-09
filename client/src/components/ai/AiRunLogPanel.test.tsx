@@ -72,6 +72,8 @@ function renderPanel(
       onOpenRunLogPreset={vi.fn()}
       onToggleRunLogPresetPinned={vi.fn()}
       onDeleteRunLogPreset={vi.fn()}
+      onCleanupStaleRunLogPresets={vi.fn()}
+      onMergeDuplicateRunLogPresets={vi.fn()}
       {...overrides}
     />
   );
@@ -445,6 +447,78 @@ describe("AiRunLogPanel", () => {
     expect(maintenance.textContent).toContain(
       "Provider 失败 · OpenAI / OpenAI 失败副本"
     );
+  });
+
+  it("can trigger stale cleanup and duplicate merge actions", () => {
+    const onCleanupStaleRunLogPresets = vi.fn();
+    const onMergeDuplicateRunLogPresets = vi.fn();
+
+    renderPanel(
+      [createRun({ id: "run_failed_plan", feature: "planning", status: "failed" })],
+      {
+        onCleanupStaleRunLogPresets,
+        onMergeDuplicateRunLogPresets,
+        runLogPresets: [
+          {
+            id: "preset-stale",
+            label: "旧规划失败",
+            sourceLabel: "计划生成",
+            sourceType: "route-scope",
+            pinned: false,
+            usageCount: 1,
+            lastOpenedAt: "2026-04-01T00:00:00.000Z",
+            searchText: "timeout",
+            feature: "planning",
+            status: "failed",
+            providerType: "openai-responses",
+            routeScope: "planning",
+            scope: "has-error",
+            createdAt: "2026-04-01T00:00:00.000Z",
+            updatedAt: "2026-04-01T00:00:00.000Z",
+          },
+          {
+            id: "preset-provider",
+            label: "Provider 失败 · OpenAI",
+            sourceLabel: "OpenAI",
+            sourceType: "provider-health",
+            pinned: true,
+            usageCount: 4,
+            lastOpenedAt: "2026-05-08T00:00:00.000Z",
+            searchText: "供应商超时",
+            feature: "all",
+            status: "failed",
+            providerType: "openai-responses",
+            routeScope: "all",
+            scope: "all",
+            createdAt: "2026-05-01T00:00:00.000Z",
+            updatedAt: "2026-05-01T00:00:00.000Z",
+          },
+          {
+            id: "preset-provider-copy",
+            label: "OpenAI 失败副本",
+            sourceLabel: null,
+            sourceType: "manual",
+            pinned: false,
+            usageCount: 0,
+            lastOpenedAt: null,
+            searchText: "供应商超时",
+            feature: "all",
+            status: "failed",
+            providerType: "openai-responses",
+            routeScope: "all",
+            scope: "all",
+            createdAt: "2026-05-02T00:00:00.000Z",
+            updatedAt: "2026-05-02T00:00:00.000Z",
+          },
+        ],
+      }
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "清理长期未用预设" }));
+    fireEvent.click(screen.getByRole("button", { name: "合并重复筛选" }));
+
+    expect(onCleanupStaleRunLogPresets).toHaveBeenCalledTimes(1);
+    expect(onMergeDuplicateRunLogPresets).toHaveBeenCalledTimes(1);
   });
 
   it("reacts to updated initial filters after the panel is mounted", async () => {

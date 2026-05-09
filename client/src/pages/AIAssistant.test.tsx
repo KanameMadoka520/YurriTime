@@ -11,6 +11,10 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { AI_PLAYBOOK_FAVORITES_KEY } from "@/lib/aiPlaybookFavorites";
 import { AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_KEY } from "@/lib/aiRecommendationFeedbacks";
 import { AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY } from "@/lib/aiRecommendationDismissals";
+import {
+  AI_RUN_LOG_PRESETS_KEY,
+  serializeAiRunLogPresets,
+} from "@/lib/aiRunLogPresets";
 import { AI_ASSISTANT_DRAFTS_KEY } from "@/lib/aiWorkspace";
 import { serializeNotificationCenterState } from "@/lib/notificationCenter";
 import AIAssistant from "./AIAssistant";
@@ -139,6 +143,8 @@ vi.mock("@/components/ai/AiRunLogPanel", () => ({
       routeScope?: string;
       scope?: string;
     };
+    onCleanupStaleRunLogPresets?: () => void;
+    onMergeDuplicateRunLogPresets?: () => void;
   }) => (
     <div
       id="ai-run-log"
@@ -150,6 +156,18 @@ vi.mock("@/components/ai/AiRunLogPanel", () => ({
       data-run-log-route-scope={props.initialFilters?.routeScope ?? ""}
       data-run-log-scope={props.initialFilters?.scope ?? ""}
     >
+      <button
+        type="button"
+        onClick={() => props.onCleanupStaleRunLogPresets?.()}
+      >
+        cleanup-stale-run-log-presets
+      </button>
+      <button
+        type="button"
+        onClick={() => props.onMergeDuplicateRunLogPresets?.()}
+      >
+        merge-duplicate-run-log-presets
+      </button>
       run-log
     </div>
   ),
@@ -1665,6 +1683,114 @@ describe("AIAssistant route hydration", () => {
         }),
       });
     });
+  });
+
+  it("cleans stale run-log presets through the assistant settings workflow", async () => {
+    mocks.settingsValuesByKey[AI_RUN_LOG_PRESETS_KEY] = serializeAiRunLogPresets([
+      {
+        id: "preset-stale",
+        label: "旧规划失败",
+        sourceLabel: "计划生成",
+        sourceType: "route-scope",
+        pinned: false,
+        usageCount: 1,
+        lastOpenedAt: "2026-04-01T00:00:00.000Z",
+        searchText: "timeout",
+        feature: "planning",
+        status: "failed",
+        providerType: "openai-responses",
+        routeScope: "planning",
+        scope: "has-error",
+        createdAt: "2026-04-01T00:00:00.000Z",
+        updatedAt: "2026-04-01T00:00:00.000Z",
+      },
+      {
+        id: "preset-provider",
+        label: "Provider 失败 · OpenAI",
+        sourceLabel: "OpenAI",
+        sourceType: "provider-health",
+        pinned: true,
+        usageCount: 5,
+        lastOpenedAt: "2026-05-04T08:05:00.000Z",
+        searchText: "供应商超时",
+        feature: "all",
+        status: "failed",
+        providerType: "openai-responses",
+        routeScope: "all",
+        scope: "all",
+        createdAt: "2026-05-04T08:00:00.000Z",
+        updatedAt: "2026-05-04T08:00:00.000Z",
+      },
+    ]);
+
+    render(<AIAssistant />);
+
+    fireEvent.click(screen.getByRole("button", { name: "cleanup-stale-run-log-presets" }));
+
+    expect(mocks.settingsGetSetData).toHaveBeenLastCalledWith(
+      { key: AI_RUN_LOG_PRESETS_KEY },
+      expect.not.stringContaining("旧规划失败")
+    );
+    expect(mocks.settingsSetMutate).toHaveBeenLastCalledWith({
+      key: AI_RUN_LOG_PRESETS_KEY,
+      value: expect.not.stringContaining("旧规划失败"),
+    });
+  });
+
+  it("merges duplicate run-log presets through the assistant settings workflow", async () => {
+    mocks.settingsValuesByKey[AI_RUN_LOG_PRESETS_KEY] = serializeAiRunLogPresets([
+      {
+        id: "preset-provider",
+        label: "Provider 失败 · OpenAI",
+        sourceLabel: "OpenAI",
+        sourceType: "provider-health",
+        pinned: true,
+        usageCount: 5,
+        lastOpenedAt: "2026-05-04T08:05:00.000Z",
+        searchText: "供应商超时",
+        feature: "all",
+        status: "failed",
+        providerType: "openai-responses",
+        routeScope: "all",
+        scope: "all",
+        createdAt: "2026-05-04T08:00:00.000Z",
+        updatedAt: "2026-05-04T08:00:00.000Z",
+      },
+      {
+        id: "preset-provider-copy",
+        label: "OpenAI 失败副本",
+        sourceLabel: null,
+        sourceType: "manual",
+        pinned: false,
+        usageCount: 2,
+        lastOpenedAt: "2026-05-03T08:05:00.000Z",
+        searchText: "供应商超时",
+        feature: "all",
+        status: "failed",
+        providerType: "openai-responses",
+        routeScope: "all",
+        scope: "all",
+        createdAt: "2026-05-03T08:00:00.000Z",
+        updatedAt: "2026-05-03T08:00:00.000Z",
+      },
+    ]);
+
+    render(<AIAssistant />);
+
+    fireEvent.click(screen.getByRole("button", { name: "merge-duplicate-run-log-presets" }));
+
+    expect(mocks.settingsGetSetData).toHaveBeenLastCalledWith(
+      { key: AI_RUN_LOG_PRESETS_KEY },
+      expect.stringContaining("\"usageCount\":7")
+    );
+    expect(mocks.settingsSetMutate).toHaveBeenLastCalledWith({
+      key: AI_RUN_LOG_PRESETS_KEY,
+      value: expect.stringContaining("\"usageCount\":7"),
+    });
+    const lastSerialized = String(
+      mocks.settingsSetMutate.mock.calls.at(-1)?.[0]?.value ?? ""
+    );
+    expect(lastSerialized).not.toContain("OpenAI 失败副本");
   });
 
   it("does not rewrite notification state when the active approval preview is already read", async () => {

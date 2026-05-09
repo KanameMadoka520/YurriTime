@@ -8,9 +8,11 @@ import {
   findMatchingAiRunLogPreset,
   formatAiRunLogPresetUsageSummary,
   markAiRunLogPresetOpened,
+  mergeAiRunLogPresetDuplicateGroups,
   normalizeAiRunLogPresetFilters,
   parseAiRunLogPresets,
   removeAiRunLogPreset,
+  removeStaleAiRunLogPresets,
   recommendAiRunLogPresetForIssueClusters,
   recommendAiRunLogPresetForProviderHealth,
   serializeAiRunLogPresets,
@@ -203,6 +205,72 @@ describe("aiRunLogPresets", () => {
       "Provider 失败 · OpenAI",
       "OpenAI 失败副本",
     ]);
+  });
+
+  it("can remove stale presets and merge duplicate preset groups", () => {
+    const stalePreset = createAiRunLogPreset({
+      label: "旧规划失败",
+      sourceType: "route-scope",
+      sourceLabel: "计划生成",
+      state: {
+        searchText: "timeout",
+        feature: "planning",
+        status: "failed",
+        routeScope: "planning",
+        scope: "has-error",
+      },
+      usageCount: 1,
+      lastOpenedAt: "2026-04-01T00:00:00.000Z",
+      now: "2026-04-01T00:00:00.000Z",
+    });
+    const providerPreset = createAiRunLogPreset({
+      label: "Provider 失败 · OpenAI",
+      sourceType: "provider-health",
+      sourceLabel: "OpenAI",
+      pinned: true,
+      state: {
+        searchText: "供应商超时",
+        status: "failed",
+        providerType: "openai-responses",
+      },
+      usageCount: 4,
+      lastOpenedAt: "2026-05-08T00:00:00.000Z",
+      now: "2026-05-01T00:00:00.000Z",
+    });
+    const providerCopyPreset = createAiRunLogPreset({
+      label: "OpenAI 失败副本",
+      sourceType: "manual",
+      sourceLabel: null,
+      state: {
+        searchText: "供应商超时",
+        status: "failed",
+        providerType: "openai-responses",
+      },
+      usageCount: 2,
+      lastOpenedAt: "2026-05-06T00:00:00.000Z",
+      now: "2026-05-02T00:00:00.000Z",
+    });
+
+    const withoutStale = removeStaleAiRunLogPresets(
+      [stalePreset, providerPreset, providerCopyPreset],
+      { now: "2026-05-09T00:00:00.000Z" }
+    );
+    expect(withoutStale.map(preset => preset.label)).not.toContain("旧规划失败");
+
+    const merged = mergeAiRunLogPresetDuplicateGroups(
+      [providerPreset, providerCopyPreset],
+      "2026-05-09T00:00:00.000Z"
+    );
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({
+      label: "Provider 失败 · OpenAI",
+      usageCount: 6,
+      pinned: true,
+      sourceType: "provider-health",
+      sourceLabel: "OpenAI",
+      lastOpenedAt: "2026-05-08T00:00:00.000Z",
+      updatedAt: "2026-05-09T00:00:00.000Z",
+    });
   });
 
   it("builds normalized preset drafts for issue clusters", () => {

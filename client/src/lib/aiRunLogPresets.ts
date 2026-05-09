@@ -371,6 +371,24 @@ export function removeAiRunLogPreset(
   return presets.filter(preset => preset.id !== presetId);
 }
 
+export function removeStaleAiRunLogPresets(
+  presets: readonly AiRunLogPreset[],
+  options: {
+    now?: string;
+    staleAfterDays?: number;
+  } = {}
+) {
+  const stalePresetIds = new Set(
+    buildAiRunLogPresetMaintenanceSignals(presets, options).stalePresets.map(
+      preset => preset.id
+    )
+  );
+  if (stalePresetIds.size === 0) return sortAiRunLogPresets(presets);
+  return sortAiRunLogPresets(
+    presets.filter(preset => !stalePresetIds.has(preset.id))
+  );
+}
+
 export function toggleAiRunLogPresetPinned(
   presets: readonly AiRunLogPreset[],
   presetId: string,
@@ -416,6 +434,47 @@ export function formatAiRunLogPresetUsageSummary(
     parts.push(preset.lastOpenedAt.replace("T", " ").slice(0, 16));
   }
   return parts.join(" · ");
+}
+
+export function mergeAiRunLogPresetDuplicateGroups(
+  presets: readonly AiRunLogPreset[],
+  now = new Date().toISOString()
+) {
+  const duplicateGroups =
+    buildAiRunLogPresetMaintenanceSignals(presets).duplicateGroups;
+  if (duplicateGroups.length === 0) return sortAiRunLogPresets(presets);
+
+  const mergedByStateKey = new Map<string, AiRunLogPreset>();
+  for (const group of duplicateGroups) {
+    const sortedGroup = sortAiRunLogPresets(group.presets);
+    const canonical = sortedGroup[0];
+    if (!canonical) continue;
+
+    mergedByStateKey.set(group.stateKey, {
+      ...canonical,
+      pinned: sortedGroup.some(preset => preset.pinned),
+      usageCount: sortedGroup.reduce(
+        (total, preset) => total + preset.usageCount,
+        0
+      ),
+      lastOpenedAt:
+        sortedGroup
+          .map(preset => preset.lastOpenedAt)
+          .filter((value): value is string => Boolean(value))
+          .sort((left, right) => toTime(right) - toTime(left))[0] ?? null,
+      createdAt: sortedGroup
+        .map(preset => preset.createdAt)
+        .sort((left, right) => toTime(left) - toTime(right))[0] ?? now,
+      updatedAt: now,
+    });
+  }
+
+  return sortAiRunLogPresets([
+    ...presets.filter(
+      preset => !mergedByStateKey.has(getAiRunLogPresetStateKey(preset))
+    ),
+    ...Array.from(mergedByStateKey.values()),
+  ]);
 }
 
 export function buildAiRunLogPresetMaintenanceSignals(

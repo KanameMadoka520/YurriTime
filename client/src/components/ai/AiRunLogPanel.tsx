@@ -179,6 +179,8 @@ type AiRunLogPanelProps = {
   onOpenRunLogPreset?: (presetId: string) => Promise<unknown> | unknown;
   onToggleRunLogPresetPinned?: (presetId: string) => Promise<unknown> | unknown;
   onDeleteRunLogPreset?: (presetId: string) => Promise<unknown> | unknown;
+  onCleanupStaleRunLogPresets?: () => Promise<unknown> | unknown;
+  onMergeDuplicateRunLogPresets?: () => Promise<unknown> | unknown;
   isSavingRunLogPreset?: boolean;
   initialFilters?: Partial<{
     searchText: string;
@@ -216,6 +218,8 @@ export function AiRunLogPanel({
   onOpenRunLogPreset,
   onToggleRunLogPresetPinned,
   onDeleteRunLogPreset,
+  onCleanupStaleRunLogPresets,
+  onMergeDuplicateRunLogPresets,
   isSavingRunLogPreset = false,
   initialFilters,
 }: AiRunLogPanelProps) {
@@ -1104,6 +1108,41 @@ export function AiRunLogPanel({
                       <Badge variant="outline">
                         {presetMaintenanceSignals.totalIssues} 项
                       </Badge>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {presetMaintenanceSignals.stalePresets.length > 0 ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={
+                            !onCleanupStaleRunLogPresets || isSavingRunLogPreset
+                          }
+                          onClick={() => {
+                            if (!onCleanupStaleRunLogPresets) return;
+                            void onCleanupStaleRunLogPresets();
+                          }}
+                        >
+                          清理长期未用预设
+                        </Button>
+                      ) : null}
+                      {presetMaintenanceSignals.duplicateGroups.length > 0 ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={
+                            !onMergeDuplicateRunLogPresets ||
+                            isSavingRunLogPreset
+                          }
+                          onClick={() => {
+                            if (!onMergeDuplicateRunLogPresets) return;
+                            void onMergeDuplicateRunLogPresets();
+                          }}
+                        >
+                          合并重复筛选
+                        </Button>
+                      ) : null}
                     </div>
                     {presetMaintenanceSignals.stalePresets.length > 0 ? (
                       <p className="mt-2 text-xs text-muted-foreground">
