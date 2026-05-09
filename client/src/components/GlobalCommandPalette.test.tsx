@@ -546,6 +546,8 @@ describe("GlobalCommandPalette AI route flows", () => {
       {
         id: "preset-plan-failed",
         label: "规划失败",
+        sourceLabel: "计划生成",
+        sourceType: "route-scope",
         pinned: true,
         usageCount: 3,
         lastOpenedAt: "2026-05-09T10:00:00.000Z",
@@ -560,7 +562,16 @@ describe("GlobalCommandPalette AI route flows", () => {
       },
     ]);
 
-    const href = clickQuickAction(/运行日志预设 · 规划失败/);
+    renderPalette();
+    expect(
+      screen.getByRole("button", {
+        name: /运行日志预设 · 规划失败.*能力域 · 计划生成/,
+      })
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: /运行日志预设 · 规划失败/ })
+    );
+    const href = getLastNavigatedUrl();
     expectAiRouteParams(href, {
       section: "ai-run-log",
       runLogSearch: "timeout",

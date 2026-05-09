@@ -68,10 +68,12 @@ import {
   AI_RUN_LOG_PRESETS_KEY,
   createAiRunLogPreset,
   findMatchingAiRunLogPreset,
+  formatAiRunLogPresetSourceLabel,
   markAiRunLogPresetOpened,
   parseAiRunLogPresets,
   serializeAiRunLogPresets,
   upsertAiRunLogPreset,
+  type AiRunLogPresetSourceType,
   type AiRunLogPresetState,
 } from "@/lib/aiRunLogPresets";
 import {
@@ -1037,6 +1039,8 @@ export default function Dashboard() {
   const handleSaveAiRunLogPreset = (input: {
     label: string;
     presetId: string | null;
+    sourceType?: AiRunLogPresetSourceType;
+    sourceLabel?: string | null;
     state: AiRunLogPresetState;
   }) => {
     const existing =
@@ -1050,10 +1054,22 @@ export default function Dashboard() {
           label: input.label,
           state: input.state,
           existingId: existing?.id ?? null,
+          sourceType: input.sourceType ?? existing?.sourceType,
+          sourceLabel: input.sourceLabel ?? existing?.sourceLabel,
         })
       )
     );
-    toast.success(existing ? "已更新运行日志预设" : "已保存运行日志预设");
+    toast.success(
+      existing
+        ? `已更新${formatAiRunLogPresetSourceLabel(
+            input.sourceType ?? existing?.sourceType ?? "manual",
+            input.sourceLabel ?? existing?.sourceLabel
+          )}运行日志预设`
+        : `已保存${formatAiRunLogPresetSourceLabel(
+            input.sourceType ?? "manual",
+            input.sourceLabel
+          )}运行日志预设`
+    );
   };
 
   const handleOpenAiRunLogPreset = (presetId: string) => {

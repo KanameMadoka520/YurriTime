@@ -194,6 +194,8 @@ describe("DashboardAiGovernanceCard", () => {
           {
             id: "preset-openai-failed",
             label: "Provider 失败 · OpenAI",
+            sourceLabel: "OpenAI",
+            sourceType: "provider-health",
             pinned: true,
             usageCount: 5,
             lastOpenedAt: "2026-05-04T08:05:00.000Z",
@@ -265,6 +267,8 @@ describe("DashboardAiGovernanceCard", () => {
     expect(onSaveRunLogPreset).toHaveBeenCalledWith({
       label: "Provider 失败 · OpenAI",
       presetId: "preset-openai-failed",
+      sourceLabel: "OpenAI",
+      sourceType: "provider-health",
       state: expect.objectContaining({
         searchText: "供应商超时",
         status: "failed",
@@ -413,5 +417,85 @@ describe("DashboardAiGovernanceCard", () => {
       "ai-provider-health-report"
     );
     expect(providerHealthHref.searchParams.get("value")).toBe("1");
+  });
+
+  it("surfaces run-log preset maintenance risks on the governance card", () => {
+    render(
+      <DashboardAiGovernanceCard
+        summary={summary}
+        runLogPresets={[
+          {
+            id: "preset-stale",
+            label: "旧规划失败",
+            sourceLabel: "计划生成",
+            sourceType: "route-scope",
+            pinned: false,
+            usageCount: 1,
+            lastOpenedAt: "2026-04-01T00:00:00.000Z",
+            searchText: "timeout",
+            feature: "planning",
+            status: "failed",
+            providerType: "openai-responses",
+            routeScope: "planning",
+            scope: "has-error",
+            createdAt: "2026-04-01T00:00:00.000Z",
+            updatedAt: "2026-04-01T00:00:00.000Z",
+          },
+          {
+            id: "preset-provider",
+            label: "Provider 失败 · OpenAI",
+            sourceLabel: "OpenAI",
+            sourceType: "provider-health",
+            pinned: true,
+            usageCount: 5,
+            lastOpenedAt: "2026-05-04T08:05:00.000Z",
+            searchText: "供应商超时",
+            feature: "all",
+            status: "failed",
+            providerType: "openai-responses",
+            routeScope: "all",
+            scope: "all",
+            createdAt: "2026-05-04T08:00:00.000Z",
+            updatedAt: "2026-05-04T08:00:00.000Z",
+          },
+          {
+            id: "preset-provider-copy",
+            label: "OpenAI 失败副本",
+            sourceLabel: null,
+            sourceType: "manual",
+            pinned: false,
+            usageCount: 0,
+            lastOpenedAt: null,
+            searchText: "供应商超时",
+            feature: "all",
+            status: "failed",
+            providerType: "openai-responses",
+            routeScope: "all",
+            scope: "all",
+            createdAt: "2026-05-02T00:00:00.000Z",
+            updatedAt: "2026-05-02T00:00:00.000Z",
+          },
+        ]}
+      />
+    );
+
+    const maintenance = screen.getByTestId(
+      "dashboard-ai-governance-run-log-preset-maintenance"
+    );
+    expect(maintenance.textContent).toContain("预设维护提醒");
+    expect(maintenance.textContent).toContain("2 项");
+    expect(maintenance.textContent).toContain("旧规划失败");
+    expect(maintenance.textContent).toContain(
+      "Provider 失败 · OpenAI / OpenAI 失败副本"
+    );
+    const manageLink = within(maintenance).getByRole("link", {
+      name: "打开日志预设管理",
+    });
+    const manageHref = new URL(
+      String(manageLink.getAttribute("href") ?? ""),
+      "https://example.test"
+    );
+    expect(manageHref.pathname).toBe("/ai");
+    expect(manageHref.searchParams.get("section")).toBe("ai-run-log");
   });
 });

@@ -14,9 +14,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
+  buildAiRunLogPresetMaintenanceSignals,
+  formatAiRunLogPresetSourceLabel,
   findMatchingAiRunLogPreset,
   recommendAiRunLogPresetForProviderHealth,
   type AiRunLogPreset,
+  type AiRunLogPresetSourceType,
   type AiRunLogPresetState,
 } from "@/lib/aiRunLogPresets";
 import {
@@ -43,6 +46,8 @@ type DashboardAiGovernanceCardProps = {
   onSaveRunLogPreset?: (input: {
     label: string;
     presetId: string | null;
+    sourceType?: AiRunLogPresetSourceType;
+    sourceLabel?: string | null;
     state: AiRunLogPresetState;
   }) => Promise<unknown> | unknown;
   onOpenRunLogPreset?: (presetId: string) => Promise<unknown> | unknown;
@@ -167,6 +172,9 @@ export function DashboardAiGovernanceCard({
     )
       ? rawRecommendedRunLogPreset
       : null;
+  const runLogPresetMaintenance = buildAiRunLogPresetMaintenanceSignals(
+    runLogPresets
+  );
   const metrics = [
     {
       label: "失败运行",
@@ -462,7 +470,13 @@ export function DashboardAiGovernanceCard({
                             {provider.label}
                           </p>
                           {matchingPreset ? (
-                            <Badge variant="secondary">已存预设</Badge>
+                            <Badge variant="secondary">
+                              已存预设 ·{" "}
+                              {formatAiRunLogPresetSourceLabel(
+                                matchingPreset.sourceType,
+                                matchingPreset.sourceLabel
+                              )}
+                            </Badge>
                           ) : null}
                         </div>
                         <p className="truncate text-xs text-muted-foreground">
@@ -528,6 +542,10 @@ export function DashboardAiGovernanceCard({
                           void onSaveRunLogPreset({
                             label: matchingPreset?.label ?? presetDraft.label,
                             presetId: matchingPreset?.id ?? null,
+                            sourceType:
+                              matchingPreset?.sourceType ?? presetDraft.sourceType,
+                            sourceLabel:
+                              matchingPreset?.sourceLabel ?? presetDraft.sourceLabel,
                             state: presetDraft.state,
                           });
                         }}
@@ -579,6 +597,52 @@ export function DashboardAiGovernanceCard({
                 </Button>
               ))}
             </div>
+            {runLogPresetMaintenance.totalIssues > 0 ? (
+              <div
+                className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-xs text-muted-foreground"
+                data-testid="dashboard-ai-governance-run-log-preset-maintenance"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-medium text-foreground">预设维护提醒</p>
+                    <Badge variant="outline">
+                      {runLogPresetMaintenance.totalIssues} 项
+                    </Badge>
+                  </div>
+                  <Button asChild size="sm" variant="outline">
+                    <a href={RUN_LOG_HREF}>打开日志预设管理</a>
+                  </Button>
+                </div>
+                {runLogPresetMaintenance.stalePresets.length > 0 ? (
+                  <p className="mt-2">
+                    长期未打开：
+                    {runLogPresetMaintenance.stalePresets
+                      .slice(0, 3)
+                      .map(preset => preset.label)
+                      .join("、")}
+                    {runLogPresetMaintenance.stalePresets.length > 3
+                      ? " 等"
+                      : ""}
+                    。
+                  </p>
+                ) : null}
+                {runLogPresetMaintenance.duplicateGroups.length > 0 ? (
+                  <p className="mt-1">
+                    重复筛选：
+                    {runLogPresetMaintenance.duplicateGroups
+                      .slice(0, 2)
+                      .map(group =>
+                        group.presets.map(preset => preset.label).join(" / ")
+                      )
+                      .join("；")}
+                    {runLogPresetMaintenance.duplicateGroups.length > 2
+                      ? " 等"
+                      : ""}
+                    。
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
             {recommendedRunLogPreset ? (
               <div className="mt-3 rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 text-xs text-muted-foreground">
                 <p className="font-medium text-foreground">推荐打开的预设</p>

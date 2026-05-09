@@ -274,6 +274,8 @@ describe("AiProviderConfigPanel", () => {
       expect(onSaveRunLogPreset).toHaveBeenCalledWith({
         label: "能力域 · 计划生成",
         presetId: null,
+        sourceLabel: "计划生成",
+        sourceType: "route-scope",
         state: expect.objectContaining({
           routeScope: "planning",
           status: "failed",

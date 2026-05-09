@@ -1,5 +1,8 @@
 import type { AiRunRecord } from "@shared/ai";
-import type { AiRunLogPreset } from "./aiRunLogPresets";
+import {
+  formatAiRunLogPresetSourceLabel,
+  type AiRunLogPreset,
+} from "./aiRunLogPresets";
 import { buildAlgorithmTrainingHref } from "./algorithmRoute";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
 import { buildAiRunLogHref } from "./aiRunLogRoute";
@@ -532,6 +535,12 @@ export function buildGlobalSearchSections(input: {
             "运行日志预设",
             "ai run log preset",
             preset.label,
+            preset.sourceType,
+            preset.sourceLabel,
+            formatAiRunLogPresetSourceLabel(
+              preset.sourceType,
+              preset.sourceLabel
+            ),
             preset.searchText,
             preset.feature,
             preset.status,
@@ -546,7 +555,10 @@ export function buildGlobalSearchSections(input: {
         id: `ai-run-preset:${preset.id}`,
         kind: "ai-run-preset" as const,
         title: preset.label,
-        subtitle: "已保存的 AI 运行日志筛选视图",
+        subtitle: `${formatAiRunLogPresetSourceLabel(
+          preset.sourceType,
+          preset.sourceLabel
+        )} · 已保存的 AI 运行日志筛选视图`,
         runLogPresetId: preset.id,
         href: buildAiRunLogHref({
           searchText: preset.searchText,

@@ -17,6 +17,12 @@ import type { DashboardAiGovernanceProviderHealth } from "./dashboardAiGovernanc
 export const AI_RUN_LOG_PRESETS_KEY = "ai_run_log_presets_v1";
 const MAX_AI_RUN_LOG_PRESETS = 16;
 
+export type AiRunLogPresetSourceType =
+  | "manual"
+  | "issue-cluster"
+  | "route-scope"
+  | "provider-health";
+
 export type AiRunLogPresetState = {
   searchText: string;
   feature: AiRunFeature | "all";
@@ -29,6 +35,8 @@ export type AiRunLogPresetState = {
 export type AiRunLogPreset = AiRunLogPresetState & {
   id: string;
   label: string;
+  sourceType: AiRunLogPresetSourceType;
+  sourceLabel: string | null;
   pinned: boolean;
   usageCount: number;
   lastOpenedAt: string | null;
@@ -41,6 +49,17 @@ export type AiRunLogPresetRecommendation = {
   preset: AiRunLogPreset;
   reason: string;
   source: "issue-cluster" | "provider-health";
+};
+
+export type AiRunLogPresetDuplicateGroup = {
+  stateKey: string;
+  presets: AiRunLogPreset[];
+};
+
+export type AiRunLogPresetMaintenanceSignals = {
+  stalePresets: AiRunLogPreset[];
+  duplicateGroups: AiRunLogPresetDuplicateGroup[];
+  totalIssues: number;
 };
 
 function normalizeAiRunLogPresetState(
@@ -77,6 +96,25 @@ export function sortAiRunLogPresets(presets: readonly AiRunLogPreset[]) {
       toTime(right.updatedAt) - toTime(left.updatedAt) ||
       left.label.localeCompare(right.label)
   );
+}
+
+export function formatAiRunLogPresetSourceLabel(
+  sourceType: AiRunLogPresetSourceType,
+  sourceLabel: string | null | undefined
+) {
+  const normalizedLabel = sourceLabel?.trim() || null;
+
+  switch (sourceType) {
+    case "issue-cluster":
+      return normalizedLabel ? `问题簇 · ${normalizedLabel}` : "问题簇";
+    case "route-scope":
+      return normalizedLabel ? `能力域 · ${normalizedLabel}` : "能力域";
+    case "provider-health":
+      return normalizedLabel ? `Provider · ${normalizedLabel}` : "Provider";
+    case "manual":
+    default:
+      return "手动";
+  }
 }
 
 const ROUTE_SCOPE_LABEL_BY_VALUE = new Map(
@@ -137,6 +175,16 @@ export function parseAiRunLogPresets(raw: string | null | undefined) {
         return {
           id,
           label,
+          sourceType:
+            item.sourceType === "issue-cluster" ||
+            item.sourceType === "route-scope" ||
+            item.sourceType === "provider-health"
+              ? item.sourceType
+              : "manual",
+          sourceLabel:
+            typeof item.sourceLabel === "string" && item.sourceLabel.trim()
+              ? item.sourceLabel.trim()
+              : null,
           pinned: item.pinned === true,
           usageCount:
             typeof item.usageCount === "number" && Number.isFinite(item.usageCount)
@@ -171,6 +219,8 @@ export function serializeAiRunLogPresets(presets: readonly AiRunLogPreset[]) {
     presets.slice(0, MAX_AI_RUN_LOG_PRESETS).map(preset => ({
       id: preset.id,
       label: preset.label,
+      sourceType: preset.sourceType,
+      sourceLabel: preset.sourceLabel,
       pinned: preset.pinned,
       usageCount: preset.usageCount,
       lastOpenedAt: preset.lastOpenedAt,
@@ -203,11 +253,27 @@ export function findMatchingAiRunLogPreset(
   return presets.find(preset => isAiRunLogPresetActive(preset, state)) ?? null;
 }
 
+export function getAiRunLogPresetStateKey(
+  state: Partial<AiRunLogPresetState>
+) {
+  const normalized = normalizeAiRunLogPresetState(state);
+  return JSON.stringify([
+    normalized.searchText,
+    normalized.feature,
+    normalized.status,
+    normalized.providerType,
+    normalized.routeScope,
+    normalized.scope,
+  ]);
+}
+
 export function createAiRunLogPreset(input: {
   label: string;
   state: Partial<AiRunLogPresetState>;
   now?: string;
   existingId?: string | null;
+  sourceType?: AiRunLogPresetSourceType;
+  sourceLabel?: string | null;
   pinned?: boolean;
   usageCount?: number;
   lastOpenedAt?: string | null;
@@ -220,6 +286,8 @@ export function createAiRunLogPreset(input: {
       input.existingId?.trim() ||
       `ai-run-log-preset-${now}-${Math.random().toString(36).slice(2, 8)}`,
     label: label || buildAiRunLogPresetLabel(input.state),
+    sourceType: input.sourceType ?? "manual",
+    sourceLabel: input.sourceLabel?.trim() || null,
     pinned: input.pinned === true,
     usageCount:
       typeof input.usageCount === "number" && Number.isFinite(input.usageCount)
@@ -250,6 +318,8 @@ export function buildAiRunLogPresetDraftForIssueCluster(
 
   return {
     label: `问题簇 · ${cluster.label}`,
+    sourceType: "issue-cluster" as const,
+    sourceLabel: cluster.label,
     state,
   };
 }
@@ -261,6 +331,8 @@ export function buildAiRunLogPresetDraftForRouteScope(input: {
 }) {
   return {
     label: `能力域 · ${input.label}`,
+    sourceType: "route-scope" as const,
+    sourceLabel: input.label,
     state: normalizeAiRunLogPresetState({
       routeScope: input.scope,
       status: input.failedOnly ? "failed" : "all",
@@ -278,6 +350,8 @@ export function upsertAiRunLogPreset(
     ? {
         ...preset,
         createdAt: existing.createdAt,
+        sourceType: preset.sourceType || existing.sourceType,
+        sourceLabel: preset.sourceLabel ?? existing.sourceLabel,
         pinned: preset.pinned || existing.pinned,
         usageCount: preset.usageCount || existing.usageCount,
         lastOpenedAt: preset.lastOpenedAt ?? existing.lastOpenedAt,
@@ -342,6 +416,57 @@ export function formatAiRunLogPresetUsageSummary(
     parts.push(preset.lastOpenedAt.replace("T", " ").slice(0, 16));
   }
   return parts.join(" · ");
+}
+
+export function buildAiRunLogPresetMaintenanceSignals(
+  presets: readonly AiRunLogPreset[],
+  options: {
+    now?: string;
+    staleAfterDays?: number;
+  } = {}
+): AiRunLogPresetMaintenanceSignals {
+  const nowTs = toTime(options.now ?? new Date().toISOString());
+  const staleAfterDays = Math.max(1, options.staleAfterDays ?? 21);
+  const staleAfterMs = staleAfterDays * 24 * 60 * 60 * 1000;
+
+  const stalePresets = sortAiRunLogPresets(
+    presets.filter(preset => {
+      if (preset.pinned) return false;
+      const lastActiveAt = toTime(
+        preset.lastOpenedAt ?? preset.updatedAt ?? preset.createdAt
+      );
+      return nowTs - lastActiveAt >= staleAfterMs;
+    })
+  );
+
+  const duplicateGroups = Array.from(
+    presets.reduce((groups, preset) => {
+      const stateKey = getAiRunLogPresetStateKey(preset);
+      const current = groups.get(stateKey) ?? [];
+      current.push(preset);
+      groups.set(stateKey, current);
+      return groups;
+    }, new Map<string, AiRunLogPreset[]>())
+  )
+    .map(([stateKey, group]) => ({
+      stateKey,
+      presets: sortAiRunLogPresets(group),
+    }))
+    .filter(group => group.presets.length > 1)
+    .sort(
+      (left, right) =>
+        right.presets.length - left.presets.length ||
+        toTime(right.presets[0]?.lastOpenedAt) -
+          toTime(left.presets[0]?.lastOpenedAt) ||
+        left.presets[0]?.label.localeCompare(right.presets[0]?.label ?? "") ||
+        left.stateKey.localeCompare(right.stateKey)
+    );
+
+  return {
+    stalePresets,
+    duplicateGroups,
+    totalIssues: stalePresets.length + duplicateGroups.length,
+  };
 }
 
 function scoreAiRunLogPresetMatch(

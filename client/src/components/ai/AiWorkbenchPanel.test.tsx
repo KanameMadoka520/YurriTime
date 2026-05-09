@@ -342,6 +342,8 @@ describe("AiWorkbenchPanel", () => {
           {
             id: "preset-plan-failed",
             label: "规划失败",
+            sourceLabel: "计划生成",
+            sourceType: "route-scope",
             pinned: true,
             usageCount: 3,
             lastOpenedAt: "2026-04-12T23:10:00.000Z",
@@ -416,11 +418,15 @@ describe("AiWorkbenchPanel", () => {
     expect(callbacks.onSaveRunLogPreset).toHaveBeenCalledWith({
       label: "问题簇 · 供应商超时",
       presetId: null,
+      sourceLabel: "供应商超时",
+      sourceType: "issue-cluster",
       state: expect.objectContaining({
         searchText: "timeout|超时",
         feature: "review",
         providerType: "openai-responses",
+        routeScope: "all",
         scope: "has-error",
+        status: "all",
       }),
     });
   });
@@ -463,6 +469,8 @@ describe("AiWorkbenchPanel", () => {
           {
             id: "preset-timeout",
             label: "问题簇 · 供应商超时",
+            sourceLabel: "供应商超时",
+            sourceType: "issue-cluster",
             pinned: false,
             usageCount: 1,
             lastOpenedAt: "2026-04-12T23:10:00.000Z",
@@ -496,11 +504,15 @@ describe("AiWorkbenchPanel", () => {
     expect(callbacks.onSaveRunLogPreset).toHaveBeenCalledWith({
       label: "问题簇 · 供应商超时",
       presetId: "preset-timeout",
+      sourceLabel: "供应商超时",
+      sourceType: "issue-cluster",
       state: expect.objectContaining({
         searchText: "timeout|超时",
         feature: "review",
         providerType: "openai-responses",
+        routeScope: "all",
         scope: "has-error",
+        status: "all",
       }),
     });
   });

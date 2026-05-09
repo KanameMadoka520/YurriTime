@@ -220,6 +220,8 @@ export function buildDashboardAiProviderHealthRunLogPresetDraft(
 ) {
   return {
     label: `Provider 失败 · ${provider.label}`,
+    sourceType: "provider-health" as const,
+    sourceLabel: provider.label,
     state: {
       searchText: provider.latestError ?? provider.label,
       feature: provider.latestError?.includes("规划") ? "planning" : "all",

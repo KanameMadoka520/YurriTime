@@ -3,6 +3,7 @@ import {
   buildAiRunLogPresetLabel,
   buildAiRunLogPresetDraftForIssueCluster,
   buildAiRunLogPresetDraftForRouteScope,
+  buildAiRunLogPresetMaintenanceSignals,
   createAiRunLogPreset,
   findMatchingAiRunLogPreset,
   formatAiRunLogPresetUsageSummary,
@@ -141,6 +142,67 @@ describe("aiRunLogPresets", () => {
     expect(formatAiRunLogPresetUsageSummary(opened[0])).toContain(
       "2026-05-09 01:23"
     );
+  });
+
+  it("surfaces stale and duplicate presets for maintenance", () => {
+    const presets = [
+      createAiRunLogPreset({
+        label: "旧规划失败",
+        sourceType: "route-scope",
+        sourceLabel: "计划生成",
+        state: {
+          searchText: "timeout",
+          feature: "planning",
+          status: "failed",
+          routeScope: "planning",
+          scope: "has-error",
+        },
+        usageCount: 1,
+        lastOpenedAt: "2026-04-01T00:00:00.000Z",
+        now: "2026-04-01T00:00:00.000Z",
+      }),
+      createAiRunLogPreset({
+        label: "Provider 失败 · OpenAI",
+        sourceType: "provider-health",
+        sourceLabel: "OpenAI",
+        pinned: true,
+        state: {
+          searchText: "供应商超时",
+          status: "failed",
+          providerType: "openai-responses",
+        },
+        usageCount: 4,
+        lastOpenedAt: "2026-05-08T00:00:00.000Z",
+        now: "2026-05-01T00:00:00.000Z",
+      }),
+      createAiRunLogPreset({
+        label: "OpenAI 失败副本",
+        sourceType: "manual",
+        sourceLabel: null,
+        state: {
+          searchText: "供应商超时",
+          status: "failed",
+          providerType: "openai-responses",
+        },
+        usageCount: 0,
+        lastOpenedAt: null,
+        now: "2026-05-02T00:00:00.000Z",
+      }),
+    ];
+
+    const signals = buildAiRunLogPresetMaintenanceSignals(presets, {
+      now: "2026-05-09T00:00:00.000Z",
+    });
+
+    expect(signals.totalIssues).toBe(2);
+    expect(signals.stalePresets.map(preset => preset.label)).toEqual([
+      "旧规划失败",
+    ]);
+    expect(signals.duplicateGroups).toHaveLength(1);
+    expect(signals.duplicateGroups[0]?.presets.map(preset => preset.label)).toEqual([
+      "Provider 失败 · OpenAI",
+      "OpenAI 失败副本",
+    ]);
   });
 
   it("builds normalized preset drafts for issue clusters", () => {

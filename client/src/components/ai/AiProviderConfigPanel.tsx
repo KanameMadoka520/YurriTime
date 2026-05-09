@@ -37,7 +37,9 @@ import { buildAiProviderRoutingDiagnostics } from "@/lib/aiProviderRoutingDiagno
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
   buildAiRunLogPresetDraftForRouteScope,
+  formatAiRunLogPresetSourceLabel,
   findMatchingAiRunLogPreset,
+  type AiRunLogPresetSourceType,
   type AiRunLogPreset,
   type AiRunLogPresetState,
 } from "@/lib/aiRunLogPresets";
@@ -130,6 +132,8 @@ type AiProviderConfigPanelProps = {
   onSaveRunLogPreset?: (input: {
     label: string;
     presetId: string | null;
+    sourceType?: AiRunLogPresetSourceType;
+    sourceLabel?: string | null;
     state: AiRunLogPresetState;
   }) => Promise<void> | void;
   isSavingRunLogPreset?: boolean;
@@ -635,7 +639,13 @@ export function AiProviderConfigPanel({
                   <p className="font-medium text-foreground">{item.label}</p>
                   {matchingPreset ? (
                     <div className="mt-1">
-                      <Badge variant="secondary">已存预设</Badge>
+                      <Badge variant="secondary">
+                        已存预设 ·{" "}
+                        {formatAiRunLogPresetSourceLabel(
+                          matchingPreset.sourceType,
+                          matchingPreset.sourceLabel
+                        )}
+                      </Badge>
                     </div>
                   ) : null}
                   <p className="mt-1">
@@ -679,6 +689,10 @@ export function AiProviderConfigPanel({
                         void onSaveRunLogPreset({
                           label: matchingPreset?.label ?? presetDraft.label,
                           presetId: matchingPreset?.id ?? null,
+                          sourceType:
+                            matchingPreset?.sourceType ?? presetDraft.sourceType,
+                          sourceLabel:
+                            matchingPreset?.sourceLabel ?? presetDraft.sourceLabel,
                           state: presetDraft.state,
                         });
                       }}

@@ -44,8 +44,11 @@ import { AI_PROVIDER_ROUTE_SCOPE_OPTIONS } from "@/lib/aiProviderRouting";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
   buildAiRunLogPresetLabel,
+  buildAiRunLogPresetMaintenanceSignals,
   formatAiRunLogPresetUsageSummary,
+  formatAiRunLogPresetSourceLabel,
   findMatchingAiRunLogPreset,
+  type AiRunLogPresetSourceType,
   type AiRunLogPreset,
   type AiRunLogPresetState,
 } from "@/lib/aiRunLogPresets";
@@ -169,6 +172,8 @@ type AiRunLogPanelProps = {
   onSaveRunLogPreset?: (input: {
     label: string;
     presetId: string | null;
+    sourceType?: AiRunLogPresetSourceType;
+    sourceLabel?: string | null;
     state: AiRunLogPresetState;
   }) => Promise<unknown> | unknown;
   onOpenRunLogPreset?: (presetId: string) => Promise<unknown> | unknown;
@@ -427,6 +432,10 @@ export function AiRunLogPanel({
         : null),
     [editingPresetId, runLogPresets]
   );
+  const presetMaintenanceSignals = useMemo(
+    () => buildAiRunLogPresetMaintenanceSignals(runLogPresets),
+    [runLogPresets]
+  );
 
   useEffect(() => {
     if (editingPresetId && !runLogPresets.some(preset => preset.id === editingPresetId)) {
@@ -488,6 +497,8 @@ export function AiRunLogPanel({
     await onSaveRunLogPreset({
       label: presetLabelInput.trim() || suggestedPresetLabel,
       presetId: editingPresetId ?? activePreset?.id ?? null,
+      sourceType: editingPreset?.sourceType ?? activePreset?.sourceType,
+      sourceLabel: editingPreset?.sourceLabel ?? activePreset?.sourceLabel,
       state: currentPresetState,
     });
     setPresetLabelInput("");
@@ -1081,6 +1092,51 @@ export function AiRunLogPanel({
                     保存当前视图
                   </Button>
                 </div>
+                {presetMaintenanceSignals.totalIssues > 0 ? (
+                  <div
+                    className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3"
+                    data-testid="ai-run-log-preset-maintenance"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-medium text-foreground">
+                        预设维护提醒
+                      </p>
+                      <Badge variant="outline">
+                        {presetMaintenanceSignals.totalIssues} 项
+                      </Badge>
+                    </div>
+                    {presetMaintenanceSignals.stalePresets.length > 0 ? (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        长期未打开：超过 21 天未使用的预设有
+                        {presetMaintenanceSignals.stalePresets
+                          .slice(0, 3)
+                          .map(preset => preset.label)
+                          .join("、")}
+                        {presetMaintenanceSignals.stalePresets.length > 3
+                          ? " 等"
+                          : ""}
+                        。
+                      </p>
+                    ) : null}
+                    {presetMaintenanceSignals.duplicateGroups.length > 0 ? (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        重复筛选：
+                        {presetMaintenanceSignals.duplicateGroups
+                          .slice(0, 2)
+                          .map(group =>
+                            group.presets
+                              .map(preset => preset.label)
+                              .join(" / ")
+                          )
+                          .join("；")}
+                        {presetMaintenanceSignals.duplicateGroups.length > 2
+                          ? " 等"
+                          : ""}
+                        。
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {runLogPresets.length > 0 ? (
                   <div className="mt-3 flex flex-wrap gap-2">
                     {runLogPresets.map(preset => (
@@ -1105,6 +1161,12 @@ export function AiRunLogPanel({
                         </Button>
                         <span className="text-[11px] text-muted-foreground">
                           {formatAiRunLogPresetUsageSummary(preset)}
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          {formatAiRunLogPresetSourceLabel(
+                            preset.sourceType,
+                            preset.sourceLabel
+                          )}
                         </span>
                         <Button
                           type="button"

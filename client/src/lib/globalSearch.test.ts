@@ -42,7 +42,11 @@ describe("buildGlobalSearchSections", () => {
         {
           id: "preset-plan-failed",
           label: "规划失败",
+          sourceLabel: "计划生成",
+          sourceType: "route-scope",
           pinned: true,
+          usageCount: 3,
+          lastOpenedAt: "2026-04-12T09:00:00.000Z",
           searchText: "timeout",
           feature: "planning",
           status: "failed",
@@ -127,13 +131,17 @@ describe("buildGlobalSearchSections", () => {
 
   it("matches saved ai run-log presets and builds their deep links", () => {
     const sections = buildGlobalSearchSections({
-      query: "规划失败",
+      query: "计划生成",
       runs: [],
       aiRunLogPresets: [
         {
           id: "preset-plan-failed",
           label: "规划失败",
+          sourceLabel: "计划生成",
+          sourceType: "route-scope",
           pinned: true,
+          usageCount: 3,
+          lastOpenedAt: "2026-04-12T09:00:00.000Z",
           searchText: "timeout",
           feature: "planning",
           status: "failed",
@@ -155,6 +163,7 @@ describe("buildGlobalSearchSections", () => {
         id: "ai-run-preset:preset-plan-failed",
         kind: "ai-run-preset",
         title: "规划失败",
+        subtitle: "能力域 · 计划生成 · 已保存的 AI 运行日志筛选视图",
         href: expect.stringContaining("runLogFeature=planning"),
         badge: "日志预设",
       }),

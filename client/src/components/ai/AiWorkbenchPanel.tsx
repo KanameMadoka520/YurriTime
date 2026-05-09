@@ -1,7 +1,11 @@
 import type { AutomationJobRecord } from "@shared/automation";
 import type { AiRunRecord } from "@shared/ai";
 import type { AiDraftInboxItem } from "@/lib/aiWorkspace";
-import type { AiRunLogPreset, AiRunLogPresetState } from "@/lib/aiRunLogPresets";
+import type {
+  AiRunLogPreset,
+  AiRunLogPresetSourceType,
+  AiRunLogPresetState,
+} from "@/lib/aiRunLogPresets";
 import {
   Accordion,
   AccordionContent,
@@ -19,6 +23,7 @@ import {
 } from "@/lib/aiRunLogRoute";
 import {
   buildAiRunLogPresetDraftForIssueCluster,
+  formatAiRunLogPresetSourceLabel,
   findMatchingAiRunLogPreset,
   recommendAiRunLogPresetForIssueClusters,
 } from "@/lib/aiRunLogPresets";
@@ -57,6 +62,8 @@ type AiWorkbenchPanelProps = {
   onSaveRunLogPreset?: (input: {
     label: string;
     presetId: string | null;
+    sourceType?: AiRunLogPresetSourceType;
+    sourceLabel?: string | null;
     state: AiRunLogPresetState;
   }) => Promise<unknown> | unknown;
   onOpenRunLogPreset?: (presetId: string) => Promise<unknown> | unknown;
@@ -338,25 +345,33 @@ export function AiWorkbenchPanel({
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               {runLogPresets.slice(0, 4).map(preset => (
-                <Button key={preset.id} size="sm" variant="outline" asChild>
-                  <a
-                    href={buildAiRunLogHref({
-                      searchText: preset.searchText,
-                      feature: preset.feature,
-                      status: preset.status,
-                      providerType: preset.providerType,
-                      routeScope: preset.routeScope,
-                      scope: preset.scope,
-                    })}
-                    onClick={() => {
-                      if (!onOpenRunLogPreset) return;
-                      void onOpenRunLogPreset(preset.id);
-                    }}
-                  >
-                    {preset.pinned ? "固定 · " : ""}
-                    {preset.label}
-                  </a>
-                </Button>
+                <div key={preset.id} className="flex items-center gap-2">
+                  <Button size="sm" variant="outline" asChild>
+                    <a
+                      href={buildAiRunLogHref({
+                        searchText: preset.searchText,
+                        feature: preset.feature,
+                        status: preset.status,
+                        providerType: preset.providerType,
+                        routeScope: preset.routeScope,
+                        scope: preset.scope,
+                      })}
+                      onClick={() => {
+                        if (!onOpenRunLogPreset) return;
+                        void onOpenRunLogPreset(preset.id);
+                      }}
+                    >
+                      {preset.pinned ? "固定 · " : ""}
+                      {preset.label}
+                    </a>
+                  </Button>
+                  <span className="self-center text-[11px] text-muted-foreground">
+                    {formatAiRunLogPresetSourceLabel(
+                      preset.sourceType,
+                      preset.sourceLabel
+                    )}
+                  </span>
+                </div>
               ))}
             </div>
             {recommendedRunLogPreset ? (
@@ -484,6 +499,10 @@ export function AiWorkbenchPanel({
                             void onSaveRunLogPreset({
                               label: matchingPreset?.label ?? presetDraft.label,
                               presetId: matchingPreset?.id ?? null,
+                              sourceType:
+                                matchingPreset?.sourceType ?? presetDraft.sourceType,
+                              sourceLabel:
+                                matchingPreset?.sourceLabel ?? presetDraft.sourceLabel,
                               state: presetDraft.state,
                             });
                           }}

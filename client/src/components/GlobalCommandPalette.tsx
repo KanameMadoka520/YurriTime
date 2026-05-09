@@ -60,6 +60,7 @@ import { buildFileManagerHref } from "@/lib/filesRoute";
 import { buildGlobalSearchSections } from "@/lib/globalSearch";
 import {
   AI_RUN_LOG_PRESETS_KEY,
+  formatAiRunLogPresetSourceLabel,
   markAiRunLogPresetOpened,
   parseAiRunLogPresets,
   serializeAiRunLogPresets,
@@ -317,7 +318,10 @@ export default function GlobalCommandPalette({
       aiRunLogPresets.map(preset => ({
         id: `run-log-preset-${preset.id}`,
         label: `运行日志预设 · ${preset.label}`,
-        description: "一键打开已保存的 AI 运行日志筛选视图。",
+        description: `${formatAiRunLogPresetSourceLabel(
+          preset.sourceType,
+          preset.sourceLabel
+        )} · 一键打开已保存的 AI 运行日志筛选视图。`,
         href: buildAiRunLogHref({
           searchText: preset.searchText,
           feature: preset.feature,
@@ -339,6 +343,12 @@ export default function GlobalCommandPalette({
           "日志",
           "预设",
           preset.label,
+          preset.sourceType,
+          preset.sourceLabel ?? "",
+          formatAiRunLogPresetSourceLabel(
+            preset.sourceType,
+            preset.sourceLabel
+          ),
         ],
       })),
     [aiRunLogPresets]

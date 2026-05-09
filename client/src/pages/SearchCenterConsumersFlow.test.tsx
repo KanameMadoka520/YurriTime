@@ -478,6 +478,8 @@ describe("SearchCenterConsumersFlow", () => {
       {
         id: "preset-plan-failed",
         label: "规划失败",
+        sourceLabel: "计划生成",
+        sourceType: "route-scope",
         pinned: true,
         usageCount: 3,
         lastOpenedAt: "2026-04-19T10:00:00.000Z",
