@@ -136,6 +136,7 @@ vi.mock("@/components/ai/AiRunLogPanel", () => ({
       feature?: string;
       status?: string;
       providerType?: string;
+      routeScope?: string;
     };
   }) => (
     <div
@@ -145,6 +146,7 @@ vi.mock("@/components/ai/AiRunLogPanel", () => ({
       data-run-log-feature={props.initialFilters?.feature ?? ""}
       data-run-log-status={props.initialFilters?.status ?? ""}
       data-run-log-provider-type={props.initialFilters?.providerType ?? ""}
+      data-run-log-route-scope={props.initialFilters?.routeScope ?? ""}
     >
       run-log
     </div>
@@ -236,6 +238,8 @@ vi.mock("@/lib/trpc", () => ({
       },
       setConfig: { useMutation: () => mocks.createMutation() },
       testConnection: { useMutation: () => mocks.createMutation() },
+      exportConfigPackage: { useMutation: () => mocks.createMutation() },
+      importConfigPackage: { useMutation: () => mocks.createMutation() },
       previewInbox: {
         useMutation: (
           options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
@@ -322,6 +326,7 @@ vi.mock("@/lib/trpc", () => ({
     },
     file: {
       list: { useQuery: () => mocks.createQuery(mocks.files) },
+      upload: { useMutation: () => mocks.createMutation() },
     },
     customRecord: {
       list: {
@@ -560,18 +565,19 @@ describe("AIAssistant route hydration", () => {
     window.history.replaceState(
       {},
       "",
-      "/ai?section=ai-run-log&runLogSearch=timeout&runLogProviderType=openai-responses&runLogStatus=failed"
+      "/ai?section=ai-run-log&runLogSearch=timeout&runLogProviderType=openai-responses&runLogStatus=failed&runLogRouteScope=planning"
     );
 
     render(<AIAssistant />);
 
     expect(screen.getByText("run-log")).toBeTruthy();
-    const runLog = document.getElementById("ai-run-log");
+    const runLog = screen.getByText("run-log");
     expect(runLog?.getAttribute("data-run-log-search")).toBe("timeout");
     expect(runLog?.getAttribute("data-run-log-provider-type")).toBe(
       "openai-responses"
     );
     expect(runLog?.getAttribute("data-run-log-status")).toBe("failed");
+    expect(runLog?.getAttribute("data-run-log-route-scope")).toBe("planning");
     expect(mocks.setLocation).toHaveBeenCalledWith("/ai", { replace: true });
   });
 

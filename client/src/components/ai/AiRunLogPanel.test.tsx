@@ -71,6 +71,19 @@ function renderPanel(
   );
 }
 
+function getRunLogReviewHref() {
+  return new URL(
+    String(
+      screen
+        .getByRole("link", {
+          name: /AI 复盘日志/,
+        })
+        .getAttribute("href") ?? ""
+    ),
+    "https://example.test"
+  );
+}
+
 describe("AiRunLogPanel", () => {
   it("copies a shareable view link for the current filters", async () => {
     Object.defineProperty(navigator, "clipboard", {
@@ -195,8 +208,55 @@ describe("AiRunLogPanel", () => {
     await waitFor(() => {
       expect(screen.getByText("当前显示 1 / 2 条运行记录")).toBeTruthy();
     });
-    expect(screen.getByText("run_failed_plan")).toBeTruthy();
-    expect(screen.queryByText("run_completed_review")).toBeNull();
+    const href = getRunLogReviewHref();
+    expect(href.searchParams.get("draftText")).toContain("run_failed_plan");
+    expect(href.searchParams.get("draftText")).not.toContain(
+      "run_completed_review"
+    );
+  });
+
+  it("applies route scope filters from deep-link state and shares them back out", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn(async () => undefined) },
+      configurable: true,
+    });
+
+    renderPanel(
+      [
+        createRun({
+          id: "run_failed_plan",
+          feature: "planning",
+          status: "failed",
+          error: "供应商超时",
+        }),
+        createRun({
+          id: "run_completed_review",
+          feature: "review",
+          status: "completed",
+          summary: "正常完成",
+        }),
+      ],
+      {
+        initialFilters: {
+          routeScope: "planning",
+        },
+      }
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("当前显示 1 / 2 条运行记录")).toBeTruthy();
+    });
+    const href = getRunLogReviewHref();
+    expect(href.searchParams.get("draftText")).toContain("run_failed_plan");
+    expect(href.searchParams.get("draftText")).not.toContain(
+      "run_completed_review"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "复制当前视图链接" }));
+    await Promise.resolve();
+
+    const copied = (navigator.clipboard.writeText as any).mock.calls.at(-1)?.[0] ?? "";
+    expect(copied).toContain("runLogRouteScope=planning");
   });
 
   it("reacts to updated initial filters after the panel is mounted", async () => {

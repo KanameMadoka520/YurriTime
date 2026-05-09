@@ -1,9 +1,11 @@
 import type {
+  AiProviderRouteScope,
   AiProviderType,
   AiRunFeature,
   AiRunRecord,
   AiRunStatus,
 } from "@shared/ai";
+import { mapAiRunFeatureToRouteScope } from "@shared/ai";
 import {
   describeOperation,
   formatFeatureLabel,
@@ -23,6 +25,7 @@ export type AiRunFilterState = {
   feature: AiRunFeature | "all";
   status: AiRunStatus | "all";
   providerType: AiProviderType | "all";
+  routeScope: AiProviderRouteScope | "all";
   scope: AiRunScopeFilter;
 };
 
@@ -87,6 +90,13 @@ export function filterAiRuns(
     if (
       filters.providerType !== "all" &&
       run.provider.providerType !== filters.providerType
+    ) {
+      return false;
+    }
+
+    if (
+      filters.routeScope !== "all" &&
+      mapAiRunFeatureToRouteScope(run.feature) !== filters.routeScope
     ) {
       return false;
     }

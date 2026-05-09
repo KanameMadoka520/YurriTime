@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   aiProviderTypeSchema,
+  type AiProviderRouteScope,
   mapAiRunFeatureToRouteScope,
   aiRunFeatureSchema,
   aiRunStatusSchema,
@@ -26,7 +27,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { groupAiRunsByDate } from "@/lib/aiRunGroups";
 import {
   formatFeatureLabel,
@@ -36,6 +36,8 @@ import {
 } from "@/lib/aiDisplay";
 import { canReplayAiRun } from "@/lib/aiRunReplay";
 import { filterAiRuns, type AiRunScopeFilter } from "@/lib/aiRunFilters";
+import { AI_PROVIDER_ROUTE_SCOPE_OPTIONS } from "@/lib/aiProviderRouting";
+import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
   Bot,
   Brain,
@@ -73,6 +75,17 @@ const SCOPE_OPTIONS: Array<{ value: AiRunScopeFilter; label: string }> = [
   { value: "has-artifacts", label: "有步骤轨迹" },
   { value: "has-error", label: "有错误" },
   { value: "has-applied", label: "已应用过写入" },
+];
+
+const ROUTE_SCOPE_OPTIONS: Array<{
+  value: AiProviderRouteScope | "all";
+  label: string;
+}> = [
+  { value: "all", label: "全部能力域" },
+  ...AI_PROVIDER_ROUTE_SCOPE_OPTIONS.map(option => ({
+    value: option.scope,
+    label: option.label,
+  })),
 ];
 
 function formatRouteScopeLabel(scope: ReturnType<typeof mapAiRunFeatureToRouteScope>) {
@@ -153,6 +166,7 @@ type AiRunLogPanelProps = {
     feature: AiRunRecord["feature"] | "all";
     status: AiRunRecord["status"] | "all";
     providerType: AiRunRecord["provider"]["providerType"] | "all";
+    routeScope: AiProviderRouteScope | "all";
   }>;
 };
 
@@ -189,6 +203,9 @@ export function AiRunLogPanel({
   const [providerTypeFilter, setProviderTypeFilter] = useState<
     "all" | AiRunRecord["provider"]["providerType"]
   >(initialFilters?.providerType ?? "all");
+  const [routeScopeFilter, setRouteScopeFilter] = useState<
+    "all" | AiProviderRouteScope
+  >(initialFilters?.routeScope ?? "all");
   const [scopeFilter, setScopeFilter] = useState<AiRunScopeFilter>("all");
 
   useEffect(() => {
@@ -204,9 +221,13 @@ export function AiRunLogPanel({
     if (initialFilters?.providerType != null) {
       setProviderTypeFilter(initialFilters.providerType);
     }
+    if (initialFilters?.routeScope != null) {
+      setRouteScopeFilter(initialFilters.routeScope);
+    }
   }, [
     initialFilters?.feature,
     initialFilters?.providerType,
+    initialFilters?.routeScope,
     initialFilters?.searchText,
     initialFilters?.status,
   ]);
@@ -235,6 +256,7 @@ export function AiRunLogPanel({
       feature: featureFilter,
       status: statusFilter,
       providerType: providerTypeFilter,
+      routeScope: routeScopeFilter,
       scope: scopeFilter,
     },
     {
@@ -252,12 +274,17 @@ export function AiRunLogPanel({
       featureFilter === "all" ? null : formatFeatureLabel(featureFilter),
       statusFilter === "all" ? null : formatRunStatus(statusFilter),
       providerTypeFilter === "all" ? null : providerTypeFilter,
+      routeScopeFilter === "all"
+        ? null
+        : ROUTE_SCOPE_OPTIONS.find(option => option.value === routeScopeFilter)
+            ?.label,
       searchText.trim() ? `搜索：${searchText.trim()}` : null,
     ].filter((part): part is string => Boolean(part));
     return parts.join(" / ") || "全部运行";
   }, [
     featureFilter,
     providerTypeFilter,
+    routeScopeFilter,
     scopeFilter,
     searchText,
     statusFilter,
@@ -319,14 +346,20 @@ export function AiRunLogPanel({
   );
   const currentRunLogHref = useMemo(
     () =>
-      buildAiAssistantHref({
-        sectionId: "ai-run-log",
-        runLogSearch: searchText,
-        runLogFeature: featureFilter,
-        runLogStatus: statusFilter,
-        runLogProviderType: providerTypeFilter,
+      buildAiRunLogHref({
+        searchText,
+        feature: featureFilter,
+        status: statusFilter,
+        providerType: providerTypeFilter,
+        routeScope: routeScopeFilter,
       }),
-    [featureFilter, providerTypeFilter, searchText, statusFilter]
+    [
+      featureFilter,
+      providerTypeFilter,
+      routeScopeFilter,
+      searchText,
+      statusFilter,
+    ]
   );
 
   useEffect(() => {
@@ -360,6 +393,7 @@ export function AiRunLogPanel({
     setFeatureFilter("all");
     setStatusFilter("all");
     setProviderTypeFilter("all");
+    setRouteScopeFilter("all");
     setScopeFilter("all");
   };
 
@@ -904,7 +938,7 @@ export function AiRunLogPanel({
                 </div>
               </div>
 
-              <div className="mt-4 grid gap-3 lg:grid-cols-[2fr_repeat(4,minmax(0,1fr))]">
+              <div className="mt-4 grid gap-3 lg:grid-cols-[2fr_repeat(5,minmax(0,1fr))]">
                 <div className="space-y-2">
                   <Label>搜索</Label>
                   <div className="relative">
@@ -980,6 +1014,27 @@ export function AiRunLogPanel({
                       {aiProviderTypeSchema.options.map(providerType => (
                         <SelectItem key={providerType} value={providerType}>
                           {providerType}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label>能力域</Label>
+                  <Select
+                    value={routeScopeFilter}
+                    onValueChange={value =>
+                      setRouteScopeFilter(value as "all" | AiProviderRouteScope)
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ROUTE_SCOPE_OPTIONS.map(option => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
                         </SelectItem>
                       ))}
                     </SelectContent>

@@ -38,6 +38,7 @@ function createFilters(
     feature: "all",
     status: "all",
     providerType: "all",
+    routeScope: "all",
     scope: "all",
     ...overrides,
   };
@@ -59,6 +60,19 @@ describe("filterAiRuns", () => {
     }),
     createRun({
       id: "run_preview",
+      feature: "inbox-preview",
+      status: "preview_ready",
+      inputText: "preview natural language draft",
+      summary: "预览草稿待确认",
+      provider: {
+        providerType: "ollama-chat",
+        providerLabel: "Ollama",
+        baseUrl: "http://127.0.0.1:11434",
+        model: "qwen2.5:14b-instruct",
+      },
+    }),
+    createRun({
+      id: "run_workflow",
       feature: "workflow",
       status: "preview_ready",
       inputText: "generate agent workflow",
@@ -97,7 +111,7 @@ describe("filterAiRuns", () => {
       filterAiRuns(runs, createFilters({ searchText: "ollama" })).map(
         run => run.id
       )
-    ).toEqual(["run_preview"]);
+    ).toEqual(["run_preview", "run_workflow"]);
   });
 
   it("matches multiple search terms and supports pipe-separated alternatives", () => {
@@ -127,7 +141,7 @@ describe("filterAiRuns", () => {
         runs,
         createFilters({
           status: "preview_ready",
-          feature: "workflow",
+          feature: "inbox-preview",
           providerType: "ollama-chat",
         })
       ).map(run => run.id)
@@ -139,13 +153,33 @@ describe("filterAiRuns", () => {
       filterAiRuns(runs, createFilters({ scope: "has-artifacts" })).map(
         run => run.id
       )
-    ).toEqual(["run_preview"]);
+    ).toEqual(["run_workflow"]);
 
     expect(
       filterAiRuns(runs, createFilters({ scope: "has-error" })).map(
         run => run.id
       )
     ).toEqual(["run_failed"]);
+  });
+
+  it("supports provider route scope filters across multiple features", () => {
+    expect(
+      filterAiRuns(runs, createFilters({ routeScope: "review" })).map(
+        run => run.id
+      )
+    ).toEqual(["run_review"]);
+
+    expect(
+      filterAiRuns(runs, createFilters({ routeScope: "workflow" })).map(
+        run => run.id
+      )
+    ).toEqual(["run_workflow"]);
+
+    expect(
+      filterAiRuns(runs, createFilters({ routeScope: "preview" })).map(
+        run => run.id
+      )
+    ).toEqual(["run_preview"]);
   });
 
   it("can search external source file names when provided by the caller", () => {

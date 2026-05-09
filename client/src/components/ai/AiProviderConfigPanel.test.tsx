@@ -103,6 +103,8 @@ const baseProps: React.ComponentProps<typeof AiProviderConfigPanel> = {
   handleSelectProviderProfile: vi.fn(),
   handleSetPrimaryProvider: vi.fn(async () => {}),
   handleCloneProviderProfile: vi.fn(async () => {}),
+  handleFillUnassignedRouting: vi.fn(async () => {}),
+  handleClearProfileRouting: vi.fn(async () => {}),
   handleToggleFallbackProvider: vi.fn(async () => {}),
   handleDeleteProviderProfile: vi.fn(async () => {}),
   handleExportProviderConfigPackage: vi.fn(async () => {}),
@@ -152,6 +154,70 @@ describe("AiProviderConfigPanel", () => {
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "导入" }).hasAttribute("disabled")).toBe(
       true
+    );
+  });
+
+  it("exposes run log links for provider profiles and routing diagnostics", () => {
+    render(
+      <AiProviderConfigPanel
+        {...baseProps}
+        importDialogOpen={false}
+        runs={[
+          {
+            id: "run-plan-1",
+            feature: "planning",
+            status: "failed",
+            createdAt: "2026-05-09T12:10:00.000Z",
+            updatedAt: "2026-05-09T12:11:00.000Z",
+            confirmedAt: null,
+            undoneAt: null,
+            inputText: "",
+            summary: "",
+            warnings: [],
+            followUpQuestions: [],
+            artifacts: [],
+            operations: [],
+            appliedOperations: [],
+            responseText: null,
+            error: "timeout",
+            provider: {
+              providerType: "openai-responses",
+              providerLabel: "Cloud",
+              baseUrl: "https://api.openai.com/v1",
+              model: "gpt-4o-mini",
+              configFingerprint: "fp1",
+            },
+          },
+        ]}
+        routingPreferences={{
+          ...baseProps.routingPreferences,
+          planning: "profile-1",
+        }}
+      />
+    );
+
+    const relatedRunsLink = screen.getByRole("link", {
+      name: "查看 Cloud 的相关运行",
+    });
+    expect(relatedRunsLink.getAttribute("href")).toContain(
+      "runLogProviderType=openai-responses"
+    );
+
+    const scopeRunsLink = screen.getByRole("link", {
+      name: "查看自然语言预览能力运行",
+    });
+    expect(scopeRunsLink.getAttribute("href")).toContain(
+      "runLogRouteScope=preview"
+    );
+
+    const failedRunsLink = screen.getByRole("link", {
+      name: "只看计划生成失败运行",
+    });
+    expect(failedRunsLink.getAttribute("href")).toContain(
+      "runLogRouteScope=planning"
+    );
+    expect(failedRunsLink.getAttribute("href")).toContain(
+      "runLogStatus=failed"
     );
   });
 });

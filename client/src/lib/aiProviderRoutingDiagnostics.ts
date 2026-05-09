@@ -5,6 +5,7 @@ import {
   type AiProviderRoutingProfile,
 } from "./aiProviderRouting";
 import { mapAiRunFeatureToRouteScope } from "@shared/ai";
+import { buildAiRunLogHref } from "./aiRunLogRoute";
 
 export type AiProviderRoutingDiagnostic = {
   scope: (typeof AI_PROVIDER_ROUTE_SCOPE_OPTIONS)[number]["scope"];
@@ -20,6 +21,8 @@ export type AiProviderRoutingDiagnostic = {
   suggestedProfileId: string | null;
   suggestedProfileLabel: string | null;
   suggestionReason: string | null;
+  runLogHref: string;
+  failedRunLogHref: string;
 };
 
 export function buildAiProviderRoutingDiagnostics(input: {
@@ -72,6 +75,13 @@ export function buildAiProviderRoutingDiagnostics(input: {
         : scopeRuns.length >= 2 && recentFailedCount / scopeRuns.length >= 0.5
           ? "最近失败率偏高"
           : null,
+      runLogHref: buildAiRunLogHref({
+        routeScope: option.scope,
+      }),
+      failedRunLogHref: buildAiRunLogHref({
+        routeScope: option.scope,
+        status: "failed",
+      }),
     } satisfies AiProviderRoutingDiagnostic;
   });
 }

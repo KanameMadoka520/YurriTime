@@ -303,6 +303,7 @@ export function mapAiRunFeatureToRouteScope(
     case "config-test":
       return "configTest";
     case "inbox-preview":
+      return "preview";
     case "file-record-preview":
     case "file-query":
       return "records";

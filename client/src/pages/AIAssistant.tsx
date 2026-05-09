@@ -523,13 +523,6 @@ export default function AIAssistant() {
       ),
     [configQuery.data?.profiles]
   );
-  const unassignedRoutingScopes = useMemo(
-    () =>
-      AI_PROVIDER_ROUTE_SCOPE_OPTIONS.filter(
-        option => !routingPreferences[option.scope]
-      ),
-    [routingPreferences]
-  );
   const runsQuery = trpc.ai.listRuns.useQuery(undefined, {
     retry: false,
     refetchOnWindowFocus: false,
@@ -705,6 +698,13 @@ export default function AIAssistant() {
       alerts: null,
       workflow: null,
     });
+  const unassignedRoutingScopes = useMemo(
+    () =>
+      AI_PROVIDER_ROUTE_SCOPE_OPTIONS.filter(
+        option => !routingPreferences[option.scope]
+      ),
+    [routingPreferences]
+  );
   const [editingProfileId, setEditingProfileId] = useState<string | null>(null);
   const [selectedFallbackProfileIds, setSelectedFallbackProfileIds] = useState<
     string[]
@@ -4792,6 +4792,9 @@ export default function AIAssistant() {
                       | AiRunRecord["provider"]["providerType"]
                       | "all"
                       | null) ?? "all",
+                  routeScope:
+                    (routeIntent.runLogRouteScope as AiProviderRouteScope | "all" | null) ??
+                    "all",
                 }}
                 activeRunId={activeRunId}
                 isUndoPending={undoMutation.isPending}

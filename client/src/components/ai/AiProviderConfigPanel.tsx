@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -33,6 +34,7 @@ import {
   type AiProviderRoutingPreferences,
 } from "@/lib/aiProviderRouting";
 import { buildAiProviderRoutingDiagnostics } from "@/lib/aiProviderRoutingDiagnostics";
+import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import type {
   AiConfig,
   AiProviderConfigImportMode,
@@ -253,12 +255,12 @@ export function AiProviderConfigPanel({
                 <DialogContent className="sm:max-w-xl">
                   <DialogHeader>
                     <DialogTitle>导入 AI Provider 配置</DialogTitle>
-                  </DialogHeader>
-                  <div className="space-y-3">
-                    <p className="text-sm text-muted-foreground">
+                    <DialogDescription>
                       粘贴 `yurritime-ai-provider-config` JSON 包，导入后会覆盖当前
                       Provider 档案、回退链和能力路由。
-                    </p>
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-3">
                     <div className="flex flex-wrap gap-2">
                       <Button asChild type="button" size="sm" variant="outline">
                         <label>
@@ -423,6 +425,24 @@ export function AiProviderConfigPanel({
                       ) : null}
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      <Button asChild type="button" size="sm" variant="outline">
+                        <a
+                          aria-label={`查看 ${
+                            profile.providerLabel || profile.model || profile.id
+                          } 的相关运行`}
+                          href={buildAiRunLogHref({
+                            providerType: profile.providerType,
+                            searchText: [
+                              profile.providerLabel,
+                              profile.model,
+                            ]
+                              .filter(Boolean)
+                              .join(" "),
+                          })}
+                        >
+                          查看相关运行
+                        </a>
+                      </Button>
                       <Button
                         type="button"
                         size="sm"
@@ -596,6 +616,29 @@ export function AiProviderConfigPanel({
                     最近运行 {item.recentRunCount} 次，失败 {item.recentFailedCount} 次
                     {item.latestStatus ? `，最新状态 ${item.latestStatus}` : ""}
                   </p>
+                  <p className="mt-1">
+                    最近时间：{formatIsoPreview(item.latestRunAt)}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button asChild type="button" size="sm" variant="outline">
+                      <a
+                        aria-label={`查看${item.label}能力运行`}
+                        href={item.runLogHref}
+                      >
+                        查看该能力运行
+                      </a>
+                    </Button>
+                    {item.recentFailedCount > 0 ? (
+                      <Button asChild type="button" size="sm" variant="outline">
+                        <a
+                          aria-label={`只看${item.label}失败运行`}
+                          href={item.failedRunLogHref}
+                        >
+                          只看失败
+                        </a>
+                      </Button>
+                    ) : null}
+                  </div>
                   {suggestionText ? (
                     <div className="mt-1 space-y-2">
                       <p className="text-amber-600">{suggestionText}</p>
