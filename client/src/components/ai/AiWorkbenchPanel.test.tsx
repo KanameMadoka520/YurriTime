@@ -74,6 +74,7 @@ function renderWorkbench(input?: {
     onJumpToFiles: vi.fn(),
     onJumpToAutomation: vi.fn(),
     onSaveRunLogPreset: vi.fn(),
+    onDismissRunLogPresetRecommendation: vi.fn(),
   };
 
   render(
@@ -315,6 +316,7 @@ describe("AiWorkbenchPanel", () => {
   });
 
   it("shows recent run-log presets for quick reopening", () => {
+    const onDismissRunLogPresetRecommendation = vi.fn();
     render(
       <AiWorkbenchPanel
         runs={[
@@ -361,6 +363,7 @@ describe("AiWorkbenchPanel", () => {
         onRetryAutomationRule={vi.fn()}
         onJumpToFiles={vi.fn()}
         onJumpToAutomation={vi.fn()}
+        onDismissRunLogPresetRecommendation={onDismissRunLogPresetRecommendation}
       />
     );
 
@@ -384,6 +387,14 @@ describe("AiWorkbenchPanel", () => {
     expect(
       within(presetPanel).getByRole("link", { name: "打开 规划失败" })
     ).toBeTruthy();
+    fireEvent.click(
+      within(presetPanel).getByRole("button", {
+        name: "关闭推荐预设 规划失败",
+      })
+    );
+    expect(onDismissRunLogPresetRecommendation).toHaveBeenCalledWith(
+      "issue-cluster:provider-timeout:preset-plan-failed"
+    );
   });
 
   it("can save an issue cluster as a run-log preset", () => {

@@ -73,6 +73,13 @@ import {
   upsertAiRunLogPreset,
   type AiRunLogPresetState,
 } from "@/lib/aiRunLogPresets";
+import {
+  AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY,
+  dismissAiRunLogPresetRecommendation,
+  parseAiRunLogPresetRecommendationDismissals,
+  serializeAiRunLogPresetRecommendationDismissals,
+  toAiRunLogPresetRecommendationDismissalKeySet,
+} from "@/lib/aiRunLogPresetRecommendationDismissals";
 import { buildAiPlaybookRecommendationDiagnostics } from "@/lib/aiRecommendationDiagnostics";
 import {
   buildAiPlanEvidenceGapQueue,
@@ -305,6 +312,10 @@ export default function Dashboard() {
     previousSerialized: string | null;
     pendingSerialized: string;
   } | null>(null);
+  const runLogPresetRecommendationDismissalsRollbackRef = useRef<{
+    previousSerialized: string | null;
+    pendingSerialized: string;
+  } | null>(null);
   const routineProgressRollbackRef = useRef<{
     previousSerialized: string;
     pendingSerialized: string;
@@ -451,6 +462,15 @@ export default function Dashboard() {
         refetchOnWindowFocus: false,
       }
     ).data ?? null;
+  const aiRunLogPresetRecommendationDismissalsRaw =
+    trpc.settings.get.useQuery(
+      { key: AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY },
+      {
+        enabled: Boolean(user),
+        retry: false,
+        refetchOnWindowFocus: false,
+      }
+    ).data ?? null;
   const saveRoutineProgressSettingMutation = trpc.settings.set.useMutation({
     onError: (_error, variables) => {
       const rollback = routineProgressRollbackRef.current;
@@ -565,6 +585,37 @@ export default function Dashboard() {
       }
     },
   });
+  const saveRunLogPresetRecommendationDismissalsSettingMutation =
+    trpc.settings.set.useMutation({
+      onError: (_error, variables) => {
+        const rollback =
+          runLogPresetRecommendationDismissalsRollbackRef.current;
+        if (
+          !rollback ||
+          variables?.key !== AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY ||
+          variables.value !== rollback.pendingSerialized
+        ) {
+          return;
+        }
+
+        utils.settings.get.setData(
+          { key: AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY },
+          rollback.previousSerialized
+        );
+        runLogPresetRecommendationDismissalsRollbackRef.current = null;
+      },
+      onSuccess: (_result, variables) => {
+        const rollback =
+          runLogPresetRecommendationDismissalsRollbackRef.current;
+        if (
+          rollback &&
+          variables?.key === AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY &&
+          variables.value === rollback.pendingSerialized
+        ) {
+          runLogPresetRecommendationDismissalsRollbackRef.current = null;
+        }
+      },
+    });
   const aiInsightBuckets = useMemo(() => createTimeBuckets("week"), []);
   const aiInsightSeries = useMemo(
     () => buildAiInsightSeries(customRecords, aiInsightBuckets),
@@ -674,6 +725,20 @@ export default function Dashboard() {
   const aiRunLogPresets = useMemo(
     () => parseAiRunLogPresets(aiRunLogPresetsRaw),
     [aiRunLogPresetsRaw]
+  );
+  const aiRunLogPresetRecommendationDismissals = useMemo(
+    () =>
+      parseAiRunLogPresetRecommendationDismissals(
+        aiRunLogPresetRecommendationDismissalsRaw
+      ),
+    [aiRunLogPresetRecommendationDismissalsRaw]
+  );
+  const dismissedAiRunLogPresetRecommendationKeys = useMemo(
+    () =>
+      toAiRunLogPresetRecommendationDismissalKeySet(
+        aiRunLogPresetRecommendationDismissals
+      ),
+    [aiRunLogPresetRecommendationDismissals]
   );
   const aiCustomRecommendationRules = useMemo(
     () =>
@@ -988,6 +1053,41 @@ export default function Dashboard() {
       )
     );
     toast.success(existing ? "已更新运行日志预设" : "已保存运行日志预设");
+  };
+
+  const persistAiRunLogPresetRecommendationDismissals = (
+    nextDismissals: Parameters<
+      typeof serializeAiRunLogPresetRecommendationDismissals
+    >[0]
+  ) => {
+    const previousSerialized = aiRunLogPresetRecommendationDismissalsRaw;
+    const serialized = serializeAiRunLogPresetRecommendationDismissals(
+      nextDismissals
+    );
+    runLogPresetRecommendationDismissalsRollbackRef.current = {
+      previousSerialized,
+      pendingSerialized: serialized,
+    };
+    utils.settings.get.setData(
+      { key: AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY },
+      serialized
+    );
+    saveRunLogPresetRecommendationDismissalsSettingMutation.mutate({
+      key: AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY,
+      value: serialized,
+    });
+    toast.success("已关闭当前运行日志预设推荐");
+  };
+
+  const handleDismissAiRunLogPresetRecommendation = (
+    recommendationKey: string
+  ) => {
+    persistAiRunLogPresetRecommendationDismissals(
+      dismissAiRunLogPresetRecommendation(
+        aiRunLogPresetRecommendationDismissals,
+        recommendationKey
+      )
+    );
   };
 
   const persistAiPlaybookRoutineProgress = (
@@ -1681,6 +1781,12 @@ export default function Dashboard() {
                 summary={aiGovernanceSummary}
                 runLogPresets={aiRunLogPresets}
                 onSaveRunLogPreset={handleSaveAiRunLogPreset}
+                dismissedRunLogPresetRecommendationKeys={
+                  dismissedAiRunLogPresetRecommendationKeys
+                }
+                onDismissRunLogPresetRecommendation={
+                  handleDismissAiRunLogPresetRecommendation
+                }
                 isSavingRunLogPreset={saveRunLogPresetsSettingMutation.isPending}
               />
             </motion.div>

@@ -45,6 +45,10 @@ type DashboardAiGovernanceCardProps = {
     presetId: string | null;
     state: AiRunLogPresetState;
   }) => Promise<unknown> | unknown;
+  dismissedRunLogPresetRecommendationKeys?: ReadonlySet<string>;
+  onDismissRunLogPresetRecommendation?: (
+    recommendationKey: string
+  ) => Promise<unknown> | unknown;
   isSavingRunLogPreset?: boolean;
 };
 
@@ -134,6 +138,8 @@ export function DashboardAiGovernanceCard({
   summary,
   runLogPresets = [],
   onSaveRunLogPreset,
+  dismissedRunLogPresetRecommendationKeys,
+  onDismissRunLogPresetRecommendation,
   isSavingRunLogPreset = false,
 }: DashboardAiGovernanceCardProps) {
   const markdown = formatDashboardAiGovernanceMarkdown(summary);
@@ -148,10 +154,17 @@ export function DashboardAiGovernanceCard({
     buildDashboardAiProviderHealthRecordHref(summary);
   const providerHealthReviewHref =
     buildDashboardAiProviderHealthReviewHref(summary);
-  const recommendedRunLogPreset = recommendAiRunLogPresetForProviderHealth(
+  const rawRecommendedRunLogPreset = recommendAiRunLogPresetForProviderHealth(
     runLogPresets,
     summary.providerHealth
   );
+  const recommendedRunLogPreset =
+    rawRecommendedRunLogPreset &&
+    !dismissedRunLogPresetRecommendationKeys?.has(
+      rawRecommendedRunLogPreset.recommendationKey
+    )
+      ? rawRecommendedRunLogPreset
+      : null;
   const metrics = [
     {
       label: "失败运行",
@@ -565,22 +578,39 @@ export function DashboardAiGovernanceCard({
                 <p className="font-medium text-foreground">推荐打开的预设</p>
                 <p className="mt-1">{recommendedRunLogPreset.reason}</p>
                 <div className="mt-2">
-                  <Button asChild size="sm" variant="outline">
-                    <a
-                      href={buildAiRunLogHref({
-                        searchText: recommendedRunLogPreset.preset.searchText,
-                        feature: recommendedRunLogPreset.preset.feature,
-                        status: recommendedRunLogPreset.preset.status,
-                        providerType:
-                          recommendedRunLogPreset.preset.providerType,
-                        routeScope:
-                          recommendedRunLogPreset.preset.routeScope,
-                        scope: recommendedRunLogPreset.preset.scope,
-                      })}
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild size="sm" variant="outline">
+                      <a
+                        href={buildAiRunLogHref({
+                          searchText: recommendedRunLogPreset.preset.searchText,
+                          feature: recommendedRunLogPreset.preset.feature,
+                          status: recommendedRunLogPreset.preset.status,
+                          providerType:
+                            recommendedRunLogPreset.preset.providerType,
+                          routeScope:
+                            recommendedRunLogPreset.preset.routeScope,
+                          scope: recommendedRunLogPreset.preset.scope,
+                        })}
+                      >
+                        打开 {recommendedRunLogPreset.preset.label}
+                      </a>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={!onDismissRunLogPresetRecommendation}
+                      aria-label={`关闭推荐预设 ${recommendedRunLogPreset.preset.label}`}
+                      onClick={() => {
+                        if (!onDismissRunLogPresetRecommendation) return;
+                        void onDismissRunLogPresetRecommendation(
+                          recommendedRunLogPreset.recommendationKey
+                        );
+                      }}
                     >
-                      打开 {recommendedRunLogPreset.preset.label}
-                    </a>
-                  </Button>
+                      关闭推荐
+                    </Button>
+                  </div>
                 </div>
               </div>
             ) : null}

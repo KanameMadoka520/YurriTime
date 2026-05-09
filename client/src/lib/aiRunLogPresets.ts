@@ -37,6 +37,7 @@ export type AiRunLogPreset = AiRunLogPresetState & {
 };
 
 export type AiRunLogPresetRecommendation = {
+  recommendationKey: string;
   preset: AiRunLogPreset;
   reason: string;
   source: "issue-cluster" | "provider-health";
@@ -392,6 +393,7 @@ export function recommendAiRunLogPresetForIssueClusters(
     const preset = pickBestRecommendedPreset(presets, draft.state);
     if (preset) {
       return {
+        recommendationKey: `issue-cluster:${cluster.key}:${preset.id}`,
         preset,
         reason: `最近问题簇「${cluster.label}」与该预设高度匹配`,
         source: "issue-cluster",
@@ -421,6 +423,7 @@ export function recommendAiRunLogPresetForProviderHealth(
     const preset = pickBestRecommendedPreset(presets, state);
     if (preset) {
       return {
+        recommendationKey: `provider-health:${provider.providerType}:${provider.label}:${preset.id}`,
         preset,
         reason: `Provider「${provider.label}」的失败特征与该预设匹配`,
         source: "provider-health",

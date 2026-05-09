@@ -186,6 +186,7 @@ const summary: DashboardAiGovernanceSummary = {
 describe("DashboardAiGovernanceCard", () => {
   it("renders governance metrics, exports and approval-first AI action", () => {
     const onSaveRunLogPreset = vi.fn();
+    const onDismissRunLogPresetRecommendation = vi.fn();
     render(
       <DashboardAiGovernanceCard
         summary={summary}
@@ -207,6 +208,9 @@ describe("DashboardAiGovernanceCard", () => {
           },
         ]}
         onSaveRunLogPreset={onSaveRunLogPreset}
+        onDismissRunLogPresetRecommendation={
+          onDismissRunLogPresetRecommendation
+        }
       />
     );
 
@@ -306,6 +310,14 @@ describe("DashboardAiGovernanceCard", () => {
         name: "打开 Provider 失败 · OpenAI",
       })
     ).toBeTruthy();
+    fireEvent.click(
+      within(presetPanel).getByRole("button", {
+        name: "关闭推荐预设 Provider 失败 · OpenAI",
+      })
+    );
+    expect(onDismissRunLogPresetRecommendation).toHaveBeenCalledWith(
+      "provider-health:openai-responses:OpenAI:preset-openai-failed"
+    );
 
     const recommendations = screen.getByTestId(
       "dashboard-ai-governance-recommendations"

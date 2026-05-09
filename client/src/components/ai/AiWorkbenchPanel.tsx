@@ -59,6 +59,10 @@ type AiWorkbenchPanelProps = {
     presetId: string | null;
     state: AiRunLogPresetState;
   }) => Promise<unknown> | unknown;
+  dismissedRunLogPresetRecommendationKeys?: ReadonlySet<string>;
+  onDismissRunLogPresetRecommendation?: (
+    recommendationKey: string
+  ) => Promise<unknown> | unknown;
   isSavingRunLogPreset?: boolean;
 };
 
@@ -119,13 +123,22 @@ export function AiWorkbenchPanel({
   onJumpToAutomation,
   runLogPresets = [],
   onSaveRunLogPreset,
+  dismissedRunLogPresetRecommendationKeys,
+  onDismissRunLogPresetRecommendation,
   isSavingRunLogPreset = false,
 }: AiWorkbenchPanelProps) {
   const state = buildAiWorkbenchState({ runs, jobs, files, draftInboxItems });
-  const recommendedRunLogPreset = recommendAiRunLogPresetForIssueClusters(
+  const rawRecommendedRunLogPreset = recommendAiRunLogPresetForIssueClusters(
     runLogPresets,
     state.issueClusters
   );
+  const recommendedRunLogPreset =
+    rawRecommendedRunLogPreset &&
+    !dismissedRunLogPresetRecommendationKeys?.has(
+      rawRecommendedRunLogPreset.recommendationKey
+    )
+      ? rawRecommendedRunLogPreset
+      : null;
   const draftInboxById = new Map(
     state.draftInboxItems.map(item => [item.id, item])
   );
@@ -345,22 +358,39 @@ export function AiWorkbenchPanel({
                 <p className="font-medium text-foreground">推荐打开的预设</p>
                 <p className="mt-1">{recommendedRunLogPreset.reason}</p>
                 <div className="mt-2">
-                  <Button size="sm" variant="outline" asChild>
-                    <a
-                      href={buildAiRunLogHref({
-                        searchText: recommendedRunLogPreset.preset.searchText,
-                        feature: recommendedRunLogPreset.preset.feature,
-                        status: recommendedRunLogPreset.preset.status,
-                        providerType:
-                          recommendedRunLogPreset.preset.providerType,
-                        routeScope:
-                          recommendedRunLogPreset.preset.routeScope,
-                        scope: recommendedRunLogPreset.preset.scope,
-                      })}
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" asChild>
+                      <a
+                        href={buildAiRunLogHref({
+                          searchText: recommendedRunLogPreset.preset.searchText,
+                          feature: recommendedRunLogPreset.preset.feature,
+                          status: recommendedRunLogPreset.preset.status,
+                          providerType:
+                            recommendedRunLogPreset.preset.providerType,
+                          routeScope:
+                            recommendedRunLogPreset.preset.routeScope,
+                          scope: recommendedRunLogPreset.preset.scope,
+                        })}
+                      >
+                        打开 {recommendedRunLogPreset.preset.label}
+                      </a>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={!onDismissRunLogPresetRecommendation}
+                      aria-label={`关闭推荐预设 ${recommendedRunLogPreset.preset.label}`}
+                      onClick={() => {
+                        if (!onDismissRunLogPresetRecommendation) return;
+                        void onDismissRunLogPresetRecommendation(
+                          recommendedRunLogPreset.recommendationKey
+                        );
+                      }}
                     >
-                      打开 {recommendedRunLogPreset.preset.label}
-                    </a>
-                  </Button>
+                      关闭推荐
+                    </Button>
+                  </div>
                 </div>
               </div>
             ) : null}

@@ -201,6 +201,13 @@ import {
   upsertAiRunLogPreset,
   type AiRunLogPresetState,
 } from "@/lib/aiRunLogPresets";
+import {
+  AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY,
+  dismissAiRunLogPresetRecommendation,
+  parseAiRunLogPresetRecommendationDismissals,
+  serializeAiRunLogPresetRecommendationDismissals,
+  toAiRunLogPresetRecommendationDismissalKeySet,
+} from "@/lib/aiRunLogPresetRecommendationDismissals";
 import { getAiPreviewQueueState } from "@/lib/aiPreviewQueue";
 import {
   NOTIFICATION_CENTER_STATE_KEY,
@@ -623,6 +630,13 @@ export default function AIAssistant() {
       refetchOnWindowFocus: false,
     }
   );
+  const aiRunLogPresetRecommendationDismissalsQuery = trpc.settings.get.useQuery(
+    { key: AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY },
+    {
+      retry: false,
+      refetchOnWindowFocus: false,
+    }
+  );
   const automationRulesQuery = trpc.automation.listRules.useQuery(undefined, {
     retry: false,
     refetchOnWindowFocus: false,
@@ -826,6 +840,10 @@ export default function AIAssistant() {
     pendingSerialized: string;
   } | null>(null);
   const runLogPresetsRollbackRef = useRef<{
+    previousSerialized: string | null | undefined;
+    pendingSerialized: string;
+  } | null>(null);
+  const runLogPresetRecommendationDismissalsRollbackRef = useRef<{
     previousSerialized: string | null | undefined;
     pendingSerialized: string;
   } | null>(null);
@@ -1293,6 +1311,36 @@ export default function AIAssistant() {
       }
     },
   });
+  const saveRunLogPresetRecommendationDismissalsSettingMutation =
+    trpc.settings.set.useMutation({
+      onError: (error, variables) => {
+        const rollback =
+          runLogPresetRecommendationDismissalsRollbackRef.current;
+        if (
+          rollback &&
+          variables?.key === AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY &&
+          variables.value === rollback.pendingSerialized
+        ) {
+          utils.settings.get.setData(
+            { key: AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY },
+            rollback.previousSerialized ?? null
+          );
+          runLogPresetRecommendationDismissalsRollbackRef.current = null;
+          toast.error(`运行日志预设推荐关闭失败：${error.message}`);
+        }
+      },
+      onSuccess: (_result, variables) => {
+        const rollback =
+          runLogPresetRecommendationDismissalsRollbackRef.current;
+        if (
+          rollback &&
+          variables?.key === AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY &&
+          variables.value === rollback.pendingSerialized
+        ) {
+          runLogPresetRecommendationDismissalsRollbackRef.current = null;
+        }
+      },
+    });
   const savePlaybookFavoritesSettingMutation = trpc.settings.set.useMutation({
     onError: error => toast.error(error.message),
   });
@@ -1722,6 +1770,20 @@ export default function AIAssistant() {
   const aiRunLogPresets = useMemo(
     () => parseAiRunLogPresets(aiRunLogPresetsQuery.data),
     [aiRunLogPresetsQuery.data]
+  );
+  const aiRunLogPresetRecommendationDismissals = useMemo(
+    () =>
+      parseAiRunLogPresetRecommendationDismissals(
+        aiRunLogPresetRecommendationDismissalsQuery.data
+      ),
+    [aiRunLogPresetRecommendationDismissalsQuery.data]
+  );
+  const dismissedAiRunLogPresetRecommendationKeys = useMemo(
+    () =>
+      toAiRunLogPresetRecommendationDismissalKeySet(
+        aiRunLogPresetRecommendationDismissals
+      ),
+    [aiRunLogPresetRecommendationDismissals]
   );
 
   useEffect(() => {
@@ -4222,6 +4284,41 @@ export default function AIAssistant() {
     );
   };
 
+  const persistAiRunLogPresetRecommendationDismissals = (
+    nextDismissals: Parameters<
+      typeof serializeAiRunLogPresetRecommendationDismissals
+    >[0]
+  ) => {
+    const previousSerialized = aiRunLogPresetRecommendationDismissalsQuery.data;
+    const serialized = serializeAiRunLogPresetRecommendationDismissals(
+      nextDismissals
+    );
+    runLogPresetRecommendationDismissalsRollbackRef.current = {
+      previousSerialized,
+      pendingSerialized: serialized,
+    };
+    utils.settings.get.setData(
+      { key: AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY },
+      serialized
+    );
+    saveRunLogPresetRecommendationDismissalsSettingMutation.mutate({
+      key: AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY,
+      value: serialized,
+    });
+    toast.success("已关闭当前运行日志预设推荐");
+  };
+
+  const handleDismissAiRunLogPresetRecommendation = (
+    recommendationKey: string
+  ) => {
+    persistAiRunLogPresetRecommendationDismissals(
+      dismissAiRunLogPresetRecommendation(
+        aiRunLogPresetRecommendationDismissals,
+        recommendationKey
+      )
+    );
+  };
+
   if (loading) {
     return (
       <div className="px-6 py-10 text-sm text-muted-foreground">
@@ -4283,6 +4380,12 @@ export default function AIAssistant() {
             onJumpToAutomation={() => scrollToSection("ai-automation-panel")}
             runLogPresets={aiRunLogPresets}
             onSaveRunLogPreset={handleSaveAiRunLogPreset}
+            dismissedRunLogPresetRecommendationKeys={
+              dismissedAiRunLogPresetRecommendationKeys
+            }
+            onDismissRunLogPresetRecommendation={
+              handleDismissAiRunLogPresetRecommendation
+            }
             isSavingRunLogPreset={saveRunLogPresetsSettingMutation.isPending}
           />
         </Suspense>
