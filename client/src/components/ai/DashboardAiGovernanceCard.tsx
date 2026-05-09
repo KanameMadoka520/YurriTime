@@ -428,6 +428,76 @@ export function DashboardAiGovernanceCard({
           </div>
         ) : null}
 
+        {summary.providerRoutingDiagnostics.length > 0 ? (
+          <div
+            className="rounded-xl border border-border/60 bg-background/35 p-4"
+            data-testid="dashboard-ai-governance-routing-diagnostics"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">Provider 路由诊断</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  先看未指定 Provider 的能力域，再看最近失败率偏高的已分配能力。
+                </p>
+              </div>
+              <Badge variant="outline">
+                {summary.providerRoutingDiagnostics.length} 项
+              </Badge>
+            </div>
+            <div className="mt-3 grid gap-2 md:grid-cols-2">
+              {summary.providerRoutingDiagnostics.map(item => (
+                <div
+                  key={item.scope}
+                  className="rounded-lg border border-border/60 bg-background/40 p-3"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-medium">{item.label}</p>
+                    {item.isUnassigned ? (
+                      <Badge variant="outline">未指定</Badge>
+                    ) : item.hasHighFailureRatio ? (
+                      <Badge variant="secondary">失败率偏高</Badge>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    当前路由：
+                    {item.assignedProfileLabel ?? "跟随主用/回退链"}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    最近运行 {item.recentRunCount} 次，失败 {item.recentFailedCount} 次。
+                  </p>
+                  {item.suggestionReason ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      建议：{item.suggestionReason}
+                      {item.suggestedProfileLabel
+                        ? `，可考虑切换到 ${item.suggestedProfileLabel}`
+                        : ""}
+                      。
+                    </p>
+                  ) : null}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button asChild size="sm" variant="outline">
+                      <a
+                        href={
+                          item.recentFailedCount > 0
+                            ? item.failedRunLogHref
+                            : item.runLogHref
+                        }
+                      >
+                        {item.recentFailedCount > 0
+                          ? "查看失败日志"
+                          : "查看能力日志"}
+                      </a>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <a href={AI_CONFIG_HREF}>打开路由配置</a>
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         {summary.providerHealth.length > 0 ? (
           <div
             className="rounded-xl border border-border/60 bg-background/35 p-4"

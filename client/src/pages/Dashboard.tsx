@@ -857,11 +857,13 @@ export default function Dashboard() {
         runs: aiRuns,
         workspaceAssets: aiWorkspaceAssets,
         providerRoutingPreferences: aiConfigState?.routingPreferences ?? null,
+        providerRoutingProfiles: aiConfigState?.profiles ?? [],
         planEvidenceGapQueue: aiPlanEvidenceGapQueue,
         governanceSnapshotRecords: customRecords,
       }),
     [
       aiConfigState?.routingPreferences,
+      aiConfigState?.profiles,
       aiPlanEvidenceGapQueue,
       aiRuns,
       aiWorkspaceAssets,

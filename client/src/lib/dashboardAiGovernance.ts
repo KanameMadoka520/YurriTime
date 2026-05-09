@@ -2,10 +2,17 @@ import type { AiRunRecord } from "@shared/ai";
 import type { AiRunLogPresetState } from "./aiRunLogPresets";
 import { summarizeAiApprovalRisks } from "./aiApprovalRisk";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
+import {
+  buildAiProviderRoutingDiagnostics,
+  type AiProviderRoutingDiagnostic,
+} from "./aiProviderRoutingDiagnostics";
 import { buildAiRunLogHref } from "./aiRunLogRoute";
 import { formatFeatureLabel, formatRunStatus } from "./aiDisplay";
 import type { AiPlanEvidenceGapQueue } from "./aiPlanEvidenceGaps";
-import type { AiProviderRoutingPreferences } from "./aiProviderRouting";
+import type {
+  AiProviderRoutingPreferences,
+  AiProviderRoutingProfile,
+} from "./aiProviderRouting";
 import { buildAiRunLogInsights } from "./aiRunInsights";
 import type { AiWorkspaceAssets } from "./aiWorkspace";
 import { buildAiWorkspaceInventory } from "./aiWorkspaceInventory";
@@ -207,6 +214,7 @@ export type DashboardAiGovernanceSummary = {
     body: string;
     href: string;
   }>;
+  providerRoutingDiagnostics: AiProviderRoutingDiagnostic[];
   issueQueue: DashboardAiGovernanceIssue[];
   criticalIssueCount: number;
   recommendations: DashboardAiGovernanceRecommendation[];
@@ -237,6 +245,12 @@ type DashboardAiGovernanceInput = {
   runs: readonly AiRunRecord[];
   workspaceAssets: AiWorkspaceAssets;
   providerRoutingPreferences?: Partial<AiProviderRoutingPreferences> | null;
+  providerRoutingProfiles?: Array<
+    AiProviderRoutingProfile & {
+      providerLabel?: string;
+      model?: string;
+    }
+  > | null;
   planEvidenceGapQueue?: DashboardAiGovernancePlanEvidenceDebt | null;
   governanceSnapshotRecords?: readonly DashboardAiGovernanceSnapshotRecord[];
   generatedAt?: Date | string | null;
@@ -958,6 +972,27 @@ export function buildDashboardAiGovernanceSummary(
     input.governanceSnapshotRecords ?? []
   );
   const providerHealth = buildDashboardAiGovernanceProviderHealth(input.runs);
+  const providerRoutingDiagnostics = buildAiProviderRoutingDiagnostics({
+    profiles: input.providerRoutingProfiles ?? [],
+    routingPreferences: {
+      configTest: null,
+      preview: null,
+      records: null,
+      analysis: null,
+      review: null,
+      planning: null,
+      memory: null,
+      alerts: null,
+      workflow: null,
+      ...(input.providerRoutingPreferences ?? {}),
+    },
+    runs: [...input.runs].sort(
+      (left, right) =>
+        toTime(right.updatedAt) - toTime(left.updatedAt) ||
+        toTime(right.createdAt) - toTime(left.createdAt) ||
+        right.id.localeCompare(left.id)
+    ),
+  }).filter(item => item.isUnassigned || item.hasHighFailureRatio);
   const providerHealthBaseline = buildDashboardAiGovernanceProviderHealthBaseline(
     {
       providerHealth,
@@ -1061,6 +1096,7 @@ export function buildDashboardAiGovernanceSummary(
     providerRoutingAssignedCount,
     providerRoutingTotalCount,
     providerRoutingChecklist,
+    providerRoutingDiagnostics,
     issueQueue,
     criticalIssueCount:
       runInsights.failedCount +
@@ -1095,6 +1131,7 @@ export function formatDashboardAiGovernanceMarkdown(
     `- 处置队列：${summary.issueQueue.length}`,
     `- Provider 数：${summary.providerHealth.length}`,
     `- 路由覆盖：${summary.providerRoutingAssignedCount}/${summary.providerRoutingTotalCount}`,
+    `- 路由缺口/异常：${summary.providerRoutingDiagnostics.length}`,
     `- 生成时间：${summary.generatedAt}`,
     "",
     "## 判断",
@@ -1154,6 +1191,27 @@ export function formatDashboardAiGovernanceMarkdown(
     );
   }
 
+  if (summary.providerRoutingDiagnostics.length > 0) {
+    lines.push(
+      "",
+      "## Provider 路由诊断",
+      ...summary.providerRoutingDiagnostics.map(
+        item =>
+          `- ${item.label}：当前路由 ${
+            item.assignedProfileLabel ?? "跟随主用/回退链"
+          }；最近运行 ${item.recentRunCount}；失败 ${item.recentFailedCount}${
+            item.suggestionReason
+              ? `；建议 ${item.suggestionReason}${
+                  item.suggestedProfileLabel
+                    ? `，可切换到 ${item.suggestedProfileLabel}`
+                    : ""
+                }`
+              : ""
+          }`
+      )
+    );
+  }
+
   if (summary.planEvidenceDebt) {
     lines.push(
       "",
@@ -1198,6 +1256,10 @@ export function formatDashboardAiGovernanceCsv(
     csvLine(["providerRoutingAssignedCount", summary.providerRoutingAssignedCount]),
     csvLine(["providerRoutingTotalCount", summary.providerRoutingTotalCount]),
     csvLine([
+      "providerRoutingDiagnosticCount",
+      summary.providerRoutingDiagnostics.length,
+    ]),
+    csvLine([
       "providerBaselineChangedCount",
       summary.providerHealthBaseline?.changedCount ?? "",
     ]),
@@ -1226,6 +1288,17 @@ export function formatDashboardAiGovernanceCsv(
         item.failedCount,
         item.warningCount,
         item.successRate,
+      ])
+    ),
+    ...summary.providerRoutingDiagnostics.map(item =>
+      csvLine([
+        `providerRouting:${item.scope}`,
+        item.label,
+        item.assignedProfileLabel ?? "",
+        item.recentRunCount,
+        item.recentFailedCount,
+        item.suggestionReason ?? "",
+        item.suggestedProfileLabel ?? "",
       ])
     ),
   ].join("\n");

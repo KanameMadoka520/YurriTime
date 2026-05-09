@@ -144,6 +144,44 @@ const summary: DashboardAiGovernanceSummary = {
       href: "/ai?section=ai-provider-config",
     },
   ],
+  providerRoutingDiagnostics: [
+    {
+      scope: "records",
+      label: "记录提取/文件问答",
+      assignedProfileId: null,
+      assignedProfileLabel: null,
+      recentRunCount: 0,
+      recentFailedCount: 0,
+      latestRunAt: null,
+      latestStatus: null,
+      isUnassigned: true,
+      hasHighFailureRatio: false,
+      suggestedProfileId: "local",
+      suggestedProfileLabel: "Local",
+      suggestionReason: "当前未指定首选 Provider",
+      runLogHref: "/ai?section=ai-run-log&runLogRouteScope=records",
+      failedRunLogHref:
+        "/ai?section=ai-run-log&runLogRouteScope=records&runLogStatus=failed",
+    },
+    {
+      scope: "review",
+      label: "周/月复盘",
+      assignedProfileId: "cloud",
+      assignedProfileLabel: "Cloud",
+      recentRunCount: 4,
+      recentFailedCount: 2,
+      latestRunAt: "2026-05-04T08:00:00.000Z",
+      latestStatus: "failed",
+      isUnassigned: false,
+      hasHighFailureRatio: true,
+      suggestedProfileId: "local",
+      suggestedProfileLabel: "Local",
+      suggestionReason: "最近失败率偏高",
+      runLogHref: "/ai?section=ai-run-log&runLogRouteScope=review",
+      failedRunLogHref:
+        "/ai?section=ai-run-log&runLogRouteScope=review&runLogStatus=failed",
+    },
+  ],
   issueQueue: [
     {
       id: "provider-openai",
@@ -231,6 +269,29 @@ describe("DashboardAiGovernanceCard", () => {
     expect(card.textContent).toContain("证据债务");
     expect(card.textContent).toContain("路由覆盖");
     expect(card.textContent).toContain("补齐 AI 能力路由");
+
+    const routingDiagnostics = screen.getByTestId(
+      "dashboard-ai-governance-routing-diagnostics"
+    );
+    expect(routingDiagnostics.textContent).toContain("Provider 路由诊断");
+    expect(routingDiagnostics.textContent).toContain("记录提取/文件问答");
+    expect(routingDiagnostics.textContent).toContain("未指定");
+    expect(routingDiagnostics.textContent).toContain("周/月复盘");
+    expect(routingDiagnostics.textContent).toContain("失败率偏高");
+    expect(routingDiagnostics.textContent).toContain(
+      "可考虑切换到 Local"
+    );
+    const reviewFailedHref = new URL(
+      String(
+        within(routingDiagnostics)
+          .getAllByRole("link", { name: "查看失败日志" })[0]?.getAttribute(
+            "href"
+          ) ?? ""
+      ),
+      "https://example.test"
+    );
+    expect(reviewFailedHref.searchParams.get("runLogRouteScope")).toBe("review");
+    expect(reviewFailedHref.searchParams.get("runLogStatus")).toBe("failed");
 
     const trend = screen.getByTestId("dashboard-ai-governance-snapshot-trend");
     expect(trend.textContent).toContain("治理快照趋势");

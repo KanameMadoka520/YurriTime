@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   scheduleBlocks: [] as unknown[],
   customRecords: [] as unknown[],
   aiRuns: [] as unknown[],
+  aiConfigState: null as any,
   files: [] as unknown[],
   systemHealth: null as unknown,
   settingsValuesByKey: {} as Record<string, string | null>,
@@ -135,7 +136,7 @@ vi.mock("@/lib/trpc", () => ({
         useQuery: () => ({ data: mocks.aiRuns }),
       },
       getConfig: {
-        useQuery: () => ({ data: null }),
+        useQuery: () => ({ data: mocks.aiConfigState }),
       },
     },
     file: {
@@ -256,6 +257,7 @@ describe("Dashboard", () => {
     mocks.scheduleBlocks = [];
     mocks.customRecords = [];
     mocks.aiRuns = [];
+    mocks.aiConfigState = null;
     mocks.files = [];
     mocks.systemHealth = null;
     mocks.settingsValuesByKey = {};
@@ -1367,6 +1369,110 @@ describe("Dashboard", () => {
     expect(
       String(mocks.settingsSetMutate.mock.calls.at(-1)?.[0]?.value ?? "")
     ).not.toContain("OpenAI 失败副本");
+  });
+
+  it("surfaces provider routing diagnostics on the governance card", () => {
+    mocks.authUser = { id: 1, username: "local" };
+    mocks.aiConfigState = {
+      routingPreferences: {
+        configTest: null,
+        preview: "local",
+        records: null,
+        analysis: null,
+        review: "cloud",
+        planning: "cloud",
+        memory: null,
+        alerts: null,
+        workflow: "cloud",
+      },
+      profiles: [
+        {
+          id: "local",
+          providerLabel: "Local",
+          model: "qwen2.5:14b-instruct",
+          baseUrl: "http://127.0.0.1:11434/v1",
+        },
+        {
+          id: "cloud",
+          providerLabel: "Cloud",
+          model: "gpt-4o-mini",
+          baseUrl: "https://api.openai.com/v1",
+        },
+      ],
+    };
+    mocks.aiRuns = [
+      {
+        id: "run-review-1",
+        feature: "review",
+        status: "failed",
+        createdAt: "2026-05-08T08:00:00.000Z",
+        updatedAt: "2026-05-08T08:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "",
+        summary: "",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: "timeout",
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "Cloud",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+          configFingerprint: "fp1",
+        },
+      },
+      {
+        id: "run-review-2",
+        feature: "review",
+        status: "failed",
+        createdAt: "2026-05-08T09:00:00.000Z",
+        updatedAt: "2026-05-08T09:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "",
+        summary: "",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: "timeout",
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "Cloud",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+          configFingerprint: "fp1",
+        },
+      },
+    ];
+
+    render(<Dashboard />);
+
+    const diagnostics = screen.getByTestId(
+      "dashboard-ai-governance-routing-diagnostics"
+    );
+    expect(diagnostics.textContent).toContain("Provider 路由诊断");
+    expect(diagnostics.textContent).toContain("记录提取/文件问答");
+    expect(diagnostics.textContent).toContain("未指定");
+    expect(diagnostics.textContent).toContain("周/月复盘");
+    expect(diagnostics.textContent).toContain("失败率偏高");
+    expect(diagnostics.textContent).toContain("可考虑切换到 Local");
+
+    const failedHref = new URL(
+      within(diagnostics)
+        .getByRole("link", { name: "查看失败日志" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(failedHref.searchParams.get("runLogRouteScope")).toBe("review");
+    expect(failedHref.searchParams.get("runLogStatus")).toBe("failed");
   });
 
   it("shows a configuration CTA when saved AI favorites are empty or invalid", () => {
