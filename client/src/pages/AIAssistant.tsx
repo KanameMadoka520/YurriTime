@@ -213,9 +213,11 @@ import {
   type AiProviderRoutingPreferences,
 } from "@/lib/aiProviderRouting";
 import {
+  buildAiProviderConfigImportImpact,
   buildAiProviderConfigImportPreview,
   formatAiProviderConfigImportError,
   parseAiProviderConfigImportPayload,
+  type AiProviderConfigImportImpact,
   type AiProviderConfigImportPreview,
 } from "@/lib/aiProviderConfigImport";
 import { motion } from "framer-motion";
@@ -679,6 +681,8 @@ export default function AIAssistant() {
   const [importConfigJson, setImportConfigJson] = useState("");
   const [importConfigPreview, setImportConfigPreview] =
     useState<AiProviderConfigImportPreview | null>(null);
+  const [importConfigImpact, setImportConfigImpact] =
+    useState<AiProviderConfigImportImpact | null>(null);
   const [importConfigError, setImportConfigError] = useState<string | null>(null);
   const [routingPreferences, setRoutingPreferences] =
     useState<AiRoutingPreferences>({
@@ -2195,6 +2199,7 @@ export default function AIAssistant() {
     setImportConfigDialogOpen(false);
     setImportConfigJson("");
     setImportConfigPreview(null);
+    setImportConfigImpact(null);
     setImportConfigError(null);
   };
 
@@ -2203,6 +2208,7 @@ export default function AIAssistant() {
     const trimmed = value.trim();
     if (!trimmed) {
       setImportConfigPreview(null);
+      setImportConfigImpact(null);
       setImportConfigError(null);
       return;
     }
@@ -2210,9 +2216,21 @@ export default function AIAssistant() {
     try {
       const payload = parseAiProviderConfigImportPayload(trimmed);
       setImportConfigPreview(buildAiProviderConfigImportPreview(payload));
+      setImportConfigImpact(
+        buildAiProviderConfigImportImpact({
+          current: {
+            activeProfileId: configQuery.data?.activeProfileId ?? null,
+            fallbackProfileIds: selectedFallbackProfileIds,
+            routingPreferences,
+            profiles: providerProfiles.map(profile => ({ id: profile.id })),
+          },
+          incoming: payload,
+        })
+      );
       setImportConfigError(null);
     } catch {
       setImportConfigPreview(null);
+      setImportConfigImpact(null);
       try {
         parseAiProviderConfigImportPayload(trimmed);
       } catch (error) {
@@ -4152,6 +4170,7 @@ export default function AIAssistant() {
           setImportDialogOpen={setImportConfigDialogOpen}
           importJson={importConfigJson}
           importPreview={importConfigPreview}
+          importImpact={importConfigImpact}
           importError={importConfigError}
           handleImportJsonChange={handleImportConfigJsonChange}
           editingProfileId={editingProfileId}

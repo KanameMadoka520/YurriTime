@@ -12,6 +12,17 @@ export type AiProviderConfigImportPreview = {
   providerLabels: string[];
 };
 
+export type AiProviderConfigImportImpact = {
+  currentProfileCount: number;
+  importedProfileCount: number;
+  addedProfileCount: number;
+  removedProfileCount: number;
+  sharedProfileCount: number;
+  activeProfileChanged: boolean;
+  routingAssignedDelta: number;
+  fallbackCountDelta: number;
+};
+
 export function parseAiProviderConfigImportPayload(raw: string) {
   return aiProviderConfigPackageSchema.parse(JSON.parse(raw));
 }
@@ -44,5 +55,46 @@ export function buildAiProviderConfigImportPreview(
     providerLabels: payload.profiles.map(
       profile => profile.providerLabel || profile.model || profile.id
     ),
+  };
+}
+
+export function buildAiProviderConfigImportImpact(input: {
+  current: {
+    activeProfileId: string | null;
+    fallbackProfileIds: string[];
+    routingPreferences: Record<string, string | null>;
+    profiles: Array<{ id: string }>;
+  };
+  incoming: AiProviderConfigPackage;
+}): AiProviderConfigImportImpact {
+  const currentIds = new Set(input.current.profiles.map(profile => profile.id));
+  const incomingIds = new Set(input.incoming.profiles.map(profile => profile.id));
+  const addedProfileCount = input.incoming.profiles.filter(
+    profile => !currentIds.has(profile.id)
+  ).length;
+  const removedProfileCount = input.current.profiles.filter(
+    profile => !incomingIds.has(profile.id)
+  ).length;
+  const sharedProfileCount = input.incoming.profiles.filter(profile =>
+    currentIds.has(profile.id)
+  ).length;
+  const currentRoutingAssignedCount = Object.values(
+    input.current.routingPreferences
+  ).filter(Boolean).length;
+  const incomingRoutingAssignedCount = Object.values(
+    input.incoming.routingPreferences
+  ).filter(Boolean).length;
+
+  return {
+    currentProfileCount: input.current.profiles.length,
+    importedProfileCount: input.incoming.profiles.length,
+    addedProfileCount,
+    removedProfileCount,
+    sharedProfileCount,
+    activeProfileChanged:
+      input.current.activeProfileId !== input.incoming.activeProfileId,
+    routingAssignedDelta: incomingRoutingAssignedCount - currentRoutingAssignedCount,
+    fallbackCountDelta:
+      input.incoming.fallbackProfileIds.length - input.current.fallbackProfileIds.length,
   };
 }

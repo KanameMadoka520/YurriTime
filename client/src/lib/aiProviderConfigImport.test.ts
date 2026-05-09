@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildAiProviderConfigImportImpact,
   buildAiProviderConfigImportPreview,
   formatAiProviderConfigImportError,
   parseAiProviderConfigImportPayload,
@@ -60,12 +61,39 @@ describe("aiProviderConfigImport", () => {
   it("parses payloads and builds preview summaries", () => {
     const payload = parseAiProviderConfigImportPayload(validPayloadJson);
     const preview = buildAiProviderConfigImportPreview(payload);
+    const impact = buildAiProviderConfigImportImpact({
+      current: {
+        activeProfileId: "local",
+        fallbackProfileIds: [],
+        routingPreferences: {
+          configTest: null,
+          preview: "local",
+          records: null,
+          analysis: null,
+          review: null,
+          planning: null,
+          memory: null,
+          alerts: null,
+          workflow: null,
+        },
+        profiles: [{ id: "local" }, { id: "legacy" }],
+      },
+      incoming: payload,
+    });
 
     expect(preview.profileCount).toBe(2);
     expect(preview.activeProfileLabel).toBe("Cloud");
     expect(preview.fallbackCount).toBe(1);
     expect(preview.routingAssignedCount).toBe(9);
     expect(preview.providerLabels).toEqual(["Local", "Cloud"]);
+    expect(impact.currentProfileCount).toBe(2);
+    expect(impact.importedProfileCount).toBe(2);
+    expect(impact.addedProfileCount).toBe(1);
+    expect(impact.removedProfileCount).toBe(1);
+    expect(impact.sharedProfileCount).toBe(1);
+    expect(impact.activeProfileChanged).toBe(true);
+    expect(impact.routingAssignedDelta).toBe(8);
+    expect(impact.fallbackCountDelta).toBe(1);
   });
 
   it("formats user-facing parse errors", () => {

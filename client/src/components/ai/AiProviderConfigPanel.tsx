@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import type { ChangeEvent, Dispatch, SetStateAction } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +21,10 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { AI_PROVIDER_SETUP_PRESETS, buildAiProviderPresetFormPatch, type AiProviderSetupHint, type AiProviderSetupPreset } from "@/lib/aiProviderSetup";
-import type { AiProviderConfigImportPreview } from "@/lib/aiProviderConfigImport";
+import type {
+  AiProviderConfigImportImpact,
+  AiProviderConfigImportPreview,
+} from "@/lib/aiProviderConfigImport";
 import {
   AI_PROVIDER_ROUTE_SCOPE_OPTIONS,
   AI_PROVIDER_ROUTING_PRESETS,
@@ -66,6 +69,7 @@ type AiProviderConfigPanelProps = {
   setImportDialogOpen: Dispatch<SetStateAction<boolean>>;
   importJson: string;
   importPreview: AiProviderConfigImportPreview | null;
+  importImpact: AiProviderConfigImportImpact | null;
   importError: string | null;
   handleImportJsonChange: (value: string) => void;
   editingProfileId: string | null;
@@ -129,6 +133,7 @@ export function AiProviderConfigPanel({
   setImportDialogOpen,
   importJson,
   importPreview,
+  importImpact,
   importError,
   handleImportJsonChange,
   editingProfileId,
@@ -166,7 +171,7 @@ export function AiProviderConfigPanel({
     runs,
   });
   const handleImportFileSelect = async (
-    event: React.ChangeEvent<HTMLInputElement>
+    event: ChangeEvent<HTMLInputElement>
   ) => {
     const file = event.currentTarget.files?.[0];
     if (!file) return;
@@ -261,6 +266,25 @@ export function AiProviderConfigPanel({
                         <p className="mt-1">
                           Provider：{importPreview.providerLabels.join("、")}
                         </p>
+                        {importImpact ? (
+                          <div className="mt-3 space-y-1">
+                            <p>
+                              当前 {importImpact.currentProfileCount} 个档案，导入后{" "}
+                              {importImpact.importedProfileCount} 个。
+                            </p>
+                            <p>
+                              新增 {importImpact.addedProfileCount} 个，移除{" "}
+                              {importImpact.removedProfileCount} 个，共享{" "}
+                              {importImpact.sharedProfileCount} 个。
+                            </p>
+                            <p>
+                              主用档案
+                              {importImpact.activeProfileChanged ? "将发生变化" : "保持不变"}
+                              ，回退档案变化 {importImpact.fallbackCountDelta} 个，路由覆盖变化{" "}
+                              {importImpact.routingAssignedDelta} 个。
+                            </p>
+                          </div>
+                        ) : null}
                       </div>
                     ) : null}
                     <div className="flex justify-end gap-2">
