@@ -69,6 +69,7 @@ function renderPanel(
       onSaveArtifactFile={vi.fn()}
       runLogPresets={[]}
       onSaveRunLogPreset={vi.fn()}
+      onOpenRunLogPreset={vi.fn()}
       onToggleRunLogPresetPinned={vi.fn()}
       onDeleteRunLogPreset={vi.fn()}
       {...overrides}
@@ -274,6 +275,7 @@ describe("AiRunLogPanel", () => {
     });
 
     const onSaveRunLogPreset = vi.fn(async () => undefined);
+    const onOpenRunLogPreset = vi.fn(async () => undefined);
     const onToggleRunLogPresetPinned = vi.fn(async () => undefined);
     const onDeleteRunLogPreset = vi.fn(async () => undefined);
     const runLogPresets: AiRunLogPreset[] = [
@@ -281,6 +283,8 @@ describe("AiRunLogPanel", () => {
         id: "preset-plan-failed",
         label: "规划失败",
         pinned: false,
+        usageCount: 2,
+        lastOpenedAt: "2026-05-09T10:10:00.000Z",
         searchText: "timeout",
         feature: "planning",
         status: "failed",
@@ -304,12 +308,17 @@ describe("AiRunLogPanel", () => {
       {
         runLogPresets,
         onSaveRunLogPreset,
+        onOpenRunLogPreset,
         onToggleRunLogPresetPinned,
         onDeleteRunLogPreset,
       }
     );
 
     fireEvent.click(screen.getByRole("button", { name: "规划失败" }));
+    await waitFor(() => {
+      expect(onOpenRunLogPreset).toHaveBeenCalledWith("preset-plan-failed");
+    });
+    expect(screen.getByText(/已开 2 次/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "复制当前视图链接" }));
     await Promise.resolve();
 

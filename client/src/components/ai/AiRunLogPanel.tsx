@@ -44,6 +44,7 @@ import { AI_PROVIDER_ROUTE_SCOPE_OPTIONS } from "@/lib/aiProviderRouting";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
   buildAiRunLogPresetLabel,
+  formatAiRunLogPresetUsageSummary,
   findMatchingAiRunLogPreset,
   type AiRunLogPreset,
   type AiRunLogPresetState,
@@ -170,6 +171,7 @@ type AiRunLogPanelProps = {
     presetId: string | null;
     state: AiRunLogPresetState;
   }) => Promise<unknown> | unknown;
+  onOpenRunLogPreset?: (presetId: string) => Promise<unknown> | unknown;
   onToggleRunLogPresetPinned?: (presetId: string) => Promise<unknown> | unknown;
   onDeleteRunLogPreset?: (presetId: string) => Promise<unknown> | unknown;
   isSavingRunLogPreset?: boolean;
@@ -206,6 +208,7 @@ export function AiRunLogPanel({
   onSaveArtifactFile,
   runLogPresets = [],
   onSaveRunLogPreset,
+  onOpenRunLogPreset,
   onToggleRunLogPresetPinned,
   onDeleteRunLogPreset,
   isSavingRunLogPreset = false,
@@ -1091,11 +1094,18 @@ export function AiRunLogPanel({
                           variant={
                             activePreset?.id === preset.id ? "secondary" : "ghost"
                           }
-                          onClick={() => applyRunLogPreset(preset)}
+                          onClick={() => {
+                            applyRunLogPreset(preset);
+                            if (!onOpenRunLogPreset) return;
+                            void onOpenRunLogPreset(preset.id);
+                          }}
                         >
                           {preset.pinned ? <Star size={12} /> : null}
                           {preset.label}
                         </Button>
+                        <span className="text-[11px] text-muted-foreground">
+                          {formatAiRunLogPresetUsageSummary(preset)}
+                        </span>
                         <Button
                           type="button"
                           size="sm"

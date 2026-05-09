@@ -533,6 +533,8 @@ describe("GlobalCommandPalette AI route flows", () => {
         id: "preset-plan-failed",
         label: "规划失败",
         pinned: true,
+        usageCount: 3,
+        lastOpenedAt: "2026-05-09T10:00:00.000Z",
         searchText: "timeout",
         feature: "planning",
         status: "failed",

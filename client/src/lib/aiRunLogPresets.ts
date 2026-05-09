@@ -30,6 +30,8 @@ export type AiRunLogPreset = AiRunLogPresetState & {
   id: string;
   label: string;
   pinned: boolean;
+  usageCount: number;
+  lastOpenedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -69,6 +71,8 @@ export function sortAiRunLogPresets(presets: readonly AiRunLogPreset[]) {
   return [...presets].sort(
     (left, right) =>
       Number(right.pinned) - Number(left.pinned) ||
+      toTime(right.lastOpenedAt) - toTime(left.lastOpenedAt) ||
+      right.usageCount - left.usageCount ||
       toTime(right.updatedAt) - toTime(left.updatedAt) ||
       left.label.localeCompare(right.label)
   );
@@ -133,6 +137,14 @@ export function parseAiRunLogPresets(raw: string | null | undefined) {
           id,
           label,
           pinned: item.pinned === true,
+          usageCount:
+            typeof item.usageCount === "number" && Number.isFinite(item.usageCount)
+              ? Math.max(0, Math.round(item.usageCount))
+              : 0,
+          lastOpenedAt:
+            typeof item.lastOpenedAt === "string" && item.lastOpenedAt.trim()
+              ? item.lastOpenedAt.trim()
+              : null,
           createdAt,
           updatedAt,
           ...normalizeAiRunLogPresetState(item),
@@ -142,6 +154,8 @@ export function parseAiRunLogPresets(raw: string | null | undefined) {
       .sort(
         (left, right) =>
           Number(right.pinned) - Number(left.pinned) ||
+          toTime(right.lastOpenedAt) - toTime(left.lastOpenedAt) ||
+          right.usageCount - left.usageCount ||
           toTime(right.updatedAt) - toTime(left.updatedAt) ||
           left.label.localeCompare(right.label)
       )
@@ -157,6 +171,8 @@ export function serializeAiRunLogPresets(presets: readonly AiRunLogPreset[]) {
       id: preset.id,
       label: preset.label,
       pinned: preset.pinned,
+      usageCount: preset.usageCount,
+      lastOpenedAt: preset.lastOpenedAt,
       createdAt: preset.createdAt,
       updatedAt: preset.updatedAt,
       ...normalizeAiRunLogPresetState(preset),
@@ -192,6 +208,8 @@ export function createAiRunLogPreset(input: {
   now?: string;
   existingId?: string | null;
   pinned?: boolean;
+  usageCount?: number;
+  lastOpenedAt?: string | null;
 }) {
   const now = input.now ?? new Date().toISOString();
   const label = normalizeAiRunLogPresetLabel(input.label);
@@ -202,6 +220,11 @@ export function createAiRunLogPreset(input: {
       `ai-run-log-preset-${now}-${Math.random().toString(36).slice(2, 8)}`,
     label: label || buildAiRunLogPresetLabel(input.state),
     pinned: input.pinned === true,
+    usageCount:
+      typeof input.usageCount === "number" && Number.isFinite(input.usageCount)
+        ? Math.max(0, Math.round(input.usageCount))
+        : 0,
+    lastOpenedAt: input.lastOpenedAt?.trim() || null,
     createdAt: now,
     updatedAt: now,
     ...normalizeAiRunLogPresetState(input.state),
@@ -255,6 +278,8 @@ export function upsertAiRunLogPreset(
         ...preset,
         createdAt: existing.createdAt,
         pinned: preset.pinned || existing.pinned,
+        usageCount: preset.usageCount || existing.usageCount,
+        lastOpenedAt: preset.lastOpenedAt ?? existing.lastOpenedAt,
       }
     : preset;
 
@@ -289,6 +314,35 @@ export function toggleAiRunLogPresetPinned(
   );
 }
 
+export function markAiRunLogPresetOpened(
+  presets: readonly AiRunLogPreset[],
+  presetId: string,
+  now = new Date().toISOString()
+) {
+  return sortAiRunLogPresets(
+    presets.map(preset =>
+      preset.id === presetId
+        ? {
+            ...preset,
+            usageCount: preset.usageCount + 1,
+            lastOpenedAt: now,
+            updatedAt: now,
+          }
+        : preset
+    )
+  );
+}
+
+export function formatAiRunLogPresetUsageSummary(
+  preset: Pick<AiRunLogPreset, "usageCount" | "lastOpenedAt">
+) {
+  const parts = [`已开 ${preset.usageCount} 次`];
+  if (preset.lastOpenedAt) {
+    parts.push(preset.lastOpenedAt.replace("T", " ").slice(0, 16));
+  }
+  return parts.join(" · ");
+}
+
 function scoreAiRunLogPresetMatch(
   preset: AiRunLogPreset,
   state: AiRunLogPresetState
@@ -317,6 +371,8 @@ function pickBestRecommendedPreset(
     .sort(
       (left, right) =>
         right.score - left.score ||
+        toTime(right.preset.lastOpenedAt) - toTime(left.preset.lastOpenedAt) ||
+        right.preset.usageCount - left.preset.usageCount ||
         toTime(right.preset.updatedAt) - toTime(left.preset.updatedAt) ||
         left.preset.label.localeCompare(right.preset.label)
     );

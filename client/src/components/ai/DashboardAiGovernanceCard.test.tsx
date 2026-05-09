@@ -194,6 +194,8 @@ describe("DashboardAiGovernanceCard", () => {
             id: "preset-openai-failed",
             label: "Provider 失败 · OpenAI",
             pinned: true,
+            usageCount: 5,
+            lastOpenedAt: "2026-05-04T08:05:00.000Z",
             searchText: "供应商超时",
             feature: "all",
             status: "failed",

@@ -193,6 +193,7 @@ import {
   AI_RUN_LOG_PRESETS_KEY,
   createAiRunLogPreset,
   findMatchingAiRunLogPreset,
+  markAiRunLogPresetOpened,
   parseAiRunLogPresets,
   removeAiRunLogPreset,
   serializeAiRunLogPresets,
@@ -4214,6 +4215,13 @@ export default function AIAssistant() {
     );
   };
 
+  const handleOpenAiRunLogPreset = (presetId: string) => {
+    persistAiRunLogPresets(
+      markAiRunLogPresetOpened(aiRunLogPresets, presetId),
+      "已记录运行日志预设打开情况"
+    );
+  };
+
   if (loading) {
     return (
       <div className="px-6 py-10 text-sm text-muted-foreground">
@@ -4939,6 +4947,7 @@ export default function AIAssistant() {
                 onSaveArtifactFile={handleSaveArtifactFile}
                 runLogPresets={aiRunLogPresets}
                 onSaveRunLogPreset={handleSaveAiRunLogPreset}
+                onOpenRunLogPreset={handleOpenAiRunLogPreset}
                 onToggleRunLogPresetPinned={handleToggleAiRunLogPresetPinned}
                 onDeleteRunLogPreset={handleDeleteAiRunLogPreset}
                 isSavingRunLogPreset={saveRunLogPresetsSettingMutation.isPending}

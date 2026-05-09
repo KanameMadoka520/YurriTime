@@ -5,6 +5,8 @@ import {
   buildAiRunLogPresetDraftForRouteScope,
   createAiRunLogPreset,
   findMatchingAiRunLogPreset,
+  formatAiRunLogPresetUsageSummary,
+  markAiRunLogPresetOpened,
   normalizeAiRunLogPresetFilters,
   parseAiRunLogPresets,
   removeAiRunLogPreset,
@@ -52,6 +54,8 @@ describe("aiRunLogPresets", () => {
     expect(parsed[0]).toMatchObject({
       label: "规划失败",
       pinned: false,
+      usageCount: 0,
+      lastOpenedAt: null,
       feature: "planning",
       status: "failed",
       providerType: "openai-responses",
@@ -115,6 +119,28 @@ describe("aiRunLogPresets", () => {
       id: newerNormal.id,
       pinned: true,
     });
+  });
+
+  it("tracks usage count and last opened time", () => {
+    const preset = createAiRunLogPreset({
+      label: "复盘失败",
+      state: {},
+      now: "2026-05-09T00:00:00.000Z",
+    });
+    const opened = markAiRunLogPresetOpened(
+      [preset],
+      preset.id,
+      "2026-05-09T01:23:00.000Z"
+    );
+
+    expect(opened[0]).toMatchObject({
+      usageCount: 1,
+      lastOpenedAt: "2026-05-09T01:23:00.000Z",
+    });
+    expect(formatAiRunLogPresetUsageSummary(opened[0])).toContain("已开 1 次");
+    expect(formatAiRunLogPresetUsageSummary(opened[0])).toContain(
+      "2026-05-09 01:23"
+    );
   });
 
   it("builds normalized preset drafts for issue clusters", () => {
