@@ -268,6 +268,7 @@ export function AiProviderConfigPanel({
                       </Button>
                       <Button
                         type="button"
+                        disabled={!importPreview}
                         onClick={() => void handleImportProviderConfigPackage()}
                       >
                         导入

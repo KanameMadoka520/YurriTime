@@ -5,10 +5,10 @@ import {
   parseAiProviderConfigImportPayload,
 } from "./aiProviderConfigImport";
 
-const payloadJson = JSON.stringify({
+const validPayloadJson = JSON.stringify({
   type: "yurritime-ai-provider-config",
   version: 1,
-  exportedAt: "2026-05-08T10:00:00.000Z",
+  exportedAt: "2026-05-09T10:00:00.000Z",
   activeProfileId: "cloud",
   fallbackProfileIds: ["local"],
   routingPreferences: {
@@ -35,8 +35,8 @@ const payloadJson = JSON.stringify({
       extraHeadersJson: "",
       systemPrompt: "",
       temperature: 0.2,
-      createdAt: "2026-05-08T09:00:00.000Z",
-      updatedAt: "2026-05-08T09:00:00.000Z",
+      createdAt: "2026-05-09T09:00:00.000Z",
+      updatedAt: "2026-05-09T09:00:00.000Z",
     },
     {
       id: "cloud",
@@ -50,15 +50,15 @@ const payloadJson = JSON.stringify({
       extraHeadersJson: "",
       systemPrompt: "",
       temperature: 0.2,
-      createdAt: "2026-05-08T09:05:00.000Z",
-      updatedAt: "2026-05-08T09:05:00.000Z",
+      createdAt: "2026-05-09T09:05:00.000Z",
+      updatedAt: "2026-05-09T09:05:00.000Z",
     },
   ],
 });
 
 describe("aiProviderConfigImport", () => {
-  it("parses payloads and builds import previews", () => {
-    const payload = parseAiProviderConfigImportPayload(payloadJson);
+  it("parses payloads and builds preview summaries", () => {
+    const payload = parseAiProviderConfigImportPayload(validPayloadJson);
     const preview = buildAiProviderConfigImportPreview(payload);
 
     expect(preview.profileCount).toBe(2);
@@ -68,12 +68,10 @@ describe("aiProviderConfigImport", () => {
     expect(preview.providerLabels).toEqual(["Local", "Cloud"]);
   });
 
-  it("formats parse errors for users", () => {
-    expect(formatAiProviderConfigImportError(new SyntaxError("bad"))).toContain(
+  it("formats user-facing parse errors", () => {
+    expect(formatAiProviderConfigImportError(new SyntaxError("bad json"))).toContain(
       "合法 JSON"
     );
-    expect(
-      formatAiProviderConfigImportError(new Error("custom failure"))
-    ).toContain("custom failure");
+    expect(formatAiProviderConfigImportError(new Error("boom"))).toContain("boom");
   });
 });
