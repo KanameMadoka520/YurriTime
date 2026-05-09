@@ -72,7 +72,7 @@ type AiProviderConfigPanelProps = {
   form: AiConfigForm;
   setForm: Dispatch<SetStateAction<AiConfigForm>>;
   importDialogOpen: boolean;
-  setImportDialogOpen: Dispatch<SetStateAction<boolean>>;
+  handleImportDialogOpenChange: (open: boolean) => void;
   importJson: string;
   importMode: AiProviderConfigImportMode;
   importPreview: AiProviderConfigImportPreview | null;
@@ -140,7 +140,7 @@ export function AiProviderConfigPanel({
   form,
   setForm,
   importDialogOpen,
-  setImportDialogOpen,
+  handleImportDialogOpenChange,
   importJson,
   importMode,
   importPreview,
@@ -241,7 +241,10 @@ export function AiProviderConfigPanel({
               >
                 导出含密钥
               </Button>
-              <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
+              <Dialog
+                open={importDialogOpen}
+                onOpenChange={handleImportDialogOpenChange}
+              >
                 <DialogTrigger asChild>
                   <Button type="button" size="sm" variant="outline">
                     导入配置
@@ -346,7 +349,7 @@ export function AiProviderConfigPanel({
                       <Button
                         type="button"
                         variant="outline"
-                        onClick={() => setImportDialogOpen(false)}
+                        onClick={() => handleImportDialogOpenChange(false)}
                       >
                         取消
                       </Button>

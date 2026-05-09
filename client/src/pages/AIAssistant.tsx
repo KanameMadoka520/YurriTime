@@ -2294,6 +2294,16 @@ export default function AIAssistant() {
     }
   };
 
+  const handleImportConfigDialogOpenChange = (open: boolean) => {
+    setImportConfigDialogOpen(open);
+    if (open) return;
+    setImportConfigJson("");
+    setImportConfigPreview(null);
+    setImportConfigImpact(null);
+    setImportConfigError(null);
+    setImportConfigMode("replace");
+  };
+
   const persistRoutingPreferences = async (
     nextRoutingPreferences: AiProviderRoutingPreferences
   ) => {
@@ -4233,7 +4243,7 @@ export default function AIAssistant() {
           form={form}
           setForm={setForm}
           importDialogOpen={importConfigDialogOpen}
-          setImportDialogOpen={setImportConfigDialogOpen}
+          handleImportDialogOpenChange={handleImportConfigDialogOpenChange}
           importJson={importConfigJson}
           importMode={importConfigMode}
           importPreview={importConfigPreview}

@@ -18,7 +18,7 @@ const baseProps: React.ComponentProps<typeof AiProviderConfigPanel> = {
   },
   setForm: vi.fn(),
   importDialogOpen: true,
-  setImportDialogOpen: vi.fn(),
+  handleImportDialogOpenChange: vi.fn(),
   importJson: '{"type":"yurritime-ai-provider-config"}',
   importMode: "replace",
   importPreview: {
