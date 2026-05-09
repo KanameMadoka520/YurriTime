@@ -10,6 +10,8 @@ import {
   AI_RUN_SCOPE_FILTER_OPTIONS,
   type AiRunScopeFilter,
 } from "./aiRunFilters";
+import type { AiRunIssueCluster } from "./aiRunInsights";
+import { buildAiRunLogFiltersForIssueCluster } from "./aiRunLogRoute";
 
 export const AI_RUN_LOG_PRESETS_KEY = "ai_run_log_presets_v1";
 const MAX_AI_RUN_LOG_PRESETS = 16;
@@ -42,6 +44,8 @@ function normalizeAiRunLogPresetState(
     scope: state.scope ?? "all",
   };
 }
+
+export const normalizeAiRunLogPresetFilters = normalizeAiRunLogPresetState;
 
 function normalizeAiRunLogPresetLabel(label: string) {
   return label.trim().slice(0, 80);
@@ -169,6 +173,28 @@ export function createAiRunLogPreset(input: {
     updatedAt: now,
     ...normalizeAiRunLogPresetState(input.state),
   } satisfies AiRunLogPreset;
+}
+
+export function buildAiRunLogPresetDraftForIssueCluster(
+  cluster: Pick<
+    AiRunIssueCluster,
+    "key" | "label" | "searchText" | "features" | "providers" | "failedCount"
+  >
+) {
+  const filters = buildAiRunLogFiltersForIssueCluster(cluster);
+  const state = normalizeAiRunLogPresetState({
+    searchText: filters.searchText ?? "",
+    feature: filters.feature ?? "all",
+    status: filters.status ?? "all",
+    providerType: filters.providerType ?? "all",
+    routeScope: "all",
+    scope: filters.scope ?? "all",
+  });
+
+  return {
+    label: `问题簇 · ${cluster.label}`,
+    state,
+  };
 }
 
 export function upsertAiRunLogPreset(

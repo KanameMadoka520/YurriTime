@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AutomationJobRecord } from "@shared/automation";
 import type { AiRunRecord } from "@shared/ai";
+import type { AiRunLogPreset } from "@/lib/aiRunLogPresets";
 import type { AiDraftInboxItem } from "@/lib/aiWorkspace";
 import { AiWorkbenchPanel } from "./AiWorkbenchPanel";
 
@@ -72,6 +73,7 @@ function renderWorkbench(input?: {
     onRetryAutomationRule: vi.fn(),
     onJumpToFiles: vi.fn(),
     onJumpToAutomation: vi.fn(),
+    onSaveRunLogPreset: vi.fn(),
   };
 
   render(
@@ -88,6 +90,7 @@ function renderWorkbench(input?: {
       draftInboxItems={input?.draftInboxItems ?? []}
       isPreviewingDraftInboxItem={false}
       isRetryingAutomationRule={false}
+      runLogPresets={[]}
       {...callbacks}
     />
   );
@@ -309,5 +312,110 @@ describe("AiWorkbenchPanel", () => {
       "openai-responses"
     );
     expect(href.searchParams.get("runLogFeature")).toBe("review");
+  });
+
+  it("can save an issue cluster as a run-log preset", () => {
+    const callbacks = renderWorkbench({
+      runs: [
+        createRun({
+          id: "run_timeout_recent",
+          status: "failed",
+          error: "供应商超时，请稍后重试",
+          updatedAt: "2026-04-12T22:20:00.000Z",
+        }),
+      ],
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "保存供应商超时日志预设" })
+    );
+
+    expect(callbacks.onSaveRunLogPreset).toHaveBeenCalledWith({
+      label: "问题簇 · 供应商超时",
+      presetId: null,
+      state: expect.objectContaining({
+        searchText: "timeout|超时",
+        feature: "review",
+        providerType: "openai-responses",
+        scope: "has-error",
+      }),
+    });
+  });
+
+  it("updates an existing issue-cluster run-log preset when one already matches", () => {
+    const callbacks = {
+      onOpenRun: vi.fn(),
+      onSelectFile: vi.fn(),
+      onApplyDraftInboxItem: vi.fn(),
+      onPreviewDraftInboxItem: vi.fn(),
+      onDeleteDraftInboxItem: vi.fn(),
+      onRetryAutomationRule: vi.fn(),
+      onJumpToFiles: vi.fn(),
+      onJumpToAutomation: vi.fn(),
+      onSaveRunLogPreset: vi.fn(),
+    };
+
+    render(
+      <AiWorkbenchPanel
+        runs={[
+          createRun({
+            id: "run_timeout_recent",
+            status: "failed",
+            error: "供应商超时，请稍后重试",
+            updatedAt: "2026-04-12T22:20:00.000Z",
+          }),
+        ]}
+        jobs={[]}
+        files={[
+          {
+            id: 7,
+            filename: "meeting-note.pdf",
+            createdAt: "2026-04-12T22:00:00.000Z",
+          },
+        ]}
+        draftInboxItems={[]}
+        isPreviewingDraftInboxItem={false}
+        isRetryingAutomationRule={false}
+        runLogPresets={[
+          {
+            id: "preset-timeout",
+            label: "问题簇 · 供应商超时",
+            searchText: "timeout|超时",
+            feature: "review",
+            status: "all",
+            providerType: "openai-responses",
+            routeScope: "all",
+            scope: "has-error",
+            createdAt: "2026-04-12T23:00:00.000Z",
+            updatedAt: "2026-04-12T23:00:00.000Z",
+          } satisfies AiRunLogPreset,
+        ]}
+        onOpenRun={callbacks.onOpenRun}
+        onSelectFile={callbacks.onSelectFile}
+        onApplyDraftInboxItem={callbacks.onApplyDraftInboxItem}
+        onPreviewDraftInboxItem={callbacks.onPreviewDraftInboxItem}
+        onDeleteDraftInboxItem={callbacks.onDeleteDraftInboxItem}
+        onRetryAutomationRule={callbacks.onRetryAutomationRule}
+        onJumpToFiles={callbacks.onJumpToFiles}
+        onJumpToAutomation={callbacks.onJumpToAutomation}
+        onSaveRunLogPreset={callbacks.onSaveRunLogPreset}
+      />
+    );
+
+    expect(screen.getByText("已存预设")).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "更新供应商超时日志预设" })
+    );
+
+    expect(callbacks.onSaveRunLogPreset).toHaveBeenCalledWith({
+      label: "问题簇 · 供应商超时",
+      presetId: "preset-timeout",
+      state: expect.objectContaining({
+        searchText: "timeout|超时",
+        feature: "review",
+        providerType: "openai-responses",
+        scope: "has-error",
+      }),
+    });
   });
 });

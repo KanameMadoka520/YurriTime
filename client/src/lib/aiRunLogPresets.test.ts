@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   buildAiRunLogPresetLabel,
+  buildAiRunLogPresetDraftForIssueCluster,
   createAiRunLogPreset,
   findMatchingAiRunLogPreset,
+  normalizeAiRunLogPresetFilters,
   parseAiRunLogPresets,
   removeAiRunLogPreset,
   serializeAiRunLogPresets,
@@ -80,5 +82,26 @@ describe("aiRunLogPresets", () => {
       label: "复盘失败更新",
     });
     expect(removeAiRunLogPreset(upserted, preset.id)).toEqual([]);
+  });
+
+  it("builds normalized preset drafts for issue clusters", () => {
+    expect(
+      buildAiRunLogPresetDraftForIssueCluster({
+        key: "provider-timeout",
+        label: "供应商超时",
+        searchText: "timeout|超时",
+        features: ["AI 规划"],
+        providers: ["OpenAI / gpt-4o-mini"],
+        failedCount: 2,
+      })
+    ).toMatchObject({
+      label: "问题簇 · 供应商超时",
+      state: normalizeAiRunLogPresetFilters({
+        searchText: "timeout|超时",
+        feature: "planning",
+        providerType: "openai-responses",
+        scope: "has-error",
+      }),
+    });
   });
 });

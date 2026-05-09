@@ -1,6 +1,7 @@
 import type { AutomationJobRecord } from "@shared/automation";
 import type { AiRunRecord } from "@shared/ai";
 import type { AiDraftInboxItem } from "@/lib/aiWorkspace";
+import type { AiRunLogPreset, AiRunLogPresetState } from "@/lib/aiRunLogPresets";
 import {
   Accordion,
   AccordionContent,
@@ -15,6 +16,10 @@ import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import {
   buildAiRunLogHrefForIssueCluster,
 } from "@/lib/aiRunLogRoute";
+import {
+  buildAiRunLogPresetDraftForIssueCluster,
+  findMatchingAiRunLogPreset,
+} from "@/lib/aiRunLogPresets";
 import {
   buildAiWorkbenchState,
   buildWorkbenchFileActionHrefs,
@@ -46,6 +51,13 @@ type AiWorkbenchPanelProps = {
   onRetryAutomationRule: (ruleId: string) => void;
   onJumpToFiles: () => void;
   onJumpToAutomation: () => void;
+  runLogPresets?: AiRunLogPreset[];
+  onSaveRunLogPreset?: (input: {
+    label: string;
+    presetId: string | null;
+    state: AiRunLogPresetState;
+  }) => Promise<unknown> | unknown;
+  isSavingRunLogPreset?: boolean;
 };
 
 function formatJobStatus(status: AutomationJobRecord["status"]) {
@@ -103,6 +115,9 @@ export function AiWorkbenchPanel({
   onRetryAutomationRule,
   onJumpToFiles,
   onJumpToAutomation,
+  runLogPresets = [],
+  onSaveRunLogPreset,
+  isSavingRunLogPreset = false,
 }: AiWorkbenchPanelProps) {
   const state = buildAiWorkbenchState({ runs, jobs, files, draftInboxItems });
   const draftInboxById = new Map(
@@ -301,46 +316,77 @@ export function AiWorkbenchPanel({
               <Badge variant="outline">{state.issueClusters.length} 项</Badge>
             </div>
             <div className="mt-3 grid gap-2 lg:grid-cols-2">
-              {state.issueClusters.map(cluster => (
-                <div
-                  key={cluster.key}
-                  className="rounded-xl border border-border/60 bg-background/55 p-3"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-1">
-                      <p className="truncate text-sm font-medium">
-                        {cluster.label}
-                      </p>
-                      <p className="line-clamp-2 text-xs text-muted-foreground">
-                        {cluster.count} 次命中，失败 {cluster.failedCount}，警告{" "}
-                        {cluster.warningCount}。
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        aria-label={`${cluster.primaryActionLabel}${cluster.label}`}
-                        onClick={() => {
-                          if (cluster.primaryRunId) {
-                            onOpenRun(cluster.primaryRunId);
-                          }
-                        }}
-                      >
-                        {cluster.primaryActionLabel}
-                      </Button>
-                      <Button size="sm" variant="outline" asChild>
-                        <a
-                          aria-label={`查看${cluster.label}日志`}
-                          href={buildAiRunLogHrefForIssueCluster(cluster)}
+              {state.issueClusters.map(cluster => {
+                const presetDraft = buildAiRunLogPresetDraftForIssueCluster(cluster);
+                const matchingPreset = findMatchingAiRunLogPreset(
+                  runLogPresets,
+                  presetDraft.state
+                );
+
+                return (
+                  <div
+                    key={cluster.key}
+                    className="rounded-xl border border-border/60 bg-background/55 p-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-sm font-medium">
+                            {cluster.label}
+                          </p>
+                          {matchingPreset ? (
+                            <Badge variant="secondary">
+                              已存预设
+                            </Badge>
+                          ) : null}
+                        </div>
+                        <p className="line-clamp-2 text-xs text-muted-foreground">
+                          {cluster.count} 次命中，失败 {cluster.failedCount}，警告{" "}
+                          {cluster.warningCount}。
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          aria-label={`${cluster.primaryActionLabel}${cluster.label}`}
+                          onClick={() => {
+                            if (cluster.primaryRunId) {
+                              onOpenRun(cluster.primaryRunId);
+                            }
+                          }}
                         >
-                          查看日志
-                        </a>
-                      </Button>
+                          {cluster.primaryActionLabel}
+                        </Button>
+                        <Button size="sm" variant="outline" asChild>
+                          <a
+                            aria-label={`查看${cluster.label}日志`}
+                            href={buildAiRunLogHrefForIssueCluster(cluster)}
+                          >
+                            查看日志
+                          </a>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={!onSaveRunLogPreset || isSavingRunLogPreset}
+                          aria-label={`${matchingPreset ? "更新" : "保存"}${cluster.label}日志预设`}
+                          onClick={() => {
+                            if (!onSaveRunLogPreset) return;
+                            void onSaveRunLogPreset({
+                              label: matchingPreset?.label ?? presetDraft.label,
+                              presetId: matchingPreset?.id ?? null,
+                              state: presetDraft.state,
+                            });
+                          }}
+                        >
+                          {matchingPreset ? "更新预设" : "保存预设"}
+                        </Button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         ) : null}

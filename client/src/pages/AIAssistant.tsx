@@ -4263,6 +4263,9 @@ export default function AIAssistant() {
             }
             onJumpToFiles={() => scrollToSection("ai-memory-file")}
             onJumpToAutomation={() => scrollToSection("ai-automation-panel")}
+            runLogPresets={aiRunLogPresets}
+            onSaveRunLogPreset={handleSaveAiRunLogPreset}
+            isSavingRunLogPreset={saveRunLogPresetsSettingMutation.isPending}
           />
         </Suspense>
 

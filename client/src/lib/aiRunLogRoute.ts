@@ -42,13 +42,13 @@ export function inferAiRunFeatureFromLabel(label: string | null | undefined) {
   return AI_RUN_FEATURE_BY_LABEL.get(label.trim()) ?? null;
 }
 
-export function buildAiRunLogHrefForIssueCluster(
+export function buildAiRunLogFiltersForIssueCluster(
   cluster: Pick<
     AiRunIssueCluster,
     "key" | "searchText" | "features" | "providers" | "failedCount"
   >
 ) {
-  return buildAiRunLogHref({
+  return {
     searchText: cluster.searchText,
     providerType:
       cluster.providers.length === 1 &&
@@ -66,5 +66,14 @@ export function buildAiRunLogHrefForIssueCluster(
         : cluster.failedCount > 0
           ? "has-error"
           : null,
-  });
+  } satisfies AiRunLogRouteFilters;
+}
+
+export function buildAiRunLogHrefForIssueCluster(
+  cluster: Pick<
+    AiRunIssueCluster,
+    "key" | "searchText" | "features" | "providers" | "failedCount"
+  >
+) {
+  return buildAiRunLogHref(buildAiRunLogFiltersForIssueCluster(cluster));
 }
