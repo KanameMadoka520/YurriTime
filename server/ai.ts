@@ -15,6 +15,7 @@ import type {
 import {
   aiConfigProfilesStateSchema,
   aiConfigTestInputSchema,
+  aiProviderConfigImportModeSchema,
   aiProviderConfigPackageSchema,
   mapAiRunFeatureToRouteScope,
   aiConfigMutationInputSchema,
@@ -28,6 +29,7 @@ import {
   type AiConfigInput,
   type AiConfigMutationInput,
   type AiConfigProfilesState,
+  type AiProviderConfigImportMode,
   type AiProviderConfigPackage,
   type AiConfigTestInput,
   type AiDraftOperation,
@@ -2065,22 +2067,68 @@ export async function exportAiProviderConfigPackage(
 
 export async function importAiProviderConfigPackage(
   userId: number,
-  payload: unknown
+  payload: unknown,
+  mode: AiProviderConfigImportMode = "replace"
 ) {
   const parsed = aiProviderConfigPackageSchema.parse(payload);
-  const nextState = sanitizeProfilesState({
-    version: 2,
-    activeProfileId: parsed.activeProfileId,
-    fallbackProfileIds: parsed.fallbackProfileIds,
-    routingPreferences: parsed.routingPreferences,
-    profiles: parsed.profiles.map(profile =>
-      normalizeAiProviderProfile(profile, {
-        id: profile.id,
+  const importedProfiles = parsed.profiles.map(profile =>
+    normalizeAiProviderProfile(profile, {
+      id: profile.id,
+      createdAt: profile.createdAt,
+      updatedAt: profile.updatedAt,
+    })
+  );
+  let nextState: AiConfigProfilesState;
+
+  if (mode === "merge") {
+    const currentState = await getStoredAiConfigState(userId);
+    const currentIds = new Set(currentState.profiles.map(profile => profile.id));
+    const idMap = new Map<string, string>();
+    const mergedImportedProfiles = importedProfiles.map(profile => {
+      const nextId =
+        currentIds.has(profile.id) || idMap.has(profile.id)
+          ? randomUUID()
+          : profile.id;
+      idMap.set(profile.id, nextId);
+      return normalizeAiProviderProfile(profile, {
+        id: nextId,
         createdAt: profile.createdAt,
         updatedAt: profile.updatedAt,
-      })
-    ),
-  });
+      });
+    });
+
+    nextState = sanitizeProfilesState({
+      version: 2,
+      activeProfileId:
+        (parsed.activeProfileId
+          ? idMap.get(parsed.activeProfileId) ?? null
+          : null) ?? currentState.activeProfileId,
+      fallbackProfileIds: [
+        ...currentState.fallbackProfileIds,
+        ...parsed.fallbackProfileIds
+          .map(profileId => idMap.get(profileId) ?? null)
+          .filter((profileId): profileId is string => Boolean(profileId)),
+      ],
+      routingPreferences: {
+        ...currentState.routingPreferences,
+        ...Object.fromEntries(
+          Object.entries(parsed.routingPreferences).map(([scope, profileId]) => [
+            scope,
+            profileId ? (idMap.get(profileId) ?? null) : null,
+          ])
+        ),
+      },
+      profiles: [...mergedImportedProfiles, ...currentState.profiles],
+    });
+  } else {
+    nextState = sanitizeProfilesState({
+      version: 2,
+      activeProfileId: parsed.activeProfileId,
+      fallbackProfileIds: parsed.fallbackProfileIds,
+      routingPreferences: parsed.routingPreferences,
+      profiles: importedProfiles,
+    });
+  }
   await setStoredAiConfigState(userId, nextState);
   return getAiConfigState(userId);
 }

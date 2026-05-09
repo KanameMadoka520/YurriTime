@@ -1,5 +1,6 @@
 import {
   aiProviderConfigPackageSchema,
+  type AiProviderConfigImportMode,
   type AiProviderConfigPackage,
 } from "@shared/ai";
 import { ZodError } from "zod";
@@ -59,6 +60,7 @@ export function buildAiProviderConfigImportPreview(
 }
 
 export function buildAiProviderConfigImportImpact(input: {
+  mode: AiProviderConfigImportMode;
   current: {
     activeProfileId: string | null;
     fallbackProfileIds: string[];
@@ -84,6 +86,22 @@ export function buildAiProviderConfigImportImpact(input: {
   const incomingRoutingAssignedCount = Object.values(
     input.incoming.routingPreferences
   ).filter(Boolean).length;
+
+  if (input.mode === "merge") {
+    return {
+      currentProfileCount: input.current.profiles.length,
+      importedProfileCount: input.current.profiles.length + input.incoming.profiles.length,
+      addedProfileCount: input.incoming.profiles.length,
+      removedProfileCount: 0,
+      sharedProfileCount,
+      activeProfileChanged: input.incoming.activeProfileId != null,
+      routingAssignedDelta: Math.max(
+        0,
+        incomingRoutingAssignedCount - currentRoutingAssignedCount
+      ),
+      fallbackCountDelta: input.incoming.fallbackProfileIds.length,
+    };
+  }
 
   return {
     currentProfileCount: input.current.profiles.length,

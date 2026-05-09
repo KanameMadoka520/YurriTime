@@ -73,6 +73,15 @@ export type AiProviderRoutingPreferences = z.infer<
   typeof aiProviderRoutingPreferencesSchema
 >;
 
+export const aiProviderConfigImportModeSchema = z.enum([
+  "replace",
+  "merge",
+]);
+
+export type AiProviderConfigImportMode = z.infer<
+  typeof aiProviderConfigImportModeSchema
+>;
+
 export const aiConfigProfilesStateSchema = z.object({
   version: z.literal(2).default(2),
   activeProfileId: aiProviderProfileIdSchema.nullable().default(null),

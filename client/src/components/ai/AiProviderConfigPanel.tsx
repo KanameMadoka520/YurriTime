@@ -33,7 +33,13 @@ import {
   type AiProviderRoutingPreferences,
 } from "@/lib/aiProviderRouting";
 import { buildAiProviderRoutingDiagnostics } from "@/lib/aiProviderRoutingDiagnostics";
-import type { AiConfig, AiProviderRouteScope, AiProviderType, AiRunRecord } from "@shared/ai";
+import type {
+  AiConfig,
+  AiProviderConfigImportMode,
+  AiProviderRouteScope,
+  AiProviderType,
+  AiRunRecord,
+} from "@shared/ai";
 import { Copy, Plus, Save, Sparkles, Star, TestTube2, Trash2 } from "lucide-react";
 
 type AiConfigForm = {
@@ -68,10 +74,12 @@ type AiProviderConfigPanelProps = {
   importDialogOpen: boolean;
   setImportDialogOpen: Dispatch<SetStateAction<boolean>>;
   importJson: string;
+  importMode: AiProviderConfigImportMode;
   importPreview: AiProviderConfigImportPreview | null;
   importImpact: AiProviderConfigImportImpact | null;
   importError: string | null;
   handleImportJsonChange: (value: string) => void;
+  handleImportModeChange: (mode: AiProviderConfigImportMode) => void;
   editingProfileId: string | null;
   isNewDraft: boolean;
   profiles: AiConfigProfileView[];
@@ -132,10 +140,12 @@ export function AiProviderConfigPanel({
   importDialogOpen,
   setImportDialogOpen,
   importJson,
+  importMode,
   importPreview,
   importImpact,
   importError,
   handleImportJsonChange,
+  handleImportModeChange,
   editingProfileId,
   isNewDraft,
   profiles,
@@ -238,6 +248,23 @@ export function AiProviderConfigPanel({
                           />
                         </label>
                       </Button>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>导入模式</Label>
+                      <Select
+                        value={importMode}
+                        onValueChange={value =>
+                          handleImportModeChange(value as AiProviderConfigImportMode)
+                        }
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="replace">替换当前配置</SelectItem>
+                          <SelectItem value="merge">合并为新档案</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                     <Textarea
                       value={importJson}

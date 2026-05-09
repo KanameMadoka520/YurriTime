@@ -22,6 +22,7 @@ import {
 import type { AutomationRule } from "@shared/automation";
 import type {
   AiConfig,
+  AiProviderConfigImportMode,
   AiProviderRouteScope,
   AiProviderType,
   AiRunRecord,
@@ -679,6 +680,8 @@ export default function AIAssistant() {
   const [streamingAlerts, setStreamingAlerts] = useState(false);
   const [importConfigDialogOpen, setImportConfigDialogOpen] = useState(false);
   const [importConfigJson, setImportConfigJson] = useState("");
+  const [importConfigMode, setImportConfigMode] =
+    useState<AiProviderConfigImportMode>("replace");
   const [importConfigPreview, setImportConfigPreview] =
     useState<AiProviderConfigImportPreview | null>(null);
   const [importConfigImpact, setImportConfigImpact] =
@@ -2195,6 +2198,7 @@ export default function AIAssistant() {
 
     await importConfigPackageMutation.mutateAsync({
       payload: parsedPayload,
+      mode: importConfigMode,
     });
     setImportConfigDialogOpen(false);
     setImportConfigJson("");
@@ -2218,6 +2222,7 @@ export default function AIAssistant() {
       setImportConfigPreview(buildAiProviderConfigImportPreview(payload));
       setImportConfigImpact(
         buildAiProviderConfigImportImpact({
+          mode: importConfigMode,
           current: {
             activeProfileId: configQuery.data?.activeProfileId ?? null,
             fallbackProfileIds: selectedFallbackProfileIds,
@@ -2236,6 +2241,34 @@ export default function AIAssistant() {
       } catch (error) {
         setImportConfigError(formatAiProviderConfigImportError(error));
       }
+    }
+  };
+
+  const handleImportConfigModeChange = (
+    mode: AiProviderConfigImportMode
+  ) => {
+    setImportConfigMode(mode);
+    const trimmed = importConfigJson.trim();
+    if (!trimmed) return;
+
+    try {
+      const payload = parseAiProviderConfigImportPayload(trimmed);
+      setImportConfigImpact(
+        buildAiProviderConfigImportImpact({
+          mode,
+          current: {
+            activeProfileId: configQuery.data?.activeProfileId ?? null,
+            fallbackProfileIds: selectedFallbackProfileIds,
+            routingPreferences,
+            profiles: providerProfiles.map(profile => ({ id: profile.id })),
+          },
+          incoming: payload,
+        })
+      );
+      setImportConfigError(null);
+    } catch (error) {
+      setImportConfigImpact(null);
+      setImportConfigError(formatAiProviderConfigImportError(error));
     }
   };
 
@@ -4169,10 +4202,12 @@ export default function AIAssistant() {
           importDialogOpen={importConfigDialogOpen}
           setImportDialogOpen={setImportConfigDialogOpen}
           importJson={importConfigJson}
+          importMode={importConfigMode}
           importPreview={importConfigPreview}
           importImpact={importConfigImpact}
           importError={importConfigError}
           handleImportJsonChange={handleImportConfigJsonChange}
+          handleImportModeChange={handleImportConfigModeChange}
           editingProfileId={editingProfileId}
           isNewDraft={editingProfileId === NEW_AI_PROVIDER_PROFILE_ID}
           profiles={providerProfiles}

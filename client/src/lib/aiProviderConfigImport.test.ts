@@ -96,6 +96,39 @@ describe("aiProviderConfigImport", () => {
     expect(impact.fallbackCountDelta).toBe(1);
   });
 
+  it("computes merge import impact without removals", () => {
+    const payload = parseAiProviderConfigImportPayload(validPayloadJson);
+    const impact = buildAiProviderConfigImportImpact({
+      mode: "merge",
+      current: {
+        activeProfileId: "local",
+        fallbackProfileIds: [],
+        routingPreferences: {
+          configTest: null,
+          preview: "local",
+          records: null,
+          analysis: null,
+          review: null,
+          planning: null,
+          memory: null,
+          alerts: null,
+          workflow: null,
+        },
+        profiles: [{ id: "local" }, { id: "legacy" }],
+      },
+      incoming: payload,
+    });
+
+    expect(impact.currentProfileCount).toBe(2);
+    expect(impact.importedProfileCount).toBe(4);
+    expect(impact.addedProfileCount).toBe(2);
+    expect(impact.removedProfileCount).toBe(0);
+    expect(impact.sharedProfileCount).toBe(1);
+    expect(impact.activeProfileChanged).toBe(true);
+    expect(impact.routingAssignedDelta).toBe(8);
+    expect(impact.fallbackCountDelta).toBe(1);
+  });
+
   it("formats user-facing parse errors", () => {
     expect(formatAiProviderConfigImportError(new SyntaxError("bad json"))).toContain(
       "合法 JSON"

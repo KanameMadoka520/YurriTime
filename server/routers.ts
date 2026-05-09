@@ -17,6 +17,7 @@ import { nanoid } from "nanoid";
 import { ENV } from "./_core/env";
 import {
   aiConfigMutationInputSchema,
+  aiProviderConfigImportModeSchema,
   aiConfigTestInputSchema,
   aiPreviewSchema,
 } from "../shared/ai";
@@ -328,9 +329,14 @@ export const appRouter = router({
       ai.exportAiProviderConfigPackage(ctx.user.id)
     ),
     importConfigPackage: protectedProcedure
-      .input(z.object({ payload: z.any() }))
+      .input(
+        z.object({
+          payload: z.any(),
+          mode: aiProviderConfigImportModeSchema.default("replace"),
+        })
+      )
       .mutation(({ ctx, input }) =>
-        ai.importAiProviderConfigPackage(ctx.user.id, input.payload)
+        ai.importAiProviderConfigPackage(ctx.user.id, input.payload, input.mode)
       ),
     setConfig: protectedProcedure
       .input(aiConfigMutationInputSchema)
