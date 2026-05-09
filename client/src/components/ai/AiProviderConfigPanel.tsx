@@ -180,6 +180,14 @@ export function AiProviderConfigPanel({
     routingPreferences,
     runs,
   });
+  const assignedScopeCountByProfileId = new Map<string, number>();
+  for (const profileId of Object.values(routingPreferences)) {
+    if (!profileId) continue;
+    assignedScopeCountByProfileId.set(
+      profileId,
+      (assignedScopeCountByProfileId.get(profileId) ?? 0) + 1
+    );
+  }
   const handleImportFileSelect = async (
     event: ChangeEvent<HTMLInputElement>
   ) => {
@@ -383,6 +391,11 @@ export function AiProviderConfigPanel({
                         ) : null}
                         {profile.hasApiKey ? (
                           <Badge variant="outline">已保存 Key</Badge>
+                        ) : null}
+                        {(assignedScopeCountByProfileId.get(profile.id) ?? 0) > 0 ? (
+                          <Badge variant="outline">
+                            路由 {assignedScopeCountByProfileId.get(profile.id)}
+                          </Badge>
                         ) : null}
                       </div>
                       <p className="text-xs text-muted-foreground">

@@ -2182,6 +2182,14 @@ export default function AIAssistant() {
   };
 
   const handleExportProviderConfigPackage = async (includeSecrets = false) => {
+    if (
+      includeSecrets &&
+      !window.confirm(
+        "导出含密钥配置会把已保存 API Key 一并写入文件，确定继续吗？"
+      )
+    ) {
+      return;
+    }
     const payload = await exportConfigPackageMutation.mutateAsync({
       includeSecrets,
     });
