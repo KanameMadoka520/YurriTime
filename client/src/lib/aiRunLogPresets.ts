@@ -12,6 +12,7 @@ import {
 } from "./aiRunFilters";
 import type { AiRunIssueCluster } from "./aiRunInsights";
 import { buildAiRunLogFiltersForIssueCluster } from "./aiRunLogRoute";
+import type { DashboardAiGovernanceProviderHealth } from "./dashboardAiGovernance";
 
 export const AI_RUN_LOG_PRESETS_KEY = "ai_run_log_presets_v1";
 const MAX_AI_RUN_LOG_PRESETS = 16;
@@ -31,6 +32,12 @@ export type AiRunLogPreset = AiRunLogPresetState & {
   pinned: boolean;
   createdAt: string;
   updatedAt: string;
+};
+
+export type AiRunLogPresetRecommendation = {
+  preset: AiRunLogPreset;
+  reason: string;
+  source: "issue-cluster" | "provider-health";
 };
 
 function normalizeAiRunLogPresetState(
@@ -280,4 +287,90 @@ export function toggleAiRunLogPresetPinned(
         : preset
     )
   );
+}
+
+function scoreAiRunLogPresetMatch(
+  preset: AiRunLogPreset,
+  state: AiRunLogPresetState
+) {
+  let score = 0;
+  if (preset.pinned) score += 100;
+  if (preset.searchText === state.searchText) score += 20;
+  if (preset.feature === state.feature) score += 12;
+  if (preset.status === state.status) score += 10;
+  if (preset.providerType === state.providerType) score += 8;
+  if (preset.routeScope === state.routeScope) score += 8;
+  if (preset.scope === state.scope) score += 8;
+  return score;
+}
+
+function pickBestRecommendedPreset(
+  presets: readonly AiRunLogPreset[],
+  state: AiRunLogPresetState
+) {
+  const scored = presets
+    .map(preset => ({
+      preset,
+      score: scoreAiRunLogPresetMatch(preset, state),
+    }))
+    .filter(item => item.score > 100)
+    .sort(
+      (left, right) =>
+        right.score - left.score ||
+        toTime(right.preset.updatedAt) - toTime(left.preset.updatedAt) ||
+        left.preset.label.localeCompare(right.preset.label)
+    );
+
+  return scored[0]?.preset ?? null;
+}
+
+export function recommendAiRunLogPresetForIssueClusters(
+  presets: readonly AiRunLogPreset[],
+  clusters: readonly Pick<
+    AiRunIssueCluster,
+    "key" | "label" | "searchText" | "features" | "providers" | "failedCount"
+  >[]
+) {
+  for (const cluster of clusters) {
+    const draft = buildAiRunLogPresetDraftForIssueCluster(cluster);
+    const preset = pickBestRecommendedPreset(presets, draft.state);
+    if (preset) {
+      return {
+        preset,
+        reason: `最近问题簇「${cluster.label}」与该预设高度匹配`,
+        source: "issue-cluster",
+      } satisfies AiRunLogPresetRecommendation;
+    }
+  }
+
+  return null;
+}
+
+export function recommendAiRunLogPresetForProviderHealth(
+  presets: readonly AiRunLogPreset[],
+  providers: readonly Pick<
+    DashboardAiGovernanceProviderHealth,
+    "label" | "providerType" | "latestError"
+  >[]
+) {
+  for (const provider of providers) {
+    const state = normalizeAiRunLogPresetState({
+      searchText: provider.latestError ?? provider.label,
+      feature: provider.latestError?.includes("规划") ? "planning" : "all",
+      status: "failed",
+      providerType: provider.providerType,
+      routeScope: "all",
+      scope: "all",
+    });
+    const preset = pickBestRecommendedPreset(presets, state);
+    if (preset) {
+      return {
+        preset,
+        reason: `Provider「${provider.label}」的失败特征与该预设匹配`,
+        source: "provider-health",
+      } satisfies AiRunLogPresetRecommendation;
+    }
+  }
+
+  return null;
 }

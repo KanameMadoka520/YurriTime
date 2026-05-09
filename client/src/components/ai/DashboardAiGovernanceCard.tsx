@@ -15,6 +15,7 @@ import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
   findMatchingAiRunLogPreset,
+  recommendAiRunLogPresetForProviderHealth,
   type AiRunLogPreset,
   type AiRunLogPresetState,
 } from "@/lib/aiRunLogPresets";
@@ -147,6 +148,10 @@ export function DashboardAiGovernanceCard({
     buildDashboardAiProviderHealthRecordHref(summary);
   const providerHealthReviewHref =
     buildDashboardAiProviderHealthReviewHref(summary);
+  const recommendedRunLogPreset = recommendAiRunLogPresetForProviderHealth(
+    runLogPresets,
+    summary.providerHealth
+  );
   const metrics = [
     {
       label: "失败运行",
@@ -555,6 +560,30 @@ export function DashboardAiGovernanceCard({
                 </Button>
               ))}
             </div>
+            {recommendedRunLogPreset ? (
+              <div className="mt-3 rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">推荐打开的预设</p>
+                <p className="mt-1">{recommendedRunLogPreset.reason}</p>
+                <div className="mt-2">
+                  <Button asChild size="sm" variant="outline">
+                    <a
+                      href={buildAiRunLogHref({
+                        searchText: recommendedRunLogPreset.preset.searchText,
+                        feature: recommendedRunLogPreset.preset.feature,
+                        status: recommendedRunLogPreset.preset.status,
+                        providerType:
+                          recommendedRunLogPreset.preset.providerType,
+                        routeScope:
+                          recommendedRunLogPreset.preset.routeScope,
+                        scope: recommendedRunLogPreset.preset.scope,
+                      })}
+                    >
+                      打开 {recommendedRunLogPreset.preset.label}
+                    </a>
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
 

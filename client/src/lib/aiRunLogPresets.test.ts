@@ -8,6 +8,8 @@ import {
   normalizeAiRunLogPresetFilters,
   parseAiRunLogPresets,
   removeAiRunLogPreset,
+  recommendAiRunLogPresetForIssueClusters,
+  recommendAiRunLogPresetForProviderHealth,
   serializeAiRunLogPresets,
   sortAiRunLogPresets,
   toggleAiRunLogPresetPinned,
@@ -150,6 +152,65 @@ describe("aiRunLogPresets", () => {
         status: "failed",
         scope: "has-error",
       }),
+    });
+  });
+
+  it("recommends pinned presets for recent issue clusters and provider health", () => {
+    const presets = [
+      createAiRunLogPreset({
+        label: "问题簇 · 供应商超时",
+        pinned: true,
+        state: {
+          searchText: "timeout|超时",
+          feature: "planning",
+          providerType: "openai-responses",
+          scope: "has-error",
+        },
+        now: "2026-05-09T00:00:00.000Z",
+      }),
+      createAiRunLogPreset({
+        label: "Provider 失败 · OpenAI",
+        pinned: true,
+        state: {
+          searchText: "供应商超时",
+          status: "failed",
+          providerType: "openai-responses",
+        },
+        now: "2026-05-09T00:01:00.000Z",
+      }),
+    ];
+
+    expect(
+      recommendAiRunLogPresetForIssueClusters(presets, [
+        {
+          key: "provider-timeout",
+          label: "供应商超时",
+          searchText: "timeout|超时",
+          features: ["AI 规划"],
+          providers: ["OpenAI / gpt-4o-mini"],
+          failedCount: 2,
+        },
+      ])
+    ).toMatchObject({
+      preset: expect.objectContaining({
+        label: "问题簇 · 供应商超时",
+      }),
+      source: "issue-cluster",
+    });
+
+    expect(
+      recommendAiRunLogPresetForProviderHealth(presets, [
+        {
+          label: "OpenAI",
+          providerType: "openai-responses",
+          latestError: "供应商超时",
+        },
+      ])
+    ).toMatchObject({
+      preset: expect.objectContaining({
+        label: "Provider 失败 · OpenAI",
+      }),
+      source: "provider-health",
     });
   });
 });

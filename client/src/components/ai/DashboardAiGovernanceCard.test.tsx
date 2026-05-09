@@ -286,10 +286,11 @@ describe("DashboardAiGovernanceCard", () => {
     );
     expect(presetPanel.textContent).toContain("运行日志预设");
     expect(presetPanel.textContent).toContain("固定 · Provider 失败 · OpenAI");
+    expect(presetPanel.textContent).toContain("推荐打开的预设");
     const presetHref = new URL(
       String(
         within(presetPanel)
-          .getByRole("link", { name: "Provider 失败 · OpenAI" })
+          .getByRole("link", { name: "固定 · Provider 失败 · OpenAI" })
           .getAttribute("href") ?? ""
       ),
       "https://example.test"
@@ -298,6 +299,11 @@ describe("DashboardAiGovernanceCard", () => {
       "openai-responses"
     );
     expect(presetHref.searchParams.get("runLogStatus")).toBe("failed");
+    expect(
+      within(presetPanel).getByRole("link", {
+        name: "打开 Provider 失败 · OpenAI",
+      })
+    ).toBeTruthy();
 
     const recommendations = screen.getByTestId(
       "dashboard-ai-governance-recommendations"

@@ -317,7 +317,14 @@ describe("AiWorkbenchPanel", () => {
   it("shows recent run-log presets for quick reopening", () => {
     render(
       <AiWorkbenchPanel
-        runs={[]}
+        runs={[
+          createRun({
+            id: "run_timeout_recent",
+            status: "failed",
+            error: "供应商超时，请稍后重试",
+            updatedAt: "2026-04-12T22:20:00.000Z",
+          }),
+        ]}
         jobs={[]}
         files={[
           {
@@ -358,10 +365,12 @@ describe("AiWorkbenchPanel", () => {
     const presetPanel = screen.getByTestId("ai-workbench-run-log-presets");
     expect(presetPanel.textContent).toContain("最近日志预设");
     expect(presetPanel.textContent).toContain("固定 · 规划失败");
+    expect(presetPanel.textContent).toContain("推荐打开的预设");
+    expect(presetPanel.textContent).toContain("最近问题簇");
 
     const href = new URL(
       within(presetPanel)
-        .getByRole("link", { name: "规划失败" })
+        .getByRole("link", { name: "固定 · 规划失败" })
         .getAttribute("href") ?? "/ai",
       "https://example.test"
     );
@@ -370,6 +379,9 @@ describe("AiWorkbenchPanel", () => {
     expect(href.searchParams.get("runLogProviderType")).toBe(
       "openai-responses"
     );
+    expect(
+      within(presetPanel).getByRole("link", { name: "打开 规划失败" })
+    ).toBeTruthy();
   });
 
   it("can save an issue cluster as a run-log preset", () => {

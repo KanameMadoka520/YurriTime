@@ -20,6 +20,7 @@ import {
 import {
   buildAiRunLogPresetDraftForIssueCluster,
   findMatchingAiRunLogPreset,
+  recommendAiRunLogPresetForIssueClusters,
 } from "@/lib/aiRunLogPresets";
 import {
   buildAiWorkbenchState,
@@ -121,6 +122,10 @@ export function AiWorkbenchPanel({
   isSavingRunLogPreset = false,
 }: AiWorkbenchPanelProps) {
   const state = buildAiWorkbenchState({ runs, jobs, files, draftInboxItems });
+  const recommendedRunLogPreset = recommendAiRunLogPresetForIssueClusters(
+    runLogPresets,
+    state.issueClusters
+  );
   const draftInboxById = new Map(
     state.draftInboxItems.map(item => [item.id, item])
   );
@@ -335,6 +340,30 @@ export function AiWorkbenchPanel({
                 </Button>
               ))}
             </div>
+            {recommendedRunLogPreset ? (
+              <div className="mt-3 rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">推荐打开的预设</p>
+                <p className="mt-1">{recommendedRunLogPreset.reason}</p>
+                <div className="mt-2">
+                  <Button size="sm" variant="outline" asChild>
+                    <a
+                      href={buildAiRunLogHref({
+                        searchText: recommendedRunLogPreset.preset.searchText,
+                        feature: recommendedRunLogPreset.preset.feature,
+                        status: recommendedRunLogPreset.preset.status,
+                        providerType:
+                          recommendedRunLogPreset.preset.providerType,
+                        routeScope:
+                          recommendedRunLogPreset.preset.routeScope,
+                        scope: recommendedRunLogPreset.preset.scope,
+                      })}
+                    >
+                      打开 {recommendedRunLogPreset.preset.label}
+                    </a>
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
 
