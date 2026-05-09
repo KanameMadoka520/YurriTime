@@ -28,6 +28,7 @@ export type AiRunLogPresetState = {
 export type AiRunLogPreset = AiRunLogPresetState & {
   id: string;
   label: string;
+  pinned: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -49,6 +50,21 @@ export const normalizeAiRunLogPresetFilters = normalizeAiRunLogPresetState;
 
 function normalizeAiRunLogPresetLabel(label: string) {
   return label.trim().slice(0, 80);
+}
+
+function toTime(value: string | Date | null | undefined) {
+  if (!value) return 0;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? 0 : date.getTime();
+}
+
+export function sortAiRunLogPresets(presets: readonly AiRunLogPreset[]) {
+  return [...presets].sort(
+    (left, right) =>
+      Number(right.pinned) - Number(left.pinned) ||
+      toTime(right.updatedAt) - toTime(left.updatedAt) ||
+      left.label.localeCompare(right.label)
+  );
 }
 
 const ROUTE_SCOPE_LABEL_BY_VALUE = new Map(
@@ -109,12 +125,19 @@ export function parseAiRunLogPresets(raw: string | null | undefined) {
         return {
           id,
           label,
+          pinned: item.pinned === true,
           createdAt,
           updatedAt,
           ...normalizeAiRunLogPresetState(item),
         } satisfies AiRunLogPreset;
       })
       .filter((item): item is AiRunLogPreset => Boolean(item))
+      .sort(
+        (left, right) =>
+          Number(right.pinned) - Number(left.pinned) ||
+          toTime(right.updatedAt) - toTime(left.updatedAt) ||
+          left.label.localeCompare(right.label)
+      )
       .slice(0, MAX_AI_RUN_LOG_PRESETS);
   } catch {
     return [] as AiRunLogPreset[];
@@ -126,6 +149,7 @@ export function serializeAiRunLogPresets(presets: readonly AiRunLogPreset[]) {
     presets.slice(0, MAX_AI_RUN_LOG_PRESETS).map(preset => ({
       id: preset.id,
       label: preset.label,
+      pinned: preset.pinned,
       createdAt: preset.createdAt,
       updatedAt: preset.updatedAt,
       ...normalizeAiRunLogPresetState(preset),
@@ -160,6 +184,7 @@ export function createAiRunLogPreset(input: {
   state: Partial<AiRunLogPresetState>;
   now?: string;
   existingId?: string | null;
+  pinned?: boolean;
 }) {
   const now = input.now ?? new Date().toISOString();
   const label = normalizeAiRunLogPresetLabel(input.label);
@@ -169,6 +194,7 @@ export function createAiRunLogPreset(input: {
       input.existingId?.trim() ||
       `ai-run-log-preset-${now}-${Math.random().toString(36).slice(2, 8)}`,
     label: label || buildAiRunLogPresetLabel(input.state),
+    pinned: input.pinned === true,
     createdAt: now,
     updatedAt: now,
     ...normalizeAiRunLogPresetState(input.state),
@@ -221,13 +247,14 @@ export function upsertAiRunLogPreset(
     ? {
         ...preset,
         createdAt: existing.createdAt,
+        pinned: preset.pinned || existing.pinned,
       }
     : preset;
 
-  return [
+  return sortAiRunLogPresets([
     nextPreset,
     ...presets.filter(item => item.id !== preset.id),
-  ].slice(0, MAX_AI_RUN_LOG_PRESETS);
+  ]).slice(0, MAX_AI_RUN_LOG_PRESETS);
 }
 
 export function removeAiRunLogPreset(
@@ -235,4 +262,22 @@ export function removeAiRunLogPreset(
   presetId: string
 ) {
   return presets.filter(preset => preset.id !== presetId);
+}
+
+export function toggleAiRunLogPresetPinned(
+  presets: readonly AiRunLogPreset[],
+  presetId: string,
+  now = new Date().toISOString()
+) {
+  return sortAiRunLogPresets(
+    presets.map(preset =>
+      preset.id === presetId
+        ? {
+            ...preset,
+            pinned: !preset.pinned,
+            updatedAt: now,
+          }
+        : preset
+    )
+  );
 }

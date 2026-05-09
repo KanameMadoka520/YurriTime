@@ -60,6 +60,7 @@ import {
   Save,
   Search,
   SlidersHorizontal,
+  Star,
 } from "lucide-react";
 import {
   canCreateCustomRecordFromAiRun,
@@ -169,6 +170,7 @@ type AiRunLogPanelProps = {
     presetId: string | null;
     state: AiRunLogPresetState;
   }) => Promise<unknown> | unknown;
+  onToggleRunLogPresetPinned?: (presetId: string) => Promise<unknown> | unknown;
   onDeleteRunLogPreset?: (presetId: string) => Promise<unknown> | unknown;
   isSavingRunLogPreset?: boolean;
   initialFilters?: Partial<{
@@ -204,6 +206,7 @@ export function AiRunLogPanel({
   onSaveArtifactFile,
   runLogPresets = [],
   onSaveRunLogPreset,
+  onToggleRunLogPresetPinned,
   onDeleteRunLogPreset,
   isSavingRunLogPreset = false,
   initialFilters,
@@ -1090,7 +1093,25 @@ export function AiRunLogPanel({
                           }
                           onClick={() => applyRunLogPreset(preset)}
                         >
+                          {preset.pinned ? <Star size={12} /> : null}
                           {preset.label}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={
+                            !onToggleRunLogPresetPinned || isSavingRunLogPreset
+                          }
+                          aria-label={`${
+                            preset.pinned ? "取消固定" : "固定"
+                          }日志预设 ${preset.label}`}
+                          onClick={() => {
+                            if (!onToggleRunLogPresetPinned) return;
+                            void onToggleRunLogPresetPinned(preset.id);
+                          }}
+                        >
+                          {preset.pinned ? "取消固定" : "固定"}
                         </Button>
                         <Button
                           type="button"

@@ -69,6 +69,7 @@ function renderPanel(
       onSaveArtifactFile={vi.fn()}
       runLogPresets={[]}
       onSaveRunLogPreset={vi.fn()}
+      onToggleRunLogPresetPinned={vi.fn()}
       onDeleteRunLogPreset={vi.fn()}
       {...overrides}
     />
@@ -273,11 +274,13 @@ describe("AiRunLogPanel", () => {
     });
 
     const onSaveRunLogPreset = vi.fn(async () => undefined);
+    const onToggleRunLogPresetPinned = vi.fn(async () => undefined);
     const onDeleteRunLogPreset = vi.fn(async () => undefined);
     const runLogPresets: AiRunLogPreset[] = [
       {
         id: "preset-plan-failed",
         label: "规划失败",
+        pinned: false,
         searchText: "timeout",
         feature: "planning",
         status: "failed",
@@ -301,6 +304,7 @@ describe("AiRunLogPanel", () => {
       {
         runLogPresets,
         onSaveRunLogPreset,
+        onToggleRunLogPresetPinned,
         onDeleteRunLogPreset,
       }
     );
@@ -332,6 +336,15 @@ describe("AiRunLogPanel", () => {
           scope: "has-error",
         }),
       });
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "固定日志预设 规划失败" })
+    );
+    await waitFor(() => {
+      expect(onToggleRunLogPresetPinned).toHaveBeenCalledWith(
+        "preset-plan-failed"
+      );
     });
 
     fireEvent.click(

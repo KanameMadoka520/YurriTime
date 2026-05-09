@@ -333,6 +333,7 @@ describe("AiWorkbenchPanel", () => {
           {
             id: "preset-plan-failed",
             label: "规划失败",
+            pinned: true,
             searchText: "timeout",
             feature: "planning",
             status: "failed",
@@ -356,7 +357,7 @@ describe("AiWorkbenchPanel", () => {
 
     const presetPanel = screen.getByTestId("ai-workbench-run-log-presets");
     expect(presetPanel.textContent).toContain("最近日志预设");
-    expect(presetPanel.textContent).toContain("规划失败");
+    expect(presetPanel.textContent).toContain("固定 · 规划失败");
 
     const href = new URL(
       within(presetPanel)
@@ -437,6 +438,7 @@ describe("AiWorkbenchPanel", () => {
           {
             id: "preset-timeout",
             label: "问题簇 · 供应商超时",
+            pinned: false,
             searchText: "timeout|超时",
             feature: "review",
             status: "all",

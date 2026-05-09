@@ -196,6 +196,7 @@ import {
   parseAiRunLogPresets,
   removeAiRunLogPreset,
   serializeAiRunLogPresets,
+  toggleAiRunLogPresetPinned,
   upsertAiRunLogPreset,
   type AiRunLogPresetState,
 } from "@/lib/aiRunLogPresets";
@@ -4204,6 +4205,15 @@ export default function AIAssistant() {
     );
   };
 
+  const handleToggleAiRunLogPresetPinned = (presetId: string) => {
+    const preset =
+      aiRunLogPresets.find(item => item.id === presetId) ?? null;
+    persistAiRunLogPresets(
+      toggleAiRunLogPresetPinned(aiRunLogPresets, presetId),
+      preset?.pinned ? "已取消固定运行日志预设" : "已固定运行日志预设"
+    );
+  };
+
   if (loading) {
     return (
       <div className="px-6 py-10 text-sm text-muted-foreground">
@@ -4929,6 +4939,7 @@ export default function AIAssistant() {
                 onSaveArtifactFile={handleSaveArtifactFile}
                 runLogPresets={aiRunLogPresets}
                 onSaveRunLogPreset={handleSaveAiRunLogPreset}
+                onToggleRunLogPresetPinned={handleToggleAiRunLogPresetPinned}
                 onDeleteRunLogPreset={handleDeleteAiRunLogPreset}
                 isSavingRunLogPreset={saveRunLogPresetsSettingMutation.isPending}
               />

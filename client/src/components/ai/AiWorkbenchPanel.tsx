@@ -329,6 +329,7 @@ export function AiWorkbenchPanel({
                       scope: preset.scope,
                     })}
                   >
+                    {preset.pinned ? "固定 · " : ""}
                     {preset.label}
                   </a>
                 </Button>

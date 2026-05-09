@@ -42,6 +42,7 @@ describe("buildGlobalSearchSections", () => {
         {
           id: "preset-plan-failed",
           label: "规划失败",
+          pinned: true,
           searchText: "timeout",
           feature: "planning",
           status: "failed",
@@ -132,6 +133,7 @@ describe("buildGlobalSearchSections", () => {
         {
           id: "preset-plan-failed",
           label: "规划失败",
+          pinned: true,
           searchText: "timeout",
           feature: "planning",
           status: "failed",

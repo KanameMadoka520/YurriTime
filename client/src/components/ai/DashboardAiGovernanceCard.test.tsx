@@ -193,6 +193,7 @@ describe("DashboardAiGovernanceCard", () => {
           {
             id: "preset-openai-failed",
             label: "Provider 失败 · OpenAI",
+            pinned: true,
             searchText: "供应商超时",
             feature: "all",
             status: "failed",
@@ -284,7 +285,7 @@ describe("DashboardAiGovernanceCard", () => {
       "dashboard-ai-governance-run-log-presets"
     );
     expect(presetPanel.textContent).toContain("运行日志预设");
-    expect(presetPanel.textContent).toContain("Provider 失败 · OpenAI");
+    expect(presetPanel.textContent).toContain("固定 · Provider 失败 · OpenAI");
     const presetHref = new URL(
       String(
         within(presetPanel)

@@ -9,6 +9,8 @@ import {
   parseAiRunLogPresets,
   removeAiRunLogPreset,
   serializeAiRunLogPresets,
+  sortAiRunLogPresets,
+  toggleAiRunLogPresetPinned,
   upsertAiRunLogPreset,
 } from "./aiRunLogPresets";
 
@@ -47,6 +49,7 @@ describe("aiRunLogPresets", () => {
     expect(parsed).toHaveLength(1);
     expect(parsed[0]).toMatchObject({
       label: "规划失败",
+      pinned: false,
       feature: "planning",
       status: "failed",
       providerType: "openai-responses",
@@ -83,6 +86,33 @@ describe("aiRunLogPresets", () => {
       label: "复盘失败更新",
     });
     expect(removeAiRunLogPreset(upserted, preset.id)).toEqual([]);
+  });
+
+  it("sorts pinned presets first and can toggle pin state", () => {
+    const olderPinned = createAiRunLogPreset({
+      label: "旧固定",
+      state: {},
+      pinned: true,
+      now: "2026-05-09T00:00:00.000Z",
+    });
+    const newerNormal = createAiRunLogPreset({
+      label: "新普通",
+      state: {},
+      now: "2026-05-09T01:00:00.000Z",
+    });
+    const sorted = sortAiRunLogPresets([newerNormal, olderPinned]);
+
+    expect(sorted.map(preset => preset.label)).toEqual(["旧固定", "新普通"]);
+
+    const toggled = toggleAiRunLogPresetPinned(
+      [newerNormal, olderPinned],
+      newerNormal.id,
+      "2026-05-09T02:00:00.000Z"
+    );
+    expect(toggled[0]).toMatchObject({
+      id: newerNormal.id,
+      pinned: true,
+    });
   });
 
   it("builds normalized preset drafts for issue clusters", () => {
