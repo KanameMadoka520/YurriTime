@@ -252,6 +252,10 @@ export default function GlobalCommandPalette({
     () => parseCustomRecordTemplates(customRecordTemplatesRaw),
     [customRecordTemplatesRaw]
   );
+  const aiRunLogPresets = useMemo(
+    () => parseAiRunLogPresets(aiRunLogPresetsRaw),
+    [aiRunLogPresetsRaw]
+  );
   const favoriteAiActionIds = useMemo(
     () =>
       parseAiPlaybookFavoriteIds(aiPlaybookFavoritesRaw, aiPlaybookActionIds),
@@ -305,7 +309,7 @@ export default function GlobalCommandPalette({
   );
   const aiRunLogPresetQuickActions = useMemo<QuickAction[]>(
     () =>
-      parseAiRunLogPresets(aiRunLogPresetsRaw).map(preset => ({
+      aiRunLogPresets.map(preset => ({
         id: `run-log-preset-${preset.id}`,
         label: `运行日志预设 · ${preset.label}`,
         description: "一键打开已保存的 AI 运行日志筛选视图。",
@@ -331,7 +335,7 @@ export default function GlobalCommandPalette({
           preset.label,
         ],
       })),
-    [aiRunLogPresetsRaw]
+    [aiRunLogPresets]
   );
   const aiPlaybookQuickActions = useMemo<QuickAction[]>(
     () =>
@@ -947,6 +951,7 @@ export default function GlobalCommandPalette({
       buildGlobalSearchSections({
         query: deferredQuery,
         runs,
+        aiRunLogPresets,
         customRecords,
         templates: customRecordTemplates,
         files,
@@ -958,6 +963,7 @@ export default function GlobalCommandPalette({
         notifications: notificationItems,
       }),
     [
+      aiRunLogPresets,
       contests,
       customRecords,
       customRecordTemplates,

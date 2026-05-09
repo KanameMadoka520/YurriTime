@@ -38,6 +38,20 @@ describe("buildGlobalSearchSections", () => {
     const sections = buildGlobalSearchSections({
       query: "",
       runs: [createRun("run_1")],
+      aiRunLogPresets: [
+        {
+          id: "preset-plan-failed",
+          label: "规划失败",
+          searchText: "timeout",
+          feature: "planning",
+          status: "failed",
+          providerType: "openai-responses",
+          routeScope: "planning",
+          scope: "has-error",
+          createdAt: "2026-04-12T09:00:00.000Z",
+          updatedAt: "2026-04-12T09:00:00.000Z",
+        },
+      ],
       customRecords: [
         {
           id: 7,
@@ -68,6 +82,7 @@ describe("buildGlobalSearchSections", () => {
     expect(sections.map(section => section.key)).toEqual([
       "pages",
       "recent-runs",
+      "recent-ai-run-presets",
       "recent-records",
       "recent-files",
     ]);
@@ -107,6 +122,44 @@ describe("buildGlobalSearchSections", () => {
     expect(sections.some(section => section.key === "records")).toBe(true);
     expect(sections.some(section => section.key === "files")).toBe(true);
     expect(sections.some(section => section.key === "runs")).toBe(true);
+  });
+
+  it("matches saved ai run-log presets and builds their deep links", () => {
+    const sections = buildGlobalSearchSections({
+      query: "规划失败",
+      runs: [],
+      aiRunLogPresets: [
+        {
+          id: "preset-plan-failed",
+          label: "规划失败",
+          searchText: "timeout",
+          feature: "planning",
+          status: "failed",
+          providerType: "openai-responses",
+          routeScope: "planning",
+          scope: "has-error",
+          createdAt: "2026-04-12T09:00:00.000Z",
+          updatedAt: "2026-04-12T09:00:00.000Z",
+        },
+      ],
+      customRecords: [],
+      files: [],
+      problems: [],
+      contests: [],
+    });
+
+    expect(sections.find(section => section.key === "ai-run-presets")?.items).toEqual([
+      expect.objectContaining({
+        id: "ai-run-preset:preset-plan-failed",
+        kind: "ai-run-preset",
+        title: "规划失败",
+        href: expect.stringContaining("runLogFeature=planning"),
+        badge: "日志预设",
+      }),
+    ]);
+    expect(
+      sections.find(section => section.key === "ai-run-presets")?.items[0]?.href
+    ).toContain("runLogScope=has-error");
   });
 
   it("matches AI runs by traceable ids, artifacts, operations, and errors", () => {

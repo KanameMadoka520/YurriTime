@@ -82,11 +82,25 @@ export type AiProviderConfigImportMode = z.infer<
   typeof aiProviderConfigImportModeSchema
 >;
 
+const AI_PROVIDER_ROUTING_PREFERENCES_DEFAULT = {
+  configTest: null,
+  preview: null,
+  records: null,
+  analysis: null,
+  review: null,
+  planning: null,
+  memory: null,
+  alerts: null,
+  workflow: null,
+} as const;
+
 export const aiConfigProfilesStateSchema = z.object({
   version: z.literal(2).default(2),
   activeProfileId: aiProviderProfileIdSchema.nullable().default(null),
   fallbackProfileIds: z.array(aiProviderProfileIdSchema).max(4).default([]),
-  routingPreferences: aiProviderRoutingPreferencesSchema.default({}),
+  routingPreferences: aiProviderRoutingPreferencesSchema.default(
+    AI_PROVIDER_ROUTING_PREFERENCES_DEFAULT
+  ),
   profiles: z.array(aiProviderProfileSchema).max(12).default([]),
 });
 

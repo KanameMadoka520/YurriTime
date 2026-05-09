@@ -31,6 +31,10 @@ import {
   parseAiPlaybookRoutines,
 } from "@/lib/aiPlaybookRoutines";
 import {
+  AI_RUN_LOG_PRESETS_KEY,
+  parseAiRunLogPresets,
+} from "@/lib/aiRunLogPresets";
+import {
   CUSTOM_RECORD_TEMPLATES_KEY,
   parseCustomRecordTemplates,
 } from "@/lib/customRecordTemplates";
@@ -145,9 +149,18 @@ export default function SearchCenter() {
       { key: CUSTOM_RECORD_TEMPLATES_KEY },
       queryOptions
     ).data ?? null;
+  const aiRunLogPresetsRaw =
+    trpc.settings.get.useQuery(
+      { key: AI_RUN_LOG_PRESETS_KEY },
+      queryOptions
+    ).data ?? null;
   const customRecordTemplates = useMemo(
     () => parseCustomRecordTemplates(customRecordTemplatesRaw),
     [customRecordTemplatesRaw]
+  );
+  const aiRunLogPresets = useMemo(
+    () => parseAiRunLogPresets(aiRunLogPresetsRaw),
+    [aiRunLogPresetsRaw]
   );
   const latestAiActionFile = useMemo(
     () => pickLatestAiActionFile(files),
@@ -269,6 +282,7 @@ export default function SearchCenter() {
       buildGlobalSearchSections({
         query: deferredQuery,
         runs,
+        aiRunLogPresets,
         customRecords,
         templates: customRecordTemplates,
         files,
@@ -285,6 +299,7 @@ export default function SearchCenter() {
       }),
     [
       aiPlaybookActions,
+      aiRunLogPresets,
       aiRoutines,
       contests,
       customRecords,

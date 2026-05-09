@@ -164,7 +164,7 @@ export type AiAssistantHrefInput = Partial<{
   autoRun: boolean | null;
 }>;
 
-const RUN_LOG_ROUTE_SCOPE_SET = new Set(
+const RUN_LOG_ROUTE_SCOPE_SET = new Set<string>(
   AI_PROVIDER_ROUTE_SCOPE_OPTIONS.map(option => option.scope)
 );
 
@@ -253,20 +253,20 @@ function appendRunLogFilterParam(
 function parseRunLogRouteScopeParam(params: URLSearchParams) {
   const value = params.get("runLogRouteScope")?.trim();
   if (!value || !RUN_LOG_ROUTE_SCOPE_SET.has(value)) return null;
-  return value;
+  return value as AiProviderRouteScope;
 }
 
 function appendRunLogRouteScopeParam(
   params: URLSearchParams,
   key: string,
-  value: string | null | undefined
+  value: AiProviderRouteScope | "all" | null | undefined
 ) {
   const trimmed = value?.trim();
   if (!trimmed || trimmed === "all" || !RUN_LOG_ROUTE_SCOPE_SET.has(trimmed)) {
     return;
   }
 
-  params.set(key, trimmed);
+  params.set(key, trimmed as AiProviderRouteScope);
 }
 
 function inferProjectAutomationRuleKind(

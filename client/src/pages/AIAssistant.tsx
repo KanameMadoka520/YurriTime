@@ -704,7 +704,7 @@ export default function AIAssistant() {
     useState<AiProviderConfigImportImpact | null>(null);
   const [importConfigError, setImportConfigError] = useState<string | null>(null);
   const [routingPreferences, setRoutingPreferences] =
-    useState<AiRoutingPreferences>({
+    useState<AiProviderRoutingPreferences>({
       configTest: null,
       preview: null,
       records: null,
@@ -2139,18 +2139,18 @@ export default function AIAssistant() {
     return {
       ok: true as const,
       payload: {
-      action: "upsert",
+        action: "upsert" as const,
         profileId: getEditableProfileId(editingProfileId),
-      enabled: form.enabled,
-      providerType: form.providerType,
-      providerLabel: form.providerLabel.trim(),
-      baseUrl: form.baseUrl.trim(),
-      apiKey: form.apiKey.trim() || undefined,
-      model: form.model.trim(),
-      anthropicVersion: form.anthropicVersion.trim(),
-      extraHeadersJson: form.extraHeadersJson,
-      systemPrompt: form.systemPrompt,
-      temperature: preflight.temperature,
+        enabled: form.enabled,
+        providerType: form.providerType,
+        providerLabel: form.providerLabel.trim(),
+        baseUrl: form.baseUrl.trim(),
+        apiKey: form.apiKey.trim() || undefined,
+        model: form.model.trim(),
+        anthropicVersion: form.anthropicVersion.trim(),
+        extraHeadersJson: form.extraHeadersJson,
+        systemPrompt: form.systemPrompt,
+        temperature: preflight.temperature,
       },
     };
   };
@@ -2398,7 +2398,9 @@ export default function AIAssistant() {
   };
 
   const handleApplyRoutingPreset = async (
-    resolvePreset: (profiles: AiProviderRoutingProfile[]) => Partial<AiRoutingPreferences>
+    resolvePreset: (
+      profiles: AiProviderRoutingProfile[]
+    ) => Partial<AiProviderRoutingPreferences>
   ) => {
     const routingProfiles = providerProfiles.map(profile => ({
       id: profile.id,

@@ -1,4 +1,5 @@
 import type { AiRunRecord } from "@shared/ai";
+import type { AiRunLogPreset } from "./aiRunLogPresets";
 import { buildAlgorithmTrainingHref } from "./algorithmRoute";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
 import { buildAiRunLogHref } from "./aiRunLogRoute";
@@ -155,6 +156,7 @@ export type GlobalSearchItem = {
     | "file"
     | "ai-action"
     | "ai-run"
+    | "ai-run-preset"
     | "ai-routine"
     | "problem"
     | "contest"
@@ -442,6 +444,7 @@ function getNotificationSearchScope(kind: string) {
 export function buildGlobalSearchSections(input: {
   query: string;
   runs: AiRunRecord[];
+  aiRunLogPresets?: AiRunLogPreset[];
   customRecords: SearchCustomRecord[];
   templates?: SearchCustomRecordTemplate[];
   files: SearchFile[];
@@ -518,6 +521,40 @@ export function buildGlobalSearchSections(input: {
           runId: run.id,
         }),
         badge: "AI",
+      }))
+  );
+  const runLogPresetItems = limitSectionItems(
+    (input.aiRunLogPresets ?? [])
+      .filter(preset =>
+        matchesQuery(
+          normalizeSearchText([
+            "运行日志预设",
+            "ai run log preset",
+            preset.label,
+            preset.searchText,
+            preset.feature,
+            preset.status,
+            preset.providerType,
+            preset.routeScope,
+            preset.scope,
+          ]),
+          normalizedQuery
+        )
+      )
+      .map(preset => ({
+        id: `ai-run-preset:${preset.id}`,
+        kind: "ai-run-preset" as const,
+        title: preset.label,
+        subtitle: "已保存的 AI 运行日志筛选视图",
+        href: buildAiRunLogHref({
+          searchText: preset.searchText,
+          feature: preset.feature,
+          status: preset.status,
+          providerType: preset.providerType,
+          routeScope: preset.routeScope,
+          scope: preset.scope,
+        }),
+        badge: "日志预设",
       }))
   );
 
@@ -919,6 +956,11 @@ export function buildGlobalSearchSections(input: {
         items: runItems.slice(0, 6),
       },
       {
+        key: "recent-ai-run-presets",
+        title: "运行日志预设",
+        items: runLogPresetItems.slice(0, 6),
+      },
+      {
         key: "recent-records",
         title: "最近记录",
         items: customRecordItems.slice(0, 6),
@@ -961,6 +1003,11 @@ export function buildGlobalSearchSections(input: {
       key: "runs",
       title: "AI Runs",
       items: runItems,
+    },
+    {
+      key: "ai-run-presets",
+      title: "运行日志预设",
+      items: runLogPresetItems,
     },
     {
       key: "ai-routines",

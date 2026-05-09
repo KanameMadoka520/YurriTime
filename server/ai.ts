@@ -2499,6 +2499,7 @@ export async function createAiPreviewFromText(
   try {
     const { responseText, provider } = await executeWithAiProviderFallback(
       userId,
+      "preview",
       async ({ profile, snapshot }) => {
         const responseText = await callChatCompletion(profile, [
           {
