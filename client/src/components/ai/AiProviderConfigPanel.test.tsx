@@ -1,0 +1,156 @@
+import * as React from "react";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { AiProviderConfigPanel } from "./AiProviderConfigPanel";
+
+const baseProps: React.ComponentProps<typeof AiProviderConfigPanel> = {
+  form: {
+    enabled: true,
+    providerType: "openai-responses",
+    providerLabel: "Cloud",
+    baseUrl: "https://api.openai.com/v1",
+    apiKey: "",
+    model: "gpt-4o-mini",
+    anthropicVersion: "2023-06-01",
+    extraHeadersJson: "",
+    systemPrompt: "",
+    temperature: "0.2",
+  },
+  setForm: vi.fn(),
+  importDialogOpen: true,
+  setImportDialogOpen: vi.fn(),
+  importJson: '{"type":"yurritime-ai-provider-config"}',
+  importMode: "replace",
+  importPreview: {
+    profileCount: 2,
+    activeProfileLabel: "Cloud",
+    fallbackCount: 1,
+    routingAssignedCount: 9,
+    providerLabels: ["Local", "Cloud"],
+  },
+  importImpact: {
+    currentProfileCount: 1,
+    importedProfileCount: 2,
+    addedProfileCount: 1,
+    removedProfileCount: 0,
+    sharedProfileCount: 1,
+    activeProfileChanged: true,
+    routingAssignedDelta: 8,
+    fallbackCountDelta: 1,
+  },
+  importError: null,
+  handleImportJsonChange: vi.fn(),
+  handleImportModeChange: vi.fn(),
+  editingProfileId: "profile-1",
+  isNewDraft: false,
+  profiles: [
+    {
+      id: "profile-1",
+      enabled: true,
+      providerType: "openai-responses",
+      providerLabel: "Cloud",
+      baseUrl: "https://api.openai.com/v1",
+      apiKey: "",
+      model: "gpt-4o-mini",
+      anthropicVersion: "2023-06-01",
+      extraHeadersJson: "",
+      systemPrompt: "",
+      temperature: 0.2,
+      createdAt: "2026-05-09T12:00:00.000Z",
+      updatedAt: "2026-05-09T12:00:00.000Z",
+      hasApiKey: false,
+      isActive: true,
+      isFallback: false,
+      latestTestedAt: null,
+      latestRunAt: null,
+      latestRunStatus: null,
+      latestError: null,
+    },
+  ],
+  runs: [],
+  routingPreferences: {
+    configTest: null,
+    preview: null,
+    records: null,
+    analysis: null,
+    review: null,
+    planning: null,
+    memory: null,
+    alerts: null,
+    workflow: null,
+  },
+  unassignedRoutingScopes: [{ scope: "preview", label: "自然语言预览" }],
+  providerSetupHint: {
+    providerType: "openai-responses",
+    label: "OpenAI Responses",
+    configuredModel: "gpt-4o-mini",
+    configuredAnthropicVersion: null,
+    endpointPreview: "https://api.openai.com/v1/responses",
+    apiKeyRequirement: "required",
+    networkScope: "hosted",
+    networkScopeLabel: "云端",
+    privacyNote: "云端请求",
+    setupChecklist: [],
+    validationStatus: "ready",
+    validationChecks: [],
+    modelExamples: ["gpt-4o-mini"],
+    strengths: ["结构化输出"],
+    cautions: ["成本"],
+  },
+  providerValidationSummary: { ok: 1, warning: 0, action: 0, total: 1 },
+  handleCreateNewProviderDraft: vi.fn(),
+  handleSelectProviderProfile: vi.fn(),
+  handleSetPrimaryProvider: vi.fn(async () => {}),
+  handleCloneProviderProfile: vi.fn(async () => {}),
+  handleToggleFallbackProvider: vi.fn(async () => {}),
+  handleDeleteProviderProfile: vi.fn(async () => {}),
+  handleExportProviderConfigPackage: vi.fn(async () => {}),
+  handleImportProviderConfigPackage: vi.fn(async () => {}),
+  handleQuickAssignRouting: vi.fn(async () => {}),
+  handleRoutingPreferenceChange: vi.fn(async () => {}),
+  handleApplyRoutingPreset: vi.fn(async () => {}),
+  handleResetRoutingPreferences: vi.fn(async () => {}),
+  handleCopyProviderSetupReport: vi.fn(async () => {}),
+  handleCopyProviderSetupJson: vi.fn(async () => {}),
+  handleCopyProviderConnectionTestPlan: vi.fn(async () => {}),
+  handleCopyProviderTroubleshootingPrompt: vi.fn(async () => {}),
+  handleConfigSubmit: vi.fn(async () => {}),
+  handleTestConnection: vi.fn(async () => {}),
+  saveConfigPending: false,
+  testConnectionPending: false,
+};
+
+describe("AiProviderConfigPanel", () => {
+  it("shows import preview impact when dialog is open", () => {
+    render(<AiProviderConfigPanel {...baseProps} />);
+
+    expect(screen.getByText("导入 AI Provider 配置")).toBeTruthy();
+    expect(screen.getByText("导入前摘要")).toBeTruthy();
+    expect(screen.getByText(/档案数：2/)).toBeTruthy();
+    expect(screen.getByText(/主用档案：Cloud/)).toBeTruthy();
+    expect(screen.getByText(/回退档案：1/)).toBeTruthy();
+    expect(screen.getByText(/路由覆盖：9\/9/)).toBeTruthy();
+    expect(screen.getByText(/当前 1 个档案，导入后 2 个/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "导入" }).hasAttribute("disabled")).toBe(
+      false
+    );
+  });
+
+  it("disables import when preview is unavailable and shows error", () => {
+    render(
+      <AiProviderConfigPanel
+        {...baseProps}
+        importPreview={null}
+        importImpact={null}
+        importError="配置包结构无效，请确认是完整的 AI Provider 配置包"
+      />
+    );
+
+    expect(
+      screen.getByText("配置包结构无效，请确认是完整的 AI Provider 配置包")
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "导入" }).hasAttribute("disabled")).toBe(
+      true
+    );
+  });
+});
