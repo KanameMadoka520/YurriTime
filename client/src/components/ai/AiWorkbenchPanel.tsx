@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatFeatureLabel, formatRunTime } from "@/lib/aiDisplay";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import {
+  buildAiRunLogHref,
   buildAiRunLogHrefForIssueCluster,
 } from "@/lib/aiRunLogRoute";
 import {
@@ -296,6 +297,41 @@ export function AiWorkbenchPanel({
                     </div>
                   </div>
                 </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {runLogPresets.length > 0 ? (
+          <div
+            className="rounded-2xl border border-sky-500/15 bg-sky-500/5 p-4"
+            data-testid="ai-workbench-run-log-presets"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-sm font-medium">最近日志预设</p>
+                <p className="text-xs text-muted-foreground">
+                  直接回到你常用的失败复盘、能力域诊断和 Provider 排障视图。
+                </p>
+              </div>
+              <Badge variant="outline">{runLogPresets.length} 个</Badge>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {runLogPresets.slice(0, 4).map(preset => (
+                <Button key={preset.id} size="sm" variant="outline" asChild>
+                  <a
+                    href={buildAiRunLogHref({
+                      searchText: preset.searchText,
+                      feature: preset.feature,
+                      status: preset.status,
+                      providerType: preset.providerType,
+                      routeScope: preset.routeScope,
+                      scope: preset.scope,
+                    })}
+                  >
+                    {preset.label}
+                  </a>
+                </Button>
               ))}
             </div>
           </div>

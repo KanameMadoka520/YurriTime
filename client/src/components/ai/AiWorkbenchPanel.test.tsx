@@ -314,6 +314,63 @@ describe("AiWorkbenchPanel", () => {
     expect(href.searchParams.get("runLogFeature")).toBe("review");
   });
 
+  it("shows recent run-log presets for quick reopening", () => {
+    render(
+      <AiWorkbenchPanel
+        runs={[]}
+        jobs={[]}
+        files={[
+          {
+            id: 7,
+            filename: "meeting-note.pdf",
+            createdAt: "2026-04-12T22:00:00.000Z",
+          },
+        ]}
+        draftInboxItems={[]}
+        isPreviewingDraftInboxItem={false}
+        isRetryingAutomationRule={false}
+        runLogPresets={[
+          {
+            id: "preset-plan-failed",
+            label: "规划失败",
+            searchText: "timeout",
+            feature: "planning",
+            status: "failed",
+            providerType: "openai-responses",
+            routeScope: "planning",
+            scope: "has-error",
+            createdAt: "2026-04-12T23:00:00.000Z",
+            updatedAt: "2026-04-12T23:00:00.000Z",
+          },
+        ]}
+        onOpenRun={vi.fn()}
+        onSelectFile={vi.fn()}
+        onApplyDraftInboxItem={vi.fn()}
+        onPreviewDraftInboxItem={vi.fn()}
+        onDeleteDraftInboxItem={vi.fn()}
+        onRetryAutomationRule={vi.fn()}
+        onJumpToFiles={vi.fn()}
+        onJumpToAutomation={vi.fn()}
+      />
+    );
+
+    const presetPanel = screen.getByTestId("ai-workbench-run-log-presets");
+    expect(presetPanel.textContent).toContain("最近日志预设");
+    expect(presetPanel.textContent).toContain("规划失败");
+
+    const href = new URL(
+      within(presetPanel)
+        .getByRole("link", { name: "规划失败" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(href.searchParams.get("runLogFeature")).toBe("planning");
+    expect(href.searchParams.get("runLogStatus")).toBe("failed");
+    expect(href.searchParams.get("runLogProviderType")).toBe(
+      "openai-responses"
+    );
+  });
+
   it("can save an issue cluster as a run-log preset", () => {
     const callbacks = renderWorkbench({
       runs: [
