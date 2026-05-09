@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { PDFParse } from "pdf-parse";
@@ -56,6 +56,13 @@ import {
   normalizeAiProviderProfile,
   sanitizeProfilesState,
 } from "./aiProviderState";
+import {
+  buildProviderConfigFingerprint,
+  buildProviderSnapshot,
+  buildProviderSnapshotFromProfile,
+  providerSnapshotMatchesConfig,
+  providerSnapshotMatchesProfile,
+} from "./aiProviderIdentity";
 import {
   buildProviderRequest,
   extractProviderStreamDelta,
@@ -219,81 +226,6 @@ function parseJsonSetting<T>(
   } catch {
     return fallback;
   }
-}
-
-function buildProviderSnapshot(config: AiConfig) {
-  return {
-    profileId: "",
-    providerType: config.providerType,
-    providerLabel: config.providerLabel,
-    baseUrl: config.baseUrl,
-    model: config.model,
-    configFingerprint: buildProviderConfigFingerprint(config),
-  };
-}
-
-function buildProviderSnapshotFromProfile(profile: AiProviderProfile) {
-  return {
-    profileId: profile.id,
-    providerType: profile.providerType,
-    providerLabel: profile.providerLabel,
-    baseUrl: profile.baseUrl,
-    model: profile.model,
-    configFingerprint: buildProviderConfigFingerprint(profile),
-  };
-}
-
-function buildProviderConfigFingerprint(config: AiConfig) {
-  return createHash("sha256")
-    .update(
-      JSON.stringify({
-        providerType: config.providerType,
-        baseUrl: buildNormalizedBaseUrl(config.baseUrl),
-        model: config.model.trim(),
-        apiKey: config.apiKey.trim(),
-        anthropicVersion: config.anthropicVersion.trim(),
-        extraHeadersJson: config.extraHeadersJson.trim(),
-      })
-    )
-    .digest("hex");
-}
-
-function buildNormalizedBaseUrl(baseUrl: string) {
-  return baseUrl.trim().replace(/\/+$/, "");
-}
-
-function buildChatCompletionsUrl(baseUrl: string) {
-  const trimmed = buildNormalizedBaseUrl(baseUrl);
-  if (trimmed.endsWith("/chat/completions")) return trimmed;
-  if (trimmed.endsWith("/v1")) return `${trimmed}/chat/completions`;
-  return `${trimmed}/v1/chat/completions`;
-}
-
-function buildResponsesUrl(baseUrl: string) {
-  const trimmed = buildNormalizedBaseUrl(baseUrl);
-  if (trimmed.endsWith("/responses")) return trimmed;
-  if (trimmed.endsWith("/v1")) return `${trimmed}/responses`;
-  return `${trimmed}/v1/responses`;
-}
-
-function buildCompletionsUrl(baseUrl: string) {
-  const trimmed = baseUrl.trim().replace(/\/+$/, "");
-  if (trimmed.endsWith("/completions")) return trimmed;
-  if (trimmed.endsWith("/v1")) return `${trimmed}/completions`;
-  return `${trimmed}/v1/completions`;
-}
-
-function buildAnthropicMessagesUrl(baseUrl: string) {
-  const trimmed = buildNormalizedBaseUrl(baseUrl);
-  if (trimmed.endsWith("/messages")) return trimmed;
-  if (trimmed.endsWith("/v1")) return `${trimmed}/messages`;
-  return `${trimmed}/v1/messages`;
-}
-
-function buildOllamaChatUrl(baseUrl: string) {
-  const trimmed = buildNormalizedBaseUrl(baseUrl);
-  if (trimmed.endsWith("/api/chat")) return trimmed;
-  return `${trimmed}/api/chat`;
 }
 
 function assertSafeAiBaseUrl(baseUrl: string) {
@@ -542,38 +474,6 @@ function maxIso(value: string | null, candidate: string | null | undefined) {
   if (!candidate) return value;
   if (!value) return candidate;
   return compareIsoDescending(candidate, value) < 0 ? candidate : value;
-}
-
-function providerSnapshotMatchesConfig(
-  provider:
-    | Pick<
-        AiRunRecord["provider"],
-        | "profileId"
-        | "providerType"
-        | "baseUrl"
-        | "model"
-        | "configFingerprint"
-      >
-    | null
-    | undefined,
-  config: AiConfig
-) {
-  if (!provider) return false;
-  if (!provider.configFingerprint) {
-    return false;
-  }
-  return provider.configFingerprint === buildProviderConfigFingerprint(config);
-}
-
-function providerSnapshotMatchesProfile(
-  provider: Pick<AiRunRecord["provider"], "profileId" | "configFingerprint">,
-  profile: AiProviderProfile
-) {
-  if (provider.profileId) {
-    return provider.profileId === profile.id;
-  }
-
-  return provider.configFingerprint === buildProviderConfigFingerprint(profile);
 }
 
 function getTodayDateString() {
