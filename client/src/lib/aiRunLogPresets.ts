@@ -78,6 +78,20 @@ export type AiRunLogPresetMaintenancePreview = {
   removedByMergeCount: number;
 };
 
+export type AiRunLogPresetMaintenanceActionResult =
+  | {
+      action: "cleanup-stale";
+      removedPresets: AiRunLogPreset[];
+      removedCount: number;
+    }
+  | {
+      action: "merge-duplicates";
+      keptPresets: AiRunLogPreset[];
+      removedPresets: AiRunLogPreset[];
+      removedCount: number;
+      mergedUsageCount: number;
+    };
+
 function normalizeAiRunLogPresetState(
   state: Partial<AiRunLogPresetState>
 ): AiRunLogPresetState {
@@ -492,6 +506,37 @@ export function buildAiRunLogPresetMaintenancePreview(
     removedByCleanupCount: signals.stalePresets.length,
     removedByMergeCount: duplicateMergePreviews.reduce(
       (total, preview) => total + preview.removedPresets.length,
+      0
+    ),
+  };
+}
+
+export function buildAiRunLogPresetCleanupResult(
+  preview: AiRunLogPresetMaintenancePreview
+): AiRunLogPresetMaintenanceActionResult | null {
+  if (preview.stalePresets.length === 0) return null;
+
+  return {
+    action: "cleanup-stale",
+    removedPresets: preview.stalePresets,
+    removedCount: preview.stalePresets.length,
+  };
+}
+
+export function buildAiRunLogPresetMergeResult(
+  preview: AiRunLogPresetMaintenancePreview
+): AiRunLogPresetMaintenanceActionResult | null {
+  if (preview.duplicateMergePreviews.length === 0) return null;
+
+  return {
+    action: "merge-duplicates",
+    keptPresets: preview.duplicateMergePreviews.map(item => item.keptPreset),
+    removedPresets: preview.duplicateMergePreviews.flatMap(
+      item => item.removedPresets
+    ),
+    removedCount: preview.removedByMergeCount,
+    mergedUsageCount: preview.duplicateMergePreviews.reduce(
+      (total, item) => total + item.mergedUsageCount,
       0
     ),
   };

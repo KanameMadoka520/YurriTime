@@ -453,15 +453,17 @@ describe("AiRunLogPanel", () => {
     expect(maintenance.textContent).toContain("合并后已开 4 次");
   });
 
-  it("can trigger stale cleanup and duplicate merge actions", () => {
+  it("can trigger stale cleanup and duplicate merge actions", async () => {
     const onCleanupStaleRunLogPresets = vi.fn();
     const onMergeDuplicateRunLogPresets = vi.fn();
+    const onOpenRunLogPreset = vi.fn();
 
     renderPanel(
       [createRun({ id: "run_failed_plan", feature: "planning", status: "failed" })],
       {
         onCleanupStaleRunLogPresets,
         onMergeDuplicateRunLogPresets,
+        onOpenRunLogPreset,
         runLogPresets: [
           {
             id: "preset-stale",
@@ -519,10 +521,37 @@ describe("AiRunLogPanel", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "清理长期未用预设" }));
-    fireEvent.click(screen.getByRole("button", { name: "合并重复筛选" }));
-
     expect(onCleanupStaleRunLogPresets).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("ai-run-log-preset-maintenance-result")
+      ).toBeTruthy();
+    });
+    const cleanupResult = screen.getByTestId(
+      "ai-run-log-preset-maintenance-result"
+    );
+    expect(cleanupResult.textContent).toContain("维护结果");
+    expect(cleanupResult.textContent).toContain("已移除 1 个长期未用预设");
+    expect(cleanupResult.textContent).toContain("旧规划失败");
+
+    fireEvent.click(screen.getByRole("button", { name: "合并重复筛选" }));
     expect(onMergeDuplicateRunLogPresets).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("ai-run-log-preset-maintenance-result")
+      ).toBeTruthy();
+    });
+    const mergeResult = screen.getByTestId(
+      "ai-run-log-preset-maintenance-result"
+    );
+    expect(mergeResult.textContent).toContain("已合并 1 个重复预设副本");
+    expect(mergeResult.textContent).toContain("Provider 失败 · OpenAI");
+    expect(mergeResult.textContent).toContain("合并后累计已开 4 次");
+
+    fireEvent.click(screen.getByRole("button", { name: "打开保留预设" }));
+    expect(onOpenRunLogPreset).toHaveBeenCalledWith("preset-provider");
   });
 
   it("reacts to updated initial filters after the panel is mounted", async () => {

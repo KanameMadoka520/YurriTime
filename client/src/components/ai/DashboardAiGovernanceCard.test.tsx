@@ -1,5 +1,11 @@
 import * as React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DashboardAiGovernanceCard } from "./DashboardAiGovernanceCard";
 import type { DashboardAiGovernanceSummary } from "@/lib/dashboardAiGovernance";
@@ -419,7 +425,7 @@ describe("DashboardAiGovernanceCard", () => {
     expect(providerHealthHref.searchParams.get("value")).toBe("1");
   });
 
-  it("surfaces run-log preset maintenance risks on the governance card", () => {
+  it("surfaces run-log preset maintenance risks on the governance card", async () => {
     const onCleanupStaleRunLogPresets = vi.fn();
     const onMergeDuplicateRunLogPresets = vi.fn();
     render(
@@ -512,5 +518,22 @@ describe("DashboardAiGovernanceCard", () => {
     );
     expect(onCleanupStaleRunLogPresets).toHaveBeenCalledTimes(1);
     expect(onMergeDuplicateRunLogPresets).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(
+          "dashboard-ai-governance-run-log-preset-maintenance-result"
+        )
+      ).toBeTruthy();
+    });
+    const result = screen.getByTestId(
+      "dashboard-ai-governance-run-log-preset-maintenance-result"
+    );
+    expect(result.textContent).toContain("维护结果");
+    expect(result.textContent).toContain("已合并 1 个重复预设副本");
+    expect(result.textContent).toContain("Provider 失败 · OpenAI");
+    expect(
+      within(result).getByRole("link", { name: "打开保留预设" })
+    ).toBeTruthy();
   });
 });

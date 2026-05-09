@@ -43,12 +43,15 @@ import {
 import { AI_PROVIDER_ROUTE_SCOPE_OPTIONS } from "@/lib/aiProviderRouting";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
+  buildAiRunLogPresetCleanupResult,
   buildAiRunLogPresetMaintenancePreview,
   buildAiRunLogPresetLabel,
   buildAiRunLogPresetMaintenanceSignals,
+  buildAiRunLogPresetMergeResult,
   formatAiRunLogPresetUsageSummary,
   formatAiRunLogPresetSourceLabel,
   findMatchingAiRunLogPreset,
+  type AiRunLogPresetMaintenanceActionResult,
   type AiRunLogPresetSourceType,
   type AiRunLogPreset,
   type AiRunLogPresetState,
@@ -242,6 +245,8 @@ export function AiRunLogPanel({
   );
   const [presetLabelInput, setPresetLabelInput] = useState("");
   const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
+  const [maintenanceResult, setMaintenanceResult] =
+    useState<AiRunLogPresetMaintenanceActionResult | null>(null);
 
   useEffect(() => {
     if (initialFilters?.searchText != null) {
@@ -511,6 +516,20 @@ export function AiRunLogPanel({
       state: currentPresetState,
     });
     setPresetLabelInput("");
+  };
+
+  const handleCleanupStaleRunLogPresets = async () => {
+    if (!onCleanupStaleRunLogPresets) return;
+    const result = buildAiRunLogPresetCleanupResult(presetMaintenancePreview);
+    await onCleanupStaleRunLogPresets();
+    setMaintenanceResult(result);
+  };
+
+  const handleMergeDuplicateRunLogPresets = async () => {
+    if (!onMergeDuplicateRunLogPresets) return;
+    const result = buildAiRunLogPresetMergeResult(presetMaintenancePreview);
+    await onMergeDuplicateRunLogPresets();
+    setMaintenanceResult(result);
   };
 
   const handleCopyRunLog = async () => {
@@ -1124,8 +1143,7 @@ export function AiRunLogPanel({
                             !onCleanupStaleRunLogPresets || isSavingRunLogPreset
                           }
                           onClick={() => {
-                            if (!onCleanupStaleRunLogPresets) return;
-                            void onCleanupStaleRunLogPresets();
+                            void handleCleanupStaleRunLogPresets();
                           }}
                         >
                           清理长期未用预设
@@ -1141,8 +1159,7 @@ export function AiRunLogPanel({
                             isSavingRunLogPreset
                           }
                           onClick={() => {
-                            if (!onMergeDuplicateRunLogPresets) return;
-                            void onMergeDuplicateRunLogPresets();
+                            void handleMergeDuplicateRunLogPresets();
                           }}
                         >
                           合并重复筛选
@@ -1178,6 +1195,60 @@ export function AiRunLogPanel({
                           : ""}
                         。
                       </p>
+                    ) : null}
+                    {maintenanceResult ? (
+                      <div
+                        className="mt-3 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3"
+                        data-testid="ai-run-log-preset-maintenance-result"
+                      >
+                        <p className="text-xs font-medium text-foreground">
+                          维护结果
+                        </p>
+                        {maintenanceResult.action === "cleanup-stale" ? (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            已移除 {maintenanceResult.removedCount} 个长期未用预设：
+                            {maintenanceResult.removedPresets
+                              .slice(0, 3)
+                              .map(preset => preset.label)
+                              .join("、")}
+                            {maintenanceResult.removedPresets.length > 3
+                              ? " 等"
+                              : ""}
+                            。
+                          </p>
+                        ) : (
+                          <>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              已合并 {maintenanceResult.removedCount} 个重复预设副本，保留：
+                              {maintenanceResult.keptPresets
+                                .slice(0, 3)
+                                .map(preset => preset.label)
+                                .join("、")}
+                              ，合并后累计已开{" "}
+                              {maintenanceResult.mergedUsageCount} 次。
+                            </p>
+                            {maintenanceResult.keptPresets[0] ? (
+                              <div className="mt-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    const keptPreset =
+                                      maintenanceResult.keptPresets[0];
+                                    if (!keptPreset) return;
+                                    applyRunLogPreset(keptPreset);
+                                    if (!onOpenRunLogPreset) return;
+                                    void onOpenRunLogPreset(keptPreset.id);
+                                  }}
+                                >
+                                  打开保留预设
+                                </Button>
+                              </div>
+                            ) : null}
+                          </>
+                        )}
+                      </div>
                     ) : null}
                     <div className="mt-3 space-y-2 rounded-lg border border-amber-500/15 bg-background/40 p-3">
                       <p className="text-xs font-medium text-foreground">

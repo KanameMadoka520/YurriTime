@@ -3,8 +3,10 @@ import {
   buildAiRunLogPresetLabel,
   buildAiRunLogPresetDraftForIssueCluster,
   buildAiRunLogPresetDraftForRouteScope,
+  buildAiRunLogPresetCleanupResult,
   buildAiRunLogPresetMaintenanceSignals,
   buildAiRunLogPresetMaintenancePreview,
+  buildAiRunLogPresetMergeResult,
   createAiRunLogPreset,
   findMatchingAiRunLogPreset,
   formatAiRunLogPresetUsageSummary,
@@ -337,6 +339,21 @@ describe("aiRunLogPresets", () => {
       mergedUsageCount: 6,
       mergedLastOpenedAt: "2026-05-08T00:00:00.000Z",
       mergedPinned: true,
+    });
+
+    expect(buildAiRunLogPresetCleanupResult(preview)).toMatchObject({
+      action: "cleanup-stale",
+      removedCount: 1,
+      removedPresets: [expect.objectContaining({ label: "旧规划失败" })],
+    });
+    expect(buildAiRunLogPresetMergeResult(preview)).toMatchObject({
+      action: "merge-duplicates",
+      keptPresets: [
+        expect.objectContaining({ label: "Provider 失败 · OpenAI" }),
+      ],
+      removedPresets: [expect.objectContaining({ label: "OpenAI 失败副本" })],
+      removedCount: 1,
+      mergedUsageCount: 6,
     });
   });
 

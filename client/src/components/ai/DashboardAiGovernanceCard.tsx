@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   AlertTriangle,
   BellRing,
@@ -14,12 +15,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
+  buildAiRunLogPresetCleanupResult,
   buildAiRunLogPresetMaintenancePreview,
   buildAiRunLogPresetMaintenanceSignals,
+  buildAiRunLogPresetMergeResult,
   formatAiRunLogPresetSourceLabel,
   findMatchingAiRunLogPreset,
   recommendAiRunLogPresetForProviderHealth,
   type AiRunLogPreset,
+  type AiRunLogPresetMaintenanceActionResult,
   type AiRunLogPresetSourceType,
   type AiRunLogPresetState,
 } from "@/lib/aiRunLogPresets";
@@ -154,6 +158,8 @@ export function DashboardAiGovernanceCard({
   onDismissRunLogPresetRecommendation,
   isSavingRunLogPreset = false,
 }: DashboardAiGovernanceCardProps) {
+  const [maintenanceResult, setMaintenanceResult] =
+    useState<AiRunLogPresetMaintenanceActionResult | null>(null);
   const markdown = formatDashboardAiGovernanceMarkdown(summary);
   const csv = formatDashboardAiGovernanceCsv(summary);
   const json = formatDashboardAiGovernanceJson(summary);
@@ -182,6 +188,24 @@ export function DashboardAiGovernanceCard({
   );
   const runLogPresetMaintenancePreview =
     buildAiRunLogPresetMaintenancePreview(runLogPresets);
+
+  const handleCleanupStaleRunLogPresets = async () => {
+    if (!onCleanupStaleRunLogPresets) return;
+    const result = buildAiRunLogPresetCleanupResult(
+      runLogPresetMaintenancePreview
+    );
+    await onCleanupStaleRunLogPresets();
+    setMaintenanceResult(result);
+  };
+
+  const handleMergeDuplicateRunLogPresets = async () => {
+    if (!onMergeDuplicateRunLogPresets) return;
+    const result = buildAiRunLogPresetMergeResult(
+      runLogPresetMaintenancePreview
+    );
+    await onMergeDuplicateRunLogPresets();
+    setMaintenanceResult(result);
+  };
   const metrics = [
     {
       label: "失败运行",
@@ -630,8 +654,7 @@ export function DashboardAiGovernanceCard({
                         !onCleanupStaleRunLogPresets || isSavingRunLogPreset
                       }
                       onClick={() => {
-                        if (!onCleanupStaleRunLogPresets) return;
-                        void onCleanupStaleRunLogPresets();
+                        void handleCleanupStaleRunLogPresets();
                       }}
                     >
                       清理长期未用预设
@@ -646,8 +669,7 @@ export function DashboardAiGovernanceCard({
                         !onMergeDuplicateRunLogPresets || isSavingRunLogPreset
                       }
                       onClick={() => {
-                        if (!onMergeDuplicateRunLogPresets) return;
-                        void onMergeDuplicateRunLogPresets();
+                        void handleMergeDuplicateRunLogPresets();
                       }}
                     >
                       合并重复筛选
@@ -681,6 +703,70 @@ export function DashboardAiGovernanceCard({
                       : ""}
                     。
                   </p>
+                ) : null}
+                {maintenanceResult ? (
+                  <div
+                    className="mt-3 rounded-md border border-emerald-500/20 bg-emerald-500/10 p-3"
+                    data-testid="dashboard-ai-governance-run-log-preset-maintenance-result"
+                  >
+                    <p className="font-medium text-foreground">维护结果</p>
+                    {maintenanceResult.action === "cleanup-stale" ? (
+                      <p className="mt-1">
+                        已移除 {maintenanceResult.removedCount}
+                        个长期未用预设：
+                        {maintenanceResult.removedPresets
+                          .slice(0, 2)
+                          .map(preset => preset.label)
+                          .join("、")}
+                        {maintenanceResult.removedPresets.length > 2
+                          ? " 等"
+                          : ""}
+                        。
+                      </p>
+                    ) : (
+                      <>
+                        <p className="mt-1">
+                          已合并 {maintenanceResult.removedCount} 个重复预设副本，保留：
+                          {maintenanceResult.keptPresets
+                            .slice(0, 2)
+                            .map(preset => preset.label)
+                            .join("、")}
+                          ，合并后累计已开{" "}
+                          {maintenanceResult.mergedUsageCount} 次。
+                        </p>
+                        {maintenanceResult.keptPresets[0] ? (
+                          <div className="mt-2">
+                            <Button asChild size="sm" variant="outline">
+                              <a
+                                href={buildAiRunLogHref({
+                                  searchText:
+                                    maintenanceResult.keptPresets[0].searchText,
+                                  feature:
+                                    maintenanceResult.keptPresets[0].feature,
+                                  status:
+                                    maintenanceResult.keptPresets[0].status,
+                                  providerType:
+                                    maintenanceResult.keptPresets[0]
+                                      .providerType,
+                                  routeScope:
+                                    maintenanceResult.keptPresets[0].routeScope,
+                                  scope: maintenanceResult.keptPresets[0].scope,
+                                })}
+                                onClick={() => {
+                                  const keptPreset =
+                                    maintenanceResult.keptPresets[0];
+                                  if (!keptPreset || !onOpenRunLogPreset) return;
+                                  void onOpenRunLogPreset(keptPreset.id);
+                                }}
+                              >
+                                打开保留预设
+                              </a>
+                            </Button>
+                          </div>
+                        ) : null}
+                      </>
+                    )}
+                  </div>
                 ) : null}
                 <div className="mt-3 space-y-1 rounded-md border border-amber-500/15 bg-background/40 p-3">
                   <p className="font-medium text-foreground">执行预览</p>
