@@ -35,6 +35,12 @@ import {
 } from "@/lib/aiProviderRouting";
 import { buildAiProviderRoutingDiagnostics } from "@/lib/aiProviderRoutingDiagnostics";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
+import {
+  buildAiRunLogPresetDraftForRouteScope,
+  findMatchingAiRunLogPreset,
+  type AiRunLogPreset,
+  type AiRunLogPresetState,
+} from "@/lib/aiRunLogPresets";
 import type {
   AiConfig,
   AiProviderConfigImportMode,
@@ -120,6 +126,13 @@ type AiProviderConfigPanelProps = {
   handleCopyProviderTroubleshootingPrompt: () => Promise<void>;
   handleConfigSubmit: () => Promise<void>;
   handleTestConnection: () => Promise<void>;
+  runLogPresets?: AiRunLogPreset[];
+  onSaveRunLogPreset?: (input: {
+    label: string;
+    presetId: string | null;
+    state: AiRunLogPresetState;
+  }) => Promise<void> | void;
+  isSavingRunLogPreset?: boolean;
   saveConfigPending: boolean;
   testConnectionPending: boolean;
 };
@@ -178,6 +191,9 @@ export function AiProviderConfigPanel({
   handleCopyProviderTroubleshootingPrompt,
   handleConfigSubmit,
   handleTestConnection,
+  runLogPresets = [],
+  onSaveRunLogPreset,
+  isSavingRunLogPreset = false,
   saveConfigPending,
   testConnectionPending,
 }: AiProviderConfigPanelProps) {
@@ -601,6 +617,15 @@ export function AiProviderConfigPanel({
                 suggestionReason: item.suggestionReason,
                 suggestedProfileLabel: item.suggestedProfileLabel,
               });
+              const presetDraft = buildAiRunLogPresetDraftForRouteScope({
+                scope: item.scope,
+                label: item.label,
+                failedOnly: item.recentFailedCount > 0,
+              });
+              const matchingPreset = findMatchingAiRunLogPreset(
+                runLogPresets,
+                presetDraft.state
+              );
 
               return (
                 <div
@@ -608,6 +633,11 @@ export function AiProviderConfigPanel({
                   className="rounded-lg border border-border/50 bg-background/30 p-2 text-xs text-muted-foreground"
                 >
                   <p className="font-medium text-foreground">{item.label}</p>
+                  {matchingPreset ? (
+                    <div className="mt-1">
+                      <Badge variant="secondary">已存预设</Badge>
+                    </div>
+                  ) : null}
                   <p className="mt-1">
                     当前路由：
                     {item.assignedProfileLabel ?? "跟随主用/回退链"}
@@ -638,6 +668,23 @@ export function AiProviderConfigPanel({
                         </a>
                       </Button>
                     ) : null}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={!onSaveRunLogPreset || isSavingRunLogPreset}
+                      aria-label={`${matchingPreset ? "更新" : "保存"}${item.label}日志预设`}
+                      onClick={() => {
+                        if (!onSaveRunLogPreset) return;
+                        void onSaveRunLogPreset({
+                          label: matchingPreset?.label ?? presetDraft.label,
+                          presetId: matchingPreset?.id ?? null,
+                          state: presetDraft.state,
+                        });
+                      }}
+                    >
+                      {matchingPreset ? "更新预设" : "保存预设"}
+                    </Button>
                   </div>
                   {suggestionText ? (
                     <div className="mt-1 space-y-2">

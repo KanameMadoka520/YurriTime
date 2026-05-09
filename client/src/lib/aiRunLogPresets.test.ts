@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildAiRunLogPresetLabel,
   buildAiRunLogPresetDraftForIssueCluster,
+  buildAiRunLogPresetDraftForRouteScope,
   createAiRunLogPreset,
   findMatchingAiRunLogPreset,
   normalizeAiRunLogPresetFilters,
@@ -100,6 +101,23 @@ describe("aiRunLogPresets", () => {
         searchText: "timeout|超时",
         feature: "planning",
         providerType: "openai-responses",
+        scope: "has-error",
+      }),
+    });
+  });
+
+  it("builds route-scope preset drafts for diagnostics", () => {
+    expect(
+      buildAiRunLogPresetDraftForRouteScope({
+        scope: "planning",
+        label: "计划生成",
+        failedOnly: true,
+      })
+    ).toMatchObject({
+      label: "能力域 · 计划生成",
+      state: normalizeAiRunLogPresetFilters({
+        routeScope: "planning",
+        status: "failed",
         scope: "has-error",
       }),
     });

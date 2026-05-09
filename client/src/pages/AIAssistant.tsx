@@ -4383,6 +4383,9 @@ export default function AIAssistant() {
           handleCopyProviderTroubleshootingPrompt={handleCopyProviderTroubleshootingPrompt}
           handleConfigSubmit={handleConfigSubmit}
           handleTestConnection={handleTestConnection}
+          runLogPresets={aiRunLogPresets}
+          onSaveRunLogPreset={handleSaveAiRunLogPreset}
+          isSavingRunLogPreset={saveRunLogPresetsSettingMutation.isPending}
           saveConfigPending={saveConfigMutation.isPending}
           testConnectionPending={testConnectionMutation.isPending}
         />

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AiProviderConfigPanel } from "./AiProviderConfigPanel";
 
@@ -119,6 +119,9 @@ const baseProps: React.ComponentProps<typeof AiProviderConfigPanel> = {
   handleCopyProviderTroubleshootingPrompt: vi.fn(async () => {}),
   handleConfigSubmit: vi.fn(async () => {}),
   handleTestConnection: vi.fn(async () => {}),
+  runLogPresets: [],
+  onSaveRunLogPreset: vi.fn(async () => {}),
+  isSavingRunLogPreset: false,
   saveConfigPending: false,
   testConnectionPending: false,
 };
@@ -219,5 +222,64 @@ describe("AiProviderConfigPanel", () => {
     expect(failedRunsLink.getAttribute("href")).toContain(
       "runLogStatus=failed"
     );
+  });
+
+  it("can save a routing diagnostic as a run-log preset", async () => {
+    const onSaveRunLogPreset = vi.fn(async () => undefined);
+
+    render(
+      <AiProviderConfigPanel
+        {...baseProps}
+        importDialogOpen={false}
+        onSaveRunLogPreset={onSaveRunLogPreset}
+        runs={[
+          {
+            id: "run-plan-1",
+            feature: "planning",
+            status: "failed",
+            createdAt: "2026-05-09T12:10:00.000Z",
+            updatedAt: "2026-05-09T12:11:00.000Z",
+            confirmedAt: null,
+            undoneAt: null,
+            inputText: "",
+            summary: "",
+            warnings: [],
+            followUpQuestions: [],
+            artifacts: [],
+            operations: [],
+            appliedOperations: [],
+            responseText: null,
+            error: "timeout",
+            provider: {
+              providerType: "openai-responses",
+              providerLabel: "Cloud",
+              baseUrl: "https://api.openai.com/v1",
+              model: "gpt-4o-mini",
+              configFingerprint: "fp1",
+            },
+          },
+        ]}
+        routingPreferences={{
+          ...baseProps.routingPreferences,
+          planning: "profile-1",
+        }}
+      />
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "保存计划生成日志预设" })
+    );
+
+    await waitFor(() => {
+      expect(onSaveRunLogPreset).toHaveBeenCalledWith({
+        label: "能力域 · 计划生成",
+        presetId: null,
+        state: expect.objectContaining({
+          routeScope: "planning",
+          status: "failed",
+          scope: "has-error",
+        }),
+      });
+    });
   });
 });

@@ -197,6 +197,21 @@ export function buildAiRunLogPresetDraftForIssueCluster(
   };
 }
 
+export function buildAiRunLogPresetDraftForRouteScope(input: {
+  scope: AiProviderRouteScope;
+  label: string;
+  failedOnly?: boolean;
+}) {
+  return {
+    label: `能力域 · ${input.label}`,
+    state: normalizeAiRunLogPresetState({
+      routeScope: input.scope,
+      status: input.failedOnly ? "failed" : "all",
+      scope: input.failedOnly ? "has-error" : "all",
+    }),
+  };
+}
+
 export function upsertAiRunLogPreset(
   presets: readonly AiRunLogPreset[],
   preset: AiRunLogPreset
