@@ -28,6 +28,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { createStarterAutomationRule } from "@/lib/aiAutomationRecipes";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
+import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import { formatRunTime } from "@/lib/aiDisplay";
 import {
   AlarmClockCheck,
@@ -680,8 +681,7 @@ function buildAutomationDeepLinkActions(
     if (context.runId) {
       actions.push({
         label: "看运行",
-        href: buildAiAssistantHref({
-          sectionId: "ai-run-log",
+        href: buildAiRunLogHref({
           runId: context.runId,
         }),
       });

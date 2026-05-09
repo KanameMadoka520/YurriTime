@@ -87,6 +87,7 @@ import {
   type CustomRecordsTemplateValues,
 } from "@/lib/recordsRoute";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
+import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
   buildCustomRecordTemplateRecommendations,
   getCustomRecordTemplateUsageStats,
@@ -3002,8 +3003,7 @@ export default function CustomRecords() {
                           ) : null}
                           <a
                             className="underline underline-offset-2 hover:text-sky-950 dark:hover:text-sky-50"
-                            href={buildAiAssistantHref({
-                              sectionId: "ai-run-log",
+                            href={buildAiRunLogHref({
                               runId: record.aiArtifactSource.runId,
                             })}
                           >

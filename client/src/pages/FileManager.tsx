@@ -53,6 +53,7 @@ import {
   formatUserFileInventoryMarkdown,
 } from "@/lib/userFileInventory";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
+import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import { parseAiRunSourceFile } from "@/lib/aiRunSources";
 import { formatFeatureLabel, formatRunStatus } from "@/lib/aiDisplay";
 import { parseAiArtifactFileSource } from "@/lib/fileSources";
@@ -1621,8 +1622,7 @@ export default function FileManager() {
                                   </span>
                                   <a
                                     className="underline underline-offset-2 hover:text-foreground"
-                                    href={buildAiAssistantHref({
-                                      sectionId: "ai-run-log",
+                                    href={buildAiRunLogHref({
                                       runId: latestAiRun.id,
                                       fileId: file.id,
                                     })}
@@ -1642,8 +1642,7 @@ export default function FileManager() {
                                   </span>
                                   <a
                                     className="underline underline-offset-2 hover:text-foreground"
-                                    href={buildAiAssistantHref({
-                                      sectionId: "ai-run-log",
+                                    href={buildAiRunLogHref({
                                       runId: aiArtifactSource.runId,
                                     })}
                                   >

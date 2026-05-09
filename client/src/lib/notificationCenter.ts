@@ -5,6 +5,7 @@ import type {
 } from "@shared/automation";
 import type { AiRunRecord } from "@shared/ai";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
+import { buildAiRunLogHref } from "./aiRunLogRoute";
 import { formatFeatureLabel } from "./aiDisplay";
 import {
   buildAutomationEvaluationNotificationId,
@@ -185,8 +186,7 @@ export function buildNotificationCenterItems(input: {
         automationJobStatus: job.status,
       });
       const runHref = job.runId
-        ? buildAiAssistantHref({
-            sectionId: "ai-run-log",
+        ? buildAiRunLogHref({
             runId: job.runId,
           })
         : null;

@@ -171,6 +171,7 @@ describe("aiAssistantRoute", () => {
       runLogFeature: "planning",
       runLogStatus: "failed",
       runLogRouteScope: "planning",
+      runLogScope: "has-error",
     });
     const params = getHrefParams(href);
 
@@ -180,6 +181,7 @@ describe("aiAssistantRoute", () => {
     expect(params.get("runLogFeature")).toBe("planning");
     expect(params.get("runLogStatus")).toBe("failed");
     expect(params.get("runLogRouteScope")).toBe("planning");
+    expect(params.get("runLogScope")).toBe("has-error");
 
     expect(parseAiAssistantRoute(getHrefSearch(href))).toMatchObject({
       sectionId: "ai-run-log",
@@ -188,6 +190,7 @@ describe("aiAssistantRoute", () => {
       runLogFeature: "planning",
       runLogStatus: "failed",
       runLogRouteScope: "planning",
+      runLogScope: "has-error",
       consumed: true,
     });
   });
@@ -200,6 +203,7 @@ describe("aiAssistantRoute", () => {
       runLogFeature: "all",
       runLogStatus: "all",
       runLogRouteScope: "all",
+      runLogScope: "all",
     });
     const params = getHrefParams(href);
 
@@ -208,6 +212,7 @@ describe("aiAssistantRoute", () => {
     expect(params.has("runLogFeature")).toBe(false);
     expect(params.has("runLogStatus")).toBe(false);
     expect(params.has("runLogRouteScope")).toBe(false);
+    expect(params.has("runLogScope")).toBe(false);
   });
 
   it("drops invalid run log filter params during parsing", () => {
@@ -221,6 +226,7 @@ describe("aiAssistantRoute", () => {
       runLogFeature: null,
       runLogStatus: null,
       runLogRouteScope: null,
+      runLogScope: null,
       consumed: true,
     });
   });

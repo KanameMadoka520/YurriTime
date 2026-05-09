@@ -13,6 +13,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatFeatureLabel, formatRunTime } from "@/lib/aiDisplay";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import {
+  buildAiRunLogHrefForIssueCluster,
+} from "@/lib/aiRunLogRoute";
+import {
   buildAiWorkbenchState,
   buildWorkbenchFileActionHrefs,
   type WorkbenchFile,
@@ -327,18 +330,7 @@ export function AiWorkbenchPanel({
                       </Button>
                       <Button size="sm" variant="outline" asChild>
                         <a
-                          href={buildAiAssistantHref({
-                            sectionId: "ai-run-log",
-                            runLogSearch: cluster.searchText,
-                            runLogProviderType:
-                              cluster.providers[0]?.includes("OpenAI")
-                                ? "openai-responses"
-                                : null,
-                            runLogFeature:
-                              cluster.features[0] === "AI 规划"
-                                ? "planning"
-                                : null,
-                          })}
+                          href={buildAiRunLogHrefForIssueCluster(cluster)}
                         >
                           查看日志
                         </a>

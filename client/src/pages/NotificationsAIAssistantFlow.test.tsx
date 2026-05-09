@@ -160,6 +160,7 @@ vi.mock("@/lib/trpc", () => ({
       },
       file: {
         list: { invalidate: vi.fn() },
+        upload: { invalidate: vi.fn() },
       },
     }),
     customRecord: {
@@ -173,6 +174,8 @@ vi.mock("@/lib/trpc", () => ({
       listRuns: { useQuery: () => mocks.createQuery(mocks.runs) },
       setConfig: { useMutation: () => mocks.createMutation() },
       testConnection: { useMutation: () => mocks.createMutation() },
+      exportConfigPackage: { useMutation: () => mocks.createMutation() },
+      importConfigPackage: { useMutation: () => mocks.createMutation() },
       previewInbox: { useMutation: () => mocks.createMutation() },
       previewFileRecords: { useMutation: () => mocks.createMutation() },
       runFileWorkflow: { useMutation: () => mocks.createMutation() },
@@ -217,6 +220,7 @@ vi.mock("@/lib/trpc", () => ({
     },
     file: {
       list: { useQuery: () => mocks.createQuery([]) },
+      upload: { useMutation: () => mocks.createMutation() },
     },
   },
 }));

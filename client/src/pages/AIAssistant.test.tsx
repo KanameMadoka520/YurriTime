@@ -137,6 +137,7 @@ vi.mock("@/components/ai/AiRunLogPanel", () => ({
       status?: string;
       providerType?: string;
       routeScope?: string;
+      scope?: string;
     };
   }) => (
     <div
@@ -147,6 +148,7 @@ vi.mock("@/components/ai/AiRunLogPanel", () => ({
       data-run-log-status={props.initialFilters?.status ?? ""}
       data-run-log-provider-type={props.initialFilters?.providerType ?? ""}
       data-run-log-route-scope={props.initialFilters?.routeScope ?? ""}
+      data-run-log-scope={props.initialFilters?.scope ?? ""}
     >
       run-log
     </div>
@@ -565,7 +567,7 @@ describe("AIAssistant route hydration", () => {
     window.history.replaceState(
       {},
       "",
-      "/ai?section=ai-run-log&runLogSearch=timeout&runLogProviderType=openai-responses&runLogStatus=failed&runLogRouteScope=planning"
+      "/ai?section=ai-run-log&runLogSearch=timeout&runLogProviderType=openai-responses&runLogStatus=failed&runLogRouteScope=planning&runLogScope=has-error"
     );
 
     render(<AIAssistant />);
@@ -578,6 +580,7 @@ describe("AIAssistant route hydration", () => {
     );
     expect(runLog?.getAttribute("data-run-log-status")).toBe("failed");
     expect(runLog?.getAttribute("data-run-log-route-scope")).toBe("planning");
+    expect(runLog?.getAttribute("data-run-log-scope")).toBe("has-error");
     expect(mocks.setLocation).toHaveBeenCalledWith("/ai", { replace: true });
   });
 

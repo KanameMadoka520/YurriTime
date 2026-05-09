@@ -1,6 +1,7 @@
 import type { AiRunRecord } from "@shared/ai";
 import { summarizeAiApprovalRisks } from "./aiApprovalRisk";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
+import { buildAiRunLogHref } from "./aiRunLogRoute";
 import { formatFeatureLabel, formatRunStatus } from "./aiDisplay";
 import type { AiPlanEvidenceGapQueue } from "./aiPlanEvidenceGaps";
 import type { AiProviderRoutingPreferences } from "./aiProviderRouting";
@@ -222,7 +223,7 @@ type DashboardAiGovernanceInput = {
   staleMemoryMs?: number | null;
 };
 
-const RUN_LOG_HREF = buildAiAssistantHref({ sectionId: "ai-run-log" });
+const RUN_LOG_HREF = buildAiRunLogHref();
 const APPROVAL_INBOX_HREF = buildAiAssistantHref({
   sectionId: "ai-approval-inbox",
 });
@@ -865,9 +866,8 @@ function buildIssueQueue(input: {
       body: `${formatRunStatus(run.status)} · ${
         run.error || run.warnings[0] || run.summary || "需要查看运行上下文"
       }`,
-      href: buildAiAssistantHref({
+      href: buildAiRunLogHref({
         runId: run.id,
-        sectionId: "ai-run-log",
       }),
       source: "run",
     });

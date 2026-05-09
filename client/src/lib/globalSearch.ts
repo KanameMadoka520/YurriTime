@@ -1,6 +1,7 @@
 import type { AiRunRecord } from "@shared/ai";
 import { buildAlgorithmTrainingHref } from "./algorithmRoute";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
+import { buildAiRunLogHref } from "./aiRunLogRoute";
 import { formatFeatureLabel, formatRunStatus } from "./aiDisplay";
 import {
   getAiPlaybookActionLaunchHint,
@@ -513,8 +514,7 @@ export function buildGlobalSearchSections(input: {
         subtitle: `${formatFeatureLabel(run.feature)} · ${formatRunStatus(
           run.status
         )} · ${run.provider.model}`,
-        href: buildAiAssistantHref({
-          sectionId: "ai-run-log",
+        href: buildAiRunLogHref({
           runId: run.id,
         }),
         badge: "AI",

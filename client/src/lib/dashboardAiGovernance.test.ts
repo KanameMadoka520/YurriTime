@@ -360,6 +360,20 @@ describe("dashboardAiGovernance", () => {
         }),
       ],
       workspaceAssets: getDefaultAiWorkspaceAssets(),
+      governanceSnapshotRecords: [
+        {
+          id: 90,
+          date: "2026-05-03",
+          createdAt: "2026-05-03T08:00:00.000Z",
+          title: "AI Provider 健康报告 2026-05-03",
+          recordType: "ai-provider-health-report",
+          value: 1,
+          unit: "providers",
+          tags: ["ai", "provider", "watch"],
+          notes:
+            "Provider 健康：\n1. OpenAI / gpt-4.1-mini：需观察\n   - 总运行：5；成功率：60%；失败：2；警告：1；待审批：1",
+        },
+      ],
       generatedAt: "2026-05-04T08:00:00.000Z",
       now: "2026-05-04T08:00:00.000Z",
     });

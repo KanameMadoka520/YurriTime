@@ -27,6 +27,7 @@ import {
 import { useNotificationCenter } from "@/hooks/useNotificationCenter";
 import { trpc } from "@/lib/trpc";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
+import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
   buildAiPlaybookActions,
   getAiPlaybookActionLaunchHint,
@@ -720,9 +721,7 @@ export default function GlobalCommandPalette({
         id: "quick-ai-run-insights",
         label: "打开 AI 运行洞察",
         description: "查看运行质量、失败、待确认积压和 AI 复盘洞察入口",
-        href: buildAiAssistantHref({
-          sectionId: "ai-run-log",
-        }),
+        href: buildAiRunLogHref(),
         icon: Bot,
         modeLabel: "AI 治理",
         keywords: [

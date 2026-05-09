@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/sheet";
 import { formatRunTime } from "@/lib/aiDisplay";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
+import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
   buildAutomationEvaluationNotificationId,
   buildAutomationJobNotificationId,
@@ -79,8 +80,7 @@ function buildAutomationEventDrilldown(event: AutomationActivityEvent) {
           automationSearch: event.jobId ? null : event.label,
         }),
         runHref: event.runId
-          ? buildAiAssistantHref({
-              sectionId: "ai-run-log",
+          ? buildAiRunLogHref({
               runId: event.runId,
             })
           : null,
@@ -125,8 +125,7 @@ function buildAutomationEventDrilldown(event: AutomationActivityEvent) {
           automationSearch: event.jobId ? null : event.label,
         }),
         runHref: event.runId
-          ? buildAiAssistantHref({
-              sectionId: "ai-run-log",
+          ? buildAiRunLogHref({
               runId: event.runId,
             })
           : null,

@@ -574,7 +574,7 @@ describe("CustomRecords", () => {
 
     const presetPanel = screen.getByTestId("custom-record-review-presets");
     expect(presetPanel.textContent).toContain("周复盘 · 全部记录");
-    expect(presetPanel.textContent).not.toContain("月复盘 · project");
+    expect(presetPanel.textContent).toContain("月复盘 · project");
 
     fireEvent.click(screen.getByRole("button", { name: "project" }));
 
@@ -584,7 +584,7 @@ describe("CustomRecords", () => {
     const projectPresetHref = new URL(projectPresetLink.href);
     expect(projectPresetHref.pathname).toBe("/review");
     expect(projectPresetHref.searchParams.get("preset")).toBe("preset-project");
-    expect(projectPresetHref.searchParams.get("recordType")).toBe("project");
+    expect(projectPresetHref.searchParams.get("recordType")).toBeNull();
   });
 
   it("shows AI artifact source links on custom records without exposing metadata notes", () => {

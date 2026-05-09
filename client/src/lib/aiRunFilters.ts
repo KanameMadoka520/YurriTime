@@ -13,12 +13,15 @@ import {
   formatRunStatus,
 } from "./aiDisplay";
 
-export type AiRunScopeFilter =
-  | "all"
-  | "preview-ready"
-  | "has-artifacts"
-  | "has-error"
-  | "has-applied";
+export const AI_RUN_SCOPE_FILTER_VALUES = [
+  "all",
+  "preview-ready",
+  "has-artifacts",
+  "has-error",
+  "has-applied",
+] as const;
+
+export type AiRunScopeFilter = (typeof AI_RUN_SCOPE_FILTER_VALUES)[number];
 
 export type AiRunFilterState = {
   searchText: string;

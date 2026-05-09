@@ -2,6 +2,10 @@ import type { AutomationJobRecord } from "@shared/automation";
 import type { AiRunRecord } from "@shared/ai";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
 import {
+  buildAiRunLogHref,
+  buildAiRunLogHrefForIssueCluster,
+} from "./aiRunLogRoute";
+import {
   buildAiRunLogInsights,
   type AiRunIssueCluster,
 } from "./aiRunInsights";
@@ -95,6 +99,11 @@ function buildNextActions(input: {
   issueClusterActions: Array<WorkbenchNextAction & { priority: number }>;
 }) {
   const actions: Array<WorkbenchNextAction & { priority: number }> = [];
+  const issueClusterRunIds = new Set(
+    input.issueClusterActions
+      .map(action => action.runId)
+      .filter((runId): runId is string => Boolean(runId))
+  );
 
   for (const job of input.actionableJobs.filter(
     job => job.status === "failed"
@@ -115,8 +124,7 @@ function buildNextActions(input: {
         automationJobStatus: "failed",
       }),
       secondaryHref: job.runId
-        ? buildAiAssistantHref({
-            sectionId: "ai-run-log",
+        ? buildAiRunLogHref({
             runId: job.runId,
           })
         : undefined,
@@ -126,6 +134,9 @@ function buildNextActions(input: {
   }
 
   for (const run of input.pendingPreviewRuns) {
+    if (issueClusterRunIds.has(run.id)) {
+      continue;
+    }
     actions.push({
       id: `pending-preview:${run.id}`,
       type: "pending-preview",
@@ -160,8 +171,7 @@ function buildNextActions(input: {
         automationJobStatus: job.status,
       }),
       secondaryHref: job.runId
-        ? buildAiAssistantHref({
-            sectionId: "ai-run-log",
+        ? buildAiRunLogHref({
             runId: job.runId,
           })
         : undefined,
@@ -210,6 +220,20 @@ function buildNextActions(input: {
     )
     .slice(0, 4)
     .map(({ priority: _priority, ...action }) => action);
+}
+
+function sortIssueClustersForWorkbench(
+  clusters: readonly AiRunIssueCluster[]
+) {
+  return [...clusters].sort(
+    (left, right) =>
+      (left.primaryAction === "open-preview" ? 0 : 1) -
+        (right.primaryAction === "open-preview" ? 0 : 1) ||
+      right.count - left.count ||
+      right.failedCount - left.failedCount ||
+      toTime(right.latestUpdatedAt) - toTime(left.latestUpdatedAt) ||
+      left.label.localeCompare(right.label)
+  );
 }
 
 export function buildAiWorkbenchState(input: {
@@ -277,7 +301,10 @@ export function buildAiWorkbenchState(input: {
     .sort((left, right) => toTime(right.createdAt) - toTime(left.createdAt))
     .filter(file => !processedFileIds.has(file.id))
     .slice(0, 6);
-  const issueClusterActions = buildAiRunLogInsights(sortedRuns).issueClusters
+  const issueClusters = sortIssueClustersForWorkbench(
+    buildAiRunLogInsights(sortedRuns).issueClusters
+  );
+  const issueClusterActions = issueClusters
     .slice(0, 2)
     .map((cluster, index) => ({
       id: `issue-cluster:${cluster.key}`,
@@ -287,12 +314,7 @@ export function buildAiWorkbenchState(input: {
       actionLabel: cluster.primaryActionLabel,
       createdAt: cluster.latestUpdatedAt ?? new Date().toISOString(),
       runId: cluster.primaryRunId ?? undefined,
-      href: buildAiAssistantHref({
-        sectionId: "ai-run-log",
-        runLogSearch: cluster.searchText,
-        runLogProviderType:
-          cluster.providers[0]?.includes("OpenAI") ? "openai-responses" : null,
-      }),
+      href: buildAiRunLogHrefForIssueCluster(cluster),
       issueClusterKey: cluster.key,
       priority: cluster.primaryAction === "open-preview" ? 1 : 2 + index,
     }));
@@ -309,7 +331,7 @@ export function buildAiWorkbenchState(input: {
     pendingPreviewRuns,
     actionableJobs,
     recentFilesNeedingAttention,
-    issueClusters: buildAiRunLogInsights(sortedRuns).issueClusters.slice(0, 3),
+    issueClusters: issueClusters.slice(0, 3),
     nextActions,
     summary: {
       draftInboxCount: input.draftInboxItems.length,

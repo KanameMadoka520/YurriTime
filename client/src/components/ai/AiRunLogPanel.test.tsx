@@ -108,6 +108,7 @@ describe("AiRunLogPanel", () => {
     expect(copied).not.toContain("runLogFeature=all");
     expect(copied).not.toContain("runLogStatus=all");
     expect(copied).not.toContain("runLogProviderType=all");
+    expect(copied).not.toContain("runLogScope=all");
   });
 
   it("exports the filtered run log and sends review through the preview route", async () => {
@@ -239,6 +240,7 @@ describe("AiRunLogPanel", () => {
       {
         initialFilters: {
           routeScope: "planning",
+          scope: "has-error",
         },
       }
     );
@@ -257,6 +259,7 @@ describe("AiRunLogPanel", () => {
 
     const copied = (navigator.clipboard.writeText as any).mock.calls.at(-1)?.[0] ?? "";
     expect(copied).toContain("runLogRouteScope=planning");
+    expect(copied).toContain("runLogScope=has-error");
   });
 
   it("reacts to updated initial filters after the panel is mounted", async () => {

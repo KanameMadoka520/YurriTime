@@ -35,7 +35,10 @@ import {
   getRunStatusTone,
 } from "@/lib/aiDisplay";
 import { canReplayAiRun } from "@/lib/aiRunReplay";
-import { filterAiRuns, type AiRunScopeFilter } from "@/lib/aiRunFilters";
+import {
+  filterAiRuns,
+  type AiRunScopeFilter,
+} from "@/lib/aiRunFilters";
 import { AI_PROVIDER_ROUTE_SCOPE_OPTIONS } from "@/lib/aiProviderRouting";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
@@ -167,6 +170,7 @@ type AiRunLogPanelProps = {
     status: AiRunRecord["status"] | "all";
     providerType: AiRunRecord["provider"]["providerType"] | "all";
     routeScope: AiProviderRouteScope | "all";
+    scope: AiRunScopeFilter;
   }>;
 };
 
@@ -206,7 +210,9 @@ export function AiRunLogPanel({
   const [routeScopeFilter, setRouteScopeFilter] = useState<
     "all" | AiProviderRouteScope
   >(initialFilters?.routeScope ?? "all");
-  const [scopeFilter, setScopeFilter] = useState<AiRunScopeFilter>("all");
+  const [scopeFilter, setScopeFilter] = useState<AiRunScopeFilter>(
+    initialFilters?.scope ?? "all"
+  );
 
   useEffect(() => {
     if (initialFilters?.searchText != null) {
@@ -224,11 +230,15 @@ export function AiRunLogPanel({
     if (initialFilters?.routeScope != null) {
       setRouteScopeFilter(initialFilters.routeScope);
     }
+    if (initialFilters?.scope != null) {
+      setScopeFilter(initialFilters.scope);
+    }
   }, [
     initialFilters?.feature,
     initialFilters?.providerType,
     initialFilters?.routeScope,
     initialFilters?.searchText,
+    initialFilters?.scope,
     initialFilters?.status,
   ]);
 
@@ -352,6 +362,7 @@ export function AiRunLogPanel({
         status: statusFilter,
         providerType: providerTypeFilter,
         routeScope: routeScopeFilter,
+        scope: scopeFilter,
       }),
     [
       featureFilter,

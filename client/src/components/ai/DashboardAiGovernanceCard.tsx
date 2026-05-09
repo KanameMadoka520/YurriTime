@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
+import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
   buildDashboardAiGovernanceActionPlanRecordHref,
   buildDashboardAiGovernanceReviewHref,
@@ -33,7 +34,7 @@ type DashboardAiGovernanceCardProps = {
   summary: DashboardAiGovernanceSummary;
 };
 
-const RUN_LOG_HREF = buildAiAssistantHref({ sectionId: "ai-run-log" });
+const RUN_LOG_HREF = buildAiRunLogHref();
 const APPROVAL_INBOX_HREF = buildAiAssistantHref({
   sectionId: "ai-approval-inbox",
 });
@@ -400,13 +401,12 @@ export function DashboardAiGovernanceCard({
                   summary.providerHealthBaseline?.items.find(
                     item => item.key === provider.key
                   ) ?? null;
-                const providerDetailHref = buildAiAssistantHref({
-                  sectionId: "ai-run-log",
-                  runLogSearch: provider.latestError ?? provider.label,
-                  runLogProviderType: provider.providerType,
-                  runLogFeature:
+                const providerDetailHref = buildAiRunLogHref({
+                  searchText: provider.latestError ?? provider.label,
+                  providerType: provider.providerType,
+                  feature:
                     provider.latestError?.includes("规划") ? "planning" : null,
-                  runLogStatus: "failed",
+                  status: "failed",
                 });
                 return (
                 <a

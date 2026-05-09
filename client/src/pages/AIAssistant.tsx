@@ -4781,20 +4781,11 @@ export default function AIAssistant() {
                 sourceFiles={files}
                 initialFilters={{
                   searchText: routeIntent.runLogSearch,
-                  feature:
-                    (routeIntent.runLogFeature as AiRunRecord["feature"] | "all" | null) ??
-                    "all",
-                  status:
-                    (routeIntent.runLogStatus as AiRunRecord["status"] | "all" | null) ??
-                    "all",
-                  providerType:
-                    (routeIntent.runLogProviderType as
-                      | AiRunRecord["provider"]["providerType"]
-                      | "all"
-                      | null) ?? "all",
-                  routeScope:
-                    (routeIntent.runLogRouteScope as AiProviderRouteScope | "all" | null) ??
-                    "all",
+                  feature: routeIntent.runLogFeature ?? "all",
+                  status: routeIntent.runLogStatus ?? "all",
+                  providerType: routeIntent.runLogProviderType ?? "all",
+                  routeScope: routeIntent.runLogRouteScope ?? "all",
+                  scope: routeIntent.runLogScope ?? "all",
                 }}
                 activeRunId={activeRunId}
                 isUndoPending={undoMutation.isPending}

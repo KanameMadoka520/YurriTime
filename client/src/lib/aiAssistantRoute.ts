@@ -1,10 +1,18 @@
 import {
+  type AiProviderRouteScope,
+  type AiProviderType,
+  type AiRunFeature,
+  type AiRunStatus,
   aiProviderTypeSchema,
   aiRunFeatureSchema,
   aiRunStatusSchema,
 } from "@shared/ai";
 import type { AutomationStarterKind } from "./aiAutomationRecipes";
 import { AI_PROVIDER_ROUTE_SCOPE_OPTIONS } from "./aiProviderRouting";
+import {
+  AI_RUN_SCOPE_FILTER_VALUES,
+  type AiRunScopeFilter,
+} from "./aiRunFilters";
 
 const AI_ASSISTANT_SECTION_IDS = [
   "ai-approval-inbox",
@@ -72,10 +80,11 @@ export type AiAssistantRouteIntent = {
   fileId: string | null;
   sectionId: AiAssistantSectionId | null;
   runLogSearch: string;
-  runLogProviderType: string | null;
-  runLogFeature: string | null;
-  runLogStatus: string | null;
-  runLogRouteScope: string | null;
+  runLogProviderType: AiProviderType | null;
+  runLogFeature: AiRunFeature | null;
+  runLogStatus: AiRunStatus | null;
+  runLogRouteScope: AiProviderRouteScope | null;
+  runLogScope: AiRunScopeFilter | null;
   draftText: string;
   reviewPeriod: "week" | "month" | null;
   reviewFocus: string;
@@ -116,10 +125,11 @@ export type AiAssistantHrefInput = Partial<{
   fileId: string | number | null;
   sectionId: AiAssistantSectionId | null;
   runLogSearch: string | null;
-  runLogProviderType: string | null;
-  runLogFeature: string | null;
-  runLogStatus: string | null;
-  runLogRouteScope: string | null;
+  runLogProviderType: AiProviderType | "all" | null;
+  runLogFeature: AiRunFeature | "all" | null;
+  runLogStatus: AiRunStatus | "all" | null;
+  runLogRouteScope: AiProviderRouteScope | "all" | null;
+  runLogScope: AiRunScopeFilter | null;
   draftText: string | null;
   reviewPeriod: "week" | "month" | null;
   reviewFocus: string | null;
@@ -291,6 +301,11 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
     aiRunStatusSchema.options
   );
   const runLogRouteScope = parseRunLogRouteScopeParam(params);
+  const runLogScope = parseEnumParam(
+    params,
+    "runLogScope",
+    AI_RUN_SCOPE_FILTER_VALUES
+  );
   const draftText = parseTextParam(params, "draftText");
   const reviewPeriod = parseEnumParam(params, "reviewPeriod", REVIEW_PERIODS);
   const reviewFocus = parseTextParam(params, "reviewFocus");
@@ -367,6 +382,7 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
     runLogFeature,
     runLogStatus,
     runLogRouteScope,
+    runLogScope,
     draftText,
     reviewPeriod,
     reviewFocus,
@@ -402,6 +418,7 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
         runLogFeature ||
         runLogStatus ||
         runLogRouteScope ||
+        runLogScope ||
         draftText ||
         reviewPeriod ||
         reviewFocus ||
@@ -481,6 +498,7 @@ export function buildAiAssistantHref(input: AiAssistantHrefInput = {}) {
     "runLogRouteScope",
     input.runLogRouteScope
   );
+  appendRunLogFilterParam(params, "runLogScope", input.runLogScope);
   appendStringParam(params, "draftText", input.draftText);
 
   if (

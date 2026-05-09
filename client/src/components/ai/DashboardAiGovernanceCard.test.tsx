@@ -130,6 +130,14 @@ const summary: DashboardAiGovernanceSummary = {
   },
   providerRoutingAssignedCount: 6,
   providerRoutingTotalCount: 9,
+  providerRoutingChecklist: [
+    {
+      id: "routing-preview-gap",
+      title: "补齐 AI 能力路由",
+      body: "先为缺少指定 Provider 的能力域补齐默认路由。",
+      href: "/ai?section=ai-provider-config",
+    },
+  ],
   issueQueue: [
     {
       id: "provider-openai",
