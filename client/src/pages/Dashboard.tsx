@@ -70,7 +70,9 @@ import {
   findMatchingAiRunLogPreset,
   formatAiRunLogPresetSourceLabel,
   markAiRunLogPresetOpened,
+  mergeAiRunLogPresetDuplicateGroups,
   parseAiRunLogPresets,
+  removeStaleAiRunLogPresets,
   serializeAiRunLogPresets,
   upsertAiRunLogPreset,
   type AiRunLogPresetSourceType,
@@ -1078,6 +1080,22 @@ export default function Dashboard() {
     );
   };
 
+  const handleCleanupStaleAiRunLogPresets = () => {
+    const nextPresets = removeStaleAiRunLogPresets(aiRunLogPresets);
+    const removedCount = aiRunLogPresets.length - nextPresets.length;
+    if (removedCount <= 0) return;
+    persistAiRunLogPresets(nextPresets);
+    toast.success(`已清理 ${removedCount} 个长期未用的运行日志预设`);
+  };
+
+  const handleMergeDuplicateAiRunLogPresets = () => {
+    const nextPresets = mergeAiRunLogPresetDuplicateGroups(aiRunLogPresets);
+    const mergedCount = aiRunLogPresets.length - nextPresets.length;
+    if (mergedCount <= 0) return;
+    persistAiRunLogPresets(nextPresets);
+    toast.success(`已合并 ${mergedCount} 个重复运行日志预设`);
+  };
+
   const persistAiRunLogPresetRecommendationDismissals = (
     nextDismissals: Parameters<
       typeof serializeAiRunLogPresetRecommendationDismissals
@@ -1805,6 +1823,12 @@ export default function Dashboard() {
                 runLogPresets={aiRunLogPresets}
                 onSaveRunLogPreset={handleSaveAiRunLogPreset}
                 onOpenRunLogPreset={handleOpenAiRunLogPreset}
+                onCleanupStaleRunLogPresets={
+                  handleCleanupStaleAiRunLogPresets
+                }
+                onMergeDuplicateRunLogPresets={
+                  handleMergeDuplicateAiRunLogPresets
+                }
                 dismissedRunLogPresetRecommendationKeys={
                   dismissedAiRunLogPresetRecommendationKeys
                 }

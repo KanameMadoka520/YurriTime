@@ -51,6 +51,8 @@ type DashboardAiGovernanceCardProps = {
     state: AiRunLogPresetState;
   }) => Promise<unknown> | unknown;
   onOpenRunLogPreset?: (presetId: string) => Promise<unknown> | unknown;
+  onCleanupStaleRunLogPresets?: () => Promise<unknown> | unknown;
+  onMergeDuplicateRunLogPresets?: () => Promise<unknown> | unknown;
   dismissedRunLogPresetRecommendationKeys?: ReadonlySet<string>;
   onDismissRunLogPresetRecommendation?: (
     recommendationKey: string
@@ -145,6 +147,8 @@ export function DashboardAiGovernanceCard({
   runLogPresets = [],
   onSaveRunLogPreset,
   onOpenRunLogPreset,
+  onCleanupStaleRunLogPresets,
+  onMergeDuplicateRunLogPresets,
   dismissedRunLogPresetRecommendationKeys,
   onDismissRunLogPresetRecommendation,
   isSavingRunLogPreset = false,
@@ -612,6 +616,40 @@ export function DashboardAiGovernanceCard({
                   <Button asChild size="sm" variant="outline">
                     <a href={RUN_LOG_HREF}>打开日志预设管理</a>
                   </Button>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {runLogPresetMaintenance.stalePresets.length > 0 ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={
+                        !onCleanupStaleRunLogPresets || isSavingRunLogPreset
+                      }
+                      onClick={() => {
+                        if (!onCleanupStaleRunLogPresets) return;
+                        void onCleanupStaleRunLogPresets();
+                      }}
+                    >
+                      清理长期未用预设
+                    </Button>
+                  ) : null}
+                  {runLogPresetMaintenance.duplicateGroups.length > 0 ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={
+                        !onMergeDuplicateRunLogPresets || isSavingRunLogPreset
+                      }
+                      onClick={() => {
+                        if (!onMergeDuplicateRunLogPresets) return;
+                        void onMergeDuplicateRunLogPresets();
+                      }}
+                    >
+                      合并重复筛选
+                    </Button>
+                  ) : null}
                 </div>
                 {runLogPresetMaintenance.stalePresets.length > 0 ? (
                   <p className="mt-2">

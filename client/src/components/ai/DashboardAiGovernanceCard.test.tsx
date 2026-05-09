@@ -420,6 +420,8 @@ describe("DashboardAiGovernanceCard", () => {
   });
 
   it("surfaces run-log preset maintenance risks on the governance card", () => {
+    const onCleanupStaleRunLogPresets = vi.fn();
+    const onMergeDuplicateRunLogPresets = vi.fn();
     render(
       <DashboardAiGovernanceCard
         summary={summary}
@@ -476,6 +478,8 @@ describe("DashboardAiGovernanceCard", () => {
             updatedAt: "2026-05-02T00:00:00.000Z",
           },
         ]}
+        onCleanupStaleRunLogPresets={onCleanupStaleRunLogPresets}
+        onMergeDuplicateRunLogPresets={onMergeDuplicateRunLogPresets}
       />
     );
 
@@ -497,5 +501,13 @@ describe("DashboardAiGovernanceCard", () => {
     );
     expect(manageHref.pathname).toBe("/ai");
     expect(manageHref.searchParams.get("section")).toBe("ai-run-log");
+    fireEvent.click(
+      within(maintenance).getByRole("button", { name: "清理长期未用预设" })
+    );
+    fireEvent.click(
+      within(maintenance).getByRole("button", { name: "合并重复筛选" })
+    );
+    expect(onCleanupStaleRunLogPresets).toHaveBeenCalledTimes(1);
+    expect(onMergeDuplicateRunLogPresets).toHaveBeenCalledTimes(1);
   });
 });

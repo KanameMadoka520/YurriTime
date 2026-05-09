@@ -9,6 +9,10 @@ import {
 import { AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_KEY } from "@/lib/aiRecommendationFeedbacks";
 import { AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY } from "@/lib/aiRecommendationDismissals";
 import { AI_PLAYBOOK_CUSTOM_RECOMMENDATION_RULES_KEY } from "@/lib/aiRecommendationCustomRules";
+import {
+  AI_RUN_LOG_PRESETS_KEY,
+  serializeAiRunLogPresets,
+} from "@/lib/aiRunLogPresets";
 import { buildStructuredCustomRecordNotes } from "@/lib/customRecordTemplates";
 import Dashboard from "./Dashboard";
 
@@ -27,13 +31,13 @@ const mocks = vi.hoisted(() => ({
   settingsValuesByKey: {} as Record<string, string | null>,
   settingsSetData: vi.fn(),
   settingsSetMutate: vi.fn(),
-  settingsSetOptions: null as null | {
+  settingsSetOptions: [] as Array<{
     onError?: (error: Error, variables: { key: string; value: string }) => void;
     onSuccess?: (
       result: unknown,
       variables: { key: string; value: string }
     ) => void;
-  },
+  }>,
 }));
 
 vi.mock("@/_core/hooks/useAuth", () => ({
@@ -130,6 +134,9 @@ vi.mock("@/lib/trpc", () => ({
       listRuns: {
         useQuery: () => ({ data: mocks.aiRuns }),
       },
+      getConfig: {
+        useQuery: () => ({ data: null }),
+      },
     },
     file: {
       list: {
@@ -150,8 +157,10 @@ vi.mock("@/lib/trpc", () => ({
         }),
       },
       set: {
-        useMutation: (options?: typeof mocks.settingsSetOptions) => {
-          mocks.settingsSetOptions = options ?? null;
+        useMutation: (options?: (typeof mocks.settingsSetOptions)[number]) => {
+          if (options) {
+            mocks.settingsSetOptions.push(options);
+          }
           return {
             mutate: mocks.settingsSetMutate,
             isPending: false,
@@ -252,7 +261,7 @@ describe("Dashboard", () => {
     mocks.settingsValuesByKey = {};
     mocks.settingsSetData.mockReset();
     mocks.settingsSetMutate.mockReset();
-    mocks.settingsSetOptions = null;
+    mocks.settingsSetOptions = [];
   });
 
   afterEach(() => {
@@ -1177,16 +1186,14 @@ describe("Dashboard", () => {
     });
 
     mocks.settingsSetData.mockClear();
-    mocks.settingsSetOptions?.onError?.(
-      new Error("stale restore failed"),
-      restoreVariables
-    );
+    for (const options of mocks.settingsSetOptions) {
+      options.onError?.(new Error("stale restore failed"), restoreVariables);
+    }
     expect(mocks.settingsSetData).not.toHaveBeenCalled();
 
-    mocks.settingsSetOptions?.onError?.(
-      new Error("current snooze failed"),
-      snoozeVariables
-    );
+    for (const options of mocks.settingsSetOptions) {
+      options.onError?.(new Error("current snooze failed"), snoozeVariables);
+    }
     expect(mocks.settingsSetData).toHaveBeenCalledWith(
       { key: AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY },
       initialDismissal
@@ -1253,6 +1260,113 @@ describe("Dashboard", () => {
         .getByRole("link", { name: /去上传 文件转项目草稿/ })
         .getAttribute("href")
     ).toBe("/files?upload=1");
+  });
+
+  it("cleans stale and merges duplicate run-log presets from the governance card", () => {
+    mocks.authUser = { id: 1, username: "local" };
+    mocks.aiRuns = [
+      {
+        id: "run_openai_failed",
+        feature: "planning",
+        status: "failed",
+        createdAt: "2026-05-04T08:00:00.000Z",
+        updatedAt: "2026-05-04T08:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "规划本周任务",
+        summary: "",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: "",
+        error: "供应商超时",
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "OpenAI",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4.1-mini",
+        },
+      },
+    ];
+    mocks.settingsValuesByKey[AI_RUN_LOG_PRESETS_KEY] = serializeAiRunLogPresets([
+      {
+        id: "preset-stale",
+        label: "旧规划失败",
+        sourceLabel: "计划生成",
+        sourceType: "route-scope",
+        pinned: false,
+        usageCount: 1,
+        lastOpenedAt: "2026-03-01T00:00:00.000Z",
+        searchText: "timeout",
+        feature: "planning",
+        status: "failed",
+        providerType: "openai-responses",
+        routeScope: "planning",
+        scope: "has-error",
+        createdAt: "2026-03-01T00:00:00.000Z",
+        updatedAt: "2026-03-01T00:00:00.000Z",
+      },
+      {
+        id: "preset-provider",
+        label: "Provider 失败 · OpenAI",
+        sourceLabel: "OpenAI",
+        sourceType: "provider-health",
+        pinned: true,
+        usageCount: 5,
+        lastOpenedAt: "2026-05-04T08:05:00.000Z",
+        searchText: "供应商超时",
+        feature: "all",
+        status: "failed",
+        providerType: "openai-responses",
+        routeScope: "all",
+        scope: "all",
+        createdAt: "2026-05-04T08:00:00.000Z",
+        updatedAt: "2026-05-04T08:00:00.000Z",
+      },
+      {
+        id: "preset-provider-copy",
+        label: "OpenAI 失败副本",
+        sourceLabel: null,
+        sourceType: "manual",
+        pinned: false,
+        usageCount: 2,
+        lastOpenedAt: "2026-05-03T08:05:00.000Z",
+        searchText: "供应商超时",
+        feature: "all",
+        status: "failed",
+        providerType: "openai-responses",
+        routeScope: "all",
+        scope: "all",
+        createdAt: "2026-05-03T08:00:00.000Z",
+        updatedAt: "2026-05-03T08:00:00.000Z",
+      },
+    ]);
+
+    render(<Dashboard />);
+
+    const maintenance = screen.getByTestId(
+      "dashboard-ai-governance-run-log-preset-maintenance"
+    );
+    fireEvent.click(
+      within(maintenance).getByRole("button", { name: "清理长期未用预设" })
+    );
+    expect(mocks.settingsSetMutate).toHaveBeenLastCalledWith({
+      key: AI_RUN_LOG_PRESETS_KEY,
+      value: expect.not.stringContaining("旧规划失败"),
+    });
+
+    fireEvent.click(
+      within(maintenance).getByRole("button", { name: "合并重复筛选" })
+    );
+    expect(mocks.settingsSetMutate).toHaveBeenLastCalledWith({
+      key: AI_RUN_LOG_PRESETS_KEY,
+      value: expect.stringContaining("\"usageCount\":7"),
+    });
+    expect(
+      String(mocks.settingsSetMutate.mock.calls.at(-1)?.[0]?.value ?? "")
+    ).not.toContain("OpenAI 失败副本");
   });
 
   it("shows a configuration CTA when saved AI favorites are empty or invalid", () => {
