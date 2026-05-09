@@ -522,6 +522,41 @@ export function DashboardAiGovernanceCard({
           </div>
         ) : null}
 
+        {runLogPresets.length > 0 ? (
+          <div
+            className="rounded-xl border border-border/60 bg-background/35 p-4"
+            data-testid="dashboard-ai-governance-run-log-presets"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">运行日志预设</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  首页直接打开你沉淀过的失败复盘、能力域排障和 Provider 诊断视图。
+                </p>
+              </div>
+              <Badge variant="outline">{runLogPresets.length} 个</Badge>
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {runLogPresets.slice(0, 4).map(preset => (
+                <Button key={preset.id} asChild size="sm" variant="outline">
+                  <a
+                    href={buildAiRunLogHref({
+                      searchText: preset.searchText,
+                      feature: preset.feature,
+                      status: preset.status,
+                      providerType: preset.providerType,
+                      routeScope: preset.routeScope,
+                      scope: preset.scope,
+                    })}
+                  >
+                    {preset.label}
+                  </a>
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         <div
           className="rounded-xl border border-border/60 bg-background/35 p-4"
           data-testid="dashboard-ai-governance-recommendations"

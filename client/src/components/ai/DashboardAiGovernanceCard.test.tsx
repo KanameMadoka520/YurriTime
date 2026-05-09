@@ -280,6 +280,24 @@ describe("DashboardAiGovernanceCard", () => {
       "基线对比"
     );
 
+    const presetPanel = screen.getByTestId(
+      "dashboard-ai-governance-run-log-presets"
+    );
+    expect(presetPanel.textContent).toContain("运行日志预设");
+    expect(presetPanel.textContent).toContain("Provider 失败 · OpenAI");
+    const presetHref = new URL(
+      String(
+        within(presetPanel)
+          .getByRole("link", { name: "Provider 失败 · OpenAI" })
+          .getAttribute("href") ?? ""
+      ),
+      "https://example.test"
+    );
+    expect(presetHref.searchParams.get("runLogProviderType")).toBe(
+      "openai-responses"
+    );
+    expect(presetHref.searchParams.get("runLogStatus")).toBe("failed");
+
     const recommendations = screen.getByTestId(
       "dashboard-ai-governance-recommendations"
     );
