@@ -214,6 +214,12 @@ import {
   type AiProviderRoutingPreferences,
 } from "@/lib/aiProviderRouting";
 import {
+  applyRoutingPreset,
+  assignRoutingScope,
+  clearProfileRouting,
+  fillUnassignedRouting,
+} from "@/lib/aiProviderRoutingMutations";
+import {
   buildAiProviderConfigImportImpact,
   buildAiProviderConfigImportPreview,
   formatAiProviderConfigImportError,
@@ -2302,10 +2308,11 @@ export default function AIAssistant() {
     scope: AiProviderRouteScope,
     profileId: string
   ) => {
-    const nextRoutingPreferences = {
-      ...routingPreferences,
-      [scope]: profileId === "__default__" ? null : profileId,
-    };
+    const nextRoutingPreferences = assignRoutingScope(
+      routingPreferences,
+      scope,
+      profileId === "__default__" ? null : profileId
+    );
     await persistRoutingPreferences(nextRoutingPreferences);
   };
 
@@ -2313,32 +2320,19 @@ export default function AIAssistant() {
     scope: AiProviderRouteScope,
     profileId: string
   ) => {
-    await persistRoutingPreferences({
-      ...routingPreferences,
-      [scope]: profileId,
-    });
+    await persistRoutingPreferences(
+      assignRoutingScope(routingPreferences, scope, profileId)
+    );
   };
 
   const handleFillUnassignedRouting = async (profileId: string) => {
-    await persistRoutingPreferences({
-      ...routingPreferences,
-      ...Object.fromEntries(
-        AI_PROVIDER_ROUTE_SCOPE_OPTIONS
-          .filter(option => !routingPreferences[option.scope])
-          .map(option => [option.scope, profileId])
-      ),
-    });
+    await persistRoutingPreferences(
+      fillUnassignedRouting(routingPreferences, profileId)
+    );
   };
 
   const handleClearProfileRouting = async (profileId: string) => {
-    await persistRoutingPreferences(
-      Object.fromEntries(
-        Object.entries(routingPreferences).map(([scope, assignedProfileId]) => [
-          scope,
-          assignedProfileId === profileId ? null : assignedProfileId,
-        ])
-      ) as AiProviderRoutingPreferences
-    );
+    await persistRoutingPreferences(clearProfileRouting(routingPreferences, profileId));
   };
 
   const handleApplyRoutingPreset = async (
@@ -2348,10 +2342,11 @@ export default function AIAssistant() {
       id: profile.id,
       baseUrl: profile.baseUrl,
     }));
-    const nextRoutingPreferences = {
-      ...routingPreferences,
-      ...resolvePreset(routingProfiles),
-    };
+    const nextRoutingPreferences = applyRoutingPreset(
+      routingPreferences,
+      routingProfiles,
+      resolvePreset
+    );
     await persistRoutingPreferences(nextRoutingPreferences);
   };
 
