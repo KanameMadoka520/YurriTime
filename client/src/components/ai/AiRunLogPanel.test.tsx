@@ -322,6 +322,7 @@ describe("AiRunLogPanel", () => {
     await waitFor(() => {
       expect(onSaveRunLogPreset).toHaveBeenCalledWith({
         label: "我的规划失败",
+        presetId: "preset-plan-failed",
         state: expect.objectContaining({
           searchText: "timeout",
           feature: "planning",

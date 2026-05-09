@@ -166,6 +166,7 @@ type AiRunLogPanelProps = {
   runLogPresets?: AiRunLogPreset[];
   onSaveRunLogPreset?: (input: {
     label: string;
+    presetId: string | null;
     state: AiRunLogPresetState;
   }) => Promise<unknown> | unknown;
   onDeleteRunLogPreset?: (presetId: string) => Promise<unknown> | unknown;
@@ -224,6 +225,7 @@ export function AiRunLogPanel({
     initialFilters?.scope ?? "all"
   );
   const [presetLabelInput, setPresetLabelInput] = useState("");
+  const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialFilters?.searchText != null) {
@@ -412,6 +414,19 @@ export function AiRunLogPanel({
     () => findMatchingAiRunLogPreset(runLogPresets, currentPresetState),
     [currentPresetState, runLogPresets]
   );
+  const editingPreset = useMemo(
+    () =>
+      (editingPresetId
+        ? runLogPresets.find(preset => preset.id === editingPresetId) ?? null
+        : null),
+    [editingPresetId, runLogPresets]
+  );
+
+  useEffect(() => {
+    if (editingPresetId && !runLogPresets.some(preset => preset.id === editingPresetId)) {
+      setEditingPresetId(null);
+    }
+  }, [editingPresetId, runLogPresets]);
 
   useEffect(() => {
     setExpandedDateGroups(current => {
@@ -446,6 +461,8 @@ export function AiRunLogPanel({
     setProviderTypeFilter("all");
     setRouteScopeFilter("all");
     setScopeFilter("all");
+    setPresetLabelInput("");
+    setEditingPresetId(null);
   };
 
   const applyRunLogPreset = (preset: AiRunLogPreset) => {
@@ -456,6 +473,7 @@ export function AiRunLogPanel({
     setRouteScopeFilter(preset.routeScope);
     setScopeFilter(preset.scope);
     setPresetLabelInput(preset.label);
+    setEditingPresetId(preset.id);
   };
 
   const handleSaveCurrentRunLogPreset = async () => {
@@ -463,6 +481,7 @@ export function AiRunLogPanel({
 
     await onSaveRunLogPreset({
       label: presetLabelInput.trim() || suggestedPresetLabel,
+      presetId: editingPresetId ?? activePreset?.id ?? null,
       state: currentPresetState,
     });
     setPresetLabelInput("");
@@ -1026,6 +1045,10 @@ export function AiRunLogPanel({
                     <Badge variant="secondary">
                       当前命中：{activePreset.label}
                     </Badge>
+                  ) : editingPreset ? (
+                    <Badge variant="outline">
+                      编辑预设：{editingPreset.label}
+                    </Badge>
                   ) : null}
                 </div>
                 <div className="mt-3 flex flex-wrap items-end gap-2">
@@ -1077,6 +1100,10 @@ export function AiRunLogPanel({
                           aria-label={`删除日志预设 ${preset.label}`}
                           onClick={() => {
                             if (!onDeleteRunLogPreset) return;
+                            if (editingPresetId === preset.id) {
+                              setEditingPresetId(null);
+                              setPresetLabelInput("");
+                            }
                             void onDeleteRunLogPreset(preset.id);
                           }}
                         >

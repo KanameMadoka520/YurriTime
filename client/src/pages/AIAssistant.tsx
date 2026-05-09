@@ -4175,9 +4175,13 @@ export default function AIAssistant() {
 
   const handleSaveAiRunLogPreset = (input: {
     label: string;
+    presetId: string | null;
     state: AiRunLogPresetState;
   }) => {
-    const existing = findMatchingAiRunLogPreset(aiRunLogPresets, input.state);
+    const existing =
+      (input.presetId
+        ? aiRunLogPresets.find(preset => preset.id === input.presetId) ?? null
+        : null) ?? findMatchingAiRunLogPreset(aiRunLogPresets, input.state);
     persistAiRunLogPresets(
       upsertAiRunLogPreset(
         aiRunLogPresets,
