@@ -32,7 +32,9 @@ import {
 } from "@/lib/aiPlaybookRoutines";
 import {
   AI_RUN_LOG_PRESETS_KEY,
+  markAiRunLogPresetOpened,
   parseAiRunLogPresets,
+  serializeAiRunLogPresets,
 } from "@/lib/aiRunLogPresets";
 import {
   CUSTOM_RECORD_TEMPLATES_KEY,
@@ -110,6 +112,7 @@ function downloadTextFile(filename: string, content: string, type: string) {
 export default function SearchCenter() {
   const { loading } = useAuth({ redirectOnUnauthenticated: true });
   const [, setLocation] = useLocation();
+  const utils = trpc.useUtils();
   const routeSearch = useSearch();
   const routeIntent = useMemo(
     () => parseSearchCenterRoute(routeSearch),
@@ -154,6 +157,7 @@ export default function SearchCenter() {
       { key: AI_RUN_LOG_PRESETS_KEY },
       queryOptions
     ).data ?? null;
+  const saveRunLogPresetsSettingMutation = trpc.settings.set.useMutation();
   const customRecordTemplates = useMemo(
     () => parseCustomRecordTemplates(customRecordTemplatesRaw),
     [customRecordTemplatesRaw]
@@ -314,6 +318,23 @@ export default function SearchCenter() {
       sleepRecords,
     ]
   );
+
+  const handleOpenSearchItem = (item: {
+    href: string;
+    runLogPresetId?: string;
+  }) => {
+    if (item.runLogPresetId) {
+      const serialized = serializeAiRunLogPresets(
+        markAiRunLogPresetOpened(aiRunLogPresets, item.runLogPresetId)
+      );
+      utils.settings.get.setData({ key: AI_RUN_LOG_PRESETS_KEY }, serialized);
+      saveRunLogPresetsSettingMutation.mutate({
+        key: AI_RUN_LOG_PRESETS_KEY,
+        value: serialized,
+      });
+    }
+    setLocation(item.href);
+  };
 
   useEffect(() => {
     if (!routeIntent.section) return;
@@ -1244,7 +1265,7 @@ export default function SearchCenter() {
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <button
                           type="button"
-                          onClick={() => setLocation(item.href)}
+                          onClick={() => handleOpenSearchItem(item)}
                           className="min-w-0 flex-1 space-y-1 text-left"
                         >
                           <p className="text-sm font-medium">{item.title}</p>

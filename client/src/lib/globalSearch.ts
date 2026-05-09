@@ -167,6 +167,7 @@ export type GlobalSearchItem = {
   title: string;
   subtitle: string;
   href: string;
+  runLogPresetId?: string;
   badge: string;
   actions?: Array<{
     label: string;
@@ -546,6 +547,7 @@ export function buildGlobalSearchSections(input: {
         kind: "ai-run-preset" as const,
         title: preset.label,
         subtitle: "已保存的 AI 运行日志筛选视图",
+        runLogPresetId: preset.id,
         href: buildAiRunLogHref({
           searchText: preset.searchText,
           feature: preset.feature,

@@ -7,6 +7,10 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  AI_RUN_LOG_PRESETS_KEY,
+  serializeAiRunLogPresets,
+} from "@/lib/aiRunLogPresets";
 import SearchCenter from "./SearchCenter";
 import Notifications from "./Notifications";
 import FileManager from "./FileManager";
@@ -59,6 +63,7 @@ const mocks = vi.hoisted(() => {
     invalidateFiles: vi.fn(),
     invalidateSettings: vi.fn(),
     settingsSetData: vi.fn(),
+    settingsValuesByKey: {} as Record<string, string | null>,
     uploadMutateAsync: vi.fn(),
     deleteFileMutate: vi.fn(),
     runFileWorkflowMutate: vi.fn(),
@@ -275,11 +280,15 @@ vi.mock("@/lib/trpc", () => ({
     },
     settings: {
       get: {
-        useQuery: () => mocks.createQuery(null),
+        useQuery: (input?: { key?: string }) =>
+          mocks.createQuery(input?.key ? (mocks.settingsValuesByKey[input.key] ?? null) : null),
       },
       set: {
         useMutation: () =>
-          mocks.createMutation(mocks.saveSettingsMutateAsync, vi.fn()),
+          mocks.createMutation(
+            mocks.saveSettingsMutateAsync,
+            mocks.saveSettingsMutateAsync
+          ),
       },
     },
   },
@@ -384,6 +393,7 @@ describe("SearchCenterConsumersFlow", () => {
         endMinute: 30,
       },
     ];
+    mocks.settingsValuesByKey = {};
     mocks.markRead.mockResolvedValue(undefined);
     mocks.markAllRead.mockResolvedValue(undefined);
     mocks.markManyRead.mockResolvedValue(undefined);
@@ -461,6 +471,34 @@ describe("SearchCenterConsumersFlow", () => {
     });
 
     expect(notificationElement.getAttribute("data-highlighted")).toBe("false");
+  });
+
+  it("updates run-log preset usage stats when opening a preset search result", () => {
+    mocks.settingsValuesByKey[AI_RUN_LOG_PRESETS_KEY] = serializeAiRunLogPresets([
+      {
+        id: "preset-plan-failed",
+        label: "规划失败",
+        pinned: true,
+        usageCount: 3,
+        lastOpenedAt: "2026-04-19T10:00:00.000Z",
+        searchText: "timeout",
+        feature: "planning",
+        status: "failed",
+        providerType: "openai-responses",
+        routeScope: "planning",
+        scope: "has-error",
+        createdAt: "2026-04-19T10:00:00.000Z",
+        updatedAt: "2026-04-19T10:00:00.000Z",
+      },
+    ]);
+
+    const href = navigateFromSearch("规划失败");
+    expect(href).toContain("runLogFeature=planning");
+    expect(mocks.settingsSetData).toHaveBeenCalled();
+    expect(mocks.saveSettingsMutateAsync).toHaveBeenCalledWith({
+      key: AI_RUN_LOG_PRESETS_KEY,
+      value: expect.stringContaining("\"usageCount\":4"),
+    });
   });
 
   it("hands off a file search result into the file manager focus query", () => {
