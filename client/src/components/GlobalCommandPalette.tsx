@@ -60,7 +60,9 @@ import { buildFileManagerHref } from "@/lib/filesRoute";
 import { buildGlobalSearchSections } from "@/lib/globalSearch";
 import {
   AI_RUN_LOG_PRESETS_KEY,
+  markAiRunLogPresetOpened,
   parseAiRunLogPresets,
+  serializeAiRunLogPresets,
 } from "@/lib/aiRunLogPresets";
 import { buildCustomRecordsHref } from "@/lib/recordsRoute";
 import { buildSearchCenterHref } from "@/lib/searchRoute";
@@ -85,6 +87,7 @@ type QuickAction = {
   label: string;
   description: string;
   href: string;
+  runLogPresetId?: string;
   icon: ComponentType<{ className?: string }>;
   shortcut?: string;
   modeLabel?: string;
@@ -147,6 +150,7 @@ export default function GlobalCommandPalette({
   onOpenChange,
 }: GlobalCommandPaletteProps) {
   const [, setLocation] = useLocation();
+  const utils = trpc.useUtils();
   const queryOptions = {
     retry: false,
     refetchOnWindowFocus: false,
@@ -230,6 +234,7 @@ export default function GlobalCommandPalette({
         enabled: open,
       }
     ).data ?? null;
+  const saveRunLogPresetsSettingMutation = trpc.settings.set.useMutation();
 
   const firstPendingRun = useMemo(
     () => pickNextPendingAiActionRun(runs),
@@ -321,6 +326,7 @@ export default function GlobalCommandPalette({
           routeScope: preset.routeScope,
           scope: preset.scope,
         }),
+        runLogPresetId: preset.id,
         icon: Bot,
         modeLabel: "日志预设",
         keywords: [
@@ -1000,7 +1006,17 @@ export default function GlobalCommandPalette({
     setQuery("");
   }, [open]);
 
-  const handleNavigate = (href: string) => {
+  const handleNavigate = (href: string, runLogPresetId?: string) => {
+    if (runLogPresetId) {
+      const serialized = serializeAiRunLogPresets(
+        markAiRunLogPresetOpened(aiRunLogPresets, runLogPresetId)
+      );
+      utils.settings.get.setData({ key: AI_RUN_LOG_PRESETS_KEY }, serialized);
+      saveRunLogPresetsSettingMutation.mutate({
+        key: AI_RUN_LOG_PRESETS_KEY,
+        value: serialized,
+      });
+    }
     onOpenChange(false);
     setQuery("");
     setLocation(href);
@@ -1028,7 +1044,9 @@ export default function GlobalCommandPalette({
                 <CommandItem
                   key={action.id}
                   value={`${buildQuickActionValue(action)} 收藏 常用 AI`}
-                  onSelect={() => handleNavigate(action.href)}
+                  onSelect={() =>
+                    handleNavigate(action.href, action.runLogPresetId)
+                  }
                 >
                   <action.icon className="text-amber-500" />
                   <div className="flex min-w-0 flex-1 flex-col">
@@ -1052,7 +1070,9 @@ export default function GlobalCommandPalette({
                 <CommandItem
                   key={action.id}
                   value={`${buildQuickActionValue(action)} AI 例程 清单`}
-                  onSelect={() => handleNavigate(action.href)}
+                  onSelect={() =>
+                    handleNavigate(action.href, action.runLogPresetId)
+                  }
                 >
                   <action.icon className="text-emerald-500" />
                   <div className="flex min-w-0 flex-1 flex-col">
@@ -1074,7 +1094,9 @@ export default function GlobalCommandPalette({
             <CommandItem
               key={action.id}
               value={buildQuickActionValue(action)}
-              onSelect={() => handleNavigate(action.href)}
+              onSelect={() =>
+                handleNavigate(action.href, action.runLogPresetId)
+              }
             >
               <action.icon className="text-sky-500" />
               <div className="flex min-w-0 flex-1 flex-col">
@@ -1101,7 +1123,9 @@ export default function GlobalCommandPalette({
                 <CommandItem
                   key={action.id}
                   value={`${buildQuickActionValue(action)} 搜索结果动作`}
-                  onSelect={() => handleNavigate(action.href)}
+                  onSelect={() =>
+                    handleNavigate(action.href, action.runLogPresetId)
+                  }
                 >
                   <action.icon className="text-cyan-500" />
                   <div className="flex min-w-0 flex-1 flex-col">

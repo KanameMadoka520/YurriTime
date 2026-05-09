@@ -24,6 +24,8 @@ const mocks = vi.hoisted(() => ({
   sleepRecords: [] as unknown[],
   scheduleBlocks: [] as unknown[],
   settingsValuesByKey: {} as Record<string, string | null>,
+  settingsSetData: vi.fn(),
+  settingsSetMutate: vi.fn(),
 }));
 
 type ChildrenProps = {
@@ -49,6 +51,13 @@ vi.mock("@/hooks/useNotificationCenter", () => ({
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+    useUtils: () => ({
+      settings: {
+        get: {
+          setData: mocks.settingsSetData,
+        },
+      },
+    }),
     ai: {
       listRuns: {
         useQuery: () => ({ data: mocks.runs }),
@@ -95,6 +104,11 @@ vi.mock("@/lib/trpc", () => ({
           data: input?.key
             ? (mocks.settingsValuesByKey[input.key] ?? null)
             : null,
+        }),
+      },
+      set: {
+        useMutation: () => ({
+          mutate: mocks.settingsSetMutate,
         }),
       },
     },
@@ -555,6 +569,11 @@ describe("GlobalCommandPalette AI route flows", () => {
       runLogProviderType: "openai-responses",
       runLogRouteScope: "planning",
       runLogScope: "has-error",
+    });
+    expect(mocks.settingsSetData).toHaveBeenCalled();
+    expect(mocks.settingsSetMutate).toHaveBeenCalledWith({
+      key: AI_RUN_LOG_PRESETS_KEY,
+      value: expect.stringContaining("\"usageCount\":4"),
     });
     expectClosedBeforeNavigation();
   });

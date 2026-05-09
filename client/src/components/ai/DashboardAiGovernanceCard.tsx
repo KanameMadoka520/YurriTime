@@ -45,6 +45,7 @@ type DashboardAiGovernanceCardProps = {
     presetId: string | null;
     state: AiRunLogPresetState;
   }) => Promise<unknown> | unknown;
+  onOpenRunLogPreset?: (presetId: string) => Promise<unknown> | unknown;
   dismissedRunLogPresetRecommendationKeys?: ReadonlySet<string>;
   onDismissRunLogPresetRecommendation?: (
     recommendationKey: string
@@ -138,6 +139,7 @@ export function DashboardAiGovernanceCard({
   summary,
   runLogPresets = [],
   onSaveRunLogPreset,
+  onOpenRunLogPreset,
   dismissedRunLogPresetRecommendationKeys,
   onDismissRunLogPresetRecommendation,
   isSavingRunLogPreset = false,
@@ -566,6 +568,10 @@ export function DashboardAiGovernanceCard({
                       routeScope: preset.routeScope,
                       scope: preset.scope,
                     })}
+                    onClick={() => {
+                      if (!onOpenRunLogPreset) return;
+                      void onOpenRunLogPreset(preset.id);
+                    }}
                   >
                     {preset.pinned ? "固定 · " : ""}
                     {preset.label}
@@ -591,6 +597,12 @@ export function DashboardAiGovernanceCard({
                             recommendedRunLogPreset.preset.routeScope,
                           scope: recommendedRunLogPreset.preset.scope,
                         })}
+                        onClick={() => {
+                          if (!onOpenRunLogPreset) return;
+                          void onOpenRunLogPreset(
+                            recommendedRunLogPreset.preset.id
+                          );
+                        }}
                       >
                         打开 {recommendedRunLogPreset.preset.label}
                       </a>

@@ -4380,6 +4380,7 @@ export default function AIAssistant() {
             onJumpToAutomation={() => scrollToSection("ai-automation-panel")}
             runLogPresets={aiRunLogPresets}
             onSaveRunLogPreset={handleSaveAiRunLogPreset}
+            onOpenRunLogPreset={handleOpenAiRunLogPreset}
             dismissedRunLogPresetRecommendationKeys={
               dismissedAiRunLogPresetRecommendationKeys
             }

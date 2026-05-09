@@ -68,6 +68,7 @@ import {
   AI_RUN_LOG_PRESETS_KEY,
   createAiRunLogPreset,
   findMatchingAiRunLogPreset,
+  markAiRunLogPresetOpened,
   parseAiRunLogPresets,
   serializeAiRunLogPresets,
   upsertAiRunLogPreset,
@@ -1055,6 +1056,12 @@ export default function Dashboard() {
     toast.success(existing ? "已更新运行日志预设" : "已保存运行日志预设");
   };
 
+  const handleOpenAiRunLogPreset = (presetId: string) => {
+    persistAiRunLogPresets(
+      markAiRunLogPresetOpened(aiRunLogPresets, presetId)
+    );
+  };
+
   const persistAiRunLogPresetRecommendationDismissals = (
     nextDismissals: Parameters<
       typeof serializeAiRunLogPresetRecommendationDismissals
@@ -1781,6 +1788,7 @@ export default function Dashboard() {
                 summary={aiGovernanceSummary}
                 runLogPresets={aiRunLogPresets}
                 onSaveRunLogPreset={handleSaveAiRunLogPreset}
+                onOpenRunLogPreset={handleOpenAiRunLogPreset}
                 dismissedRunLogPresetRecommendationKeys={
                   dismissedAiRunLogPresetRecommendationKeys
                 }
