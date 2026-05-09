@@ -58,6 +58,10 @@ import {
 } from "@/lib/customRecordTemplates";
 import { buildFileManagerHref } from "@/lib/filesRoute";
 import { buildGlobalSearchSections } from "@/lib/globalSearch";
+import {
+  AI_RUN_LOG_PRESETS_KEY,
+  parseAiRunLogPresets,
+} from "@/lib/aiRunLogPresets";
 import { buildCustomRecordsHref } from "@/lib/recordsRoute";
 import { buildSearchCenterHref } from "@/lib/searchRoute";
 import {
@@ -218,6 +222,14 @@ export default function GlobalCommandPalette({
         enabled: open,
       }
     ).data ?? null;
+  const aiRunLogPresetsRaw =
+    trpc.settings.get.useQuery(
+      { key: AI_RUN_LOG_PRESETS_KEY },
+      {
+        ...queryOptions,
+        enabled: open,
+      }
+    ).data ?? null;
 
   const firstPendingRun = useMemo(
     () => pickNextPendingAiActionRun(runs),
@@ -291,6 +303,36 @@ export default function GlobalCommandPalette({
       ),
     [aiPlaybookActions, aiPlaybookRoutinesRaw]
   );
+  const aiRunLogPresetQuickActions = useMemo<QuickAction[]>(
+    () =>
+      parseAiRunLogPresets(aiRunLogPresetsRaw).map(preset => ({
+        id: `run-log-preset-${preset.id}`,
+        label: `运行日志预设 · ${preset.label}`,
+        description: "一键打开已保存的 AI 运行日志筛选视图。",
+        href: buildAiRunLogHref({
+          searchText: preset.searchText,
+          feature: preset.feature,
+          status: preset.status,
+          providerType: preset.providerType,
+          routeScope: preset.routeScope,
+          scope: preset.scope,
+        }),
+        icon: Bot,
+        modeLabel: "日志预设",
+        keywords: [
+          "ai",
+          "run",
+          "log",
+          "preset",
+          "saved view",
+          "运行",
+          "日志",
+          "预设",
+          preset.label,
+        ],
+      })),
+    [aiRunLogPresetsRaw]
+  );
   const aiPlaybookQuickActions = useMemo<QuickAction[]>(
     () =>
       aiPlaybookActions
@@ -333,6 +375,7 @@ export default function GlobalCommandPalette({
   );
   const quickActions = useMemo<QuickAction[]>(
     () => [
+      ...aiRunLogPresetQuickActions,
       ...(aiPlanEvidenceGapQueue.nextItem
         ? [
             {
@@ -889,6 +932,7 @@ export default function GlobalCommandPalette({
       },
     ],
     [
+      aiRunLogPresetQuickActions,
       aiPlanEvidenceGapQueue,
       aiPlanEvidenceHighRiskTriageHref,
       aiPlanEvidenceSprintHref,

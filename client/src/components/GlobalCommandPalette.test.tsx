@@ -4,6 +4,10 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AI_PLAYBOOK_FAVORITES_KEY } from "@/lib/aiPlaybookFavorites";
 import { AI_PLAYBOOK_ROUTINES_KEY } from "@/lib/aiPlaybookRoutines";
+import {
+  AI_RUN_LOG_PRESETS_KEY,
+  serializeAiRunLogPresets,
+} from "@/lib/aiRunLogPresets";
 import { buildStructuredCustomRecordNotes } from "@/lib/customRecordTemplates";
 import GlobalCommandPalette from "./GlobalCommandPalette";
 
@@ -520,6 +524,35 @@ describe("GlobalCommandPalette AI route flows", () => {
       },
       ["section"]
     );
+    expectClosedBeforeNavigation();
+  });
+
+  it("shows saved AI run-log presets as quick actions", () => {
+    mocks.settingsValuesByKey[AI_RUN_LOG_PRESETS_KEY] = serializeAiRunLogPresets([
+      {
+        id: "preset-plan-failed",
+        label: "规划失败",
+        searchText: "timeout",
+        feature: "planning",
+        status: "failed",
+        providerType: "openai-responses",
+        routeScope: "planning",
+        scope: "has-error",
+        createdAt: "2026-05-09T00:00:00.000Z",
+        updatedAt: "2026-05-09T00:00:00.000Z",
+      },
+    ]);
+
+    const href = clickQuickAction(/运行日志预设 · 规划失败/);
+    expectAiRouteParams(href, {
+      section: "ai-run-log",
+      runLogSearch: "timeout",
+      runLogFeature: "planning",
+      runLogStatus: "failed",
+      runLogProviderType: "openai-responses",
+      runLogRouteScope: "planning",
+      runLogScope: "has-error",
+    });
     expectClosedBeforeNavigation();
   });
 
