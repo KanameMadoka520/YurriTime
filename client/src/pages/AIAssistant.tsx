@@ -2330,6 +2330,17 @@ export default function AIAssistant() {
     });
   };
 
+  const handleClearProfileRouting = async (profileId: string) => {
+    await persistRoutingPreferences(
+      Object.fromEntries(
+        Object.entries(routingPreferences).map(([scope, assignedProfileId]) => [
+          scope,
+          assignedProfileId === profileId ? null : assignedProfileId,
+        ])
+      ) as AiProviderRoutingPreferences
+    );
+  };
+
   const handleApplyRoutingPreset = async (
     resolvePreset: (profiles: AiProviderRoutingProfile[]) => Partial<AiRoutingPreferences>
   ) => {
@@ -4248,6 +4259,7 @@ export default function AIAssistant() {
           handleSetPrimaryProvider={handleSetPrimaryProvider}
           handleCloneProviderProfile={handleCloneProviderProfile}
           handleFillUnassignedRouting={handleFillUnassignedRouting}
+          handleClearProfileRouting={handleClearProfileRouting}
           handleToggleFallbackProvider={handleToggleFallbackProvider}
           handleDeleteProviderProfile={handleDeleteProviderProfile}
           handleExportProviderConfigPackage={handleExportProviderConfigPackage}
