@@ -23,6 +23,17 @@ export const AI_RUN_SCOPE_FILTER_VALUES = [
 
 export type AiRunScopeFilter = (typeof AI_RUN_SCOPE_FILTER_VALUES)[number];
 
+export const AI_RUN_SCOPE_FILTER_OPTIONS: Array<{
+  value: AiRunScopeFilter;
+  label: string;
+}> = [
+  { value: "all", label: "全部内容" },
+  { value: "preview-ready", label: "待确认草稿" },
+  { value: "has-artifacts", label: "有步骤轨迹" },
+  { value: "has-error", label: "有错误" },
+  { value: "has-applied", label: "已应用过写入" },
+];
+
 export type AiRunFilterState = {
   searchText: string;
   feature: AiRunFeature | "all";

@@ -9,6 +9,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import type { AiRunRecord } from "@shared/ai";
 import { AiRunLogPanel } from "./AiRunLogPanel";
+import type { AiRunLogPreset } from "@/lib/aiRunLogPresets";
 
 const provider: AiRunRecord["provider"] = {
   providerType: "openai-responses",
@@ -66,6 +67,9 @@ function renderPanel(
       onSaveStructuredRecord={vi.fn()}
       onSaveArtifact={vi.fn()}
       onSaveArtifactFile={vi.fn()}
+      runLogPresets={[]}
+      onSaveRunLogPreset={vi.fn()}
+      onDeleteRunLogPreset={vi.fn()}
       {...overrides}
     />
   );
@@ -260,6 +264,82 @@ describe("AiRunLogPanel", () => {
     const copied = (navigator.clipboard.writeText as any).mock.calls.at(-1)?.[0] ?? "";
     expect(copied).toContain("runLogRouteScope=planning");
     expect(copied).toContain("runLogScope=has-error");
+  });
+
+  it("applies, saves and deletes run-log presets", async () => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn(async () => undefined) },
+      configurable: true,
+    });
+
+    const onSaveRunLogPreset = vi.fn(async () => undefined);
+    const onDeleteRunLogPreset = vi.fn(async () => undefined);
+    const runLogPresets: AiRunLogPreset[] = [
+      {
+        id: "preset-plan-failed",
+        label: "规划失败",
+        searchText: "timeout",
+        feature: "planning",
+        status: "failed",
+        providerType: "openai-responses",
+        routeScope: "planning",
+        scope: "has-error",
+        createdAt: "2026-05-09T00:00:00.000Z",
+        updatedAt: "2026-05-09T00:00:00.000Z",
+      },
+    ];
+
+    renderPanel(
+      [
+        createRun({
+          id: "run_failed_plan",
+          feature: "planning",
+          status: "failed",
+          error: "供应商超时",
+        }),
+      ],
+      {
+        runLogPresets,
+        onSaveRunLogPreset,
+        onDeleteRunLogPreset,
+      }
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "规划失败" }));
+    fireEvent.click(screen.getByRole("button", { name: "复制当前视图链接" }));
+    await Promise.resolve();
+
+    const copied = (navigator.clipboard.writeText as any).mock.calls.at(-1)?.[0] ?? "";
+    expect(copied).toContain("runLogFeature=planning");
+    expect(copied).toContain("runLogStatus=failed");
+    expect(copied).toContain("runLogRouteScope=planning");
+
+    fireEvent.change(screen.getByLabelText("预设名称"), {
+      target: { value: "我的规划失败" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "保存当前视图" }));
+
+    await waitFor(() => {
+      expect(onSaveRunLogPreset).toHaveBeenCalledWith({
+        label: "我的规划失败",
+        state: expect.objectContaining({
+          searchText: "timeout",
+          feature: "planning",
+          status: "failed",
+          providerType: "openai-responses",
+          routeScope: "planning",
+          scope: "has-error",
+        }),
+      });
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "删除日志预设 规划失败" })
+    );
+
+    await waitFor(() => {
+      expect(onDeleteRunLogPreset).toHaveBeenCalledWith("preset-plan-failed");
+    });
   });
 
   it("reacts to updated initial filters after the panel is mounted", async () => {

@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildAiRunLogPresetLabel,
+  createAiRunLogPreset,
+  findMatchingAiRunLogPreset,
+  parseAiRunLogPresets,
+  removeAiRunLogPreset,
+  serializeAiRunLogPresets,
+  upsertAiRunLogPreset,
+} from "./aiRunLogPresets";
+
+describe("aiRunLogPresets", () => {
+  it("builds readable labels from current filter state", () => {
+    expect(
+      buildAiRunLogPresetLabel({
+        status: "failed",
+        feature: "planning",
+        routeScope: "planning",
+        scope: "has-error",
+      })
+    ).toContain("计划生成");
+    expect(buildAiRunLogPresetLabel({ searchText: "timeout" })).toContain(
+      "搜索 timeout"
+    );
+  });
+
+  it("parses and serializes saved presets safely", () => {
+    const serialized = serializeAiRunLogPresets([
+      createAiRunLogPreset({
+        label: "规划失败",
+        state: {
+          searchText: "timeout",
+          feature: "planning",
+          status: "failed",
+          providerType: "openai-responses",
+          routeScope: "planning",
+          scope: "has-error",
+        },
+        now: "2026-05-09T00:00:00.000Z",
+      }),
+    ]);
+    const parsed = parseAiRunLogPresets(serialized);
+
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]).toMatchObject({
+      label: "规划失败",
+      feature: "planning",
+      status: "failed",
+      providerType: "openai-responses",
+      routeScope: "planning",
+      scope: "has-error",
+      searchText: "timeout",
+    });
+  });
+
+  it("matches, updates and removes presets", () => {
+    const preset = createAiRunLogPreset({
+      label: "复盘失败",
+      state: {
+        feature: "review",
+        status: "failed",
+        scope: "has-error",
+      },
+      now: "2026-05-09T00:00:00.000Z",
+    });
+    const updated = createAiRunLogPreset({
+      label: "复盘失败更新",
+      state: {
+        feature: "review",
+        status: "failed",
+        scope: "has-error",
+      },
+      existingId: preset.id,
+      now: "2026-05-09T00:05:00.000Z",
+    });
+
+    const upserted = upsertAiRunLogPreset([preset], updated);
+    expect(findMatchingAiRunLogPreset(upserted, updated)).toMatchObject({
+      id: preset.id,
+      label: "复盘失败更新",
+    });
+    expect(removeAiRunLogPreset(upserted, preset.id)).toEqual([]);
+  });
+});

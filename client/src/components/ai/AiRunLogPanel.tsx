@@ -36,11 +36,18 @@ import {
 } from "@/lib/aiDisplay";
 import { canReplayAiRun } from "@/lib/aiRunReplay";
 import {
+  AI_RUN_SCOPE_FILTER_OPTIONS,
   filterAiRuns,
   type AiRunScopeFilter,
 } from "@/lib/aiRunFilters";
 import { AI_PROVIDER_ROUTE_SCOPE_OPTIONS } from "@/lib/aiProviderRouting";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
+import {
+  buildAiRunLogPresetLabel,
+  findMatchingAiRunLogPreset,
+  type AiRunLogPreset,
+  type AiRunLogPresetState,
+} from "@/lib/aiRunLogPresets";
 import {
   Bot,
   Brain,
@@ -71,14 +78,6 @@ import {
   formatAiRunLogInsightsCsv,
   formatAiRunLogInsightsMarkdown,
 } from "@/lib/aiRunInsights";
-
-const SCOPE_OPTIONS: Array<{ value: AiRunScopeFilter; label: string }> = [
-  { value: "all", label: "全部内容" },
-  { value: "preview-ready", label: "待确认草稿" },
-  { value: "has-artifacts", label: "有步骤轨迹" },
-  { value: "has-error", label: "有错误" },
-  { value: "has-applied", label: "已应用过写入" },
-];
 
 const ROUTE_SCOPE_OPTIONS: Array<{
   value: AiProviderRouteScope | "all";
@@ -164,6 +163,13 @@ type AiRunLogPanelProps = {
     title: string,
     content: string
   ) => Promise<unknown>;
+  runLogPresets?: AiRunLogPreset[];
+  onSaveRunLogPreset?: (input: {
+    label: string;
+    state: AiRunLogPresetState;
+  }) => Promise<unknown> | unknown;
+  onDeleteRunLogPreset?: (presetId: string) => Promise<unknown> | unknown;
+  isSavingRunLogPreset?: boolean;
   initialFilters?: Partial<{
     searchText: string;
     feature: AiRunRecord["feature"] | "all";
@@ -195,6 +201,10 @@ export function AiRunLogPanel({
   onSaveStructuredRecord,
   onSaveArtifact,
   onSaveArtifactFile,
+  runLogPresets = [],
+  onSaveRunLogPreset,
+  onDeleteRunLogPreset,
+  isSavingRunLogPreset = false,
   initialFilters,
 }: AiRunLogPanelProps) {
   const [searchText, setSearchText] = useState(initialFilters?.searchText ?? "");
@@ -213,6 +223,7 @@ export function AiRunLogPanel({
   const [scopeFilter, setScopeFilter] = useState<AiRunScopeFilter>(
     initialFilters?.scope ?? "all"
   );
+  const [presetLabelInput, setPresetLabelInput] = useState("");
 
   useEffect(() => {
     if (initialFilters?.searchText != null) {
@@ -280,7 +291,8 @@ export function AiRunLogPanel({
   const [expandedDateGroups, setExpandedDateGroups] = useState<string[]>([]);
   const runLogScopeLabel = useMemo(() => {
     const parts = [
-      SCOPE_OPTIONS.find(option => option.value === scopeFilter)?.label,
+      AI_RUN_SCOPE_FILTER_OPTIONS.find(option => option.value === scopeFilter)
+        ?.label,
       featureFilter === "all" ? null : formatFeatureLabel(featureFilter),
       statusFilter === "all" ? null : formatRunStatus(statusFilter),
       providerTypeFilter === "all" ? null : providerTypeFilter,
@@ -369,8 +381,36 @@ export function AiRunLogPanel({
       providerTypeFilter,
       routeScopeFilter,
       searchText,
+      scopeFilter,
       statusFilter,
     ]
+  );
+  const currentPresetState = useMemo(
+    () =>
+      ({
+        searchText: searchText.trim(),
+        feature: featureFilter,
+        status: statusFilter,
+        providerType: providerTypeFilter,
+        routeScope: routeScopeFilter,
+        scope: scopeFilter,
+      }) satisfies AiRunLogPresetState,
+    [
+      featureFilter,
+      providerTypeFilter,
+      routeScopeFilter,
+      scopeFilter,
+      searchText,
+      statusFilter,
+    ]
+  );
+  const suggestedPresetLabel = useMemo(
+    () => buildAiRunLogPresetLabel(currentPresetState),
+    [currentPresetState]
+  );
+  const activePreset = useMemo(
+    () => findMatchingAiRunLogPreset(runLogPresets, currentPresetState),
+    [currentPresetState, runLogPresets]
   );
 
   useEffect(() => {
@@ -406,6 +446,26 @@ export function AiRunLogPanel({
     setProviderTypeFilter("all");
     setRouteScopeFilter("all");
     setScopeFilter("all");
+  };
+
+  const applyRunLogPreset = (preset: AiRunLogPreset) => {
+    setSearchText(preset.searchText);
+    setFeatureFilter(preset.feature);
+    setStatusFilter(preset.status);
+    setProviderTypeFilter(preset.providerType);
+    setRouteScopeFilter(preset.routeScope);
+    setScopeFilter(preset.scope);
+    setPresetLabelInput(preset.label);
+  };
+
+  const handleSaveCurrentRunLogPreset = async () => {
+    if (!onSaveRunLogPreset) return;
+
+    await onSaveRunLogPreset({
+      label: presetLabelInput.trim() || suggestedPresetLabel,
+      state: currentPresetState,
+    });
+    setPresetLabelInput("");
   };
 
   const handleCopyRunLog = async () => {
@@ -949,6 +1009,85 @@ export function AiRunLogPanel({
                 </div>
               </div>
 
+              <div
+                className="mt-4 rounded-xl border border-border/50 bg-background/40 p-3"
+                data-testid="ai-run-log-presets"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-medium text-foreground">
+                      日志视图预设
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      把当前筛选保存下来，后续一键回到同一类日志诊断视图。
+                    </p>
+                  </div>
+                  {activePreset ? (
+                    <Badge variant="secondary">
+                      当前命中：{activePreset.label}
+                    </Badge>
+                  ) : null}
+                </div>
+                <div className="mt-3 flex flex-wrap items-end gap-2">
+                  <div className="min-w-[220px] flex-1 space-y-2">
+                    <Label htmlFor="ai-run-log-preset-label">预设名称</Label>
+                    <Input
+                      id="ai-run-log-preset-label"
+                      value={presetLabelInput}
+                      onChange={event =>
+                        setPresetLabelInput(event.currentTarget.value)
+                      }
+                      placeholder={suggestedPresetLabel}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!onSaveRunLogPreset || isSavingRunLogPreset}
+                    onClick={() => {
+                      void handleSaveCurrentRunLogPreset();
+                    }}
+                  >
+                    保存当前视图
+                  </Button>
+                </div>
+                {runLogPresets.length > 0 ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {runLogPresets.map(preset => (
+                      <div
+                        key={preset.id}
+                        className="flex items-center gap-2 rounded-lg border border-border/50 bg-background/50 px-2 py-2"
+                      >
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={
+                            activePreset?.id === preset.id ? "secondary" : "ghost"
+                          }
+                          onClick={() => applyRunLogPreset(preset)}
+                        >
+                          {preset.label}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={!onDeleteRunLogPreset || isSavingRunLogPreset}
+                          aria-label={`删除日志预设 ${preset.label}`}
+                          onClick={() => {
+                            if (!onDeleteRunLogPreset) return;
+                            void onDeleteRunLogPreset(preset.id);
+                          }}
+                        >
+                          删除
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+
               <div className="mt-4 grid gap-3 lg:grid-cols-[2fr_repeat(5,minmax(0,1fr))]">
                 <div className="space-y-2">
                   <Label>搜索</Label>
@@ -1064,7 +1203,7 @@ export function AiRunLogPanel({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {SCOPE_OPTIONS.map(option => (
+                      {AI_RUN_SCOPE_FILTER_OPTIONS.map(option => (
                         <SelectItem key={option.value} value={option.value}>
                           {option.label}
                         </SelectItem>

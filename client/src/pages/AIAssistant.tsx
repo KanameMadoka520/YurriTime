@@ -189,6 +189,16 @@ import {
 import { buildAiPlaybookRecommendationDiagnostics } from "@/lib/aiRecommendationDiagnostics";
 import { buildProjectsHubHref } from "@/lib/projectsRoute";
 import { parseAiRunReplayPlan, type AiRunReplayPlan } from "@/lib/aiRunReplay";
+import {
+  AI_RUN_LOG_PRESETS_KEY,
+  createAiRunLogPreset,
+  findMatchingAiRunLogPreset,
+  parseAiRunLogPresets,
+  removeAiRunLogPreset,
+  serializeAiRunLogPresets,
+  upsertAiRunLogPreset,
+  type AiRunLogPresetState,
+} from "@/lib/aiRunLogPresets";
 import { getAiPreviewQueueState } from "@/lib/aiPreviewQueue";
 import {
   NOTIFICATION_CENTER_STATE_KEY,
@@ -604,6 +614,13 @@ export default function AIAssistant() {
       refetchOnWindowFocus: false,
     }
   );
+  const aiRunLogPresetsQuery = trpc.settings.get.useQuery(
+    { key: AI_RUN_LOG_PRESETS_KEY },
+    {
+      retry: false,
+      refetchOnWindowFocus: false,
+    }
+  );
   const automationRulesQuery = trpc.automation.listRules.useQuery(undefined, {
     retry: false,
     refetchOnWindowFocus: false,
@@ -804,6 +821,10 @@ export default function AIAssistant() {
   const aiPlaybookRoutineProgressRollbackRef = useRef<{
     previousProgress: AiPlaybookRoutineProgressEntry[];
     previousSerialized: string;
+    pendingSerialized: string;
+  } | null>(null);
+  const runLogPresetsRollbackRef = useRef<{
+    previousSerialized: string | null | undefined;
     pendingSerialized: string;
   } | null>(null);
 
@@ -1243,6 +1264,33 @@ export default function AIAssistant() {
   const saveAssetsSettingMutation = trpc.settings.set.useMutation({
     onError: error => toast.error(error.message),
   });
+  const saveRunLogPresetsSettingMutation = trpc.settings.set.useMutation({
+    onError: (error, variables) => {
+      const rollback = runLogPresetsRollbackRef.current;
+      if (
+        rollback &&
+        variables?.key === AI_RUN_LOG_PRESETS_KEY &&
+        variables.value === rollback.pendingSerialized
+      ) {
+        utils.settings.get.setData(
+          { key: AI_RUN_LOG_PRESETS_KEY },
+          rollback.previousSerialized ?? null
+        );
+        runLogPresetsRollbackRef.current = null;
+        toast.error(`运行日志预设保存失败：${error.message}`);
+      }
+    },
+    onSuccess: (_result, variables) => {
+      const rollback = runLogPresetsRollbackRef.current;
+      if (
+        rollback &&
+        variables?.key === AI_RUN_LOG_PRESETS_KEY &&
+        variables.value === rollback.pendingSerialized
+      ) {
+        runLogPresetsRollbackRef.current = null;
+      }
+    },
+  });
   const savePlaybookFavoritesSettingMutation = trpc.settings.set.useMutation({
     onError: error => toast.error(error.message),
   });
@@ -1668,6 +1716,10 @@ export default function AIAssistant() {
       aiRecommendationFeedbacks,
       rawAiPlaybookRecommendations,
     ]
+  );
+  const aiRunLogPresets = useMemo(
+    () => parseAiRunLogPresets(aiRunLogPresetsQuery.data),
+    [aiRunLogPresetsQuery.data]
   );
 
   useEffect(() => {
@@ -4103,6 +4155,49 @@ export default function AIAssistant() {
     );
   };
 
+  const persistAiRunLogPresets = (
+    nextPresets: Parameters<typeof serializeAiRunLogPresets>[0],
+    successMessage: string
+  ) => {
+    const previousSerialized = aiRunLogPresetsQuery.data;
+    const serialized = serializeAiRunLogPresets(nextPresets);
+    runLogPresetsRollbackRef.current = {
+      previousSerialized,
+      pendingSerialized: serialized,
+    };
+    utils.settings.get.setData({ key: AI_RUN_LOG_PRESETS_KEY }, serialized);
+    saveRunLogPresetsSettingMutation.mutate({
+      key: AI_RUN_LOG_PRESETS_KEY,
+      value: serialized,
+    });
+    toast.success(successMessage);
+  };
+
+  const handleSaveAiRunLogPreset = (input: {
+    label: string;
+    state: AiRunLogPresetState;
+  }) => {
+    const existing = findMatchingAiRunLogPreset(aiRunLogPresets, input.state);
+    persistAiRunLogPresets(
+      upsertAiRunLogPreset(
+        aiRunLogPresets,
+        createAiRunLogPreset({
+          label: input.label,
+          state: input.state,
+          existingId: existing?.id ?? null,
+        })
+      ),
+      existing ? "已更新运行日志预设" : "已保存运行日志预设"
+    );
+  };
+
+  const handleDeleteAiRunLogPreset = (presetId: string) => {
+    persistAiRunLogPresets(
+      removeAiRunLogPreset(aiRunLogPresets, presetId),
+      "已删除运行日志预设"
+    );
+  };
+
   if (loading) {
     return (
       <div className="px-6 py-10 text-sm text-muted-foreground">
@@ -4820,6 +4915,10 @@ export default function AIAssistant() {
                 }
                 onSaveArtifact={handleSaveArtifact}
                 onSaveArtifactFile={handleSaveArtifactFile}
+                runLogPresets={aiRunLogPresets}
+                onSaveRunLogPreset={handleSaveAiRunLogPreset}
+                onDeleteRunLogPreset={handleDeleteAiRunLogPreset}
+                isSavingRunLogPreset={saveRunLogPresetsSettingMutation.isPending}
               />
             </Suspense>
           </DeferredSection>
