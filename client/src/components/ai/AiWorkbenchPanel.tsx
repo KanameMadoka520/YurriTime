@@ -320,6 +320,7 @@ export function AiWorkbenchPanel({
                       <Button
                         size="sm"
                         variant="outline"
+                        aria-label={`${cluster.primaryActionLabel}${cluster.label}`}
                         onClick={() => {
                           if (cluster.primaryRunId) {
                             onOpenRun(cluster.primaryRunId);
@@ -330,6 +331,7 @@ export function AiWorkbenchPanel({
                       </Button>
                       <Button size="sm" variant="outline" asChild>
                         <a
+                          aria-label={`查看${cluster.label}日志`}
                           href={buildAiRunLogHrefForIssueCluster(cluster)}
                         >
                           查看日志

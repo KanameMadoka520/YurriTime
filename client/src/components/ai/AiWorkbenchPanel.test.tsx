@@ -297,7 +297,9 @@ describe("AiWorkbenchPanel", () => {
     expect(card.textContent).toContain("1 次命中");
 
     const href = new URL(
-      within(card).getByRole("link", { name: "查看日志" }).getAttribute("href") ??
+      within(card)
+        .getByRole("link", { name: "查看供应商超时日志" })
+        .getAttribute("href") ??
         "/ai",
       "https://example.test"
     );
