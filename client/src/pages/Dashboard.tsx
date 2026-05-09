@@ -64,6 +64,15 @@ import {
   listAiPlaybookCustomRecommendationRuleEvaluations,
   parseAiPlaybookCustomRecommendationRules,
 } from "@/lib/aiRecommendationCustomRules";
+import {
+  AI_RUN_LOG_PRESETS_KEY,
+  createAiRunLogPreset,
+  findMatchingAiRunLogPreset,
+  parseAiRunLogPresets,
+  serializeAiRunLogPresets,
+  upsertAiRunLogPreset,
+  type AiRunLogPresetState,
+} from "@/lib/aiRunLogPresets";
 import { buildAiPlaybookRecommendationDiagnostics } from "@/lib/aiRecommendationDiagnostics";
 import {
   buildAiPlanEvidenceGapQueue,
@@ -100,6 +109,7 @@ import {
   GitBranchPlus,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import { toast } from "sonner";
 import { Link } from "wouter";
 import {
   buildAiInsightSeries,
@@ -291,6 +301,10 @@ export default function Dashboard() {
     previousSerialized: string;
     pendingSerialized: string;
   } | null>(null);
+  const runLogPresetsRollbackRef = useRef<{
+    previousSerialized: string | null;
+    pendingSerialized: string;
+  } | null>(null);
   const routineProgressRollbackRef = useRef<{
     previousSerialized: string;
     pendingSerialized: string;
@@ -428,6 +442,15 @@ export default function Dashboard() {
         refetchOnWindowFocus: false,
       }
     ).data ?? null;
+  const aiRunLogPresetsRaw =
+    trpc.settings.get.useQuery(
+      { key: AI_RUN_LOG_PRESETS_KEY },
+      {
+        enabled: Boolean(user),
+        retry: false,
+        refetchOnWindowFocus: false,
+      }
+    ).data ?? null;
   const saveRoutineProgressSettingMutation = trpc.settings.set.useMutation({
     onError: (_error, variables) => {
       const rollback = routineProgressRollbackRef.current;
@@ -514,6 +537,34 @@ export default function Dashboard() {
         }
       },
     });
+  const saveRunLogPresetsSettingMutation = trpc.settings.set.useMutation({
+    onError: (_error, variables) => {
+      const rollback = runLogPresetsRollbackRef.current;
+      if (
+        !rollback ||
+        variables?.key !== AI_RUN_LOG_PRESETS_KEY ||
+        variables.value !== rollback.pendingSerialized
+      ) {
+        return;
+      }
+
+      utils.settings.get.setData(
+        { key: AI_RUN_LOG_PRESETS_KEY },
+        rollback.previousSerialized
+      );
+      runLogPresetsRollbackRef.current = null;
+    },
+    onSuccess: (_result, variables) => {
+      const rollback = runLogPresetsRollbackRef.current;
+      if (
+        rollback &&
+        variables?.key === AI_RUN_LOG_PRESETS_KEY &&
+        variables.value === rollback.pendingSerialized
+      ) {
+        runLogPresetsRollbackRef.current = null;
+      }
+    },
+  });
   const aiInsightBuckets = useMemo(() => createTimeBuckets("week"), []);
   const aiInsightSeries = useMemo(
     () => buildAiInsightSeries(customRecords, aiInsightBuckets),
@@ -619,6 +670,10 @@ export default function Dashboard() {
         validIds: aiPlaybookActionIds,
       }),
     [aiPlaybookActionIds, aiRecommendationFeedbacksRaw]
+  );
+  const aiRunLogPresets = useMemo(
+    () => parseAiRunLogPresets(aiRunLogPresetsRaw),
+    [aiRunLogPresetsRaw]
   );
   const aiCustomRecommendationRules = useMemo(
     () =>
@@ -895,6 +950,44 @@ export default function Dashboard() {
         validIds: aiPlaybookActionIds,
       })
     );
+  };
+
+  const persistAiRunLogPresets = (
+    nextPresets: Parameters<typeof serializeAiRunLogPresets>[0]
+  ) => {
+    const previousSerialized = aiRunLogPresetsRaw;
+    const serialized = serializeAiRunLogPresets(nextPresets);
+    runLogPresetsRollbackRef.current = {
+      previousSerialized,
+      pendingSerialized: serialized,
+    };
+    utils.settings.get.setData({ key: AI_RUN_LOG_PRESETS_KEY }, serialized);
+    saveRunLogPresetsSettingMutation.mutate({
+      key: AI_RUN_LOG_PRESETS_KEY,
+      value: serialized,
+    });
+  };
+
+  const handleSaveAiRunLogPreset = (input: {
+    label: string;
+    presetId: string | null;
+    state: AiRunLogPresetState;
+  }) => {
+    const existing =
+      (input.presetId
+        ? aiRunLogPresets.find(preset => preset.id === input.presetId) ?? null
+        : null) ?? findMatchingAiRunLogPreset(aiRunLogPresets, input.state);
+    persistAiRunLogPresets(
+      upsertAiRunLogPreset(
+        aiRunLogPresets,
+        createAiRunLogPreset({
+          label: input.label,
+          state: input.state,
+          existingId: existing?.id ?? null,
+        })
+      )
+    );
+    toast.success(existing ? "已更新运行日志预设" : "已保存运行日志预设");
   };
 
   const persistAiPlaybookRoutineProgress = (
@@ -1584,7 +1677,12 @@ export default function Dashboard() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.305, duration: 0.4 }}
             >
-              <DashboardAiGovernanceCard summary={aiGovernanceSummary} />
+              <DashboardAiGovernanceCard
+                summary={aiGovernanceSummary}
+                runLogPresets={aiRunLogPresets}
+                onSaveRunLogPreset={handleSaveAiRunLogPreset}
+                isSavingRunLogPreset={saveRunLogPresetsSettingMutation.isPending}
+              />
             </motion.div>
 
             <motion.div

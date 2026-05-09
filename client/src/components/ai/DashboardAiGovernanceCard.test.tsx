@@ -1,5 +1,5 @@
 import * as React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DashboardAiGovernanceCard } from "./DashboardAiGovernanceCard";
 import type { DashboardAiGovernanceSummary } from "@/lib/dashboardAiGovernance";
@@ -185,7 +185,27 @@ const summary: DashboardAiGovernanceSummary = {
 
 describe("DashboardAiGovernanceCard", () => {
   it("renders governance metrics, exports and approval-first AI action", () => {
-    render(<DashboardAiGovernanceCard summary={summary} />);
+    const onSaveRunLogPreset = vi.fn();
+    render(
+      <DashboardAiGovernanceCard
+        summary={summary}
+        runLogPresets={[
+          {
+            id: "preset-openai-failed",
+            label: "Provider 失败 · OpenAI",
+            searchText: "供应商超时",
+            feature: "all",
+            status: "failed",
+            providerType: "openai-responses",
+            routeScope: "all",
+            scope: "all",
+            createdAt: "2026-05-04T08:00:00.000Z",
+            updatedAt: "2026-05-04T08:00:00.000Z",
+          },
+        ]}
+        onSaveRunLogPreset={onSaveRunLogPreset}
+      />
+    );
 
     const card = screen.getByTestId("dashboard-ai-governance");
     expect(card.textContent).toContain("AI 治理概览");
@@ -213,8 +233,9 @@ describe("DashboardAiGovernanceCard", () => {
     expect(providerHealth.textContent).toContain("不稳定");
     expect(providerHealth.textContent).toContain("成功率-20%");
     expect(providerHealth.textContent).toContain("供应商超时");
+    expect(providerHealth.textContent).toContain("已存预设");
     const providerCardLink = within(providerHealth).getByRole("link", {
-      name: /OpenAI/,
+      name: "查看 OpenAI 失败日志",
     });
     const providerCardHref = new URL(
       String(providerCardLink.getAttribute("href") ?? ""),
@@ -230,6 +251,19 @@ describe("DashboardAiGovernanceCard", () => {
       "供应商超时"
     );
     expect(providerCardHref.searchParams.get("runLogFeature")).toBeNull();
+    const savePresetButton = within(providerHealth).getByRole("button", {
+      name: "更新 OpenAI 失败预设",
+    });
+    fireEvent.click(savePresetButton);
+    expect(onSaveRunLogPreset).toHaveBeenCalledWith({
+      label: "Provider 失败 · OpenAI",
+      presetId: "preset-openai-failed",
+      state: expect.objectContaining({
+        searchText: "供应商超时",
+        status: "failed",
+        providerType: "openai-responses",
+      }),
+    });
     const providerReviewLink = within(providerHealth).getByRole("link", {
       name: /AI 复盘 Provider/,
     });

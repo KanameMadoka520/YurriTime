@@ -14,8 +14,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
+  findMatchingAiRunLogPreset,
+  type AiRunLogPreset,
+  type AiRunLogPresetState,
+} from "@/lib/aiRunLogPresets";
+import {
   buildDashboardAiGovernanceActionPlanRecordHref,
   buildDashboardAiGovernanceReviewHref,
+  buildDashboardAiProviderHealthRunLogPresetDraft,
   buildDashboardAiGovernanceSnapshotRecordHref,
   buildDashboardAiProviderHealthReviewHref,
   buildDashboardAiProviderHealthRecordHref,
@@ -32,6 +38,13 @@ import {
 
 type DashboardAiGovernanceCardProps = {
   summary: DashboardAiGovernanceSummary;
+  runLogPresets?: AiRunLogPreset[];
+  onSaveRunLogPreset?: (input: {
+    label: string;
+    presetId: string | null;
+    state: AiRunLogPresetState;
+  }) => Promise<unknown> | unknown;
+  isSavingRunLogPreset?: boolean;
 };
 
 const RUN_LOG_HREF = buildAiRunLogHref();
@@ -118,6 +131,9 @@ function formatProviderBaselineDelta(delta: number | null, suffix: string) {
 
 export function DashboardAiGovernanceCard({
   summary,
+  runLogPresets = [],
+  onSaveRunLogPreset,
+  isSavingRunLogPreset = false,
 }: DashboardAiGovernanceCardProps) {
   const markdown = formatDashboardAiGovernanceMarkdown(summary);
   const csv = formatDashboardAiGovernanceCsv(summary);
@@ -401,6 +417,12 @@ export function DashboardAiGovernanceCard({
                   summary.providerHealthBaseline?.items.find(
                     item => item.key === provider.key
                   ) ?? null;
+                const presetDraft =
+                  buildDashboardAiProviderHealthRunLogPresetDraft(provider);
+                const matchingPreset = findMatchingAiRunLogPreset(
+                  runLogPresets,
+                  presetDraft.state
+                );
                 const providerDetailHref = buildAiRunLogHref({
                   searchText: provider.latestError ?? provider.label,
                   providerType: provider.providerType,
@@ -409,60 +431,91 @@ export function DashboardAiGovernanceCard({
                   status: "failed",
                 });
                 return (
-                <a
-                  key={provider.key}
-                  href={providerDetailHref}
-                  className="rounded-lg border border-border/60 bg-background/40 p-3 transition hover:bg-background/60"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
-                        {provider.label}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {provider.model}
-                      </p>
+                  <div
+                    key={provider.key}
+                    className="rounded-lg border border-border/60 bg-background/40 p-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate text-sm font-medium">
+                            {provider.label}
+                          </p>
+                          {matchingPreset ? (
+                            <Badge variant="secondary">已存预设</Badge>
+                          ) : null}
+                        </div>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {provider.model}
+                        </p>
+                      </div>
+                      <Badge
+                        variant="outline"
+                        className={getProviderHealthTone(provider.healthLevel)}
+                      >
+                        {formatDashboardAiGovernanceProviderHealthLevel(
+                          provider.healthLevel
+                        )}
+                      </Badge>
                     </div>
-                    <Badge
-                      variant="outline"
-                      className={getProviderHealthTone(provider.healthLevel)}
-                    >
-                      {formatDashboardAiGovernanceProviderHealthLevel(
-                        provider.healthLevel
-                      )}
-                    </Badge>
+                    <div className="mt-3 grid grid-cols-4 gap-2 text-xs">
+                      <span>总数 {provider.totalCount}</span>
+                      <span>成功 {Math.round(provider.successRate * 100)}%</span>
+                      <span>失败 {provider.failedCount}</span>
+                      <span>警告 {provider.warningCount}</span>
+                    </div>
+                    {baseline ? (
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        对比基线：成功率
+                        {formatProviderBaselineDelta(
+                          baseline.successRateDelta,
+                          "%"
+                        )}
+                        ，失败
+                        {formatProviderBaselineDelta(
+                          baseline.failedCountDelta,
+                          " 条"
+                        )}
+                        ，警告
+                        {formatProviderBaselineDelta(
+                          baseline.warningCountDelta,
+                          " 条"
+                        )}
+                      </p>
+                    ) : null}
+                    {provider.latestError ? (
+                      <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">
+                        最近问题：{provider.latestError}
+                      </p>
+                    ) : null}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button asChild size="sm" variant="outline">
+                        <a
+                          href={providerDetailHref}
+                          aria-label={`查看 ${provider.label} 失败日志`}
+                        >
+                          查看失败日志
+                        </a>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={!onSaveRunLogPreset || isSavingRunLogPreset}
+                        aria-label={`${matchingPreset ? "更新" : "保存"} ${provider.label} 失败预设`}
+                        onClick={() => {
+                          if (!onSaveRunLogPreset) return;
+                          void onSaveRunLogPreset({
+                            label: matchingPreset?.label ?? presetDraft.label,
+                            presetId: matchingPreset?.id ?? null,
+                            state: presetDraft.state,
+                          });
+                        }}
+                      >
+                        {matchingPreset ? "更新预设" : "保存预设"}
+                      </Button>
+                    </div>
                   </div>
-                  <div className="mt-3 grid grid-cols-4 gap-2 text-xs">
-                    <span>总数 {provider.totalCount}</span>
-                    <span>成功 {Math.round(provider.successRate * 100)}%</span>
-                    <span>失败 {provider.failedCount}</span>
-                    <span>警告 {provider.warningCount}</span>
-                  </div>
-                  {baseline ? (
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      对比基线：成功率
-                      {formatProviderBaselineDelta(
-                        baseline.successRateDelta,
-                        "%"
-                      )}
-                      ，失败
-                      {formatProviderBaselineDelta(
-                        baseline.failedCountDelta,
-                        " 条"
-                      )}
-                      ，警告
-                      {formatProviderBaselineDelta(
-                        baseline.warningCountDelta,
-                        " 条"
-                      )}
-                    </p>
-                  ) : null}
-                  {provider.latestError ? (
-                    <p className="mt-2 line-clamp-2 text-xs leading-5 text-muted-foreground">
-                      最近问题：{provider.latestError}
-                    </p>
-                  ) : null}
-                </a>
                 );
               })}
             </div>

@@ -1,4 +1,5 @@
 import type { AiRunRecord } from "@shared/ai";
+import type { AiRunLogPresetState } from "./aiRunLogPresets";
 import { summarizeAiApprovalRisks } from "./aiApprovalRisk";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
 import { buildAiRunLogHref } from "./aiRunLogRoute";
@@ -210,6 +211,25 @@ export type DashboardAiGovernanceSummary = {
   criticalIssueCount: number;
   recommendations: DashboardAiGovernanceRecommendation[];
 };
+
+export function buildDashboardAiProviderHealthRunLogPresetDraft(
+  provider: Pick<
+    DashboardAiGovernanceProviderHealth,
+    "label" | "providerType" | "latestError"
+  >
+) {
+  return {
+    label: `Provider 失败 · ${provider.label}`,
+    state: {
+      searchText: provider.latestError ?? provider.label,
+      feature: provider.latestError?.includes("规划") ? "planning" : "all",
+      status: "failed",
+      providerType: provider.providerType,
+      routeScope: "all",
+      scope: "all",
+    } satisfies AiRunLogPresetState,
+  };
+}
 
 type DashboardAiGovernanceInput = {
   runs: readonly AiRunRecord[];
