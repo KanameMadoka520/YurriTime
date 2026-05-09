@@ -2242,6 +2242,16 @@ export default function AIAssistant() {
     await persistRoutingPreferences(nextRoutingPreferences);
   };
 
+  const handleQuickAssignRouting = async (
+    scope: AiProviderRouteScope,
+    profileId: string
+  ) => {
+    await persistRoutingPreferences({
+      ...routingPreferences,
+      [scope]: profileId,
+    });
+  };
+
   const handleApplyRoutingPreset = async (
     resolvePreset: (profiles: AiProviderRoutingProfile[]) => Partial<AiRoutingPreferences>
   ) => {
@@ -4160,6 +4170,7 @@ export default function AIAssistant() {
           handleDeleteProviderProfile={handleDeleteProviderProfile}
           handleExportProviderConfigPackage={handleExportProviderConfigPackage}
           handleImportProviderConfigPackage={handleImportProviderConfigPackage}
+          handleQuickAssignRouting={handleQuickAssignRouting}
           handleRoutingPreferenceChange={handleRoutingPreferenceChange}
           handleApplyRoutingPreset={handleApplyRoutingPreset}
           handleResetRoutingPreferences={handleResetRoutingPreferences}

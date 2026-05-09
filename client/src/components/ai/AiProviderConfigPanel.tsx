@@ -84,6 +84,10 @@ type AiProviderConfigPanelProps = {
   handleDeleteProviderProfile: (profileId: string) => Promise<void>;
   handleExportProviderConfigPackage: () => Promise<void>;
   handleImportProviderConfigPackage: () => Promise<void>;
+  handleQuickAssignRouting: (
+    scope: AiProviderRouteScope,
+    profileId: string
+  ) => Promise<void>;
   handleRoutingPreferenceChange: (
     scope: AiProviderRouteScope,
     profileId: string
@@ -143,6 +147,7 @@ export function AiProviderConfigPanel({
   handleDeleteProviderProfile,
   handleExportProviderConfigPackage,
   handleImportProviderConfigPackage,
+  handleQuickAssignRouting,
   handleRoutingPreferenceChange,
   handleApplyRoutingPreset,
   handleResetRoutingPreferences,
@@ -489,7 +494,24 @@ export function AiProviderConfigPanel({
                     {item.latestStatus ? `，最新状态 ${item.latestStatus}` : ""}
                   </p>
                   {suggestionText ? (
-                    <p className="mt-1 text-amber-600">{suggestionText}</p>
+                    <div className="mt-1 space-y-2">
+                      <p className="text-amber-600">{suggestionText}</p>
+                      {item.suggestedProfileId ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            void handleQuickAssignRouting(
+                              item.scope,
+                              item.suggestedProfileId!
+                            )
+                          }
+                        >
+                          分配到 {item.suggestedProfileLabel}
+                        </Button>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>
               );
