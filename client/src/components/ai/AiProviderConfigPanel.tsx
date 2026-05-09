@@ -92,6 +92,7 @@ type AiProviderConfigPanelProps = {
   handleSelectProviderProfile: (profile: AiConfigProfileView) => void;
   handleSetPrimaryProvider: (profileId: string) => Promise<void>;
   handleCloneProviderProfile: (profileId: string) => Promise<void>;
+  handleFillUnassignedRouting: (profileId: string) => Promise<void>;
   handleToggleFallbackProvider: (profileId: string) => Promise<void>;
   handleDeleteProviderProfile: (profileId: string) => Promise<void>;
   handleExportProviderConfigPackage: (includeSecrets?: boolean) => Promise<void>;
@@ -158,6 +159,7 @@ export function AiProviderConfigPanel({
   handleSelectProviderProfile,
   handleSetPrimaryProvider,
   handleCloneProviderProfile,
+  handleFillUnassignedRouting,
   handleToggleFallbackProvider,
   handleDeleteProviderProfile,
   handleExportProviderConfigPackage,
@@ -431,6 +433,14 @@ export function AiProviderConfigPanel({
                         onClick={() => void handleCloneProviderProfile(profile.id)}
                       >
                         克隆
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleFillUnassignedRouting(profile.id)}
+                      >
+                        填补空路由
                       </Button>
                       {!profile.isActive ? (
                         <Button
