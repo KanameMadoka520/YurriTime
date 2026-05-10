@@ -525,6 +525,27 @@ describe("dashboardAiGovernance", () => {
     const actionQueueSummary = buildDashboardAiGovernanceActionQueueSummary(
       summary.actionQueue
     );
+    const contextualVisibleActions =
+      summary.actionQueue.length > 2
+        ? summary.actionQueue.slice(0, summary.actionQueue.length - 2)
+        : summary.actionQueue.slice(0, 1);
+    const contextualDismissedActions =
+      summary.actionQueue.length > 1
+        ? [summary.actionQueue[summary.actionQueue.length - 2]!]
+        : [];
+    const contextualCompletedActions =
+      summary.actionQueue.length > 0
+        ? [summary.actionQueue[summary.actionQueue.length - 1]!]
+        : [];
+    const contextualSummary = {
+      ...summary,
+      actionQueue: contextualVisibleActions,
+    };
+    const contextualActionState = {
+      visibleActions: contextualSummary.actionQueue,
+      dismissedActions: contextualDismissedActions,
+      completedActions: contextualCompletedActions,
+    };
     const markdown = formatDashboardAiGovernanceMarkdown(summary);
     const csv = formatDashboardAiGovernanceCsv(summary);
     const json = JSON.parse(formatDashboardAiGovernanceJson(summary)) as {
@@ -532,8 +553,32 @@ describe("dashboardAiGovernance", () => {
       version: number;
       summary: { score: number; failedRuns: number };
     };
+    const contextualMarkdown = formatDashboardAiGovernanceMarkdown(
+      contextualSummary,
+      contextualActionState
+    );
+    const contextualCsv = formatDashboardAiGovernanceCsv(
+      contextualSummary,
+      contextualActionState
+    );
+    const contextualJson = JSON.parse(
+      formatDashboardAiGovernanceJson(contextualSummary, contextualActionState)
+    ) as {
+      actionState: {
+        visibleActions: Array<{ id: string }>;
+        dismissedActions: Array<{ id: string }>;
+        completedActions: Array<{ id: string }>;
+      };
+    };
     const href = new URL(
       buildDashboardAiGovernanceReviewHref(summary),
+      "https://example.test"
+    );
+    const contextualHref = new URL(
+      buildDashboardAiGovernanceReviewHref(
+        contextualSummary,
+        contextualActionState
+      ),
       "https://example.test"
     );
     const recordHref = new URL(
@@ -542,6 +587,13 @@ describe("dashboardAiGovernance", () => {
     );
     const actionPlanHref = new URL(
       buildDashboardAiGovernanceActionPlanRecordHref(summary),
+      "https://example.test"
+    );
+    const contextualActionPlanHref = new URL(
+      buildDashboardAiGovernanceActionPlanRecordHref(
+        contextualSummary,
+        contextualActionState
+      ),
       "https://example.test"
     );
     const providerHealthHref = new URL(
@@ -568,6 +620,9 @@ describe("dashboardAiGovernance", () => {
     expect(markdown).toContain("下一条：补齐自动化验收证据");
     expect(markdown).toContain("缺口标签：缺验证 / 缺产物");
     expect(markdown).toContain("处置队列");
+    expect(contextualMarkdown).toContain("已暂隐行动");
+    expect(contextualMarkdown).toContain("已处理行动");
+    expect(contextualMarkdown).toContain("整理 AI 工作区资产");
     expect(csv.split("\n")[0]).toBe("metric,value");
     expect(csv).toContain("failedRuns,1");
     expect(csv).toContain(`issueQueueCount,${summary.issueQueue.length}`);
@@ -583,6 +638,15 @@ describe("dashboardAiGovernance", () => {
     expect(csv).toContain("providerRoutingDiagnosticCount");
     expect(csv).toContain("planEvidenceDebtQuickWinHref");
     expect(csv).toContain("providerBaselineChangedCount");
+    expect(contextualCsv).toContain(
+      `dismissedActionQueueCount,${contextualDismissedActions.length}`
+    );
+    expect(contextualCsv).toContain(
+      `completedActionQueueCount,${contextualCompletedActions.length}`
+    );
+    expect(contextualCsv).toContain(
+      `dismissedAction:${contextualDismissedActions[0]?.id ?? ""}`
+    );
     expect(json).toMatchObject({
       type: "yurritime-dashboard-ai-governance-summary",
       version: 1,
@@ -591,6 +655,15 @@ describe("dashboardAiGovernance", () => {
         failedRuns: 1,
       },
     });
+    expect(contextualJson.actionState.visibleActions).toHaveLength(
+      contextualVisibleActions.length
+    );
+    expect(contextualJson.actionState.dismissedActions).toHaveLength(
+      contextualDismissedActions.length
+    );
+    expect(contextualJson.actionState.completedActions).toHaveLength(
+      contextualCompletedActions.length
+    );
     expect(href.pathname).toBe("/ai");
     expect(href.searchParams.get("action")).toBe("inbox-preview");
     expect(href.searchParams.get("autoRun")).toBe("1");
@@ -600,6 +673,12 @@ describe("dashboardAiGovernance", () => {
     expect(href.searchParams.get("draftText")).toContain("治理行动执行摘要");
     expect(href.searchParams.get("draftText")).toContain(
       String(summary.actionQueue[0]?.title ?? "")
+    );
+    expect(contextualHref.searchParams.get("draftText")).toContain(
+      "当前已暂隐行动"
+    );
+    expect(contextualHref.searchParams.get("draftText")).toContain(
+      "当前已处理行动"
     );
     expect(recordHref.pathname).toBe("/records");
     expect(recordHref.searchParams.get("new")).toBe("1");
@@ -640,6 +719,12 @@ describe("dashboardAiGovernance", () => {
     );
     expect(actionPlanHref.searchParams.get("field.action_items")).toContain(
       String(summary.actionQueue[0]?.title ?? "")
+    );
+    expect(contextualActionPlanHref.searchParams.get("notes")).toContain(
+      "已暂隐行动"
+    );
+    expect(contextualActionPlanHref.searchParams.get("notes")).toContain(
+      "已处理行动"
     );
     expect(providerHealthHref.pathname).toBe("/records");
     expect(providerHealthHref.searchParams.get("new")).toBe("1");

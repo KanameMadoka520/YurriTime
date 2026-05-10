@@ -712,6 +712,9 @@ describe("DashboardAiGovernanceCard", () => {
     expect(href.searchParams.get("action")).toBe("inbox-preview");
     expect(href.searchParams.get("autoRun")).toBe("1");
     expect(href.searchParams.get("draftText")).toContain("治理评分：42/100");
+    expect(href.searchParams.get("draftText")).toContain("当前已暂隐行动");
+    expect(href.searchParams.get("draftText")).toContain("当前已处理行动");
+    expect(href.searchParams.get("draftText")).toContain("复盘 2 次失败运行");
 
     const issueQueue = screen.getByTestId(
       "dashboard-ai-governance-issue-queue"
@@ -771,6 +774,8 @@ describe("DashboardAiGovernanceCard", () => {
     expect(actionPlanHref.searchParams.get("value")).toBe("5");
     expect(actionPlanHref.searchParams.get("notes")).toContain("执行摘要");
     expect(actionPlanHref.searchParams.get("notes")).toContain("治理行动队列");
+    expect(actionPlanHref.searchParams.get("notes")).toContain("已暂隐行动");
+    expect(actionPlanHref.searchParams.get("notes")).toContain("已处理行动");
     expect(actionPlanHref.searchParams.get("field.action_items")).toContain(
       "审批 1 个高风险草稿"
     );

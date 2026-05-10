@@ -383,6 +383,12 @@ export type DashboardAiGovernanceSummary = {
   recommendations: DashboardAiGovernanceRecommendation[];
 };
 
+export type DashboardAiGovernanceExportActionState = {
+  visibleActions?: readonly DashboardAiGovernanceActionItem[];
+  dismissedActions?: readonly DashboardAiGovernanceActionItem[];
+  completedActions?: readonly DashboardAiGovernanceActionItem[];
+};
+
 export function buildDashboardAiProviderHealthRunLogPresetDraft(
   provider: Pick<
     DashboardAiGovernanceProviderHealth,
@@ -1442,12 +1448,31 @@ export function buildDashboardAiGovernanceSummary(
   };
 }
 
-export function formatDashboardAiGovernanceMarkdown(
-  summary: DashboardAiGovernanceSummary
+function getDashboardAiGovernanceExportActionState(
+  summary: DashboardAiGovernanceSummary,
+  actionState?: DashboardAiGovernanceExportActionState
 ) {
-  const actionQueueSummary = buildDashboardAiGovernanceActionQueueSummary(
-    summary.actionQueue
-  );
+  const visibleActions = actionState?.visibleActions ?? summary.actionQueue;
+  const dismissedActions = actionState?.dismissedActions ?? [];
+  const completedActions = actionState?.completedActions ?? [];
+  return {
+    visibleActions,
+    dismissedActions,
+    completedActions,
+    visibleSummary: buildDashboardAiGovernanceActionQueueSummary(visibleActions),
+  };
+}
+
+export function formatDashboardAiGovernanceMarkdown(
+  summary: DashboardAiGovernanceSummary,
+  actionState?: DashboardAiGovernanceExportActionState
+) {
+  const {
+    visibleActions,
+    dismissedActions,
+    completedActions,
+    visibleSummary,
+  } = getDashboardAiGovernanceExportActionState(summary, actionState);
   const lines = [
     "# YurriTime Dashboard AI 治理概览",
     "",
@@ -1468,10 +1493,12 @@ export function formatDashboardAiGovernanceMarkdown(
     `- 最近快照：${summary.snapshotTrend.latest?.score ?? "无"}`,
     `- 快照均分：${summary.snapshotTrend.averageScore}`,
     `- 处置队列：${summary.issueQueue.length}`,
-    `- 行动队列：${summary.actionQueue.length}`,
+    `- 行动队列：${visibleActions.length}`,
     `- 行动队列摘要：${formatDashboardAiGovernanceActionQueueSummary(
-      actionQueueSummary
+      visibleSummary
     )}`,
+    `- 已暂隐行动：${dismissedActions.length}`,
+    `- 已处理行动：${completedActions.length}`,
     `- Provider 数：${summary.providerHealth.length}`,
     `- 资产修复包建议：${summary.workspaceAssetRepairPack.recommendations.length}`,
     `- 路由覆盖：${summary.providerRoutingAssignedCount}/${summary.providerRoutingTotalCount}`,
@@ -1515,14 +1542,14 @@ export function formatDashboardAiGovernanceMarkdown(
     );
   }
 
-  if (summary.actionQueue.length > 0) {
+  if (visibleActions.length > 0) {
     lines.push(
       "",
       "## 治理行动队列",
       `- 执行摘要：${formatDashboardAiGovernanceActionQueueSummary(
-        actionQueueSummary
+        visibleSummary
       )}`,
-      ...summary.actionQueue.map(
+      ...visibleActions.map(
         item =>
           `- [${item.severity}] ${item.title} / ${formatDashboardAiGovernanceActionTrack(
             item.track
@@ -1531,6 +1558,36 @@ export function formatDashboardAiGovernanceMarkdown(
           )} / ${formatDashboardAiGovernanceActionEffort(item.effort)}：${
             item.body
           }`
+      )
+    );
+  }
+
+  if (dismissedActions.length > 0) {
+    lines.push(
+      "",
+      "## 已暂隐行动",
+      ...dismissedActions.map(
+        item =>
+          `- [${item.severity}] ${item.title} / ${formatDashboardAiGovernanceActionTrack(
+            item.track
+          )} / ${formatDashboardAiGovernanceActionMode(
+            item.mode
+          )} / ${formatDashboardAiGovernanceActionEffort(item.effort)}`
+      )
+    );
+  }
+
+  if (completedActions.length > 0) {
+    lines.push(
+      "",
+      "## 已处理行动",
+      ...completedActions.map(
+        item =>
+          `- [${item.severity}] ${item.title} / ${formatDashboardAiGovernanceActionTrack(
+            item.track
+          )} / ${formatDashboardAiGovernanceActionMode(
+            item.mode
+          )} / ${formatDashboardAiGovernanceActionEffort(item.effort)}`
       )
     );
   }
@@ -1654,11 +1711,15 @@ function formatDashboardAiGovernanceActionQueueLine(
 }
 
 export function formatDashboardAiGovernanceCsv(
-  summary: DashboardAiGovernanceSummary
+  summary: DashboardAiGovernanceSummary,
+  actionState?: DashboardAiGovernanceExportActionState
 ) {
-  const actionQueueSummary = buildDashboardAiGovernanceActionQueueSummary(
-    summary.actionQueue
-  );
+  const {
+    visibleActions,
+    dismissedActions,
+    completedActions,
+    visibleSummary,
+  } = getDashboardAiGovernanceExportActionState(summary, actionState);
   return [
     csvLine(["metric", "value"]),
     csvLine(["score", summary.score]),
@@ -1698,18 +1759,20 @@ export function formatDashboardAiGovernanceCsv(
     csvLine(["snapshotAverageScore", summary.snapshotTrend.averageScore]),
     csvLine(["snapshotScoreDelta", summary.snapshotTrend.scoreDelta ?? ""]),
     csvLine(["issueQueueCount", summary.issueQueue.length]),
-    csvLine(["actionQueueCount", summary.actionQueue.length]),
-    csvLine(["actionQueueCriticalCount", actionQueueSummary.criticalCount]),
-    csvLine(["actionQueueWarningCount", actionQueueSummary.warningCount]),
+    csvLine(["actionQueueCount", visibleActions.length]),
+    csvLine(["dismissedActionQueueCount", dismissedActions.length]),
+    csvLine(["completedActionQueueCount", completedActions.length]),
+    csvLine(["actionQueueCriticalCount", visibleSummary.criticalCount]),
+    csvLine(["actionQueueWarningCount", visibleSummary.warningCount]),
     csvLine([
       "actionQueueManualReviewCount",
-      actionQueueSummary.manualReviewCount,
+      visibleSummary.manualReviewCount,
     ]),
-    csvLine(["actionQueueDirectFixCount", actionQueueSummary.directFixCount]),
-    csvLine(["actionQueueGuidedAiCount", actionQueueSummary.guidedAiCount]),
-    csvLine(["actionQueueQuickCount", actionQueueSummary.quickCount]),
-    csvLine(["actionQueueStandardCount", actionQueueSummary.standardCount]),
-    csvLine(["actionQueueDeepCount", actionQueueSummary.deepCount]),
+    csvLine(["actionQueueDirectFixCount", visibleSummary.directFixCount]),
+    csvLine(["actionQueueGuidedAiCount", visibleSummary.guidedAiCount]),
+    csvLine(["actionQueueQuickCount", visibleSummary.quickCount]),
+    csvLine(["actionQueueStandardCount", visibleSummary.standardCount]),
+    csvLine(["actionQueueDeepCount", visibleSummary.deepCount]),
     csvLine(["providerCount", summary.providerHealth.length]),
     csvLine(["providerRoutingAssignedCount", summary.providerRoutingAssignedCount]),
     csvLine(["providerRoutingTotalCount", summary.providerRoutingTotalCount]),
@@ -1752,9 +1815,29 @@ export function formatDashboardAiGovernanceCsv(
     ...summary.issueQueue.map(item =>
       csvLine([`issue:${item.id}`, item.severity, item.title])
     ),
-    ...summary.actionQueue.map(item =>
+    ...visibleActions.map(item =>
       csvLine([
         `action:${item.id}`,
+        item.severity,
+        item.track,
+        item.mode,
+        item.effort,
+        item.title,
+      ])
+    ),
+    ...dismissedActions.map(item =>
+      csvLine([
+        `dismissedAction:${item.id}`,
+        item.severity,
+        item.track,
+        item.mode,
+        item.effort,
+        item.title,
+      ])
+    ),
+    ...completedActions.map(item =>
+      csvLine([
+        `completedAction:${item.id}`,
         item.severity,
         item.track,
         item.mode,
@@ -1799,14 +1882,22 @@ export function formatDashboardAiGovernanceCsv(
 }
 
 export function formatDashboardAiGovernanceJson(
-  summary: DashboardAiGovernanceSummary
+  summary: DashboardAiGovernanceSummary,
+  actionState?: DashboardAiGovernanceExportActionState
 ) {
+  const { visibleActions, dismissedActions, completedActions } =
+    getDashboardAiGovernanceExportActionState(summary, actionState);
   return JSON.stringify(
     {
       type: "yurritime-dashboard-ai-governance-summary",
       version: 1,
       exportedAt: new Date().toISOString(),
       summary,
+      actionState: {
+        visibleActions,
+        dismissedActions,
+        completedActions,
+      },
     },
     null,
     2
@@ -1814,11 +1905,15 @@ export function formatDashboardAiGovernanceJson(
 }
 
 export function buildDashboardAiGovernanceReviewHref(
-  summary: DashboardAiGovernanceSummary
+  summary: DashboardAiGovernanceSummary,
+  actionState?: DashboardAiGovernanceExportActionState
 ) {
-  const actionQueueSummary = buildDashboardAiGovernanceActionQueueSummary(
-    summary.actionQueue
-  );
+  const {
+    visibleActions,
+    dismissedActions,
+    completedActions,
+    visibleSummary,
+  } = getDashboardAiGovernanceExportActionState(summary, actionState);
   const draftText = [
     "请根据 YurriTime Dashboard AI 治理概览生成一份可执行治理清单，所有写入必须进入 Inbox 预览，不要直接改数据。",
     `治理评分：${summary.score}/100（${summary.levelLabel}）`,
@@ -1837,18 +1932,30 @@ export function buildDashboardAiGovernanceReviewHref(
       ? `计划证据债务：${summary.planEvidenceDebt.debtLabel}，缺口 ${summary.planEvidenceDebt.total}，高风险 ${summary.planEvidenceDebt.highRiskTotal}，超期 ${summary.planEvidenceDebt.overdueTotal}`
       : "计划证据债务：暂无",
     `治理行动执行摘要：${formatDashboardAiGovernanceActionQueueSummary(
-      actionQueueSummary
+      visibleSummary
     )}`,
     "当前优先建议：",
     summary.recommendations
       .map((item, index) => `${index + 1}. ${item.title} - ${item.body}`)
       .join("\n"),
     "当前治理行动队列：",
-    summary.actionQueue.length > 0
-      ? summary.actionQueue
+    visibleActions.length > 0
+      ? visibleActions
           .map(formatDashboardAiGovernanceActionQueueLine)
           .join("\n")
       : "暂无可执行治理行动项。",
+    "当前已暂隐行动：",
+    dismissedActions.length > 0
+      ? dismissedActions
+          .map((item, index) => `${index + 1}. ${item.title} - 已暂时隐藏`)
+          .join("\n")
+      : "暂无已暂隐行动。",
+    "当前已处理行动：",
+    completedActions.length > 0
+      ? completedActions
+          .map((item, index) => `${index + 1}. ${item.title} - 已标记处理`)
+          .join("\n")
+      : "暂无已处理行动。",
     "当前处置队列：",
     summary.issueQueue.length > 0
       ? summary.issueQueue
@@ -1948,12 +2055,16 @@ export function buildDashboardAiGovernanceSnapshotRecordHref(
 }
 
 export function buildDashboardAiGovernanceActionPlanRecordHref(
-  summary: DashboardAiGovernanceSummary
+  summary: DashboardAiGovernanceSummary,
+  actionState?: DashboardAiGovernanceExportActionState
 ) {
   const date = formatGeneratedDate(summary.generatedAt);
-  const actionQueueSummary = buildDashboardAiGovernanceActionQueueSummary(
-    summary.actionQueue
-  );
+  const {
+    visibleActions,
+    dismissedActions,
+    completedActions,
+    visibleSummary,
+  } = getDashboardAiGovernanceExportActionState(summary, actionState);
   const issueLines =
     summary.issueQueue.length > 0
       ? summary.issueQueue.map(
@@ -1962,23 +2073,41 @@ export function buildDashboardAiGovernanceActionPlanRecordHref(
         )
       : ["当前没有具体处置项。"];
   const actionLines =
-    summary.actionQueue.length > 0
-      ? summary.actionQueue.map(formatDashboardAiGovernanceActionQueueLine)
+    visibleActions.length > 0
+      ? visibleActions.map(formatDashboardAiGovernanceActionQueueLine)
       : issueLines;
+  const dismissedActionLines =
+    dismissedActions.length > 0
+      ? dismissedActions.map(
+          (item, index) => `${index + 1}. ${item.title} - 已暂时隐藏`
+        )
+      : ["当前没有暂隐行动。"];
+  const completedActionLines =
+    completedActions.length > 0
+      ? completedActions.map(
+          (item, index) => `${index + 1}. ${item.title} - 已标记处理`
+        )
+      : ["当前没有已处理行动。"];
   const actionItemCount =
-    summary.actionQueue.length > 0
-      ? summary.actionQueue.length
+    visibleActions.length > 0
+      ? visibleActions.length
       : summary.issueQueue.length;
   const notes = [
     `AI 治理处置计划：${summary.score}/100（${summary.levelLabel}）`,
     summary.headline,
     "",
     `执行摘要：${formatDashboardAiGovernanceActionQueueSummary(
-      actionQueueSummary
+      visibleSummary
     )}`,
     "",
     "治理行动队列：",
     ...actionLines,
+    "",
+    "已暂隐行动：",
+    ...dismissedActionLines,
+    "",
+    "已处理行动：",
+    ...completedActionLines,
     "",
     "风险处置背景：",
     ...issueLines,

@@ -226,14 +226,25 @@ export function DashboardAiGovernanceCard({
   const [routingPatchAppliedCount, setRoutingPatchAppliedCount] = useState<
     number | null
   >(null);
-  const markdown = formatDashboardAiGovernanceMarkdown(summary);
-  const csv = formatDashboardAiGovernanceCsv(summary);
-  const json = formatDashboardAiGovernanceJson(summary);
-  const reviewHref = buildDashboardAiGovernanceReviewHref(summary);
+  const exportActionState = {
+    visibleActions: summary.actionQueue,
+    dismissedActions: dismissedGovernanceActions.map(item => item.action),
+    completedActions: completedGovernanceActions.map(item => item.action),
+  };
+  const markdown = formatDashboardAiGovernanceMarkdown(
+    summary,
+    exportActionState
+  );
+  const csv = formatDashboardAiGovernanceCsv(summary, exportActionState);
+  const json = formatDashboardAiGovernanceJson(summary, exportActionState);
+  const reviewHref = buildDashboardAiGovernanceReviewHref(
+    summary,
+    exportActionState
+  );
   const snapshotRecordHref =
     buildDashboardAiGovernanceSnapshotRecordHref(summary);
   const actionPlanRecordHref =
-    buildDashboardAiGovernanceActionPlanRecordHref(summary);
+    buildDashboardAiGovernanceActionPlanRecordHref(summary, exportActionState);
   const providerHealthRecordHref =
     buildDashboardAiProviderHealthRecordHref(summary);
   const providerHealthReviewHref =
