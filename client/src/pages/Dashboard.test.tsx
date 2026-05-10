@@ -14,6 +14,7 @@ import {
 import { AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_KEY } from "@/lib/aiRecommendationFeedbacks";
 import { AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY } from "@/lib/aiRecommendationDismissals";
 import { AI_PLAYBOOK_CUSTOM_RECOMMENDATION_RULES_KEY } from "@/lib/aiRecommendationCustomRules";
+import { AI_GOVERNANCE_ACTION_DISMISSALS_KEY } from "@/lib/dashboardAiGovernanceActionDismissals";
 import {
   AI_RUN_LOG_PRESETS_KEY,
   serializeAiRunLogPresets,
@@ -1542,6 +1543,119 @@ describe("Dashboard", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(mocks.aiConfigInvalidate).toHaveBeenCalled();
+  });
+
+  it("can snooze and restore governance actions from the action queue", () => {
+    mocks.authUser = { id: 1, username: "local" };
+    mocks.aiConfigState = {
+      routingPreferences: {
+        configTest: null,
+        preview: "local",
+        records: null,
+        analysis: null,
+        review: "cloud",
+        planning: "cloud",
+        memory: null,
+        alerts: null,
+        workflow: "cloud",
+      },
+      profiles: [
+        {
+          id: "local",
+          providerLabel: "Local",
+          model: "qwen2.5:14b-instruct",
+          baseUrl: "http://127.0.0.1:11434/v1",
+        },
+        {
+          id: "cloud",
+          providerLabel: "Cloud",
+          model: "gpt-4o-mini",
+          baseUrl: "https://api.openai.com/v1",
+        },
+      ],
+    };
+    mocks.aiRuns = [
+      {
+        id: "run-review-1",
+        feature: "review",
+        status: "failed",
+        createdAt: "2026-05-08T08:00:00.000Z",
+        updatedAt: "2026-05-08T08:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "",
+        summary: "",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: "timeout",
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "Cloud",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+          configFingerprint: "fp1",
+        },
+      },
+      {
+        id: "run-review-2",
+        feature: "review",
+        status: "failed",
+        createdAt: "2026-05-08T09:00:00.000Z",
+        updatedAt: "2026-05-08T09:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "",
+        summary: "",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: "timeout",
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "Cloud",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+          configFingerprint: "fp1",
+        },
+      },
+    ];
+
+    const view = render(<Dashboard />);
+
+    const queue = screen.getByTestId("dashboard-ai-governance-action-queue");
+    fireEvent.click(
+      within(queue).getByRole("button", {
+        name: "隐藏 7 天 复盘 2 次失败运行",
+      })
+    );
+    expect(mocks.settingsSetMutate).toHaveBeenCalledWith({
+      key: AI_GOVERNANCE_ACTION_DISMISSALS_KEY,
+      value: expect.stringContaining("action-failed-runs"),
+    });
+
+    const dismissedValue = String(
+      mocks.settingsSetMutate.mock.calls.at(-1)?.[0]?.value ?? ""
+    );
+    mocks.settingsValuesByKey[AI_GOVERNANCE_ACTION_DISMISSALS_KEY] =
+      dismissedValue;
+
+    view.rerender(<Dashboard />);
+
+    fireEvent.click(
+      within(screen.getByTestId("dashboard-ai-governance-action-queue"))
+        .getByRole("button", { name: "恢复全部 (1)" })
+    );
+    expect(mocks.settingsSetMutate).toHaveBeenLastCalledWith({
+      key: AI_GOVERNANCE_ACTION_DISMISSALS_KEY,
+      value: "[]",
+    });
   });
 
   it("shows a configuration CTA when saved AI favorites are empty or invalid", () => {

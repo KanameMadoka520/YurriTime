@@ -67,6 +67,7 @@ export type DashboardAiGovernanceActionItem = {
   track: DashboardAiGovernanceActionTrack;
   mode: DashboardAiGovernanceActionMode;
   effort: DashboardAiGovernanceActionEffort;
+  dismissible: boolean;
 };
 
 export type DashboardAiGovernanceIssueSeverity =
@@ -1083,6 +1084,7 @@ function buildActionQueue(input: {
       track: "approval",
       mode: "manual-review",
       effort: "standard",
+      dismissible: true,
     });
   } else if (input.mediumRiskApprovals > 0) {
     actions.push({
@@ -1094,6 +1096,7 @@ function buildActionQueue(input: {
       track: "approval",
       mode: "manual-review",
       effort: "quick",
+      dismissible: true,
     });
   }
 
@@ -1107,6 +1110,7 @@ function buildActionQueue(input: {
       track: "run",
       mode: "manual-review",
       effort: "standard",
+      dismissible: true,
     });
   }
 
@@ -1126,6 +1130,7 @@ function buildActionQueue(input: {
       track: "routing",
       mode: "direct-fix",
       effort: "quick",
+      dismissible: true,
     });
   }
 
@@ -1148,6 +1153,7 @@ function buildActionQueue(input: {
           : input.planEvidenceDebt.nextItem.effortLabel.includes("15")
             ? "standard"
             : "deep",
+      dismissible: true,
     });
   }
 
@@ -1165,6 +1171,7 @@ function buildActionQueue(input: {
       track: "asset",
       mode: "guided-ai",
       effort: "standard",
+      dismissible: true,
     });
   }
 

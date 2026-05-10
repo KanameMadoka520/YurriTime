@@ -13,6 +13,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
+import {
+  AI_GOVERNANCE_ACTION_DISMISSAL_PRESETS,
+  type DashboardAiGovernanceActionDismissal,
+  type DashboardAiGovernanceActionDismissalPreset,
+} from "@/lib/dashboardAiGovernanceActionDismissals";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
   buildAiRunLogPresetCleanupResult,
@@ -42,11 +47,17 @@ import {
   formatDashboardAiGovernanceJson,
   formatDashboardAiGovernanceMarkdown,
   formatDashboardAiGovernanceProviderHealthLevel,
+  type DashboardAiGovernanceActionItem,
   type DashboardAiGovernanceLevel,
   type DashboardAiGovernanceProviderHealthLevel,
   type DashboardAiGovernanceRecommendationSeverity,
   type DashboardAiGovernanceSummary,
 } from "@/lib/dashboardAiGovernance";
+
+type DismissedDashboardAiGovernanceAction = {
+  action: DashboardAiGovernanceActionItem;
+  dismissal: DashboardAiGovernanceActionDismissal;
+};
 
 type DashboardAiGovernanceCardProps = {
   summary: DashboardAiGovernanceSummary;
@@ -62,6 +73,14 @@ type DashboardAiGovernanceCardProps = {
   onCleanupStaleRunLogPresets?: () => Promise<unknown> | unknown;
   onMergeDuplicateRunLogPresets?: () => Promise<unknown> | unknown;
   onApplyProviderRoutingPatch?: () => Promise<unknown> | unknown;
+  onDismissGovernanceAction?: (
+    actionId: string,
+    preset: DashboardAiGovernanceActionDismissalPreset
+  ) => Promise<unknown> | unknown;
+  onResetGovernanceActionDismissals?: () => Promise<unknown> | unknown;
+  onRestoreGovernanceAction?: (actionId: string) => Promise<unknown> | unknown;
+  dismissedGovernanceActions?: DismissedDashboardAiGovernanceAction[];
+  dismissedGovernanceActionCount?: number;
   dismissedRunLogPresetRecommendationKeys?: ReadonlySet<string>;
   onDismissRunLogPresetRecommendation?: (
     recommendationKey: string
@@ -151,6 +170,14 @@ function formatProviderBaselineDelta(delta: number | null, suffix: string) {
   return delta > 0 ? `+${delta}${suffix}` : `${delta}${suffix}`;
 }
 
+function formatGovernanceActionDismissedUntil(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "暂隐中";
+  if (date.getUTCFullYear() >= 9999) return "不再显示";
+  const iso = date.toISOString();
+  return `暂隐至 ${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+}
+
 export function DashboardAiGovernanceCard({
   summary,
   runLogPresets = [],
@@ -159,6 +186,11 @@ export function DashboardAiGovernanceCard({
   onCleanupStaleRunLogPresets,
   onMergeDuplicateRunLogPresets,
   onApplyProviderRoutingPatch,
+  onDismissGovernanceAction,
+  onResetGovernanceActionDismissals,
+  onRestoreGovernanceAction,
+  dismissedGovernanceActions = [],
+  dismissedGovernanceActionCount = 0,
   dismissedRunLogPresetRecommendationKeys,
   onDismissRunLogPresetRecommendation,
   isSavingRunLogPreset = false,
@@ -903,7 +935,7 @@ export function DashboardAiGovernanceCard({
           </div>
         ) : null}
 
-        {summary.actionQueue.length > 0 ? (
+        {summary.actionQueue.length > 0 || dismissedGovernanceActionCount > 0 ? (
           <div
             className="rounded-xl border border-border/60 bg-background/35 p-4"
             data-testid="dashboard-ai-governance-action-queue"
@@ -915,35 +947,130 @@ export function DashboardAiGovernanceCard({
                   把首页分散的修复块压成一个优先队列，按风险、耗时和执行方式排序。
                 </p>
               </div>
-              <Badge variant="outline">{summary.actionQueue.length} 项</Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">{summary.actionQueue.length} 项</Badge>
+                {onResetGovernanceActionDismissals &&
+                dismissedGovernanceActionCount > 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      void onResetGovernanceActionDismissals();
+                    }}
+                  >
+                    恢复全部 ({dismissedGovernanceActionCount})
+                  </Button>
+                ) : null}
+              </div>
             </div>
-            <div className="mt-3 grid gap-2 md:grid-cols-2">
-              {summary.actionQueue.map(item => (
-                <a
-                  key={item.id}
-                  href={item.href}
-                  className={`rounded-lg border p-3 text-left transition hover:bg-background/60 ${getRecommendationTone(
-                    item.severity
-                  )}`}
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-sm font-medium">{item.title}</p>
-                    <Badge variant="secondary">
-                      {formatDashboardAiGovernanceActionTrack(item.track)}
-                    </Badge>
-                    <Badge variant="outline">
-                      {formatDashboardAiGovernanceActionMode(item.mode)}
-                    </Badge>
-                    <Badge variant="outline">
-                      {formatDashboardAiGovernanceActionEffort(item.effort)}
-                    </Badge>
+            {summary.actionQueue.length > 0 ? (
+              <div className="mt-3 grid gap-2 md:grid-cols-2">
+                {summary.actionQueue.map(item => (
+                  <div
+                    key={item.id}
+                    className={`rounded-lg border p-3 text-left transition hover:bg-background/60 ${getRecommendationTone(
+                      item.severity
+                    )}`}
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                        <p className="text-sm font-medium">{item.title}</p>
+                        <Badge variant="secondary">
+                          {formatDashboardAiGovernanceActionTrack(item.track)}
+                        </Badge>
+                        <Badge variant="outline">
+                          {formatDashboardAiGovernanceActionMode(item.mode)}
+                        </Badge>
+                        <Badge variant="outline">
+                          {formatDashboardAiGovernanceActionEffort(item.effort)}
+                        </Badge>
+                      </div>
+                      {item.dismissible !== false && onDismissGovernanceAction ? (
+                        <div className="flex flex-wrap gap-1">
+                          {AI_GOVERNANCE_ACTION_DISMISSAL_PRESETS.map(preset => (
+                            <Button
+                              key={`${item.id}-${preset.id}`}
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              aria-label={`${preset.label} ${item.title}`}
+                              onClick={() => {
+                                void onDismissGovernanceAction(item.id, preset.id);
+                              }}
+                            >
+                              {preset.label}
+                            </Button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                      {item.body}
+                    </p>
+                    <div className="mt-3">
+                      <Button asChild size="sm" variant="outline">
+                        <a href={item.href}>打开行动</a>
+                      </Button>
+                    </div>
                   </div>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    {item.body}
-                  </p>
-                </a>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-3 rounded-lg border border-dashed border-border/60 bg-background/40 p-4 text-xs text-muted-foreground">
+                当前行动已全部处理或暂时隐藏。可以恢复全部，再次查看完整治理行动队列。
+              </div>
+            )}
+            {dismissedGovernanceActions.length > 0 ? (
+              <div
+                className="mt-3 rounded-lg border border-dashed border-border/60 bg-background/40 p-3"
+                data-testid="dashboard-ai-governance-dismissed-actions"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-medium">已暂隐行动</p>
+                    <p className="text-xs text-muted-foreground">
+                      暂隐只影响首页队列展示，不会删除运行日志、审批草稿或工作区资产。
+                    </p>
+                  </div>
+                  <Badge variant="outline">
+                    {dismissedGovernanceActions.length} 项
+                  </Badge>
+                </div>
+                <div className="mt-3 grid gap-2">
+                  {dismissedGovernanceActions.map(({ action, dismissal }) => (
+                    <div
+                      key={action.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/50 bg-background/45 p-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium">
+                          {action.title}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatGovernanceActionDismissedUntil(
+                            dismissal.dismissedUntil
+                          )}
+                        </p>
+                      </div>
+                      {onRestoreGovernanceAction ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          aria-label={`恢复 ${action.title}`}
+                          onClick={() => {
+                            void onRestoreGovernanceAction(action.id);
+                          }}
+                        >
+                          恢复
+                        </Button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
 

@@ -267,6 +267,7 @@ const summary: DashboardAiGovernanceSummary = {
       track: "approval",
       mode: "manual-review",
       effort: "standard",
+      dismissible: true,
     },
     {
       id: "action-failed-runs",
@@ -277,6 +278,7 @@ const summary: DashboardAiGovernanceSummary = {
       track: "run",
       mode: "manual-review",
       effort: "standard",
+      dismissible: true,
     },
     {
       id: "action-routing-patch",
@@ -287,6 +289,7 @@ const summary: DashboardAiGovernanceSummary = {
       track: "routing",
       mode: "direct-fix",
       effort: "quick",
+      dismissible: true,
     },
     {
       id: "action-plan-evidence-next",
@@ -297,6 +300,7 @@ const summary: DashboardAiGovernanceSummary = {
       track: "evidence",
       mode: "direct-fix",
       effort: "standard",
+      dismissible: true,
     },
     {
       id: "action-workspace-assets",
@@ -307,6 +311,7 @@ const summary: DashboardAiGovernanceSummary = {
       track: "asset",
       mode: "guided-ai",
       effort: "standard",
+      dismissible: true,
     },
   ],
   issueQueue: [
@@ -358,6 +363,9 @@ describe("DashboardAiGovernanceCard", () => {
   it("renders governance metrics, exports and approval-first AI action", () => {
     const onSaveRunLogPreset = vi.fn();
     const onApplyProviderRoutingPatch = vi.fn();
+    const onDismissGovernanceAction = vi.fn();
+    const onResetGovernanceActionDismissals = vi.fn();
+    const onRestoreGovernanceAction = vi.fn();
     const onDismissRunLogPresetRecommendation = vi.fn();
     render(
       <DashboardAiGovernanceCard
@@ -383,6 +391,20 @@ describe("DashboardAiGovernanceCard", () => {
         ]}
         onSaveRunLogPreset={onSaveRunLogPreset}
         onApplyProviderRoutingPatch={onApplyProviderRoutingPatch}
+        onDismissGovernanceAction={onDismissGovernanceAction}
+        onResetGovernanceActionDismissals={onResetGovernanceActionDismissals}
+        onRestoreGovernanceAction={onRestoreGovernanceAction}
+        dismissedGovernanceActionCount={1}
+        dismissedGovernanceActions={[
+          {
+            action: summary.actionQueue[0],
+            dismissal: {
+              actionId: "action-approvals-high-risk",
+              dismissedUntil: "2026-05-11T00:00:00.000Z",
+              dismissedAt: "2026-05-10T00:00:00.000Z",
+            },
+          },
+        ]}
         onDismissRunLogPresetRecommendation={
           onDismissRunLogPresetRecommendation
         }
@@ -483,6 +505,32 @@ describe("DashboardAiGovernanceCard", () => {
     expect(actionQueue.textContent).toContain("人工确认");
     expect(actionQueue.textContent).toContain("直接处理");
     expect(actionQueue.textContent).toContain("AI 协助");
+    fireEvent.click(
+      within(actionQueue).getByRole("button", {
+        name: "稍后 1 天 审批 1 个高风险草稿",
+      })
+    );
+    expect(onDismissGovernanceAction).toHaveBeenCalledWith(
+      "action-approvals-high-risk",
+      "day"
+    );
+    fireEvent.click(
+      within(actionQueue).getByRole("button", { name: "恢复全部 (1)" })
+    );
+    expect(onResetGovernanceActionDismissals).toHaveBeenCalledTimes(1);
+    const dismissedActions = screen.getByTestId(
+      "dashboard-ai-governance-dismissed-actions"
+    );
+    expect(dismissedActions.textContent).toContain("已暂隐行动");
+    expect(dismissedActions.textContent).toContain("审批 1 个高风险草稿");
+    fireEvent.click(
+      within(dismissedActions).getByRole("button", {
+        name: "恢复 审批 1 个高风险草稿",
+      })
+    );
+    expect(onRestoreGovernanceAction).toHaveBeenCalledWith(
+      "action-approvals-high-risk"
+    );
 
     const trend = screen.getByTestId("dashboard-ai-governance-snapshot-trend");
     expect(trend.textContent).toContain("治理快照趋势");
