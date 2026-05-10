@@ -15,6 +15,7 @@ import { AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_KEY } from "@/lib/aiRecommendationF
 import { AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY } from "@/lib/aiRecommendationDismissals";
 import { AI_PLAYBOOK_CUSTOM_RECOMMENDATION_RULES_KEY } from "@/lib/aiRecommendationCustomRules";
 import { AI_GOVERNANCE_ACTION_DISMISSALS_KEY } from "@/lib/dashboardAiGovernanceActionDismissals";
+import { AI_GOVERNANCE_ACTION_COMPLETIONS_KEY } from "@/lib/dashboardAiGovernanceActionCompletions";
 import {
   AI_RUN_LOG_PRESETS_KEY,
   serializeAiRunLogPresets,
@@ -1788,6 +1789,132 @@ describe("Dashboard", () => {
     const queue = screen.getByTestId("dashboard-ai-governance-action-queue");
     expect(queue.textContent).toContain("复盘 3 次失败运行");
     expect(queue.textContent).not.toContain("恢复全部 (1)");
+  });
+
+  it("can mark a governance action as completed and restore it later", () => {
+    mocks.authUser = { id: 1, username: "local" };
+    mocks.aiConfigState = {
+      routingPreferences: {
+        configTest: null,
+        preview: "local",
+        records: null,
+        analysis: null,
+        review: "cloud",
+        planning: "cloud",
+        memory: null,
+        alerts: null,
+        workflow: "cloud",
+      },
+      profiles: [
+        {
+          id: "local",
+          providerLabel: "Local",
+          model: "qwen2.5:14b-instruct",
+          baseUrl: "http://127.0.0.1:11434/v1",
+        },
+        {
+          id: "cloud",
+          providerLabel: "Cloud",
+          model: "gpt-4o-mini",
+          baseUrl: "https://api.openai.com/v1",
+        },
+      ],
+    };
+    mocks.aiRuns = [
+      {
+        id: "run-review-1",
+        feature: "review",
+        status: "failed",
+        createdAt: "2026-05-08T08:00:00.000Z",
+        updatedAt: "2026-05-08T08:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "",
+        summary: "",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: "timeout",
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "Cloud",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+          configFingerprint: "fp1",
+        },
+      },
+      {
+        id: "run-review-2",
+        feature: "review",
+        status: "failed",
+        createdAt: "2026-05-08T09:00:00.000Z",
+        updatedAt: "2026-05-08T09:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "",
+        summary: "",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: "timeout",
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "Cloud",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+          configFingerprint: "fp1",
+        },
+      },
+    ];
+
+    const view = render(<Dashboard />);
+
+    fireEvent.click(
+      within(screen.getByTestId("dashboard-ai-governance-action-queue"))
+        .getByRole("button", {
+          name: "标记已处理 复盘 2 次失败运行",
+        })
+    );
+    expect(mocks.settingsSetMutate).toHaveBeenCalledWith({
+      key: AI_GOVERNANCE_ACTION_COMPLETIONS_KEY,
+      value: expect.stringContaining("action-failed-runs"),
+    });
+
+    const completedValue = String(
+      mocks.settingsSetMutate.mock.calls.at(-1)?.[0]?.value ?? ""
+    );
+    mocks.settingsValuesByKey[AI_GOVERNANCE_ACTION_COMPLETIONS_KEY] =
+      completedValue;
+
+    view.rerender(<Dashboard />);
+
+    const queue = screen.getByTestId("dashboard-ai-governance-action-queue");
+    expect(queue.textContent).toContain("恢复已处理 (1)");
+    expect(
+      within(queue).queryByRole("button", {
+        name: "标记已处理 复盘 2 次失败运行",
+      })
+    ).toBeNull();
+    const completedActions = screen.getByTestId(
+      "dashboard-ai-governance-completed-actions"
+    );
+    expect(completedActions.textContent).toContain("复盘 2 次失败运行");
+
+    fireEvent.click(
+      within(completedActions).getByRole("button", {
+        name: "恢复待办 复盘 2 次失败运行",
+      })
+    );
+    expect(mocks.settingsSetMutate).toHaveBeenLastCalledWith({
+      key: AI_GOVERNANCE_ACTION_COMPLETIONS_KEY,
+      value: "[]",
+    });
   });
 
   it("shows a configuration CTA when saved AI favorites are empty or invalid", () => {

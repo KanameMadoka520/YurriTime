@@ -62,6 +62,15 @@ import {
   type DashboardAiGovernanceActionDismissalPreset,
 } from "@/lib/dashboardAiGovernanceActionDismissals";
 import {
+  AI_GOVERNANCE_ACTION_COMPLETIONS_KEY,
+  completeDashboardAiGovernanceAction,
+  filterCompletedDashboardAiGovernanceActionQueue,
+  listCompletedDashboardAiGovernanceActions,
+  parseDashboardAiGovernanceActionCompletions,
+  restoreDashboardAiGovernanceActionCompletion,
+  serializeDashboardAiGovernanceActionCompletions,
+} from "@/lib/dashboardAiGovernanceActionCompletions";
+import {
   AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_KEY,
   addAiPlaybookRecommendationFeedback,
   clearAiPlaybookRecommendationFeedbacks,
@@ -328,6 +337,10 @@ export default function Dashboard() {
     previousSerialized: string | null;
     pendingSerialized: string;
   } | null>(null);
+  const governanceActionCompletionsRollbackRef = useRef<{
+    previousSerialized: string | null;
+    pendingSerialized: string;
+  } | null>(null);
   const runLogPresetsRollbackRef = useRef<{
     previousSerialized: string | null;
     pendingSerialized: string;
@@ -489,6 +502,15 @@ export default function Dashboard() {
         refetchOnWindowFocus: false,
       }
     ).data ?? null;
+  const governanceActionCompletionsRaw =
+    trpc.settings.get.useQuery(
+      { key: AI_GOVERNANCE_ACTION_COMPLETIONS_KEY },
+      {
+        enabled: Boolean(user),
+        retry: false,
+        refetchOnWindowFocus: false,
+      }
+    ).data ?? null;
   const aiCustomRecommendationRulesRaw =
     trpc.settings.get.useQuery(
       { key: AI_PLAYBOOK_CUSTOM_RECOMMENDATION_RULES_KEY },
@@ -599,6 +621,35 @@ export default function Dashboard() {
           variables.value === rollback.pendingSerialized
         ) {
           governanceActionDismissalsRollbackRef.current = null;
+        }
+      },
+    });
+  const saveGovernanceActionCompletionsSettingMutation =
+    trpc.settings.set.useMutation({
+      onError: (_error, variables) => {
+        const rollback = governanceActionCompletionsRollbackRef.current;
+        if (
+          !rollback ||
+          variables?.key !== AI_GOVERNANCE_ACTION_COMPLETIONS_KEY ||
+          variables.value !== rollback.pendingSerialized
+        ) {
+          return;
+        }
+
+        utils.settings.get.setData(
+          { key: AI_GOVERNANCE_ACTION_COMPLETIONS_KEY },
+          rollback.previousSerialized
+        );
+        governanceActionCompletionsRollbackRef.current = null;
+      },
+      onSuccess: (_result, variables) => {
+        const rollback = governanceActionCompletionsRollbackRef.current;
+        if (
+          rollback &&
+          variables?.key === AI_GOVERNANCE_ACTION_COMPLETIONS_KEY &&
+          variables.value === rollback.pendingSerialized
+        ) {
+          governanceActionCompletionsRollbackRef.current = null;
         }
       },
     });
@@ -966,21 +1017,47 @@ export default function Dashboard() {
       governanceActionDismissalClock,
     ]
   );
+  const aiGovernanceActionCompletions = useMemo(
+    () =>
+      parseDashboardAiGovernanceActionCompletions(
+        governanceActionCompletionsRaw,
+        {
+          actions: aiGovernanceSummary.actionQueue,
+        }
+      ),
+    [aiGovernanceSummary.actionQueue, governanceActionCompletionsRaw]
+  );
+  const actionableGovernanceActionQueue = useMemo(
+    () =>
+      filterCompletedDashboardAiGovernanceActionQueue(
+        aiGovernanceSummary.actionQueue,
+        aiGovernanceActionCompletions
+      ),
+    [aiGovernanceActionCompletions, aiGovernanceSummary.actionQueue]
+  );
   const visibleGovernanceActionQueue = useMemo(
     () =>
       filterDashboardAiGovernanceActionQueue(
-        aiGovernanceSummary.actionQueue,
+        actionableGovernanceActionQueue,
         aiGovernanceActionDismissals
       ),
-    [aiGovernanceActionDismissals, aiGovernanceSummary.actionQueue]
+    [actionableGovernanceActionQueue, aiGovernanceActionDismissals]
   );
   const dismissedGovernanceActions = useMemo(
     () =>
       listDismissedDashboardAiGovernanceActions(
-        aiGovernanceSummary.actionQueue,
+        actionableGovernanceActionQueue,
         aiGovernanceActionDismissals
       ),
-    [aiGovernanceActionDismissals, aiGovernanceSummary.actionQueue]
+    [actionableGovernanceActionQueue, aiGovernanceActionDismissals]
+  );
+  const completedGovernanceActions = useMemo(
+    () =>
+      listCompletedDashboardAiGovernanceActions(
+        aiGovernanceSummary.actionQueue,
+        aiGovernanceActionCompletions
+      ),
+    [aiGovernanceActionCompletions, aiGovernanceSummary.actionQueue]
   );
   const activeAiMemoryCards = useMemo(
     () => aiWorkspaceAssets.memoryCards.filter(card => !card.archived),
@@ -1207,6 +1284,74 @@ export default function Dashboard() {
     persistGovernanceActionDismissals(
       restoreDashboardAiGovernanceAction(
         aiGovernanceActionDismissals,
+        actionId,
+        {
+          actions: aiGovernanceSummary.actionQueue,
+        }
+      )
+    );
+  };
+
+  const persistGovernanceActionCompletions = (
+    nextCompletions: ReturnType<typeof parseDashboardAiGovernanceActionCompletions>
+  ) => {
+    const previousSerialized = serializeDashboardAiGovernanceActionCompletions(
+      aiGovernanceActionCompletions,
+      { actions: aiGovernanceSummary.actionQueue }
+    );
+    const serialized = serializeDashboardAiGovernanceActionCompletions(
+      nextCompletions,
+      { actions: aiGovernanceSummary.actionQueue }
+    );
+
+    governanceActionCompletionsRollbackRef.current = {
+      previousSerialized,
+      pendingSerialized: serialized,
+    };
+    utils.settings.get.setData(
+      { key: AI_GOVERNANCE_ACTION_COMPLETIONS_KEY },
+      serialized
+    );
+    saveGovernanceActionCompletionsSettingMutation.mutate({
+      key: AI_GOVERNANCE_ACTION_COMPLETIONS_KEY,
+      value: serialized,
+    });
+  };
+
+  const handleCompleteGovernanceAction = (actionId: string) => {
+    const action =
+      aiGovernanceSummary.actionQueue.find(item => item.id === actionId) ?? null;
+    if (!action) return;
+
+    persistGovernanceActionDismissals(
+      restoreDashboardAiGovernanceAction(
+        aiGovernanceActionDismissals,
+        actionId,
+        {
+          actions: actionableGovernanceActionQueue,
+        }
+      )
+    );
+    persistGovernanceActionCompletions(
+      completeDashboardAiGovernanceAction(
+        aiGovernanceActionCompletions,
+        actionId,
+        {
+          action,
+          actions: aiGovernanceSummary.actionQueue,
+        }
+      )
+    );
+  };
+
+  const handleResetGovernanceActionCompletions = () => {
+    persistGovernanceActionCompletions([]);
+  };
+
+  const handleRestoreGovernanceActionCompletion = (actionId: string) => {
+    persistGovernanceActionCompletions(
+      restoreDashboardAiGovernanceActionCompletion(
+        aiGovernanceActionCompletions,
         actionId,
         {
           actions: aiGovernanceSummary.actionQueue,
@@ -2063,14 +2208,26 @@ export default function Dashboard() {
                   handleApplySuggestedProviderRoutingPatch
                 }
                 onDismissGovernanceAction={handleDismissGovernanceAction}
+                onCompleteGovernanceAction={handleCompleteGovernanceAction}
                 onResetGovernanceActionDismissals={
                   handleResetGovernanceActionDismissals
                 }
+                onResetGovernanceActionCompletions={
+                  handleResetGovernanceActionCompletions
+                }
                 onRestoreGovernanceAction={handleRestoreGovernanceAction}
+                onRestoreGovernanceActionCompletion={
+                  handleRestoreGovernanceActionCompletion
+                }
                 dismissedGovernanceActions={dismissedGovernanceActions}
                 dismissedGovernanceActionCount={
-                  aiGovernanceSummary.actionQueue.length -
+                  actionableGovernanceActionQueue.length -
                   visibleGovernanceActionQueue.length
+                }
+                completedGovernanceActions={completedGovernanceActions}
+                completedGovernanceActionCount={
+                  aiGovernanceSummary.actionQueue.length -
+                  actionableGovernanceActionQueue.length
                 }
                 dismissedRunLogPresetRecommendationKeys={
                   dismissedAiRunLogPresetRecommendationKeys

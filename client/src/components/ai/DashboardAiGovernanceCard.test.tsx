@@ -365,8 +365,11 @@ describe("DashboardAiGovernanceCard", () => {
     const onSaveRunLogPreset = vi.fn();
     const onApplyProviderRoutingPatch = vi.fn();
     const onDismissGovernanceAction = vi.fn();
+    const onCompleteGovernanceAction = vi.fn();
     const onResetGovernanceActionDismissals = vi.fn();
+    const onResetGovernanceActionCompletions = vi.fn();
     const onRestoreGovernanceAction = vi.fn();
+    const onRestoreGovernanceActionCompletion = vi.fn();
     const onDismissRunLogPresetRecommendation = vi.fn();
     render(
       <DashboardAiGovernanceCard
@@ -393,9 +396,17 @@ describe("DashboardAiGovernanceCard", () => {
         onSaveRunLogPreset={onSaveRunLogPreset}
         onApplyProviderRoutingPatch={onApplyProviderRoutingPatch}
         onDismissGovernanceAction={onDismissGovernanceAction}
+        onCompleteGovernanceAction={onCompleteGovernanceAction}
         onResetGovernanceActionDismissals={onResetGovernanceActionDismissals}
+        onResetGovernanceActionCompletions={
+          onResetGovernanceActionCompletions
+        }
         onRestoreGovernanceAction={onRestoreGovernanceAction}
+        onRestoreGovernanceActionCompletion={
+          onRestoreGovernanceActionCompletion
+        }
         dismissedGovernanceActionCount={1}
+        completedGovernanceActionCount={1}
         dismissedGovernanceActions={[
           {
             action: summary.actionQueue[0],
@@ -406,6 +417,18 @@ describe("DashboardAiGovernanceCard", () => {
               ),
               dismissedUntil: "2026-05-11T00:00:00.000Z",
               dismissedAt: "2026-05-10T00:00:00.000Z",
+            },
+          },
+        ]}
+        completedGovernanceActions={[
+          {
+            action: summary.actionQueue[1],
+            completion: {
+              actionId: "action-failed-runs",
+              actionSignature: buildDashboardAiGovernanceActionDismissalSignature(
+                summary.actionQueue[1]!
+              ),
+              completedAt: "2026-05-10T00:30:00.000Z",
             },
           },
         ]}
@@ -519,9 +542,21 @@ describe("DashboardAiGovernanceCard", () => {
       "day"
     );
     fireEvent.click(
+      within(actionQueue).getByRole("button", {
+        name: "标记已处理 审批 1 个高风险草稿",
+      })
+    );
+    expect(onCompleteGovernanceAction).toHaveBeenCalledWith(
+      "action-approvals-high-risk"
+    );
+    fireEvent.click(
       within(actionQueue).getByRole("button", { name: "恢复全部 (1)" })
     );
     expect(onResetGovernanceActionDismissals).toHaveBeenCalledTimes(1);
+    fireEvent.click(
+      within(actionQueue).getByRole("button", { name: "恢复已处理 (1)" })
+    );
+    expect(onResetGovernanceActionCompletions).toHaveBeenCalledTimes(1);
     const actionQueueSummary = screen.getByTestId(
       "dashboard-ai-governance-action-queue-summary"
     );
@@ -543,6 +578,19 @@ describe("DashboardAiGovernanceCard", () => {
     );
     expect(onRestoreGovernanceAction).toHaveBeenCalledWith(
       "action-approvals-high-risk"
+    );
+    const completedActions = screen.getByTestId(
+      "dashboard-ai-governance-completed-actions"
+    );
+    expect(completedActions.textContent).toContain("已处理行动");
+    expect(completedActions.textContent).toContain("复盘 2 次失败运行");
+    fireEvent.click(
+      within(completedActions).getByRole("button", {
+        name: "恢复待办 复盘 2 次失败运行",
+      })
+    );
+    expect(onRestoreGovernanceActionCompletion).toHaveBeenCalledWith(
+      "action-failed-runs"
     );
 
     const trend = screen.getByTestId("dashboard-ai-governance-snapshot-trend");

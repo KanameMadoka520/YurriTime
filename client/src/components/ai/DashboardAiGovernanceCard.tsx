@@ -18,6 +18,7 @@ import {
   type DashboardAiGovernanceActionDismissal,
   type DashboardAiGovernanceActionDismissalPreset,
 } from "@/lib/dashboardAiGovernanceActionDismissals";
+import { type DashboardAiGovernanceActionCompletion } from "@/lib/dashboardAiGovernanceActionCompletions";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
   buildAiRunLogPresetCleanupResult,
@@ -60,6 +61,11 @@ type DismissedDashboardAiGovernanceAction = {
   dismissal: DashboardAiGovernanceActionDismissal;
 };
 
+type CompletedDashboardAiGovernanceAction = {
+  action: DashboardAiGovernanceActionItem;
+  completion: DashboardAiGovernanceActionCompletion;
+};
+
 type DashboardAiGovernanceCardProps = {
   summary: DashboardAiGovernanceSummary;
   runLogPresets?: AiRunLogPreset[];
@@ -78,10 +84,17 @@ type DashboardAiGovernanceCardProps = {
     actionId: string,
     preset: DashboardAiGovernanceActionDismissalPreset
   ) => Promise<unknown> | unknown;
+  onCompleteGovernanceAction?: (actionId: string) => Promise<unknown> | unknown;
   onResetGovernanceActionDismissals?: () => Promise<unknown> | unknown;
+  onResetGovernanceActionCompletions?: () => Promise<unknown> | unknown;
   onRestoreGovernanceAction?: (actionId: string) => Promise<unknown> | unknown;
+  onRestoreGovernanceActionCompletion?: (
+    actionId: string
+  ) => Promise<unknown> | unknown;
   dismissedGovernanceActions?: DismissedDashboardAiGovernanceAction[];
   dismissedGovernanceActionCount?: number;
+  completedGovernanceActions?: CompletedDashboardAiGovernanceAction[];
+  completedGovernanceActionCount?: number;
   dismissedRunLogPresetRecommendationKeys?: ReadonlySet<string>;
   onDismissRunLogPresetRecommendation?: (
     recommendationKey: string
@@ -179,6 +192,13 @@ function formatGovernanceActionDismissedUntil(value: string) {
   return `暂隐至 ${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 }
 
+function formatGovernanceActionCompletedAt(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "已处理";
+  const iso = date.toISOString();
+  return `已处理于 ${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+}
+
 export function DashboardAiGovernanceCard({
   summary,
   runLogPresets = [],
@@ -188,10 +208,15 @@ export function DashboardAiGovernanceCard({
   onMergeDuplicateRunLogPresets,
   onApplyProviderRoutingPatch,
   onDismissGovernanceAction,
+  onCompleteGovernanceAction,
   onResetGovernanceActionDismissals,
+  onResetGovernanceActionCompletions,
   onRestoreGovernanceAction,
+  onRestoreGovernanceActionCompletion,
   dismissedGovernanceActions = [],
   dismissedGovernanceActionCount = 0,
+  completedGovernanceActions = [],
+  completedGovernanceActionCount = 0,
   dismissedRunLogPresetRecommendationKeys,
   onDismissRunLogPresetRecommendation,
   isSavingRunLogPreset = false,
@@ -939,7 +964,9 @@ export function DashboardAiGovernanceCard({
           </div>
         ) : null}
 
-        {summary.actionQueue.length > 0 || dismissedGovernanceActionCount > 0 ? (
+        {summary.actionQueue.length > 0 ||
+        dismissedGovernanceActionCount > 0 ||
+        completedGovernanceActionCount > 0 ? (
           <div
             className="rounded-xl border border-border/60 bg-background/35 p-4"
             data-testid="dashboard-ai-governance-action-queue"
@@ -964,6 +991,19 @@ export function DashboardAiGovernanceCard({
                     }}
                   >
                     恢复全部 ({dismissedGovernanceActionCount})
+                  </Button>
+                ) : null}
+                {onResetGovernanceActionCompletions &&
+                completedGovernanceActionCount > 0 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      void onResetGovernanceActionCompletions();
+                    }}
+                  >
+                    恢复已处理 ({completedGovernanceActionCount})
                   </Button>
                 ) : null}
               </div>
@@ -1057,16 +1097,31 @@ export function DashboardAiGovernanceCard({
                       {item.body}
                     </p>
                     <div className="mt-3">
-                      <Button asChild size="sm" variant="outline">
-                        <a href={item.href}>打开行动</a>
-                      </Button>
+                      <div className="flex flex-wrap gap-2">
+                        <Button asChild size="sm" variant="outline">
+                          <a href={item.href}>打开行动</a>
+                        </Button>
+                        {onCompleteGovernanceAction ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            aria-label={`标记已处理 ${item.title}`}
+                            onClick={() => {
+                              void onCompleteGovernanceAction(item.id);
+                            }}
+                          >
+                            标记已处理
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
               <div className="mt-3 rounded-lg border border-dashed border-border/60 bg-background/40 p-4 text-xs text-muted-foreground">
-                当前行动已全部处理或暂时隐藏。可以恢复全部，再次查看完整治理行动队列。
+                当前行动已全部处理、暂时隐藏，或尚无新的治理风险进入首页队列。
               </div>
             )}
             {dismissedGovernanceActions.length > 0 ? (
@@ -1112,6 +1167,56 @@ export function DashboardAiGovernanceCard({
                           }}
                         >
                           恢复
+                        </Button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {completedGovernanceActions.length > 0 ? (
+              <div
+                className="mt-3 rounded-lg border border-dashed border-emerald-500/30 bg-emerald-500/5 p-3"
+                data-testid="dashboard-ai-governance-completed-actions"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-medium">已处理行动</p>
+                    <p className="text-xs text-muted-foreground">
+                      已处理会先从首页治理队列移除；如果同类问题升级或内容变化，会自动重新出现。
+                    </p>
+                  </div>
+                  <Badge variant="outline">
+                    {completedGovernanceActions.length} 项
+                  </Badge>
+                </div>
+                <div className="mt-3 grid gap-2">
+                  {completedGovernanceActions.map(({ action, completion }) => (
+                    <div
+                      key={action.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-500/20 bg-background/45 p-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium">
+                          {action.title}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {formatGovernanceActionCompletedAt(
+                            completion.completedAt
+                          )}
+                        </p>
+                      </div>
+                      {onRestoreGovernanceActionCompletion ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          aria-label={`恢复待办 ${action.title}`}
+                          onClick={() => {
+                            void onRestoreGovernanceActionCompletion(action.id);
+                          }}
+                        >
+                          恢复待办
                         </Button>
                       ) : null}
                     </div>
