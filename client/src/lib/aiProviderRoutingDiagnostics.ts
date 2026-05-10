@@ -25,6 +25,19 @@ export type AiProviderRoutingDiagnostic = {
   failedRunLogHref: string;
 };
 
+export type AiProviderRoutingPatchSuggestion = {
+  scope: (typeof AI_PROVIDER_ROUTE_SCOPE_OPTIONS)[number]["scope"];
+  label: string;
+  currentProfileId: string | null;
+  currentProfileLabel: string | null;
+  nextProfileId: string;
+  nextProfileLabel: string;
+  reason: string;
+  mode: "assign" | "reassign";
+  runLogHref: string;
+  failedRunLogHref: string;
+};
+
 export function buildAiProviderRoutingDiagnostics(input: {
   profiles: Array<
     AiProviderRoutingProfile &
@@ -84,4 +97,50 @@ export function buildAiProviderRoutingDiagnostics(input: {
       }),
     } satisfies AiProviderRoutingDiagnostic;
   });
+}
+
+export function buildAiProviderRoutingPatchSuggestions(
+  diagnostics: readonly AiProviderRoutingDiagnostic[]
+) {
+  return diagnostics
+    .filter(
+      item =>
+        item.suggestedProfileId &&
+        item.suggestedProfileLabel &&
+        (item.isUnassigned ||
+          (item.hasHighFailureRatio &&
+            item.suggestedProfileId !== item.assignedProfileId))
+    )
+    .map(item => ({
+      scope: item.scope,
+      label: item.label,
+      currentProfileId: item.assignedProfileId,
+      currentProfileLabel: item.assignedProfileLabel,
+      nextProfileId: item.suggestedProfileId as string,
+      nextProfileLabel: item.suggestedProfileLabel as string,
+      reason: item.suggestionReason ?? "建议切换到更合适的 Provider",
+      mode: (item.isUnassigned
+        ? "assign"
+        : "reassign") as AiProviderRoutingPatchSuggestion["mode"],
+      runLogHref: item.runLogHref,
+      failedRunLogHref: item.failedRunLogHref,
+    }))
+    .sort(
+      (left, right) =>
+        Number(right.mode === "assign") - Number(left.mode === "assign") ||
+        left.label.localeCompare(right.label)
+    ) satisfies AiProviderRoutingPatchSuggestion[];
+}
+
+export function applyAiProviderRoutingPatchSuggestions(
+  routingPreferences: AiProviderRoutingPreferences,
+  suggestions: readonly AiProviderRoutingPatchSuggestion[]
+) {
+  return suggestions.reduce(
+    (nextPreferences, suggestion) => ({
+      ...nextPreferences,
+      [suggestion.scope]: suggestion.nextProfileId,
+    }),
+    { ...routingPreferences }
+  );
 }

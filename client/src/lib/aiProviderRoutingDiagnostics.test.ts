@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildAiProviderRoutingDiagnostics } from "./aiProviderRoutingDiagnostics";
+import {
+  applyAiProviderRoutingPatchSuggestions,
+  buildAiProviderRoutingDiagnostics,
+  buildAiProviderRoutingPatchSuggestions,
+} from "./aiProviderRoutingDiagnostics";
 
 describe("aiProviderRoutingDiagnostics", () => {
   it("marks unassigned scopes and high-failure scopes with suggestions", () => {
@@ -119,5 +123,45 @@ describe("aiProviderRoutingDiagnostics", () => {
     expect(reviewScope?.suggestedProfileLabel).toBe("Local");
     expect(reviewScope?.failedRunLogHref).toContain("runLogRouteScope=review");
     expect(reviewScope?.failedRunLogHref).toContain("runLogStatus=failed");
+
+    const suggestions = buildAiProviderRoutingPatchSuggestions(diagnostics);
+    expect(suggestions.length).toBeGreaterThanOrEqual(2);
+    expect(suggestions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          scope: "records",
+          mode: "assign",
+          nextProfileLabel: "Local",
+        }),
+        expect.objectContaining({
+          scope: "review",
+          mode: "reassign",
+          currentProfileLabel: "Cloud",
+          nextProfileLabel: "Local",
+        }),
+      ])
+    );
+
+    expect(
+      applyAiProviderRoutingPatchSuggestions(
+        {
+          configTest: null,
+          preview: "local",
+          records: null,
+          analysis: null,
+          review: "cloud",
+          planning: "cloud",
+          memory: null,
+          alerts: null,
+          workflow: "cloud",
+        },
+        suggestions
+      )
+    ).toMatchObject({
+      records: "local",
+      review: "local",
+      preview: "local",
+      planning: "cloud",
+    });
   });
 });

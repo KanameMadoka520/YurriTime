@@ -4,7 +4,9 @@ import { summarizeAiApprovalRisks } from "./aiApprovalRisk";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
 import {
   buildAiProviderRoutingDiagnostics,
+  buildAiProviderRoutingPatchSuggestions,
   type AiProviderRoutingDiagnostic,
+  type AiProviderRoutingPatchSuggestion,
 } from "./aiProviderRoutingDiagnostics";
 import { buildAiRunLogHref } from "./aiRunLogRoute";
 import { formatFeatureLabel, formatRunStatus } from "./aiDisplay";
@@ -215,6 +217,7 @@ export type DashboardAiGovernanceSummary = {
     href: string;
   }>;
   providerRoutingDiagnostics: AiProviderRoutingDiagnostic[];
+  providerRoutingPatchSuggestions: AiProviderRoutingPatchSuggestion[];
   issueQueue: DashboardAiGovernanceIssue[];
   criticalIssueCount: number;
   recommendations: DashboardAiGovernanceRecommendation[];
@@ -993,6 +996,8 @@ export function buildDashboardAiGovernanceSummary(
         right.id.localeCompare(left.id)
     ),
   }).filter(item => item.isUnassigned || item.hasHighFailureRatio);
+  const providerRoutingPatchSuggestions =
+    buildAiProviderRoutingPatchSuggestions(providerRoutingDiagnostics);
   const providerHealthBaseline = buildDashboardAiGovernanceProviderHealthBaseline(
     {
       providerHealth,
@@ -1097,6 +1102,7 @@ export function buildDashboardAiGovernanceSummary(
     providerRoutingTotalCount,
     providerRoutingChecklist,
     providerRoutingDiagnostics,
+    providerRoutingPatchSuggestions,
     issueQueue,
     criticalIssueCount:
       runInsights.failedCount +
@@ -1132,6 +1138,7 @@ export function formatDashboardAiGovernanceMarkdown(
     `- Provider 数：${summary.providerHealth.length}`,
     `- 路由覆盖：${summary.providerRoutingAssignedCount}/${summary.providerRoutingTotalCount}`,
     `- 路由缺口/异常：${summary.providerRoutingDiagnostics.length}`,
+    `- 建议路由补丁：${summary.providerRoutingPatchSuggestions.length}`,
     `- 生成时间：${summary.generatedAt}`,
     "",
     "## 判断",
@@ -1212,6 +1219,21 @@ export function formatDashboardAiGovernanceMarkdown(
     );
   }
 
+  if (summary.providerRoutingPatchSuggestions.length > 0) {
+    lines.push(
+      "",
+      "## Provider 路由建议补丁",
+      ...summary.providerRoutingPatchSuggestions.map(
+        item =>
+          `- ${item.label}：${item.mode === "assign" ? "指定" : "改为"} ${
+            item.nextProfileLabel
+          }（当前 ${item.currentProfileLabel ?? "跟随主用/回退链"}；原因：${
+            item.reason
+          }）`
+      )
+    );
+  }
+
   if (summary.planEvidenceDebt) {
     lines.push(
       "",
@@ -1260,6 +1282,10 @@ export function formatDashboardAiGovernanceCsv(
       summary.providerRoutingDiagnostics.length,
     ]),
     csvLine([
+      "providerRoutingPatchSuggestionCount",
+      summary.providerRoutingPatchSuggestions.length,
+    ]),
+    csvLine([
       "providerBaselineChangedCount",
       summary.providerHealthBaseline?.changedCount ?? "",
     ]),
@@ -1299,6 +1325,16 @@ export function formatDashboardAiGovernanceCsv(
         item.recentFailedCount,
         item.suggestionReason ?? "",
         item.suggestedProfileLabel ?? "",
+      ])
+    ),
+    ...summary.providerRoutingPatchSuggestions.map(item =>
+      csvLine([
+        `providerRoutingPatch:${item.scope}`,
+        item.label,
+        item.mode,
+        item.currentProfileLabel ?? "",
+        item.nextProfileLabel,
+        item.reason,
       ])
     ),
   ].join("\n");

@@ -86,6 +86,7 @@ import {
   toAiRunLogPresetRecommendationDismissalKeySet,
 } from "@/lib/aiRunLogPresetRecommendationDismissals";
 import { buildAiPlaybookRecommendationDiagnostics } from "@/lib/aiRecommendationDiagnostics";
+import { applyAiProviderRoutingPatchSuggestions } from "@/lib/aiProviderRoutingDiagnostics";
 import {
   buildAiPlanEvidenceGapQueue,
   buildAiPlanEvidenceGapQueuePlanHref,
@@ -324,6 +325,20 @@ export default function Dashboard() {
   const routineProgressRollbackRef = useRef<{
     previousSerialized: string;
     pendingSerialized: string;
+  } | null>(null);
+  const aiConfigRollbackRef = useRef<{
+    previousData: unknown;
+    pendingRoutingPreferences: {
+      configTest: string | null;
+      preview: string | null;
+      records: string | null;
+      analysis: string | null;
+      review: string | null;
+      planning: string | null;
+      memory: string | null;
+      alerts: string | null;
+      workflow: string | null;
+    };
   } | null>(null);
   const [notificationPermission, setNotificationPermission] = useState<
     NotificationPermission | "unsupported"
@@ -621,6 +636,22 @@ export default function Dashboard() {
         }
       },
     });
+  const saveAiConfigMutation = trpc.ai.setConfig.useMutation({
+    onError: (_error, variables) => {
+      if (variables.action !== "set-routing") return;
+      const rollback = aiConfigRollbackRef.current;
+      if (!rollback) return;
+      utils.ai.getConfig.setData(undefined, rollback.previousData as any);
+      aiConfigRollbackRef.current = null;
+      toast.error("AI 路由配置保存失败");
+    },
+    onSuccess: async (_result, variables) => {
+      if (variables.action !== "set-routing") return;
+      aiConfigRollbackRef.current = null;
+      await utils.ai.getConfig.invalidate();
+      toast.success("已应用建议路由补丁");
+    },
+  });
   const aiInsightBuckets = useMemo(() => createTimeBuckets("week"), []);
   const aiInsightSeries = useMemo(
     () => buildAiInsightSeries(customRecords, aiInsightBuckets),
@@ -1080,6 +1111,40 @@ export default function Dashboard() {
     persistAiRunLogPresets(
       markAiRunLogPresetOpened(aiRunLogPresets, presetId)
     );
+  };
+
+  const handleApplySuggestedProviderRoutingPatch = async () => {
+    if (!aiConfigState) return;
+    if (aiGovernanceSummary.providerRoutingPatchSuggestions.length === 0) return;
+
+    const currentRoutingPreferences = {
+      configTest: aiConfigState.routingPreferences?.configTest ?? null,
+      preview: aiConfigState.routingPreferences?.preview ?? null,
+      records: aiConfigState.routingPreferences?.records ?? null,
+      analysis: aiConfigState.routingPreferences?.analysis ?? null,
+      review: aiConfigState.routingPreferences?.review ?? null,
+      planning: aiConfigState.routingPreferences?.planning ?? null,
+      memory: aiConfigState.routingPreferences?.memory ?? null,
+      alerts: aiConfigState.routingPreferences?.alerts ?? null,
+      workflow: aiConfigState.routingPreferences?.workflow ?? null,
+    };
+    const nextRoutingPreferences = applyAiProviderRoutingPatchSuggestions(
+      currentRoutingPreferences,
+      aiGovernanceSummary.providerRoutingPatchSuggestions
+    );
+
+    aiConfigRollbackRef.current = {
+      previousData: aiConfigState,
+      pendingRoutingPreferences: nextRoutingPreferences,
+    };
+    utils.ai.getConfig.setData(undefined, {
+      ...aiConfigState,
+      routingPreferences: nextRoutingPreferences,
+    });
+    await saveAiConfigMutation.mutateAsync({
+      action: "set-routing",
+      routingPreferences: nextRoutingPreferences,
+    });
   };
 
   const handleCleanupStaleAiRunLogPresets = () => {
@@ -1830,6 +1895,9 @@ export default function Dashboard() {
                 }
                 onMergeDuplicateRunLogPresets={
                   handleMergeDuplicateAiRunLogPresets
+                }
+                onApplyProviderRoutingPatch={
+                  handleApplySuggestedProviderRoutingPatch
                 }
                 dismissedRunLogPresetRecommendationKeys={
                   dismissedAiRunLogPresetRecommendationKeys

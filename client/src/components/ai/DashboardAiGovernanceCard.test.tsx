@@ -182,6 +182,34 @@ const summary: DashboardAiGovernanceSummary = {
         "/ai?section=ai-run-log&runLogRouteScope=review&runLogStatus=failed",
     },
   ],
+  providerRoutingPatchSuggestions: [
+    {
+      scope: "records",
+      label: "记录提取/文件问答",
+      currentProfileId: null,
+      currentProfileLabel: null,
+      nextProfileId: "local",
+      nextProfileLabel: "Local",
+      reason: "当前未指定首选 Provider",
+      mode: "assign",
+      runLogHref: "/ai?section=ai-run-log&runLogRouteScope=records",
+      failedRunLogHref:
+        "/ai?section=ai-run-log&runLogRouteScope=records&runLogStatus=failed",
+    },
+    {
+      scope: "review",
+      label: "周/月复盘",
+      currentProfileId: "cloud",
+      currentProfileLabel: "Cloud",
+      nextProfileId: "local",
+      nextProfileLabel: "Local",
+      reason: "最近失败率偏高",
+      mode: "reassign",
+      runLogHref: "/ai?section=ai-run-log&runLogRouteScope=review",
+      failedRunLogHref:
+        "/ai?section=ai-run-log&runLogRouteScope=review&runLogStatus=failed",
+    },
+  ],
   issueQueue: [
     {
       id: "provider-openai",
@@ -230,6 +258,7 @@ const summary: DashboardAiGovernanceSummary = {
 describe("DashboardAiGovernanceCard", () => {
   it("renders governance metrics, exports and approval-first AI action", () => {
     const onSaveRunLogPreset = vi.fn();
+    const onApplyProviderRoutingPatch = vi.fn();
     const onDismissRunLogPresetRecommendation = vi.fn();
     render(
       <DashboardAiGovernanceCard
@@ -254,6 +283,7 @@ describe("DashboardAiGovernanceCard", () => {
           },
         ]}
         onSaveRunLogPreset={onSaveRunLogPreset}
+        onApplyProviderRoutingPatch={onApplyProviderRoutingPatch}
         onDismissRunLogPresetRecommendation={
           onDismissRunLogPresetRecommendation
         }
@@ -292,6 +322,18 @@ describe("DashboardAiGovernanceCard", () => {
     );
     expect(reviewFailedHref.searchParams.get("runLogRouteScope")).toBe("review");
     expect(reviewFailedHref.searchParams.get("runLogStatus")).toBe("failed");
+    const routingPatchPreview = screen.getByTestId(
+      "dashboard-ai-governance-routing-patch-preview"
+    );
+    expect(routingPatchPreview.textContent).toContain("建议路由补丁预览");
+    expect(routingPatchPreview.textContent).toContain("记录提取/文件问答：指定Local");
+    expect(routingPatchPreview.textContent).toContain("周/月复盘：改为Local");
+    fireEvent.click(
+      within(routingPatchPreview).getByRole("button", {
+        name: "一键应用建议路由",
+      })
+    );
+    expect(onApplyProviderRoutingPatch).toHaveBeenCalledTimes(1);
 
     const trend = screen.getByTestId("dashboard-ai-governance-snapshot-trend");
     expect(trend.textContent).toContain("治理快照趋势");

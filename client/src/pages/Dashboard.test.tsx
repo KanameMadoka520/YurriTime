@@ -1,6 +1,11 @@
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { AI_PLAYBOOK_FAVORITES_KEY } from "@/lib/aiPlaybookFavorites";
 import {
   AI_PLAYBOOK_ROUTINE_PROGRESS_KEY,
@@ -30,8 +35,15 @@ const mocks = vi.hoisted(() => ({
   files: [] as unknown[],
   systemHealth: null as unknown,
   settingsValuesByKey: {} as Record<string, string | null>,
+  aiConfigSetData: vi.fn(),
+  aiConfigInvalidate: vi.fn(async () => undefined),
+  aiConfigSetMutateAsync: vi.fn(async (_variables?: any) => undefined),
   settingsSetData: vi.fn(),
   settingsSetMutate: vi.fn(),
+  aiConfigSetOptions: null as null | {
+    onError?: (error: Error, variables: any) => void;
+    onSuccess?: (result: unknown, variables: any) => void | Promise<void>;
+  },
   settingsSetOptions: [] as Array<{
     onError?: (error: Error, variables: { key: string; value: string }) => void;
     onSuccess?: (
@@ -90,6 +102,12 @@ vi.mock("@/components/ai/AutomationSystemHealthStrip", () => ({
 vi.mock("@/lib/trpc", () => ({
   trpc: {
     useUtils: () => ({
+      ai: {
+        getConfig: {
+          setData: mocks.aiConfigSetData,
+          invalidate: mocks.aiConfigInvalidate,
+        },
+      },
       settings: {
         get: {
           setData: mocks.settingsSetData,
@@ -137,6 +155,20 @@ vi.mock("@/lib/trpc", () => ({
       },
       getConfig: {
         useQuery: () => ({ data: mocks.aiConfigState }),
+      },
+      setConfig: {
+        useMutation: (options?: typeof mocks.aiConfigSetOptions) => {
+          mocks.aiConfigSetOptions = options ?? null;
+          return {
+            mutate: vi.fn(),
+            mutateAsync: vi.fn(async (variables: any) => {
+              const result = await mocks.aiConfigSetMutateAsync(variables);
+              await mocks.aiConfigSetOptions?.onSuccess?.(result, variables);
+              return result;
+            }),
+            isPending: false,
+          };
+        },
       },
     },
     file: {
@@ -261,8 +293,12 @@ describe("Dashboard", () => {
     mocks.files = [];
     mocks.systemHealth = null;
     mocks.settingsValuesByKey = {};
+    mocks.aiConfigSetData.mockReset();
+    mocks.aiConfigInvalidate.mockReset();
+    mocks.aiConfigSetMutateAsync.mockReset();
     mocks.settingsSetData.mockReset();
     mocks.settingsSetMutate.mockReset();
+    mocks.aiConfigSetOptions = null;
     mocks.settingsSetOptions = [];
   });
 
@@ -1371,7 +1407,7 @@ describe("Dashboard", () => {
     ).not.toContain("OpenAI 失败副本");
   });
 
-  it("surfaces provider routing diagnostics on the governance card", () => {
+  it("surfaces provider routing diagnostics on the governance card", async () => {
     mocks.authUser = { id: 1, username: "local" };
     mocks.aiConfigState = {
       routingPreferences: {
@@ -1473,6 +1509,39 @@ describe("Dashboard", () => {
     );
     expect(failedHref.searchParams.get("runLogRouteScope")).toBe("review");
     expect(failedHref.searchParams.get("runLogStatus")).toBe("failed");
+
+    const patchPreview = screen.getByTestId(
+      "dashboard-ai-governance-routing-patch-preview"
+    );
+    expect(patchPreview.textContent).toContain("建议路由补丁预览");
+    fireEvent.click(
+      within(patchPreview).getByRole("button", { name: "一键应用建议路由" })
+    );
+
+    expect(mocks.aiConfigSetData).toHaveBeenCalledWith(
+      undefined,
+      expect.objectContaining({
+        routingPreferences: expect.objectContaining({
+          records: "local",
+          review: "local",
+          preview: "local",
+          planning: "cloud",
+        }),
+      })
+    );
+    expect(mocks.aiConfigSetMutateAsync).toHaveBeenCalledWith({
+      action: "set-routing",
+      routingPreferences: expect.objectContaining({
+        records: "local",
+        review: "local",
+        preview: "local",
+        planning: "cloud",
+      }),
+    });
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mocks.aiConfigInvalidate).toHaveBeenCalled();
   });
 
   it("shows a configuration CTA when saved AI favorites are empty or invalid", () => {

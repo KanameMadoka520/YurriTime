@@ -58,6 +58,7 @@ type DashboardAiGovernanceCardProps = {
   onOpenRunLogPreset?: (presetId: string) => Promise<unknown> | unknown;
   onCleanupStaleRunLogPresets?: () => Promise<unknown> | unknown;
   onMergeDuplicateRunLogPresets?: () => Promise<unknown> | unknown;
+  onApplyProviderRoutingPatch?: () => Promise<unknown> | unknown;
   dismissedRunLogPresetRecommendationKeys?: ReadonlySet<string>;
   onDismissRunLogPresetRecommendation?: (
     recommendationKey: string
@@ -154,12 +155,16 @@ export function DashboardAiGovernanceCard({
   onOpenRunLogPreset,
   onCleanupStaleRunLogPresets,
   onMergeDuplicateRunLogPresets,
+  onApplyProviderRoutingPatch,
   dismissedRunLogPresetRecommendationKeys,
   onDismissRunLogPresetRecommendation,
   isSavingRunLogPreset = false,
 }: DashboardAiGovernanceCardProps) {
   const [maintenanceResult, setMaintenanceResult] =
     useState<AiRunLogPresetMaintenanceActionResult | null>(null);
+  const [routingPatchAppliedCount, setRoutingPatchAppliedCount] = useState<
+    number | null
+  >(null);
   const markdown = formatDashboardAiGovernanceMarkdown(summary);
   const csv = formatDashboardAiGovernanceCsv(summary);
   const json = formatDashboardAiGovernanceJson(summary);
@@ -205,6 +210,12 @@ export function DashboardAiGovernanceCard({
     );
     await onMergeDuplicateRunLogPresets();
     setMaintenanceResult(result);
+  };
+
+  const handleApplyProviderRoutingPatch = async () => {
+    if (!onApplyProviderRoutingPatch) return;
+    await onApplyProviderRoutingPatch();
+    setRoutingPatchAppliedCount(summary.providerRoutingPatchSuggestions.length);
   };
   const metrics = [
     {
@@ -495,6 +506,59 @@ export function DashboardAiGovernanceCard({
                 </div>
               ))}
             </div>
+            {summary.providerRoutingPatchSuggestions.length > 0 ? (
+              <div
+                className="mt-3 rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 text-xs text-muted-foreground"
+                data-testid="dashboard-ai-governance-routing-patch-preview"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-medium text-foreground">
+                      建议路由补丁预览
+                    </p>
+                    <p className="mt-1">
+                      将一次性处理
+                      {summary.providerRoutingPatchSuggestions.length}
+                      个能力域的路由缺口或异常分配。
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!onApplyProviderRoutingPatch}
+                    onClick={() => {
+                      void handleApplyProviderRoutingPatch();
+                    }}
+                  >
+                    一键应用建议路由
+                  </Button>
+                </div>
+                <div className="mt-3 space-y-1">
+                  {summary.providerRoutingPatchSuggestions.map(item => (
+                    <p key={`routing-patch-${item.scope}`}>
+                      {item.label}：
+                      {item.mode === "assign" ? "指定" : "改为"}
+                      {item.nextProfileLabel}
+                      （当前 {item.currentProfileLabel ?? "跟随主用/回退链"}；原因：
+                      {item.reason}）
+                    </p>
+                  ))}
+                </div>
+                {routingPatchAppliedCount ? (
+                  <div
+                    className="mt-3 rounded-md border border-emerald-500/20 bg-emerald-500/10 p-3"
+                    data-testid="dashboard-ai-governance-routing-patch-result"
+                  >
+                    <p className="font-medium text-foreground">应用结果</p>
+                    <p className="mt-1">
+                      已应用 {routingPatchAppliedCount}
+                      个能力域的建议路由补丁。建议继续查看失败日志或打开路由配置核对结果。
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
 
