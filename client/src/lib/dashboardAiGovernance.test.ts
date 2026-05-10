@@ -369,6 +369,15 @@ describe("dashboardAiGovernance", () => {
         }),
       ])
     );
+    expect(summary.actionQueue.map(item => item.id)).toEqual(
+      expect.arrayContaining([
+        "action-approvals-high-risk",
+        "action-failed-runs",
+        "action-routing-patch",
+        "action-plan-evidence-next",
+        "action-workspace-assets",
+      ])
+    );
     expect(summary.issueQueue.map(item => item.source)).toEqual(
       expect.arrayContaining(["provider", "approval", "run", "asset", "memory"])
     );
@@ -546,6 +555,7 @@ describe("dashboardAiGovernance", () => {
     expect(markdown).toContain("Provider 基线对比");
     expect(markdown).toContain("Provider 路由诊断");
     expect(markdown).toContain("AI 资产修复包");
+    expect(markdown).toContain("治理行动队列");
     expect(markdown).toContain("重名资产：提示词 · 周复盘提示词 × 2");
     expect(markdown).toContain("下一条：补齐自动化验收证据");
     expect(markdown).toContain("缺口标签：缺验证 / 缺产物");
@@ -553,6 +563,7 @@ describe("dashboardAiGovernance", () => {
     expect(csv.split("\n")[0]).toBe("metric,value");
     expect(csv).toContain("failedRuns,1");
     expect(csv).toContain(`issueQueueCount,${summary.issueQueue.length}`);
+    expect(csv).toContain(`actionQueueCount,${summary.actionQueue.length}`);
     expect(csv).toContain("providerCount,1");
     expect(csv).toContain("workspaceAssetRepairInventoryReviewHref");
     expect(csv).toContain("providerRoutingDiagnosticCount");

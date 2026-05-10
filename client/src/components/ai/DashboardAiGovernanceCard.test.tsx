@@ -257,6 +257,58 @@ const summary: DashboardAiGovernanceSummary = {
         "/ai?section=ai-run-log&runLogRouteScope=review&runLogStatus=failed",
     },
   ],
+  actionQueue: [
+    {
+      id: "action-approvals-high-risk",
+      severity: "critical",
+      title: "审批 1 个高风险草稿",
+      body: "逐条人工确认后再应用，避免覆盖计划、日程或记录。",
+      href: "/ai?section=ai-approval-inbox",
+      track: "approval",
+      mode: "manual-review",
+      effort: "standard",
+    },
+    {
+      id: "action-failed-runs",
+      severity: "warning",
+      title: "复盘 2 次失败运行",
+      body: "优先定位 provider、JSON 解析、文件上下文或提示词约束问题。",
+      href: "/ai?section=ai-run-log",
+      track: "run",
+      mode: "manual-review",
+      effort: "standard",
+    },
+    {
+      id: "action-routing-patch",
+      severity: "warning",
+      title: "应用 2 个建议路由补丁",
+      body: "其中 1 个属于失败率偏高能力域的重分配。",
+      href: "/ai?section=ai-provider-config",
+      track: "routing",
+      mode: "direct-fix",
+      effort: "quick",
+    },
+    {
+      id: "action-plan-evidence-next",
+      severity: "warning",
+      title: "补齐证据：补齐自动化验收证据",
+      body: "补验证和产物 · 15分钟冲刺 · 必须确认",
+      href: "/records?templateId=starter_ai_plan_evidence",
+      track: "evidence",
+      mode: "direct-fix",
+      effort: "standard",
+    },
+    {
+      id: "action-workspace-assets",
+      severity: "info",
+      title: "整理 AI 工作区资产",
+      body: "重名 1 组，待复查记忆 1 张，无标签记忆 1 张。",
+      href: "/ai?action=inbox-preview&autoRun=1&draftText=AI%20%E5%B7%A5%E4%BD%9C%E5%8C%BA%E8%B5%84%E4%BA%A7",
+      track: "asset",
+      mode: "guided-ai",
+      effort: "standard",
+    },
+  ],
   issueQueue: [
     {
       id: "provider-openai",
@@ -419,6 +471,18 @@ describe("DashboardAiGovernanceCard", () => {
       })
     );
     expect(onApplyProviderRoutingPatch).toHaveBeenCalledTimes(1);
+
+    const actionQueue = screen.getByTestId(
+      "dashboard-ai-governance-action-queue"
+    );
+    expect(actionQueue.textContent).toContain("治理行动队列");
+    expect(actionQueue.textContent).toContain("审批 1 个高风险草稿");
+    expect(actionQueue.textContent).toContain("复盘 2 次失败运行");
+    expect(actionQueue.textContent).toContain("应用 2 个建议路由补丁");
+    expect(actionQueue.textContent).toContain("整理 AI 工作区资产");
+    expect(actionQueue.textContent).toContain("人工确认");
+    expect(actionQueue.textContent).toContain("直接处理");
+    expect(actionQueue.textContent).toContain("AI 协助");
 
     const trend = screen.getByTestId("dashboard-ai-governance-snapshot-trend");
     expect(trend.textContent).toContain("治理快照趋势");

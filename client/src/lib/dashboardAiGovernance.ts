@@ -44,6 +44,31 @@ export type DashboardAiGovernanceRecommendation = {
   href: string;
 };
 
+export type DashboardAiGovernanceActionTrack =
+  | "approval"
+  | "run"
+  | "routing"
+  | "evidence"
+  | "asset";
+
+export type DashboardAiGovernanceActionMode =
+  | "manual-review"
+  | "guided-ai"
+  | "direct-fix";
+
+export type DashboardAiGovernanceActionEffort = "quick" | "standard" | "deep";
+
+export type DashboardAiGovernanceActionItem = {
+  id: string;
+  severity: DashboardAiGovernanceRecommendationSeverity;
+  title: string;
+  body: string;
+  href: string;
+  track: DashboardAiGovernanceActionTrack;
+  mode: DashboardAiGovernanceActionMode;
+  effort: DashboardAiGovernanceActionEffort;
+};
+
 export type DashboardAiGovernanceIssueSeverity =
   | "critical"
   | "warning"
@@ -74,6 +99,49 @@ export function formatDashboardAiGovernanceIssueSource(
       return "记忆";
     case "provider":
       return "接口";
+  }
+}
+
+export function formatDashboardAiGovernanceActionTrack(
+  track: DashboardAiGovernanceActionTrack
+) {
+  switch (track) {
+    case "approval":
+      return "审批";
+    case "run":
+      return "运行";
+    case "routing":
+      return "路由";
+    case "evidence":
+      return "证据";
+    case "asset":
+      return "资产";
+  }
+}
+
+export function formatDashboardAiGovernanceActionMode(
+  mode: DashboardAiGovernanceActionMode
+) {
+  switch (mode) {
+    case "manual-review":
+      return "人工确认";
+    case "guided-ai":
+      return "AI 协助";
+    case "direct-fix":
+      return "直接处理";
+  }
+}
+
+export function formatDashboardAiGovernanceActionEffort(
+  effort: DashboardAiGovernanceActionEffort
+) {
+  switch (effort) {
+    case "quick":
+      return "5 分钟";
+    case "standard":
+      return "15 分钟";
+    case "deep":
+      return "30 分钟以上";
   }
 }
 
@@ -255,6 +323,7 @@ export type DashboardAiGovernanceSummary = {
   }>;
   providerRoutingDiagnostics: AiProviderRoutingDiagnostic[];
   providerRoutingPatchSuggestions: AiProviderRoutingPatchSuggestion[];
+  actionQueue: DashboardAiGovernanceActionItem[];
   issueQueue: DashboardAiGovernanceIssue[];
   criticalIssueCount: number;
   recommendations: DashboardAiGovernanceRecommendation[];
@@ -305,6 +374,9 @@ const APPROVAL_INBOX_HREF = buildAiAssistantHref({
 });
 const WORKSPACE_ASSETS_HREF = buildAiAssistantHref({
   sectionId: "ai-workspace-assets",
+});
+const AI_CONFIG_HREF = buildAiAssistantHref({
+  sectionId: "ai-provider-config",
 });
 
 function csvEscape(value: unknown) {
@@ -991,6 +1063,133 @@ function buildIssueQueue(input: {
   return issues.slice(0, 8);
 }
 
+function buildActionQueue(input: {
+  highRiskApprovals: number;
+  mediumRiskApprovals: number;
+  failedRuns: number;
+  providerRoutingPatchSuggestions: DashboardAiGovernanceSummary["providerRoutingPatchSuggestions"];
+  planEvidenceDebt: DashboardAiGovernancePlanEvidenceDebt | null;
+  workspaceAssetRepairPack: DashboardAiGovernanceWorkspaceAssetRepairPack;
+}) {
+  const actions: DashboardAiGovernanceActionItem[] = [];
+
+  if (input.highRiskApprovals > 0) {
+    actions.push({
+      id: "action-approvals-high-risk",
+      severity: "critical",
+      title: `审批 ${input.highRiskApprovals} 个高风险草稿`,
+      body: "逐条人工确认后再应用，避免覆盖计划、日程或记录。",
+      href: APPROVAL_INBOX_HREF,
+      track: "approval",
+      mode: "manual-review",
+      effort: "standard",
+    });
+  } else if (input.mediumRiskApprovals > 0) {
+    actions.push({
+      id: "action-approvals-medium-risk",
+      severity: "warning",
+      title: `复核 ${input.mediumRiskApprovals} 个中风险草稿`,
+      body: "按功能分组快速确认，避免草稿长期积压后失去上下文。",
+      href: APPROVAL_INBOX_HREF,
+      track: "approval",
+      mode: "manual-review",
+      effort: "quick",
+    });
+  }
+
+  if (input.failedRuns > 0) {
+    actions.push({
+      id: "action-failed-runs",
+      severity: "warning",
+      title: `复盘 ${input.failedRuns} 次失败运行`,
+      body: "优先定位 provider、JSON 解析、文件上下文或提示词约束问题。",
+      href: RUN_LOG_HREF,
+      track: "run",
+      mode: "manual-review",
+      effort: "standard",
+    });
+  }
+
+  if (input.providerRoutingPatchSuggestions.length > 0) {
+    const reassignCount = input.providerRoutingPatchSuggestions.filter(
+      item => item.mode === "reassign"
+    ).length;
+    actions.push({
+      id: "action-routing-patch",
+      severity: reassignCount > 0 ? "warning" : "info",
+      title: `应用 ${input.providerRoutingPatchSuggestions.length} 个建议路由补丁`,
+      body:
+        reassignCount > 0
+          ? `其中 ${reassignCount} 个属于失败率偏高能力域的重分配。`
+          : "优先补齐未指定 Provider 的能力域路由覆盖。",
+      href: AI_CONFIG_HREF,
+      track: "routing",
+      mode: "direct-fix",
+      effort: "quick",
+    });
+  }
+
+  if (input.planEvidenceDebt?.nextItem) {
+    actions.push({
+      id: "action-plan-evidence-next",
+      severity:
+        input.planEvidenceDebt.debtLevel === "critical" ? "critical" : "warning",
+      title: `补齐证据：${input.planEvidenceDebt.nextItem.title}`,
+      body: `${input.planEvidenceDebt.nextItem.nextActionLabel} · ${input.planEvidenceDebt.nextItem.effortLabel} · ${input.planEvidenceDebt.nextItem.confirmationLabel}`,
+      href:
+        input.planEvidenceDebt.nextItem.fillHref ||
+        input.planEvidenceDebt.aiTriageHref ||
+        buildCustomRecordsHref(),
+      track: "evidence",
+      mode: "direct-fix",
+      effort:
+        input.planEvidenceDebt.nextItem.effortLabel.includes("5")
+          ? "quick"
+          : input.planEvidenceDebt.nextItem.effortLabel.includes("15")
+            ? "standard"
+            : "deep",
+    });
+  }
+
+  if (
+    input.workspaceAssetRepairPack.duplicateGroups.length > 0 ||
+    input.workspaceAssetRepairPack.staleMemoryCards.length > 0 ||
+    input.workspaceAssetRepairPack.untaggedMemoryCards.length > 0
+  ) {
+    actions.push({
+      id: "action-workspace-assets",
+      severity: "info",
+      title: "整理 AI 工作区资产",
+      body: `重名 ${input.workspaceAssetRepairPack.duplicateGroups.length} 组，待复查记忆 ${input.workspaceAssetRepairPack.staleMemoryCards.length} 张，无标签记忆 ${input.workspaceAssetRepairPack.untaggedMemoryCards.length} 张。`,
+      href: input.workspaceAssetRepairPack.inventoryReviewHref,
+      track: "asset",
+      mode: "guided-ai",
+      effort: "standard",
+    });
+  }
+
+  const severityRank = {
+    critical: 0,
+    warning: 1,
+    info: 2,
+    success: 3,
+  } as const;
+  const effortRank = {
+    quick: 0,
+    standard: 1,
+    deep: 2,
+  } as const;
+
+  return actions
+    .sort(
+      (left, right) =>
+        severityRank[left.severity] - severityRank[right.severity] ||
+        effortRank[left.effort] - effortRank[right.effort] ||
+        left.title.localeCompare(right.title)
+    )
+    .slice(0, 6);
+}
+
 export function buildDashboardAiGovernanceSummary(
   input: DashboardAiGovernanceInput
 ): DashboardAiGovernanceSummary {
@@ -1136,6 +1335,14 @@ export function buildDashboardAiGovernanceSummary(
     staleMemoryCards: workspaceInventory.staleMemoryCards,
     planEvidenceDebt,
   });
+  const actionQueue = buildActionQueue({
+    highRiskApprovals: approvalRisks.high,
+    mediumRiskApprovals: approvalRisks.medium,
+    failedRuns: runInsights.failedCount,
+    providerRoutingPatchSuggestions,
+    planEvidenceDebt,
+    workspaceAssetRepairPack,
+  });
 
   return {
     generatedAt: formatGeneratedAt(input.generatedAt),
@@ -1165,6 +1372,7 @@ export function buildDashboardAiGovernanceSummary(
     providerRoutingChecklist,
     providerRoutingDiagnostics,
     providerRoutingPatchSuggestions,
+    actionQueue,
     issueQueue,
     criticalIssueCount:
       runInsights.failedCount +
@@ -1197,6 +1405,7 @@ export function formatDashboardAiGovernanceMarkdown(
     `- 最近快照：${summary.snapshotTrend.latest?.score ?? "无"}`,
     `- 快照均分：${summary.snapshotTrend.averageScore}`,
     `- 处置队列：${summary.issueQueue.length}`,
+    `- 行动队列：${summary.actionQueue.length}`,
     `- Provider 数：${summary.providerHealth.length}`,
     `- 资产修复包建议：${summary.workspaceAssetRepairPack.recommendations.length}`,
     `- 路由覆盖：${summary.providerRoutingAssignedCount}/${summary.providerRoutingTotalCount}`,
@@ -1236,6 +1445,23 @@ export function formatDashboardAiGovernanceMarkdown(
           )}%，失败 ${item.failedCount}，警告 ${item.warningCount}，待审批 ${
             item.previewReadyCount
           }${item.latestError ? `，最近问题：${item.latestError}` : ""}`
+      )
+    );
+  }
+
+  if (summary.actionQueue.length > 0) {
+    lines.push(
+      "",
+      "## 治理行动队列",
+      ...summary.actionQueue.map(
+        item =>
+          `- [${item.severity}] ${item.title} / ${formatDashboardAiGovernanceActionTrack(
+            item.track
+          )} / ${formatDashboardAiGovernanceActionMode(
+            item.mode
+          )} / ${formatDashboardAiGovernanceActionEffort(item.effort)}：${
+            item.body
+          }`
       )
     );
   }
@@ -1387,6 +1613,7 @@ export function formatDashboardAiGovernanceCsv(
     csvLine(["snapshotAverageScore", summary.snapshotTrend.averageScore]),
     csvLine(["snapshotScoreDelta", summary.snapshotTrend.scoreDelta ?? ""]),
     csvLine(["issueQueueCount", summary.issueQueue.length]),
+    csvLine(["actionQueueCount", summary.actionQueue.length]),
     csvLine(["providerCount", summary.providerHealth.length]),
     csvLine(["providerRoutingAssignedCount", summary.providerRoutingAssignedCount]),
     csvLine(["providerRoutingTotalCount", summary.providerRoutingTotalCount]),
@@ -1428,6 +1655,16 @@ export function formatDashboardAiGovernanceCsv(
     ),
     ...summary.issueQueue.map(item =>
       csvLine([`issue:${item.id}`, item.severity, item.title])
+    ),
+    ...summary.actionQueue.map(item =>
+      csvLine([
+        `action:${item.id}`,
+        item.severity,
+        item.track,
+        item.mode,
+        item.effort,
+        item.title,
+      ])
     ),
     ...summary.providerHealth.map(item =>
       csvLine([

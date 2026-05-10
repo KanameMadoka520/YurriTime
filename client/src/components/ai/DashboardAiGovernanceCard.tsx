@@ -34,6 +34,9 @@ import {
   buildDashboardAiGovernanceSnapshotRecordHref,
   buildDashboardAiProviderHealthReviewHref,
   buildDashboardAiProviderHealthRecordHref,
+  formatDashboardAiGovernanceActionEffort,
+  formatDashboardAiGovernanceActionMode,
+  formatDashboardAiGovernanceActionTrack,
   formatDashboardAiGovernanceCsv,
   formatDashboardAiGovernanceIssueSource,
   formatDashboardAiGovernanceJson,
@@ -896,6 +899,50 @@ export function DashboardAiGovernanceCard({
                   </div>
                 );
               })}
+            </div>
+          </div>
+        ) : null}
+
+        {summary.actionQueue.length > 0 ? (
+          <div
+            className="rounded-xl border border-border/60 bg-background/35 p-4"
+            data-testid="dashboard-ai-governance-action-queue"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">治理行动队列</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  把首页分散的修复块压成一个优先队列，按风险、耗时和执行方式排序。
+                </p>
+              </div>
+              <Badge variant="outline">{summary.actionQueue.length} 项</Badge>
+            </div>
+            <div className="mt-3 grid gap-2 md:grid-cols-2">
+              {summary.actionQueue.map(item => (
+                <a
+                  key={item.id}
+                  href={item.href}
+                  className={`rounded-lg border p-3 text-left transition hover:bg-background/60 ${getRecommendationTone(
+                    item.severity
+                  )}`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-medium">{item.title}</p>
+                    <Badge variant="secondary">
+                      {formatDashboardAiGovernanceActionTrack(item.track)}
+                    </Badge>
+                    <Badge variant="outline">
+                      {formatDashboardAiGovernanceActionMode(item.mode)}
+                    </Badge>
+                    <Badge variant="outline">
+                      {formatDashboardAiGovernanceActionEffort(item.effort)}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {item.body}
+                  </p>
+                </a>
+              ))}
             </div>
           </div>
         ) : null}
