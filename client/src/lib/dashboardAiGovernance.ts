@@ -17,7 +17,10 @@ import type {
 } from "./aiProviderRouting";
 import { buildAiRunLogInsights } from "./aiRunInsights";
 import type { AiWorkspaceAssets } from "./aiWorkspace";
-import { buildAiWorkspaceInventory } from "./aiWorkspaceInventory";
+import {
+  buildAiWorkspaceInventory,
+  buildAiWorkspaceInventoryReviewHref,
+} from "./aiWorkspaceInventory";
 import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
 import { buildCustomRecordsHref } from "./recordsRoute";
 
@@ -196,6 +199,29 @@ export type DashboardAiGovernanceProviderHealthBaseline = {
   items: DashboardAiGovernanceProviderHealthBaselineItem[];
 };
 
+export type DashboardAiGovernanceWorkspaceAssetRepairPack = {
+  duplicateGroups: Array<{
+    kind: string;
+    label: string;
+    title: string;
+    count: number;
+  }>;
+  staleMemoryCards: Array<{
+    id: string;
+    title: string;
+    summary: string;
+    updatedAt: string;
+    lastReviewedAt: string | null;
+  }>;
+  untaggedMemoryCards: Array<{
+    id: string;
+    title: string;
+    summary: string;
+  }>;
+  recommendations: string[];
+  inventoryReviewHref: string;
+};
+
 export type DashboardAiGovernanceSummary = {
   generatedAt: string;
   score: number;
@@ -218,6 +244,7 @@ export type DashboardAiGovernanceSummary = {
   snapshotTrend: DashboardAiGovernanceSnapshotTrend;
   providerHealth: DashboardAiGovernanceProviderHealth[];
   providerHealthBaseline: DashboardAiGovernanceProviderHealthBaseline | null;
+  workspaceAssetRepairPack: DashboardAiGovernanceWorkspaceAssetRepairPack;
   providerRoutingAssignedCount: number;
   providerRoutingTotalCount: number;
   providerRoutingChecklist: Array<{
@@ -981,6 +1008,30 @@ export function buildDashboardAiGovernanceSummary(
     now,
     staleMemoryMs: input.staleMemoryMs ?? undefined,
   });
+  const workspaceAssetRepairPack = {
+    duplicateGroups: workspaceInventory.duplicateTitleGroups.slice(0, 4),
+    staleMemoryCards: workspaceInventory.staleMemoryCards
+      .slice(0, 4)
+      .map(card => ({
+        id: card.id,
+        title: card.title,
+        summary: card.summary,
+        updatedAt: card.updatedAt,
+        lastReviewedAt: card.lastReviewedAt,
+      })),
+    untaggedMemoryCards: workspaceInventory.untaggedMemoryCards
+      .slice(0, 4)
+      .map(card => ({
+        id: card.id,
+        title: card.title,
+        summary: card.summary,
+      })),
+    recommendations: workspaceInventory.recommendations.slice(0, 3),
+    inventoryReviewHref: buildAiWorkspaceInventoryReviewHref({
+      assets: input.workspaceAssets,
+      now,
+    }),
+  } satisfies DashboardAiGovernanceWorkspaceAssetRepairPack;
   const snapshotTrend = buildDashboardAiGovernanceSnapshotTrend(
     input.governanceSnapshotRecords ?? []
   );
@@ -1108,6 +1159,7 @@ export function buildDashboardAiGovernanceSummary(
     snapshotTrend,
     providerHealth,
     providerHealthBaseline,
+    workspaceAssetRepairPack,
     providerRoutingAssignedCount,
     providerRoutingTotalCount,
     providerRoutingChecklist,
@@ -1146,6 +1198,7 @@ export function formatDashboardAiGovernanceMarkdown(
     `- 快照均分：${summary.snapshotTrend.averageScore}`,
     `- 处置队列：${summary.issueQueue.length}`,
     `- Provider 数：${summary.providerHealth.length}`,
+    `- 资产修复包建议：${summary.workspaceAssetRepairPack.recommendations.length}`,
     `- 路由覆盖：${summary.providerRoutingAssignedCount}/${summary.providerRoutingTotalCount}`,
     `- 路由缺口/异常：${summary.providerRoutingDiagnostics.length}`,
     `- 建议路由补丁：${summary.providerRoutingPatchSuggestions.length}`,
@@ -1204,6 +1257,29 @@ export function formatDashboardAiGovernanceMarkdown(
           } / 警告变化 ${
             item.warningCountDelta == null ? "新接口" : item.warningCountDelta
           }`
+      )
+    );
+  }
+
+  if (
+    summary.workspaceAssetRepairPack.duplicateGroups.length > 0 ||
+    summary.workspaceAssetRepairPack.staleMemoryCards.length > 0 ||
+    summary.workspaceAssetRepairPack.untaggedMemoryCards.length > 0
+  ) {
+    lines.push(
+      "",
+      "## AI 资产修复包",
+      ...summary.workspaceAssetRepairPack.recommendations.map(
+        item => `- 建议：${item}`
+      ),
+      ...summary.workspaceAssetRepairPack.duplicateGroups.map(
+        item => `- 重名资产：${item.label} · ${item.title} × ${item.count}`
+      ),
+      ...summary.workspaceAssetRepairPack.staleMemoryCards.map(
+        item => `- 待复查记忆：${item.title} · ${item.summary}`
+      ),
+      ...summary.workspaceAssetRepairPack.untaggedMemoryCards.map(
+        item => `- 无标签记忆：${item.title} · ${item.summary}`
       )
     );
   }
@@ -1288,6 +1364,10 @@ export function formatDashboardAiGovernanceCsv(
     csvLine(["duplicateAssetGroups", summary.duplicateAssetGroups]),
     csvLine(["staleMemoryCards", summary.staleMemoryCards]),
     csvLine(["untaggedMemoryCards", summary.untaggedMemoryCards]),
+    csvLine([
+      "workspaceAssetRepairInventoryReviewHref",
+      summary.workspaceAssetRepairPack.inventoryReviewHref,
+    ]),
     csvLine(["planEvidenceDebtScore", summary.planEvidenceDebtScore]),
     csvLine(["planEvidenceDebtTotal", summary.planEvidenceDebt?.total ?? ""]),
     csvLine([

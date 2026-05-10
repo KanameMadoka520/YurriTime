@@ -328,6 +328,26 @@ describe("dashboardAiGovernance", () => {
         nextActionLabel: "补验证和产物",
       }),
     });
+    expect(summary.workspaceAssetRepairPack).toMatchObject({
+      inventoryReviewHref: expect.stringContaining("/ai?"),
+      duplicateGroups: [
+        expect.objectContaining({
+          label: "提示词",
+          title: "周复盘提示词",
+          count: 2,
+        }),
+      ],
+      staleMemoryCards: [
+        expect.objectContaining({
+          title: "睡眠风险",
+        }),
+      ],
+      untaggedMemoryCards: [
+        expect.objectContaining({
+          title: "睡眠风险",
+        }),
+      ],
+    });
     expect(summary.snapshotTrend.latest?.score).toBe(55);
     expect(summary.providerHealth[0]).toMatchObject({
       label: "OpenAI",
@@ -426,7 +446,7 @@ describe("dashboardAiGovernance", () => {
           error: "供应商超时",
         }),
       ],
-      workspaceAssets: getDefaultAiWorkspaceAssets(),
+      workspaceAssets: createAssets(),
       providerRoutingPreferences: {
         configTest: null,
         preview: "local",
@@ -525,6 +545,8 @@ describe("dashboardAiGovernance", () => {
     expect(markdown).toContain("Provider 健康");
     expect(markdown).toContain("Provider 基线对比");
     expect(markdown).toContain("Provider 路由诊断");
+    expect(markdown).toContain("AI 资产修复包");
+    expect(markdown).toContain("重名资产：提示词 · 周复盘提示词 × 2");
     expect(markdown).toContain("下一条：补齐自动化验收证据");
     expect(markdown).toContain("缺口标签：缺验证 / 缺产物");
     expect(markdown).toContain("处置队列");
@@ -532,6 +554,7 @@ describe("dashboardAiGovernance", () => {
     expect(csv).toContain("failedRuns,1");
     expect(csv).toContain(`issueQueueCount,${summary.issueQueue.length}`);
     expect(csv).toContain("providerCount,1");
+    expect(csv).toContain("workspaceAssetRepairInventoryReviewHref");
     expect(csv).toContain("providerRoutingDiagnosticCount");
     expect(csv).toContain("planEvidenceDebtQuickWinHref");
     expect(csv).toContain("providerBaselineChangedCount");

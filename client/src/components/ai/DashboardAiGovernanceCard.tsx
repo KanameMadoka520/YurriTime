@@ -508,6 +508,78 @@ export function DashboardAiGovernanceCard({
           </div>
         ) : null}
 
+        {summary.workspaceAssetRepairPack.duplicateGroups.length > 0 ||
+        summary.workspaceAssetRepairPack.staleMemoryCards.length > 0 ||
+        summary.workspaceAssetRepairPack.untaggedMemoryCards.length > 0 ? (
+          <div
+            className="rounded-xl border border-border/60 bg-background/35 p-4"
+            data-testid="dashboard-ai-governance-asset-repair-pack"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">资产治理修复包</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  先处理重名资产、长期未复查记忆和无标签记忆，再决定要沉淀哪些高价值资产。
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">
+                  重名 {summary.workspaceAssetRepairPack.duplicateGroups.length} 组
+                </Badge>
+                <Badge variant="secondary">
+                  待复查 {summary.workspaceAssetRepairPack.staleMemoryCards.length} 张
+                </Badge>
+              </div>
+            </div>
+            <div className="mt-3 space-y-1 rounded-lg border border-border/60 bg-background/40 p-3 text-xs text-muted-foreground">
+              <p className="font-medium text-foreground">当前建议</p>
+              {summary.workspaceAssetRepairPack.recommendations.map(item => (
+                <p key={`asset-pack-recommendation-${item}`}>{item}</p>
+              ))}
+            </div>
+            {summary.workspaceAssetRepairPack.duplicateGroups.length > 0 ? (
+              <div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">重名资产</p>
+                {summary.workspaceAssetRepairPack.duplicateGroups.map(item => (
+                  <p key={`asset-duplicate-${item.kind}-${item.title}`} className="mt-1">
+                    {item.label} · {item.title} × {item.count}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+            {summary.workspaceAssetRepairPack.staleMemoryCards.length > 0 ? (
+              <div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">待复查记忆</p>
+                {summary.workspaceAssetRepairPack.staleMemoryCards.map(card => (
+                  <p key={`asset-stale-memory-${card.id}`} className="mt-1">
+                    {card.title} · {card.summary}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+            {summary.workspaceAssetRepairPack.untaggedMemoryCards.length > 0 ? (
+              <div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">无标签记忆</p>
+                {summary.workspaceAssetRepairPack.untaggedMemoryCards.map(card => (
+                  <p key={`asset-untagged-memory-${card.id}`} className="mt-1">
+                    {card.title} · {card.summary}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button asChild size="sm" variant="outline">
+                <a href={summary.workspaceAssetRepairPack.inventoryReviewHref}>
+                  AI 整理资产
+                </a>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <a href={WORKSPACE_ASSETS_HREF}>打开资产体检</a>
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
         {summary.providerRoutingChecklist.length > 0 ? (
           <div className="rounded-xl border border-border/60 bg-background/35 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">

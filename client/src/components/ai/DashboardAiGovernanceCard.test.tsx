@@ -148,6 +148,39 @@ const summary: DashboardAiGovernanceSummary = {
       },
     ],
   },
+  workspaceAssetRepairPack: {
+    duplicateGroups: [
+      {
+        kind: "promptPresets",
+        label: "提示词",
+        title: "周复盘提示词",
+        count: 2,
+      },
+    ],
+    staleMemoryCards: [
+      {
+        id: "memory_1",
+        title: "睡眠风险",
+        summary: "连续两周睡眠波动。",
+        updatedAt: "2026-03-01T08:00:00.000Z",
+        lastReviewedAt: null,
+      },
+    ],
+    untaggedMemoryCards: [
+      {
+        id: "memory_1",
+        title: "睡眠风险",
+        summary: "连续两周睡眠波动。",
+      },
+    ],
+    recommendations: [
+      "优先复查 1 张长期未复查记忆卡片。",
+      "合并或重命名 1 组重名资产。",
+      "给 1 张无标签记忆卡片补充标签。",
+    ],
+    inventoryReviewHref:
+      "/ai?action=inbox-preview&autoRun=1&draftText=AI%20%E5%B7%A5%E4%BD%9C%E5%8C%BA%E8%B5%84%E4%BA%A7",
+  },
   providerRoutingAssignedCount: 6,
   providerRoutingTotalCount: 9,
   providerRoutingChecklist: [
@@ -338,6 +371,20 @@ describe("DashboardAiGovernanceCard", () => {
       within(evidencePack).getByRole("link", { name: "快速补证据" })
     ).toBeTruthy();
 
+    const assetPack = screen.getByTestId(
+      "dashboard-ai-governance-asset-repair-pack"
+    );
+    expect(assetPack.textContent).toContain("资产治理修复包");
+    expect(assetPack.textContent).toContain("优先复查 1 张长期未复查记忆卡片");
+    expect(assetPack.textContent).toContain("提示词 · 周复盘提示词 × 2");
+    expect(assetPack.textContent).toContain("睡眠风险 · 连续两周睡眠波动。");
+    expect(
+      within(assetPack).getByRole("link", { name: "AI 整理资产" })
+    ).toBeTruthy();
+    expect(
+      within(assetPack).getByRole("link", { name: "打开资产体检" })
+    ).toBeTruthy();
+
     const routingDiagnostics = screen.getByTestId(
       "dashboard-ai-governance-routing-diagnostics"
     );
@@ -512,7 +559,9 @@ describe("DashboardAiGovernanceCard", () => {
     expect(screen.getByRole("button", { name: /导出治理 JSON/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /打开运行洞察/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /打开审批队列/ })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /打开资产体检/ })).toBeTruthy();
+    expect(
+      screen.getAllByRole("link", { name: /打开资产体检/ }).length
+    ).toBeGreaterThan(0);
 
     const snapshotLink = screen.getByRole("link", {
       name: /保存治理快照/,
