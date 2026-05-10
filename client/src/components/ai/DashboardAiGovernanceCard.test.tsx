@@ -9,6 +9,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { DashboardAiGovernanceCard } from "./DashboardAiGovernanceCard";
 import type { DashboardAiGovernanceSummary } from "@/lib/dashboardAiGovernance";
+import { buildDashboardAiGovernanceActionDismissalSignature } from "@/lib/dashboardAiGovernanceActionDismissals";
 
 vi.mock("sonner", () => ({
   toast: {
@@ -400,6 +401,9 @@ describe("DashboardAiGovernanceCard", () => {
             action: summary.actionQueue[0],
             dismissal: {
               actionId: "action-approvals-high-risk",
+              actionSignature: buildDashboardAiGovernanceActionDismissalSignature(
+                summary.actionQueue[0]!
+              ),
               dismissedUntil: "2026-05-11T00:00:00.000Z",
               dismissedAt: "2026-05-10T00:00:00.000Z",
             },

@@ -1,10 +1,11 @@
 import type { DashboardAiGovernanceActionItem } from "./dashboardAiGovernance";
 
 export const AI_GOVERNANCE_ACTION_DISMISSALS_KEY =
-  "ai-governance-action-dismissals-v1";
+  "ai-governance-action-dismissals-v2";
 
 export type DashboardAiGovernanceActionDismissal = {
   actionId: string;
+  actionSignature: string;
   dismissedUntil: string;
   dismissedAt?: string;
 };
@@ -28,6 +29,20 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
 const FOREVER_UNTIL = "9999-12-31T23:59:59.999Z";
 
+export function buildDashboardAiGovernanceActionDismissalSignature(
+  action: DashboardAiGovernanceActionItem
+) {
+  return JSON.stringify({
+    severity: action.severity,
+    title: action.title,
+    body: action.body,
+    href: action.href,
+    track: action.track,
+    mode: action.mode,
+    effort: action.effort,
+  });
+}
+
 function toTime(value: unknown) {
   if (typeof value !== "string" && !(value instanceof Date)) return 0;
   const date = value instanceof Date ? value : new Date(value);
@@ -43,13 +58,26 @@ function toDate(value: Date | string | null | undefined) {
 function normalizeDismissals(
   dismissals: unknown,
   options: {
+    actions?: readonly DashboardAiGovernanceActionItem[];
     validIds?: readonly string[];
     now?: Date | string | null;
   } = {}
 ) {
   if (!Array.isArray(dismissals)) return [] as DashboardAiGovernanceActionDismissal[];
 
-  const validSet = options.validIds ? new Set(options.validIds) : null;
+  const validSet = options.actions
+    ? new Set(options.actions.map(item => item.id))
+    : options.validIds
+      ? new Set(options.validIds)
+      : null;
+  const signatureByActionId = options.actions
+    ? new Map(
+        options.actions.map(item => [
+          item.id,
+          buildDashboardAiGovernanceActionDismissalSignature(item),
+        ])
+      )
+    : null;
   const nowTime = toDate(options.now).getTime();
   const seen = new Set<string>();
   const normalized: DashboardAiGovernanceActionDismissal[] = [];
@@ -59,6 +87,10 @@ function normalizeDismissals(
     const candidate = item as Record<string, unknown>;
     const actionId =
       typeof candidate.actionId === "string" ? candidate.actionId.trim() : "";
+    const actionSignature =
+      typeof candidate.actionSignature === "string"
+        ? candidate.actionSignature.trim()
+        : "";
     const dismissedUntil =
       typeof candidate.dismissedUntil === "string"
         ? candidate.dismissedUntil.trim()
@@ -69,13 +101,20 @@ function normalizeDismissals(
         : undefined;
     const dismissedUntilTime = toTime(dismissedUntil);
 
-    if (!actionId || seen.has(actionId)) continue;
+    if (!actionId || !actionSignature || seen.has(actionId)) continue;
     if (validSet && !validSet.has(actionId)) continue;
+    if (
+      signatureByActionId &&
+      signatureByActionId.get(actionId) !== actionSignature
+    ) {
+      continue;
+    }
     if (!dismissedUntilTime || dismissedUntilTime <= nowTime) continue;
 
     seen.add(actionId);
     normalized.push({
       actionId,
+      actionSignature,
       dismissedUntil: new Date(dismissedUntilTime).toISOString(),
       ...(dismissedAt && toTime(dismissedAt)
         ? { dismissedAt: new Date(toTime(dismissedAt)).toISOString() }
@@ -91,6 +130,7 @@ function normalizeDismissals(
 export function parseDashboardAiGovernanceActionDismissals(
   raw: string | null | undefined,
   options: {
+    actions?: readonly DashboardAiGovernanceActionItem[];
     validIds?: readonly string[];
     now?: Date | string | null;
   } = {}
@@ -107,6 +147,7 @@ export function parseDashboardAiGovernanceActionDismissals(
 export function serializeDashboardAiGovernanceActionDismissals(
   dismissals: readonly DashboardAiGovernanceActionDismissal[],
   options: {
+    actions?: readonly DashboardAiGovernanceActionItem[];
     validIds?: readonly string[];
     now?: Date | string | null;
   } = {}
@@ -127,6 +168,8 @@ export function dismissDashboardAiGovernanceAction(
   current: readonly DashboardAiGovernanceActionDismissal[],
   actionId: string,
   options: {
+    action?: DashboardAiGovernanceActionItem | null;
+    actions?: readonly DashboardAiGovernanceActionItem[];
     validIds?: readonly string[];
     now?: Date | string | null;
     dismissedUntil?: Date | string | null;
@@ -134,10 +177,17 @@ export function dismissDashboardAiGovernanceAction(
   } = {}
 ) {
   const normalizedActionId = actionId.trim();
-  const validIds = options.validIds;
+  const validIds = options.actions
+    ? options.actions.map(item => item.id)
+    : options.validIds;
   if (!normalizedActionId || (validIds && !validIds.includes(normalizedActionId))) {
     return normalizeDismissals([...current], options);
   }
+  const action =
+    options.action?.id === normalizedActionId
+      ? options.action
+      : options.actions?.find(item => item.id === normalizedActionId) ?? null;
+  if (!action) return normalizeDismissals([...current], options);
 
   const dismissedUntil =
     options.dismissedUntil != null
@@ -147,6 +197,8 @@ export function dismissDashboardAiGovernanceAction(
           options.preset ?? "day"
         );
   const dismissedAt = toDate(options.now).toISOString();
+  const actionSignature =
+    buildDashboardAiGovernanceActionDismissalSignature(action);
   const remaining = normalizeDismissals([...current], options).filter(
     item => item.actionId !== normalizedActionId
   );
@@ -155,6 +207,7 @@ export function dismissDashboardAiGovernanceAction(
     [
       {
         actionId: normalizedActionId,
+        actionSignature,
         dismissedUntil,
         dismissedAt,
       },
@@ -168,6 +221,7 @@ export function restoreDashboardAiGovernanceAction(
   current: readonly DashboardAiGovernanceActionDismissal[],
   actionId: string,
   options: {
+    actions?: readonly DashboardAiGovernanceActionItem[];
     validIds?: readonly string[];
     now?: Date | string | null;
   } = {}
@@ -181,13 +235,35 @@ export function restoreDashboardAiGovernanceAction(
   );
 }
 
+export function listDismissedDashboardAiGovernanceActions(
+  actions: readonly DashboardAiGovernanceActionItem[],
+  dismissals: readonly DashboardAiGovernanceActionDismissal[],
+  options: { now?: Date | string | null } = {}
+) {
+  const dismissalByActionId = new Map(
+    normalizeDismissals([...dismissals], {
+      actions,
+      now: options.now,
+    }).map(item => [item.actionId, item])
+  );
+
+  return actions
+    .map(action => {
+      const dismissal = dismissalByActionId.get(action.id);
+      return dismissal ? { action, dismissal } : null;
+    })
+    .filter(item => item !== null);
+}
+
 export function filterDashboardAiGovernanceActionQueue(
   actions: readonly DashboardAiGovernanceActionItem[],
   dismissals: readonly DashboardAiGovernanceActionDismissal[],
   options: { now?: Date | string | null } = {}
 ) {
   const activeDismissals = new Set(
-    normalizeDismissals([...dismissals], options).map(item => item.actionId)
+    listDismissedDashboardAiGovernanceActions(actions, dismissals, options).map(
+      item => item.action.id
+    )
   );
   return actions.filter(action => !activeDismissals.has(action.id));
 }

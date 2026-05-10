@@ -55,6 +55,7 @@ import {
   AI_GOVERNANCE_ACTION_DISMISSALS_KEY,
   dismissDashboardAiGovernanceAction,
   filterDashboardAiGovernanceActionQueue,
+  listDismissedDashboardAiGovernanceActions,
   parseDashboardAiGovernanceActionDismissals,
   restoreDashboardAiGovernanceAction,
   serializeDashboardAiGovernanceActionDismissals,
@@ -957,7 +958,7 @@ export default function Dashboard() {
   const aiGovernanceActionDismissals = useMemo(
     () =>
       parseDashboardAiGovernanceActionDismissals(governanceActionDismissalsRaw, {
-        validIds: aiGovernanceSummary.actionQueue.map(item => item.id),
+        actions: aiGovernanceSummary.actionQueue,
       }),
     [
       aiGovernanceSummary.actionQueue,
@@ -973,18 +974,14 @@ export default function Dashboard() {
       ),
     [aiGovernanceActionDismissals, aiGovernanceSummary.actionQueue]
   );
-  const dismissedGovernanceActions = useMemo(() => {
-    const dismissalByActionId = new Map(
-      aiGovernanceActionDismissals.map(item => [item.actionId, item])
-    );
-
-    return aiGovernanceSummary.actionQueue
-      .map(action => {
-        const dismissal = dismissalByActionId.get(action.id);
-        return dismissal ? { action, dismissal } : null;
-      })
-      .filter(item => item !== null);
-  }, [aiGovernanceActionDismissals, aiGovernanceSummary.actionQueue]);
+  const dismissedGovernanceActions = useMemo(
+    () =>
+      listDismissedDashboardAiGovernanceActions(
+        aiGovernanceSummary.actionQueue,
+        aiGovernanceActionDismissals
+      ),
+    [aiGovernanceActionDismissals, aiGovernanceSummary.actionQueue]
+  );
   const activeAiMemoryCards = useMemo(
     () => aiWorkspaceAssets.memoryCards.filter(card => !card.archived),
     [aiWorkspaceAssets.memoryCards]
@@ -1162,11 +1159,11 @@ export default function Dashboard() {
   ) => {
     const previousSerialized = serializeDashboardAiGovernanceActionDismissals(
       aiGovernanceActionDismissals,
-      { validIds: aiGovernanceSummary.actionQueue.map(item => item.id) }
+      { actions: aiGovernanceSummary.actionQueue }
     );
     const serialized = serializeDashboardAiGovernanceActionDismissals(
       nextDismissals,
-      { validIds: aiGovernanceSummary.actionQueue.map(item => item.id) }
+      { actions: aiGovernanceSummary.actionQueue }
     );
 
     governanceActionDismissalsRollbackRef.current = {
@@ -1187,12 +1184,15 @@ export default function Dashboard() {
     actionId: string,
     preset: DashboardAiGovernanceActionDismissalPreset
   ) => {
+    const action =
+      aiGovernanceSummary.actionQueue.find(item => item.id === actionId) ?? null;
     persistGovernanceActionDismissals(
       dismissDashboardAiGovernanceAction(
         aiGovernanceActionDismissals,
         actionId,
         {
-          validIds: aiGovernanceSummary.actionQueue.map(item => item.id),
+          action,
+          actions: aiGovernanceSummary.actionQueue,
           preset,
         }
       )
@@ -1209,7 +1209,7 @@ export default function Dashboard() {
         aiGovernanceActionDismissals,
         actionId,
         {
-          validIds: aiGovernanceSummary.actionQueue.map(item => item.id),
+          actions: aiGovernanceSummary.actionQueue,
         }
       )
     );
