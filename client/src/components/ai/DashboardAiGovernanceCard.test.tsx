@@ -707,7 +707,11 @@ describe("DashboardAiGovernanceCard", () => {
     expect(actionPlanHref.searchParams.get("type")).toBe(
       "ai-governance-action-plan"
     );
-    expect(actionPlanHref.searchParams.get("value")).toBe("3");
+    expect(actionPlanHref.searchParams.get("value")).toBe("5");
+    expect(actionPlanHref.searchParams.get("notes")).toContain("治理行动队列");
+    expect(actionPlanHref.searchParams.get("field.action_items")).toContain(
+      "审批 1 个高风险草稿"
+    );
 
     const providerHealthLink = screen.getByRole("link", {
       name: /保存 Provider 健康/,

@@ -1578,6 +1578,19 @@ export function formatDashboardAiGovernanceMarkdown(
   return lines.join("\n");
 }
 
+function formatDashboardAiGovernanceActionQueueLine(
+  item: DashboardAiGovernanceActionItem,
+  index: number
+) {
+  return `${index + 1}. [${item.severity}] ${item.title}（${formatDashboardAiGovernanceActionTrack(
+    item.track
+  )} / ${formatDashboardAiGovernanceActionMode(
+    item.mode
+  )} / ${formatDashboardAiGovernanceActionEffort(item.effort)}）- ${
+    item.body
+  } - 入口：${item.href}`;
+}
+
 export function formatDashboardAiGovernanceCsv(
   summary: DashboardAiGovernanceSummary
 ) {
@@ -1748,6 +1761,12 @@ export function buildDashboardAiGovernanceReviewHref(
     summary.recommendations
       .map((item, index) => `${index + 1}. ${item.title} - ${item.body}`)
       .join("\n"),
+    "当前治理行动队列：",
+    summary.actionQueue.length > 0
+      ? summary.actionQueue
+          .map(formatDashboardAiGovernanceActionQueueLine)
+          .join("\n")
+      : "暂无可执行治理行动项。",
     "当前处置队列：",
     summary.issueQueue.length > 0
       ? summary.issueQueue
@@ -1793,7 +1812,7 @@ export function buildDashboardAiGovernanceReviewHref(
             .join("\n"),
         ].join("\n")
       : "暂无已保存的 Provider 健康基线。",
-    "请输出：1）今天先处理哪 3 件事；2）每件事的验收标准；3）需要保存为记忆、配方或自定义记录的内容；4）哪些操作必须人工审批。",
+    "请输出：1）今天先处理哪 3 件治理行动；2）每件事的验收标准；3）需要保存为记忆、配方或自定义记录的内容；4）哪些操作必须人工审批。",
   ].join("\n");
 
   return buildAiAssistantHref({
@@ -1854,14 +1873,25 @@ export function buildDashboardAiGovernanceActionPlanRecordHref(
     summary.issueQueue.length > 0
       ? summary.issueQueue.map(
           (item, index) =>
-            `${index + 1}. [${item.severity}] ${item.title}\n   - ${item.body}\n   - 入口：${item.href}`
+            `${index + 1}. [${item.severity}] ${item.title} - ${item.body} - 入口：${item.href}`
         )
       : ["当前没有具体处置项。"];
+  const actionLines =
+    summary.actionQueue.length > 0
+      ? summary.actionQueue.map(formatDashboardAiGovernanceActionQueueLine)
+      : issueLines;
+  const actionItemCount =
+    summary.actionQueue.length > 0
+      ? summary.actionQueue.length
+      : summary.issueQueue.length;
   const notes = [
     `AI 治理处置计划：${summary.score}/100（${summary.levelLabel}）`,
     summary.headline,
     "",
-    "处置队列：",
+    "治理行动队列：",
+    ...actionLines,
+    "",
+    "风险处置背景：",
     ...issueLines,
     "",
     "优先建议：",
@@ -1879,15 +1909,15 @@ export function buildDashboardAiGovernanceActionPlanRecordHref(
     createNew: true,
     type: "ai-governance-action-plan",
     title: `AI 治理处置计划 ${date}`,
-    value: summary.issueQueue.length,
+    value: actionItemCount,
     unit: "items",
     tags: ["ai", "governance", "action-plan", summary.level],
     notes,
     templateValues: {
       plan_title: `AI 治理处置计划 ${date}`,
-      issue_count: summary.issueQueue.length,
+      issue_count: actionItemCount,
       priority: summary.level === "critical" ? "critical" : "watch",
-      action_items: issueLines.join("\n"),
+      action_items: actionLines.join("\n"),
       acceptance_criteria:
         "高风险审批已确认或放弃；失败运行已定位；资产问题已处理；可复用结论已沉淀。",
     },

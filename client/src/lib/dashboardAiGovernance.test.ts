@@ -582,6 +582,10 @@ describe("dashboardAiGovernance", () => {
     expect(href.searchParams.get("autoRun")).toBe("1");
     expect(href.searchParams.get("draftText")).toContain("治理评分");
     expect(href.searchParams.get("draftText")).toContain("失败：1");
+    expect(href.searchParams.get("draftText")).toContain("当前治理行动队列");
+    expect(href.searchParams.get("draftText")).toContain(
+      String(summary.actionQueue[0]?.title ?? "")
+    );
     expect(recordHref.pathname).toBe("/records");
     expect(recordHref.searchParams.get("new")).toBe("1");
     expect(recordHref.searchParams.get("templateId")).toBe(
@@ -607,12 +611,19 @@ describe("dashboardAiGovernance", () => {
       "ai-governance-action-plan"
     );
     expect(actionPlanHref.searchParams.get("value")).toBe(
-      String(summary.issueQueue.length)
+      String(summary.actionQueue.length)
     );
     expect(actionPlanHref.searchParams.get("unit")).toBe("items");
-    expect(actionPlanHref.searchParams.get("notes")).toContain("处置队列");
+    expect(actionPlanHref.searchParams.get("notes")).toContain("治理行动队列");
+    expect(actionPlanHref.searchParams.get("notes")).toContain("风险处置背景");
     expect(actionPlanHref.searchParams.get("field.plan_title")).toContain(
       "AI 治理处置计划"
+    );
+    expect(actionPlanHref.searchParams.get("field.issue_count")).toBe(
+      String(summary.actionQueue.length)
+    );
+    expect(actionPlanHref.searchParams.get("field.action_items")).toContain(
+      String(summary.actionQueue[0]?.title ?? "")
     );
     expect(providerHealthHref.pathname).toBe("/records");
     expect(providerHealthHref.searchParams.get("new")).toBe("1");
