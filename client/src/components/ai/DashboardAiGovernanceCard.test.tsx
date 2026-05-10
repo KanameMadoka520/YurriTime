@@ -43,6 +43,20 @@ const summary: DashboardAiGovernanceSummary = {
     debtLevel: "high",
     debtLabel: "高债务",
     aiTriageHref: "/search?q=%E8%AF%81%E6%8D%AE%E7%BC%BA%E5%8F%A3",
+    dailyWorklistHref: "/ai?draftText=%E4%BB%8A%E6%97%A5%E6%B8%85%E5%8D%95",
+    sprintHref: "/ai?draftText=15%E5%88%86%E9%92%9F%E5%86%B2%E5%88%BA",
+    quickWinHref: "/ai?draftText=%E5%BF%AB%E9%80%9F%E8%A1%A5%E8%AF%81%E6%8D%AE",
+    confirmationQuestionsHref:
+      "/ai?draftText=%E5%BE%85%E7%A1%AE%E8%AE%A4%E6%B8%85%E5%8D%95",
+    nextItem: {
+      title: "补齐自动化验收证据",
+      rankReason: "高风险：缺少验证方式和证据产物",
+      fillHref: "/records?templateId=starter_ai_plan_evidence",
+      nextActionLabel: "补验证和产物",
+      effortLabel: "15分钟冲刺",
+      confirmationLabel: "必须确认",
+      supportBadges: ["缺验证", "缺产物"],
+    },
   },
   planEvidenceDebtScore: 64,
   snapshotTrend: {
@@ -299,6 +313,30 @@ describe("DashboardAiGovernanceCard", () => {
     expect(card.textContent).toContain("证据债务");
     expect(card.textContent).toContain("路由覆盖");
     expect(card.textContent).toContain("补齐 AI 能力路由");
+
+    const evidencePack = screen.getByTestId(
+      "dashboard-ai-governance-evidence-pack"
+    );
+    expect(evidencePack.textContent).toContain("证据债务修复包");
+    expect(evidencePack.textContent).toContain("下一条缺口：补齐自动化验收证据");
+    expect(evidencePack.textContent).toContain("补验证和产物");
+    expect(evidencePack.textContent).toContain("15分钟冲刺");
+    expect(evidencePack.textContent).toContain("必须确认");
+    expect(
+      within(evidencePack).getByRole("link", { name: "处理下一条" })
+    ).toBeTruthy();
+    expect(
+      within(evidencePack).getByRole("link", { name: "AI 生成补齐计划" })
+    ).toBeTruthy();
+    expect(
+      within(evidencePack).getByRole("link", { name: "今日工作清单" })
+    ).toBeTruthy();
+    expect(
+      within(evidencePack).getByRole("link", { name: "15 分钟冲刺" })
+    ).toBeTruthy();
+    expect(
+      within(evidencePack).getByRole("link", { name: "快速补证据" })
+    ).toBeTruthy();
 
     const routingDiagnostics = screen.getByTestId(
       "dashboard-ai-governance-routing-diagnostics"

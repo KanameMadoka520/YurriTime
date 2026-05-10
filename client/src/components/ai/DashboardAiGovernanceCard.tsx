@@ -405,6 +405,109 @@ export function DashboardAiGovernanceCard({
           ))}
         </div>
 
+        {summary.planEvidenceDebt ? (
+          <div
+            className="rounded-xl border border-border/60 bg-background/35 p-4"
+            data-testid="dashboard-ai-governance-evidence-pack"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">证据债务修复包</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  直接处理下一条缺口，或把高风险、快速补齐和 15 分钟冲刺入口带到首页。
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">
+                  {summary.planEvidenceDebt.debtLabel}
+                </Badge>
+                <Badge variant="secondary">
+                  缺口 {summary.planEvidenceDebt.total}
+                </Badge>
+              </div>
+            </div>
+            <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-4">
+              <div className="rounded-lg border border-border/60 bg-background/40 p-3 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">高风险</p>
+                <p className="mt-1">{summary.planEvidenceDebt.highRiskTotal} 条</p>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-background/40 p-3 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">长期积压</p>
+                <p className="mt-1">{summary.planEvidenceDebt.staleTotal} 条</p>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-background/40 p-3 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">超期</p>
+                <p className="mt-1">{summary.planEvidenceDebt.overdueTotal} 条</p>
+              </div>
+              <div className="rounded-lg border border-border/60 bg-background/40 p-3 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">债务分</p>
+                <p className="mt-1">{summary.planEvidenceDebt.debtScore}/100</p>
+              </div>
+            </div>
+            {summary.planEvidenceDebt.nextItem ? (
+              <div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-xs text-muted-foreground">
+                <p className="font-medium text-foreground">
+                  下一条缺口：{summary.planEvidenceDebt.nextItem.title}
+                </p>
+                <p className="mt-1">{summary.planEvidenceDebt.nextItem.rankReason}</p>
+                <p className="mt-1">
+                  下一步：{summary.planEvidenceDebt.nextItem.nextActionLabel} ·
+                  {summary.planEvidenceDebt.nextItem.effortLabel} ·
+                  {summary.planEvidenceDebt.nextItem.confirmationLabel}
+                </p>
+                <p className="mt-1">
+                  缺口标签：
+                  {summary.planEvidenceDebt.nextItem.supportBadges.join(" / ")}
+                </p>
+              </div>
+            ) : null}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {summary.planEvidenceDebt.nextItem?.fillHref ? (
+                <Button asChild size="sm" variant="outline">
+                  <a href={summary.planEvidenceDebt.nextItem.fillHref}>
+                    处理下一条
+                  </a>
+                </Button>
+              ) : null}
+              {summary.planEvidenceDebt.aiTriageHref ? (
+                <Button asChild size="sm" variant="outline">
+                  <a href={summary.planEvidenceDebt.aiTriageHref}>
+                    AI 生成补齐计划
+                  </a>
+                </Button>
+              ) : null}
+              {summary.planEvidenceDebt.dailyWorklistHref ? (
+                <Button asChild size="sm" variant="outline">
+                  <a href={summary.planEvidenceDebt.dailyWorklistHref}>
+                    今日工作清单
+                  </a>
+                </Button>
+              ) : null}
+              {summary.planEvidenceDebt.sprintHref ? (
+                <Button asChild size="sm" variant="outline">
+                  <a href={summary.planEvidenceDebt.sprintHref}>
+                    15 分钟冲刺
+                  </a>
+                </Button>
+              ) : null}
+              {summary.planEvidenceDebt.quickWinHref ? (
+                <Button asChild size="sm" variant="outline">
+                  <a href={summary.planEvidenceDebt.quickWinHref}>
+                    快速补证据
+                  </a>
+                </Button>
+              ) : null}
+              {summary.planEvidenceDebt.confirmationQuestionsHref ? (
+                <Button asChild size="sm" variant="outline">
+                  <a href={summary.planEvidenceDebt.confirmationQuestionsHref}>
+                    待确认清单
+                  </a>
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
         {summary.providerRoutingChecklist.length > 0 ? (
           <div className="rounded-xl border border-border/60 bg-background/35 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">

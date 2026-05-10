@@ -97,10 +97,20 @@ export type DashboardAiGovernancePlanEvidenceDebt = Pick<
   | "debtLevel"
   | "debtLabel"
   | "aiTriageHref"
+  | "dailyWorklistHref"
+  | "sprintHref"
+  | "quickWinHref"
+  | "confirmationQuestionsHref"
 > & {
   nextItem?: Pick<
     NonNullable<AiPlanEvidenceGapQueue["nextItem"]>,
-    "title" | "rankReason" | "fillHref"
+    | "title"
+    | "rankReason"
+    | "fillHref"
+    | "nextActionLabel"
+    | "effortLabel"
+    | "confirmationLabel"
+    | "supportBadges"
   > | null;
 };
 
@@ -1244,6 +1254,16 @@ export function formatDashboardAiGovernanceMarkdown(
       `- 超期：${summary.planEvidenceDebt.overdueTotal}`,
       `- 等级：${summary.planEvidenceDebt.debtLabel}`
     );
+    if (summary.planEvidenceDebt.nextItem) {
+      lines.push(
+        `- 下一条：${summary.planEvidenceDebt.nextItem.title}`,
+        `- 排序原因：${summary.planEvidenceDebt.nextItem.rankReason}`,
+        `- 下一步：${summary.planEvidenceDebt.nextItem.nextActionLabel}`,
+        `- 预计处理：${summary.planEvidenceDebt.nextItem.effortLabel}`,
+        `- 确认等级：${summary.planEvidenceDebt.nextItem.confirmationLabel}`,
+        `- 缺口标签：${summary.planEvidenceDebt.nextItem.supportBadges.join(" / ")}`
+      );
+    }
   }
 
   return lines.join("\n");
@@ -1269,6 +1289,19 @@ export function formatDashboardAiGovernanceCsv(
     csvLine(["staleMemoryCards", summary.staleMemoryCards]),
     csvLine(["untaggedMemoryCards", summary.untaggedMemoryCards]),
     csvLine(["planEvidenceDebtScore", summary.planEvidenceDebtScore]),
+    csvLine(["planEvidenceDebtTotal", summary.planEvidenceDebt?.total ?? ""]),
+    csvLine([
+      "planEvidenceDebtHighRiskTotal",
+      summary.planEvidenceDebt?.highRiskTotal ?? "",
+    ]),
+    csvLine([
+      "planEvidenceDebtStaleTotal",
+      summary.planEvidenceDebt?.staleTotal ?? "",
+    ]),
+    csvLine([
+      "planEvidenceDebtOverdueTotal",
+      summary.planEvidenceDebt?.overdueTotal ?? "",
+    ]),
     csvLine(["snapshotTotal", summary.snapshotTrend.total]),
     csvLine(["latestSnapshotScore", summary.snapshotTrend.latest?.score ?? ""]),
     csvLine(["snapshotAverageScore", summary.snapshotTrend.averageScore]),
@@ -1296,6 +1329,18 @@ export function formatDashboardAiGovernanceCsv(
     csvLine([
       "providerBaselineImprovementCount",
       summary.providerHealthBaseline?.improvementCount ?? "",
+    ]),
+    csvLine([
+      "planEvidenceDebtQuickWinHref",
+      summary.planEvidenceDebt?.quickWinHref ?? "",
+    ]),
+    csvLine([
+      "planEvidenceDebtSprintHref",
+      summary.planEvidenceDebt?.sprintHref ?? "",
+    ]),
+    csvLine([
+      "planEvidenceDebtDailyWorklistHref",
+      summary.planEvidenceDebt?.dailyWorklistHref ?? "",
     ]),
     csvLine(["criticalIssueCount", summary.criticalIssueCount]),
     ...summary.recommendations.map(item =>

@@ -279,6 +279,20 @@ describe("dashboardAiGovernance", () => {
         debtLevel: "high",
         debtLabel: "高债务",
         aiTriageHref: "/search?q=%E8%AF%81%E6%8D%AE%E7%BC%BA%E5%8F%A3",
+        dailyWorklistHref: "/ai?draftText=%E4%BB%8A%E6%97%A5%E6%B8%85%E5%8D%95",
+        sprintHref: "/ai?draftText=15%E5%88%86%E9%92%9F%E5%86%B2%E5%88%BA",
+        quickWinHref: "/ai?draftText=%E5%BF%AB%E9%80%9F%E8%A1%A5%E8%AF%81%E6%8D%AE",
+        confirmationQuestionsHref:
+          "/ai?draftText=%E5%BE%85%E7%A1%AE%E8%AE%A4%E6%B8%85%E5%8D%95",
+        nextItem: {
+          title: "补齐自动化验收证据",
+          rankReason: "高风险：缺少验证方式和证据产物",
+          fillHref: "/records?templateId=starter_ai_plan_evidence",
+          nextActionLabel: "补验证和产物",
+          effortLabel: "15分钟冲刺",
+          confirmationLabel: "必须确认",
+          supportBadges: ["缺验证", "缺产物"],
+        },
       },
       governanceSnapshotRecords: [
         {
@@ -306,6 +320,14 @@ describe("dashboardAiGovernance", () => {
     expect(summary.staleMemoryCards).toBe(1);
     expect(summary.untaggedMemoryCards).toBe(1);
     expect(summary.planEvidenceDebtScore).toBe(70);
+    expect(summary.planEvidenceDebt).toMatchObject({
+      quickWinHref: expect.stringContaining("/ai?"),
+      sprintHref: expect.stringContaining("/ai?"),
+      nextItem: expect.objectContaining({
+        title: "补齐自动化验收证据",
+        nextActionLabel: "补验证和产物",
+      }),
+    });
     expect(summary.snapshotTrend.latest?.score).toBe(55);
     expect(summary.providerHealth[0]).toMatchObject({
       label: "OpenAI",
@@ -446,6 +468,29 @@ describe("dashboardAiGovernance", () => {
       ],
       generatedAt: "2026-05-04T08:00:00.000Z",
       now: "2026-05-04T08:00:00.000Z",
+      planEvidenceGapQueue: {
+        total: 3,
+        highRiskTotal: 1,
+        staleTotal: 1,
+        overdueTotal: 1,
+        debtScore: 48,
+        debtLevel: "medium",
+        debtLabel: "中等证据债务",
+        aiTriageHref: "/ai?draftText=triage",
+        dailyWorklistHref: "/ai?draftText=daily",
+        sprintHref: "/ai?draftText=sprint",
+        quickWinHref: "/ai?draftText=quick",
+        confirmationQuestionsHref: "/ai?draftText=confirm",
+        nextItem: {
+          title: "补齐自动化验收证据",
+          rankReason: "高风险：缺少验证方式和证据产物",
+          fillHref: "/records?templateId=starter_ai_plan_evidence",
+          nextActionLabel: "补验证和产物",
+          effortLabel: "15分钟冲刺",
+          confirmationLabel: "必须确认",
+          supportBadges: ["缺验证", "缺产物"],
+        },
+      },
     });
     const markdown = formatDashboardAiGovernanceMarkdown(summary);
     const csv = formatDashboardAiGovernanceCsv(summary);
@@ -480,12 +525,15 @@ describe("dashboardAiGovernance", () => {
     expect(markdown).toContain("Provider 健康");
     expect(markdown).toContain("Provider 基线对比");
     expect(markdown).toContain("Provider 路由诊断");
+    expect(markdown).toContain("下一条：补齐自动化验收证据");
+    expect(markdown).toContain("缺口标签：缺验证 / 缺产物");
     expect(markdown).toContain("处置队列");
     expect(csv.split("\n")[0]).toBe("metric,value");
     expect(csv).toContain("failedRuns,1");
-    expect(csv).toContain("issueQueueCount,2");
+    expect(csv).toContain(`issueQueueCount,${summary.issueQueue.length}`);
     expect(csv).toContain("providerCount,1");
     expect(csv).toContain("providerRoutingDiagnosticCount");
+    expect(csv).toContain("planEvidenceDebtQuickWinHref");
     expect(csv).toContain("providerBaselineChangedCount");
     expect(json).toMatchObject({
       type: "yurritime-dashboard-ai-governance-summary",
