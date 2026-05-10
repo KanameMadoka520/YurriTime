@@ -33,6 +33,7 @@ import {
   type AiRunLogPresetState,
 } from "@/lib/aiRunLogPresets";
 import {
+  buildDashboardAiGovernanceActionQueueSummary,
   buildDashboardAiGovernanceActionPlanRecordHref,
   buildDashboardAiGovernanceReviewHref,
   buildDashboardAiProviderHealthRunLogPresetDraft,
@@ -228,6 +229,9 @@ export function DashboardAiGovernanceCard({
   );
   const runLogPresetMaintenancePreview =
     buildAiRunLogPresetMaintenancePreview(runLogPresets);
+  const actionQueueSummary = buildDashboardAiGovernanceActionQueueSummary(
+    summary.actionQueue
+  );
 
   const handleCleanupStaleRunLogPresets = async () => {
     if (!onCleanupStaleRunLogPresets) return;
@@ -964,6 +968,50 @@ export function DashboardAiGovernanceCard({
                 ) : null}
               </div>
             </div>
+            {summary.actionQueue.length > 0 ? (
+              <div
+                className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
+                data-testid="dashboard-ai-governance-action-queue-summary"
+              >
+                {[
+                  {
+                    label: "人工确认",
+                    value: actionQueueSummary.manualReviewCount,
+                    detail: "需逐项审批或复盘",
+                  },
+                  {
+                    label: "直接处理",
+                    value: actionQueueSummary.directFixCount,
+                    detail: "可按建议入口修复",
+                  },
+                  {
+                    label: "AI 协助",
+                    value: actionQueueSummary.guidedAiCount,
+                    detail: "先生成草稿再确认",
+                  },
+                  {
+                    label: "5 分钟行动",
+                    value: actionQueueSummary.quickCount,
+                    detail: "适合先清掉",
+                  },
+                ].map(item => (
+                  <div
+                    key={item.label}
+                    className="rounded-lg border border-border/50 bg-background/45 p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-muted-foreground">
+                        {item.label}
+                      </span>
+                      <Badge variant="secondary">{item.value}</Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {item.detail}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
             {summary.actionQueue.length > 0 ? (
               <div className="mt-3 grid gap-2 md:grid-cols-2">
                 {summary.actionQueue.map(item => (

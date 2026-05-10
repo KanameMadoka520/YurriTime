@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AiRunRecord } from "@shared/ai";
 import {
+  buildDashboardAiGovernanceActionQueueSummary,
   buildDashboardAiGovernanceReviewHref,
   buildDashboardAiGovernanceActionPlanRecordHref,
   buildDashboardAiGovernanceProviderHealthBaseline,
@@ -521,6 +522,9 @@ describe("dashboardAiGovernance", () => {
         },
       },
     });
+    const actionQueueSummary = buildDashboardAiGovernanceActionQueueSummary(
+      summary.actionQueue
+    );
     const markdown = formatDashboardAiGovernanceMarkdown(summary);
     const csv = formatDashboardAiGovernanceCsv(summary);
     const json = JSON.parse(formatDashboardAiGovernanceJson(summary)) as {
@@ -556,6 +560,10 @@ describe("dashboardAiGovernance", () => {
     expect(markdown).toContain("Provider 路由诊断");
     expect(markdown).toContain("AI 资产修复包");
     expect(markdown).toContain("治理行动队列");
+    expect(markdown).toContain("执行摘要");
+    expect(markdown).toContain(
+      `人工确认 ${actionQueueSummary.manualReviewCount}`
+    );
     expect(markdown).toContain("重名资产：提示词 · 周复盘提示词 × 2");
     expect(markdown).toContain("下一条：补齐自动化验收证据");
     expect(markdown).toContain("缺口标签：缺验证 / 缺产物");
@@ -564,6 +572,12 @@ describe("dashboardAiGovernance", () => {
     expect(csv).toContain("failedRuns,1");
     expect(csv).toContain(`issueQueueCount,${summary.issueQueue.length}`);
     expect(csv).toContain(`actionQueueCount,${summary.actionQueue.length}`);
+    expect(csv).toContain(
+      `actionQueueManualReviewCount,${actionQueueSummary.manualReviewCount}`
+    );
+    expect(csv).toContain(
+      `actionQueueQuickCount,${actionQueueSummary.quickCount}`
+    );
     expect(csv).toContain("providerCount,1");
     expect(csv).toContain("workspaceAssetRepairInventoryReviewHref");
     expect(csv).toContain("providerRoutingDiagnosticCount");
@@ -583,6 +597,7 @@ describe("dashboardAiGovernance", () => {
     expect(href.searchParams.get("draftText")).toContain("治理评分");
     expect(href.searchParams.get("draftText")).toContain("失败：1");
     expect(href.searchParams.get("draftText")).toContain("当前治理行动队列");
+    expect(href.searchParams.get("draftText")).toContain("治理行动执行摘要");
     expect(href.searchParams.get("draftText")).toContain(
       String(summary.actionQueue[0]?.title ?? "")
     );
@@ -615,6 +630,7 @@ describe("dashboardAiGovernance", () => {
     );
     expect(actionPlanHref.searchParams.get("unit")).toBe("items");
     expect(actionPlanHref.searchParams.get("notes")).toContain("治理行动队列");
+    expect(actionPlanHref.searchParams.get("notes")).toContain("执行摘要");
     expect(actionPlanHref.searchParams.get("notes")).toContain("风险处置背景");
     expect(actionPlanHref.searchParams.get("field.plan_title")).toContain(
       "AI 治理处置计划"

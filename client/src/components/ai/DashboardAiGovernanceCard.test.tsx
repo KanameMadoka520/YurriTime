@@ -518,6 +518,15 @@ describe("DashboardAiGovernanceCard", () => {
       within(actionQueue).getByRole("button", { name: "恢复全部 (1)" })
     );
     expect(onResetGovernanceActionDismissals).toHaveBeenCalledTimes(1);
+    const actionQueueSummary = screen.getByTestId(
+      "dashboard-ai-governance-action-queue-summary"
+    );
+    expect(actionQueueSummary.textContent).toContain("人工确认");
+    expect(actionQueueSummary.textContent).toContain("2");
+    expect(actionQueueSummary.textContent).toContain("直接处理");
+    expect(actionQueueSummary.textContent).toContain("AI 协助");
+    expect(actionQueueSummary.textContent).toContain("5 分钟行动");
+    expect(actionQueueSummary.textContent).toContain("1");
     const dismissedActions = screen.getByTestId(
       "dashboard-ai-governance-dismissed-actions"
     );
@@ -708,6 +717,7 @@ describe("DashboardAiGovernanceCard", () => {
       "ai-governance-action-plan"
     );
     expect(actionPlanHref.searchParams.get("value")).toBe("5");
+    expect(actionPlanHref.searchParams.get("notes")).toContain("执行摘要");
     expect(actionPlanHref.searchParams.get("notes")).toContain("治理行动队列");
     expect(actionPlanHref.searchParams.get("field.action_items")).toContain(
       "审批 1 个高风险草稿"

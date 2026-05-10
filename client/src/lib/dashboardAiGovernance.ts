@@ -70,6 +70,18 @@ export type DashboardAiGovernanceActionItem = {
   dismissible: boolean;
 };
 
+export type DashboardAiGovernanceActionQueueSummary = {
+  total: number;
+  criticalCount: number;
+  warningCount: number;
+  manualReviewCount: number;
+  directFixCount: number;
+  guidedAiCount: number;
+  quickCount: number;
+  standardCount: number;
+  deepCount: number;
+};
+
 export type DashboardAiGovernanceIssueSeverity =
   | "critical"
   | "warning"
@@ -144,6 +156,47 @@ export function formatDashboardAiGovernanceActionEffort(
     case "deep":
       return "30 分钟以上";
   }
+}
+
+export function buildDashboardAiGovernanceActionQueueSummary(
+  actions: readonly DashboardAiGovernanceActionItem[]
+): DashboardAiGovernanceActionQueueSummary {
+  return actions.reduce<DashboardAiGovernanceActionQueueSummary>(
+    (summary, action) => ({
+      total: summary.total + 1,
+      criticalCount:
+        summary.criticalCount + (action.severity === "critical" ? 1 : 0),
+      warningCount:
+        summary.warningCount + (action.severity === "warning" ? 1 : 0),
+      manualReviewCount:
+        summary.manualReviewCount + (action.mode === "manual-review" ? 1 : 0),
+      directFixCount:
+        summary.directFixCount + (action.mode === "direct-fix" ? 1 : 0),
+      guidedAiCount:
+        summary.guidedAiCount + (action.mode === "guided-ai" ? 1 : 0),
+      quickCount: summary.quickCount + (action.effort === "quick" ? 1 : 0),
+      standardCount:
+        summary.standardCount + (action.effort === "standard" ? 1 : 0),
+      deepCount: summary.deepCount + (action.effort === "deep" ? 1 : 0),
+    }),
+    {
+      total: 0,
+      criticalCount: 0,
+      warningCount: 0,
+      manualReviewCount: 0,
+      directFixCount: 0,
+      guidedAiCount: 0,
+      quickCount: 0,
+      standardCount: 0,
+      deepCount: 0,
+    }
+  );
+}
+
+function formatDashboardAiGovernanceActionQueueSummary(
+  summary: DashboardAiGovernanceActionQueueSummary
+) {
+  return `共 ${summary.total} 项；高优先 ${summary.criticalCount}；需关注 ${summary.warningCount}；人工确认 ${summary.manualReviewCount}；直接处理 ${summary.directFixCount}；AI 协助 ${summary.guidedAiCount}；5 分钟 ${summary.quickCount}；15 分钟 ${summary.standardCount}；30 分钟以上 ${summary.deepCount}`;
 }
 
 export function formatDashboardAiGovernanceProviderHealthLevel(
@@ -1392,6 +1445,9 @@ export function buildDashboardAiGovernanceSummary(
 export function formatDashboardAiGovernanceMarkdown(
   summary: DashboardAiGovernanceSummary
 ) {
+  const actionQueueSummary = buildDashboardAiGovernanceActionQueueSummary(
+    summary.actionQueue
+  );
   const lines = [
     "# YurriTime Dashboard AI 治理概览",
     "",
@@ -1413,6 +1469,9 @@ export function formatDashboardAiGovernanceMarkdown(
     `- 快照均分：${summary.snapshotTrend.averageScore}`,
     `- 处置队列：${summary.issueQueue.length}`,
     `- 行动队列：${summary.actionQueue.length}`,
+    `- 行动队列摘要：${formatDashboardAiGovernanceActionQueueSummary(
+      actionQueueSummary
+    )}`,
     `- Provider 数：${summary.providerHealth.length}`,
     `- 资产修复包建议：${summary.workspaceAssetRepairPack.recommendations.length}`,
     `- 路由覆盖：${summary.providerRoutingAssignedCount}/${summary.providerRoutingTotalCount}`,
@@ -1460,6 +1519,9 @@ export function formatDashboardAiGovernanceMarkdown(
     lines.push(
       "",
       "## 治理行动队列",
+      `- 执行摘要：${formatDashboardAiGovernanceActionQueueSummary(
+        actionQueueSummary
+      )}`,
       ...summary.actionQueue.map(
         item =>
           `- [${item.severity}] ${item.title} / ${formatDashboardAiGovernanceActionTrack(
@@ -1594,6 +1656,9 @@ function formatDashboardAiGovernanceActionQueueLine(
 export function formatDashboardAiGovernanceCsv(
   summary: DashboardAiGovernanceSummary
 ) {
+  const actionQueueSummary = buildDashboardAiGovernanceActionQueueSummary(
+    summary.actionQueue
+  );
   return [
     csvLine(["metric", "value"]),
     csvLine(["score", summary.score]),
@@ -1634,6 +1699,17 @@ export function formatDashboardAiGovernanceCsv(
     csvLine(["snapshotScoreDelta", summary.snapshotTrend.scoreDelta ?? ""]),
     csvLine(["issueQueueCount", summary.issueQueue.length]),
     csvLine(["actionQueueCount", summary.actionQueue.length]),
+    csvLine(["actionQueueCriticalCount", actionQueueSummary.criticalCount]),
+    csvLine(["actionQueueWarningCount", actionQueueSummary.warningCount]),
+    csvLine([
+      "actionQueueManualReviewCount",
+      actionQueueSummary.manualReviewCount,
+    ]),
+    csvLine(["actionQueueDirectFixCount", actionQueueSummary.directFixCount]),
+    csvLine(["actionQueueGuidedAiCount", actionQueueSummary.guidedAiCount]),
+    csvLine(["actionQueueQuickCount", actionQueueSummary.quickCount]),
+    csvLine(["actionQueueStandardCount", actionQueueSummary.standardCount]),
+    csvLine(["actionQueueDeepCount", actionQueueSummary.deepCount]),
     csvLine(["providerCount", summary.providerHealth.length]),
     csvLine(["providerRoutingAssignedCount", summary.providerRoutingAssignedCount]),
     csvLine(["providerRoutingTotalCount", summary.providerRoutingTotalCount]),
@@ -1740,6 +1816,9 @@ export function formatDashboardAiGovernanceJson(
 export function buildDashboardAiGovernanceReviewHref(
   summary: DashboardAiGovernanceSummary
 ) {
+  const actionQueueSummary = buildDashboardAiGovernanceActionQueueSummary(
+    summary.actionQueue
+  );
   const draftText = [
     "请根据 YurriTime Dashboard AI 治理概览生成一份可执行治理清单，所有写入必须进入 Inbox 预览，不要直接改数据。",
     `治理评分：${summary.score}/100（${summary.levelLabel}）`,
@@ -1757,6 +1836,9 @@ export function buildDashboardAiGovernanceReviewHref(
     summary.planEvidenceDebt
       ? `计划证据债务：${summary.planEvidenceDebt.debtLabel}，缺口 ${summary.planEvidenceDebt.total}，高风险 ${summary.planEvidenceDebt.highRiskTotal}，超期 ${summary.planEvidenceDebt.overdueTotal}`
       : "计划证据债务：暂无",
+    `治理行动执行摘要：${formatDashboardAiGovernanceActionQueueSummary(
+      actionQueueSummary
+    )}`,
     "当前优先建议：",
     summary.recommendations
       .map((item, index) => `${index + 1}. ${item.title} - ${item.body}`)
@@ -1869,6 +1951,9 @@ export function buildDashboardAiGovernanceActionPlanRecordHref(
   summary: DashboardAiGovernanceSummary
 ) {
   const date = formatGeneratedDate(summary.generatedAt);
+  const actionQueueSummary = buildDashboardAiGovernanceActionQueueSummary(
+    summary.actionQueue
+  );
   const issueLines =
     summary.issueQueue.length > 0
       ? summary.issueQueue.map(
@@ -1887,6 +1972,10 @@ export function buildDashboardAiGovernanceActionPlanRecordHref(
   const notes = [
     `AI 治理处置计划：${summary.score}/100（${summary.levelLabel}）`,
     summary.headline,
+    "",
+    `执行摘要：${formatDashboardAiGovernanceActionQueueSummary(
+      actionQueueSummary
+    )}`,
     "",
     "治理行动队列：",
     ...actionLines,
