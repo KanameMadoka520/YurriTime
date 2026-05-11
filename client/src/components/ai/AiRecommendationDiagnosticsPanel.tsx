@@ -4,6 +4,11 @@ import {
   type AiPlaybookRecommendationDiagnosticRow,
 } from "@/lib/aiRecommendationDiagnostics";
 import { getAiPlaybookRecommendationSignalTypeLabel } from "@/lib/aiRecommendationSignals";
+import {
+  formatAiRecommendationScoreBreakdownSource,
+  formatAiRecommendationScoreBreakdownSummary,
+  hasAiRecommendationScoreBreakdownSource,
+} from "@/lib/aiRecommendationPresentation";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 
@@ -55,13 +60,15 @@ function formatSignalWeightDetails(
 function hasCandidateSourceDetails(
   item: AiPlaybookRecommendationDiagnosticRow["scoreBreakdown"][number]
 ) {
-  return Boolean(item.sourceId || item.sourceLabel);
+  return hasAiRecommendationScoreBreakdownSource(item);
 }
 
 function formatCandidateSourceDetails(
   item: AiPlaybookRecommendationDiagnosticRow["scoreBreakdown"][number]
 ) {
-  return `${item.label}：${item.sourceLabel ?? item.sourceId ?? "未标注"}`;
+  return `${item.label}：${
+    formatAiRecommendationScoreBreakdownSource(item) || "未标注"
+  }`;
 }
 
 function getDiagnosticRowSearchText(
@@ -273,9 +280,9 @@ export function AiRecommendationDiagnosticsPanel({
                     <span>
                       分数组成：
                       {row.scoreBreakdown.length > 0
-                        ? row.scoreBreakdown
-                            .map(item => `${item.label} +${item.score}`)
-                            .join("；")
+                        ? formatAiRecommendationScoreBreakdownSummary(
+                            row.scoreBreakdown
+                          )
                         : "无入选信号"}
                     </span>
                     {row.scoreBreakdown.some(hasSignalWeightDetails) ? (

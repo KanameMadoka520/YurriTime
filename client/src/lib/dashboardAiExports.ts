@@ -4,7 +4,6 @@ import {
   getAiPlaybookActionModeBadgeLabel,
   type AiPlaybookAction,
   type AiPlaybookRecommendation,
-  type AiPlaybookRecommendationScoreBreakdownItem,
 } from "./aiActionRegistry";
 import {
   buildAiPlaybookActionCatalogAiHref,
@@ -14,6 +13,11 @@ import {
   formatAiPlaybookRoutineOverviewMarkdown,
   buildAiPlaybookRoutineMaintenanceAiHref,
 } from "./aiPlaybookExports";
+import {
+  formatAiRecommendationScoreBreakdownSummary,
+  formatAiRecommendationSourceSummary,
+  listAiRecommendationSourceEntries,
+} from "./aiRecommendationPresentation";
 import type {
   AiPlaybookRoutineMomentum,
   AiPlaybookRoutineProgressSummary,
@@ -66,45 +70,10 @@ function compactActionForDraft(action: AiPlaybookAction, index: number) {
   }`;
 }
 
-function getRecommendationSourceEntries(
-  recommendation: AiPlaybookRecommendation
-) {
-  const entries = recommendation.scoreBreakdown
-    .map(item => ({
-      label: item.sourceLabel?.trim() || "",
-      id: item.sourceId?.trim() || "",
-    }))
-    .filter(item => item.label || item.id);
-
-  return Array.from(
-    new Map(
-      entries.map(item => [`${item.label}::${item.id}`, item] as const)
-    ).values()
-  );
-}
-
-function formatRecommendationSourceSummary(
-  recommendation: AiPlaybookRecommendation,
-  options: { includeIds?: boolean } = {}
-) {
-  const entries = getRecommendationSourceEntries(recommendation);
-  if (entries.length === 0) return "";
-
-  return entries
-    .map(entry => {
-      if (options.includeIds && entry.label && entry.id) {
-        return `${entry.label}（${entry.id}）`;
-      }
-      return entry.label || entry.id;
-    })
-    .filter(Boolean)
-    .join("；");
-}
-
 function formatRecommendationSourceLabelsCsv(
   recommendation: AiPlaybookRecommendation
 ) {
-  return getRecommendationSourceEntries(recommendation)
+  return listAiRecommendationSourceEntries(recommendation)
     .map(entry => entry.label || entry.id)
     .filter(Boolean)
     .join("|");
@@ -113,55 +82,24 @@ function formatRecommendationSourceLabelsCsv(
 function formatRecommendationSourceIdsCsv(
   recommendation: AiPlaybookRecommendation
 ) {
-  return getRecommendationSourceEntries(recommendation)
+  return listAiRecommendationSourceEntries(recommendation)
     .map(entry => entry.id)
     .filter(Boolean)
     .join("|");
-}
-
-function formatRecommendationScoreBreakdownItem(
-  item: AiPlaybookRecommendationScoreBreakdownItem,
-  options: { includeSourceIds?: boolean } = {}
-) {
-  const sourceLabel =
-    item.sourceLabel?.trim() ||
-    (options.includeSourceIds ? item.sourceId?.trim() || "" : "");
-  const sourceWithId =
-    options.includeSourceIds && item.sourceLabel?.trim() && item.sourceId?.trim()
-      ? `${item.sourceLabel.trim()}/${item.sourceId.trim()}`
-      : sourceLabel;
-  const metadata = [
-    sourceWithId,
-    item.weightLabel?.trim() || "",
-    typeof item.sourceScore === "number" ? `原始分 ${item.sourceScore}` : "",
-  ].filter(Boolean);
-
-  return `${item.label} +${item.score}${
-    metadata.length > 0 ? `（${metadata.join("；")}）` : ""
-  }`;
-}
-
-function formatRecommendationScoreBreakdownSummary(
-  recommendation: AiPlaybookRecommendation,
-  options: { includeSourceIds?: boolean } = {}
-) {
-  if (recommendation.scoreBreakdown.length === 0) return "";
-  return recommendation.scoreBreakdown
-    .map(item =>
-      formatRecommendationScoreBreakdownItem(item, {
-        includeSourceIds: options.includeSourceIds,
-      })
-    )
-    .join("；");
 }
 
 function formatRecommendationForDraft(
   recommendation: AiPlaybookRecommendation,
   index: number
 ) {
-  const sourceSummary = formatRecommendationSourceSummary(recommendation);
-  const scoreBreakdown = formatRecommendationScoreBreakdownSummary(
-    recommendation
+  const sourceSummary = formatAiRecommendationSourceSummary(recommendation);
+  const scoreBreakdown = formatAiRecommendationScoreBreakdownSummary(
+    recommendation,
+    {
+      includeSourceLabel: true,
+      includeWeightLabel: true,
+      includeSourceScore: true,
+    }
   );
 
   return [
@@ -248,12 +186,17 @@ export function formatDashboardAiRecommendationsMarkdown(
 
   for (const recommendation of input.recommendations) {
     const action = recommendation.action;
-    const sourceSummary = formatRecommendationSourceSummary(recommendation, {
+    const sourceSummary = formatAiRecommendationSourceSummary(recommendation, {
       includeIds: true,
     });
-    const scoreBreakdown = formatRecommendationScoreBreakdownSummary(
+    const scoreBreakdown = formatAiRecommendationScoreBreakdownSummary(
       recommendation,
-      { includeSourceIds: true }
+      {
+        includeSourceLabel: true,
+        includeSourceIds: true,
+        includeWeightLabel: true,
+        includeSourceScore: true,
+      }
     );
     lines.push(`## ${action.label}`);
     lines.push(`- ID：${action.id}`);
@@ -302,8 +245,11 @@ export function formatDashboardAiRecommendationsCsv(
         recommendation.details.join(" | "),
         formatRecommendationSourceLabelsCsv(recommendation),
         formatRecommendationSourceIdsCsv(recommendation),
-        formatRecommendationScoreBreakdownSummary(recommendation, {
+        formatAiRecommendationScoreBreakdownSummary(recommendation, {
+          includeSourceLabel: true,
           includeSourceIds: true,
+          includeWeightLabel: true,
+          includeSourceScore: true,
         }),
         recommendation.action.href,
       ])
