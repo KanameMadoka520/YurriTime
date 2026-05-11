@@ -532,6 +532,19 @@ describe("DashboardAiGovernanceCard", () => {
     expect(actionQueue.textContent).toContain("人工确认");
     expect(actionQueue.textContent).toContain("直接处理");
     expect(actionQueue.textContent).toContain("AI 协助");
+    const activeActionSearchHref = new URL(
+      String(
+        within(actionQueue)
+          .getByRole("link", { name: "查看可执行行动记录" })
+          .getAttribute("href") ?? ""
+      ),
+      "https://example.test"
+    );
+    expect(activeActionSearchHref.pathname).toBe("/search");
+    expect(activeActionSearchHref.searchParams.get("q")).toBe(
+      "AI 治理 action_count"
+    );
+    expect(activeActionSearchHref.searchParams.get("section")).toBe("records");
     fireEvent.click(
       within(actionQueue).getByRole("button", {
         name: "稍后 1 天 审批 1 个高风险草稿",
@@ -571,6 +584,18 @@ describe("DashboardAiGovernanceCard", () => {
     );
     expect(dismissedActions.textContent).toContain("已暂隐行动");
     expect(dismissedActions.textContent).toContain("审批 1 个高风险草稿");
+    const dismissedActionSearchHref = new URL(
+      String(
+        within(dismissedActions)
+          .getByRole("link", { name: "搜索记录" })
+          .getAttribute("href") ?? ""
+      ),
+      "https://example.test"
+    );
+    expect(dismissedActionSearchHref.pathname).toBe("/search");
+    expect(dismissedActionSearchHref.searchParams.get("q")).toBe(
+      "AI 治理 dismissed_action_count"
+    );
     fireEvent.click(
       within(dismissedActions).getByRole("button", {
         name: "恢复 审批 1 个高风险草稿",
@@ -584,6 +609,18 @@ describe("DashboardAiGovernanceCard", () => {
     );
     expect(completedActions.textContent).toContain("已处理行动");
     expect(completedActions.textContent).toContain("复盘 2 次失败运行");
+    const completedActionSearchHref = new URL(
+      String(
+        within(completedActions)
+          .getByRole("link", { name: "搜索记录" })
+          .getAttribute("href") ?? ""
+      ),
+      "https://example.test"
+    );
+    expect(completedActionSearchHref.pathname).toBe("/search");
+    expect(completedActionSearchHref.searchParams.get("q")).toBe(
+      "AI 治理 completed_action_count"
+    );
     fireEvent.click(
       within(completedActions).getByRole("button", {
         name: "恢复待办 复盘 2 次失败运行",

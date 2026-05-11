@@ -55,6 +55,7 @@ import {
   type DashboardAiGovernanceRecommendationSeverity,
   type DashboardAiGovernanceSummary,
 } from "@/lib/dashboardAiGovernance";
+import { buildSearchCenterHref } from "@/lib/searchRoute";
 
 type DismissedDashboardAiGovernanceAction = {
   action: DashboardAiGovernanceActionItem;
@@ -268,6 +269,18 @@ export function DashboardAiGovernanceCard({
   const actionQueueSummary = buildDashboardAiGovernanceActionQueueSummary(
     summary.actionQueue
   );
+  const activeGovernanceActionSearchHref = buildSearchCenterHref({
+    query: "AI 治理 action_count",
+    section: "records",
+  });
+  const dismissedGovernanceActionSearchHref = buildSearchCenterHref({
+    query: "AI 治理 dismissed_action_count",
+    section: "records",
+  });
+  const completedGovernanceActionSearchHref = buildSearchCenterHref({
+    query: "AI 治理 completed_action_count",
+    section: "records",
+  });
 
   const handleCleanupStaleRunLogPresets = async () => {
     if (!onCleanupStaleRunLogPresets) return;
@@ -988,6 +1001,27 @@ export function DashboardAiGovernanceCard({
                 <p className="text-xs leading-5 text-muted-foreground">
                   把首页分散的修复块压成一个优先队列，按风险、耗时和执行方式排序。
                 </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button asChild size="sm" variant="ghost">
+                    <a href={activeGovernanceActionSearchHref}>
+                      查看可执行行动记录
+                    </a>
+                  </Button>
+                  {dismissedGovernanceActionCount > 0 ? (
+                    <Button asChild size="sm" variant="ghost">
+                      <a href={dismissedGovernanceActionSearchHref}>
+                        查看已暂隐行动记录
+                      </a>
+                    </Button>
+                  ) : null}
+                  {completedGovernanceActionCount > 0 ? (
+                    <Button asChild size="sm" variant="ghost">
+                      <a href={completedGovernanceActionSearchHref}>
+                        查看已处理行动记录
+                      </a>
+                    </Button>
+                  ) : null}
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline">{summary.actionQueue.length} 项</Badge>
@@ -1147,9 +1181,16 @@ export function DashboardAiGovernanceCard({
                       暂隐只影响首页队列展示，不会删除运行日志、审批草稿或工作区资产。
                     </p>
                   </div>
-                  <Badge variant="outline">
-                    {dismissedGovernanceActions.length} 项
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">
+                      {dismissedGovernanceActions.length} 项
+                    </Badge>
+                    <Button asChild size="sm" variant="ghost">
+                      <a href={dismissedGovernanceActionSearchHref}>
+                        搜索记录
+                      </a>
+                    </Button>
+                  </div>
                 </div>
                 <div className="mt-3 grid gap-2">
                   {dismissedGovernanceActions.map(({ action, dismissal }) => (
@@ -1197,9 +1238,16 @@ export function DashboardAiGovernanceCard({
                       已处理会先从首页治理队列移除；如果同类问题升级或内容变化，会自动重新出现。
                     </p>
                   </div>
-                  <Badge variant="outline">
-                    {completedGovernanceActions.length} 项
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">
+                      {completedGovernanceActions.length} 项
+                    </Badge>
+                    <Button asChild size="sm" variant="ghost">
+                      <a href={completedGovernanceActionSearchHref}>
+                        搜索记录
+                      </a>
+                    </Button>
+                  </div>
                 </div>
                 <div className="mt-3 grid gap-2">
                   {completedGovernanceActions.map(({ action, completion }) => (
