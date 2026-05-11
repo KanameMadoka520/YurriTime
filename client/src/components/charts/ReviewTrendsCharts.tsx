@@ -2155,6 +2155,24 @@ export default function ReviewTrendsCharts({
                     项）。
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
+                    治理行动状态：可执行{" "}
+                    {aiGovernanceReview.activeGovernanceActions} 项（较上一周期{" "}
+                    {formatSignedWhole(
+                      aiGovernanceReview.activeGovernanceActionTrendDelta
+                    )}{" "}
+                    项）；已暂隐 {aiGovernanceReview.dismissedGovernanceActions}{" "}
+                    项（较上一周期{" "}
+                    {formatSignedWhole(
+                      aiGovernanceReview.dismissedGovernanceActionTrendDelta
+                    )}{" "}
+                    项）；已处理{" "}
+                    {aiGovernanceReview.completedGovernanceActions} 项（较上一周期{" "}
+                    {formatSignedWhole(
+                      aiGovernanceReview.completedGovernanceActionTrendDelta
+                    )}{" "}
+                    项）。
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
                     风险分布：
                     {formatAiGovernanceRiskDistribution(
                       aiGovernanceReview.riskLevelCounts
@@ -2236,6 +2254,27 @@ export default function ReviewTrendsCharts({
                             fill="#fb7185"
                             radius={[4, 4, 0, 0]}
                           />
+                          <Bar
+                            yAxisId="count"
+                            dataKey="activeGovernanceActions"
+                            name="可执行行动"
+                            fill="#22c55e"
+                            radius={[4, 4, 0, 0]}
+                          />
+                          <Bar
+                            yAxisId="count"
+                            dataKey="dismissedGovernanceActions"
+                            name="已暂隐行动"
+                            fill="#f97316"
+                            radius={[4, 4, 0, 0]}
+                          />
+                          <Bar
+                            yAxisId="count"
+                            dataKey="completedGovernanceActions"
+                            name="已处理行动"
+                            fill="#14b8a6"
+                            radius={[4, 4, 0, 0]}
+                          />
                           <Line
                             yAxisId="score"
                             type="monotone"
@@ -2249,8 +2288,7 @@ export default function ReviewTrendsCharts({
                       </ResponsiveContainer>
                     </div>
                     <p className="mt-2 text-[11px] text-muted-foreground">
-                      柱状显示治理记录、待处理项和 Provider
-                      风险，折线显示每周期治理快照均分。
+                      柱状显示治理记录、处置项、Provider 风险以及行动状态，折线显示每周期治理快照均分。
                     </p>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">

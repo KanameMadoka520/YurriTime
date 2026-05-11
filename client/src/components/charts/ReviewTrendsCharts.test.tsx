@@ -999,11 +999,14 @@ describe("ReviewTrendsCharts", () => {
     expect(governance.textContent).toContain("Provider 关注接口 1 个");
     expect(governance.textContent).toContain("较上一周期 +1 个");
     expect(governance.textContent).toContain("较上一周期 +2 项");
+    expect(governance.textContent).toContain("治理行动状态：可执行 2 项");
+    expect(governance.textContent).toContain("已暂隐 1 项");
+    expect(governance.textContent).toContain("已处理 1 项");
     expect(governance.textContent).toContain("风险分布：高风险 0 / 观察 3");
     expect(trend.textContent).toContain("AI 治理趋势");
     expect(trend.textContent).toContain("周趋势");
     expect(trend.textContent).toContain(
-      "柱状显示治理记录、待处理项和 Provider 风险"
+      "柱状显示治理记录、处置项、Provider 风险以及行动状态"
     );
     expect(
       rechartsMocks.charts.some(
@@ -1030,6 +1033,24 @@ describe("ReviewTrendsCharts", () => {
           component: "Bar",
           dataKey: "unstableProviderCount",
           name: "Provider 风险",
+          yAxisId: "count",
+        }),
+        expect.objectContaining({
+          component: "Bar",
+          dataKey: "activeGovernanceActions",
+          name: "可执行行动",
+          yAxisId: "count",
+        }),
+        expect.objectContaining({
+          component: "Bar",
+          dataKey: "dismissedGovernanceActions",
+          name: "已暂隐行动",
+          yAxisId: "count",
+        }),
+        expect.objectContaining({
+          component: "Bar",
+          dataKey: "completedGovernanceActions",
+          name: "已处理行动",
           yAxisId: "count",
         }),
         expect.objectContaining({
