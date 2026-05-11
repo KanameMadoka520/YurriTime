@@ -19,6 +19,9 @@ import {
   type DashboardAiGovernanceActionDismissalPreset,
 } from "@/lib/dashboardAiGovernanceActionDismissals";
 import { type DashboardAiGovernanceActionCompletion } from "@/lib/dashboardAiGovernanceActionCompletions";
+import {
+  buildDashboardAiGovernanceActionSearchHref,
+} from "@/lib/dashboardAiGovernanceActionSearch";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
 import {
   buildAiRunLogPresetCleanupResult,
@@ -55,7 +58,6 @@ import {
   type DashboardAiGovernanceRecommendationSeverity,
   type DashboardAiGovernanceSummary,
 } from "@/lib/dashboardAiGovernance";
-import { buildSearchCenterHref } from "@/lib/searchRoute";
 
 type DismissedDashboardAiGovernanceAction = {
   action: DashboardAiGovernanceActionItem;
@@ -269,18 +271,12 @@ export function DashboardAiGovernanceCard({
   const actionQueueSummary = buildDashboardAiGovernanceActionQueueSummary(
     summary.actionQueue
   );
-  const activeGovernanceActionSearchHref = buildSearchCenterHref({
-    query: "AI 治理 action_count",
-    section: "records",
-  });
-  const dismissedGovernanceActionSearchHref = buildSearchCenterHref({
-    query: "AI 治理 dismissed_action_count",
-    section: "records",
-  });
-  const completedGovernanceActionSearchHref = buildSearchCenterHref({
-    query: "AI 治理 completed_action_count",
-    section: "records",
-  });
+  const activeGovernanceActionSearchHref =
+    buildDashboardAiGovernanceActionSearchHref("active");
+  const dismissedGovernanceActionSearchHref =
+    buildDashboardAiGovernanceActionSearchHref("dismissed");
+  const completedGovernanceActionSearchHref =
+    buildDashboardAiGovernanceActionSearchHref("completed");
 
   const handleCleanupStaleRunLogPresets = async () => {
     if (!onCleanupStaleRunLogPresets) return;

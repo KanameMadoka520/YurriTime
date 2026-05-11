@@ -53,6 +53,7 @@ import {
   buildAiGovernanceTrendReviewHref,
   buildCustomRecordReviewAiReviewHref,
 } from "@/lib/customRecordReview";
+import { buildDashboardAiGovernanceActionSearchHref } from "@/lib/dashboardAiGovernanceActionSearch";
 import type { TemplateFieldTrendBucket } from "@/lib/customRecordFieldAnalytics";
 import { buildSearchCenterHref } from "@/lib/searchRoute";
 import {
@@ -703,15 +704,12 @@ export default function ReviewTrendsCharts({
   const aiGovernanceSearchHref = buildSearchCenterHref({
     query: "AI 治理",
   });
-  const activeGovernanceActionSearchHref = buildSearchCenterHref({
-    query: "AI 治理 action_count",
-  });
-  const dismissedGovernanceActionSearchHref = buildSearchCenterHref({
-    query: "AI 治理 dismissed_action_count",
-  });
-  const completedGovernanceActionSearchHref = buildSearchCenterHref({
-    query: "AI 治理 completed_action_count",
-  });
+  const activeGovernanceActionSearchHref =
+    buildDashboardAiGovernanceActionSearchHref("active");
+  const dismissedGovernanceActionSearchHref =
+    buildDashboardAiGovernanceActionSearchHref("dismissed");
+  const completedGovernanceActionSearchHref =
+    buildDashboardAiGovernanceActionSearchHref("completed");
   const aiGovernanceTrendReviewHref = buildAiGovernanceTrendReviewHref({
     summary: aiGovernanceReview,
     series: aiGovernanceSeries,
