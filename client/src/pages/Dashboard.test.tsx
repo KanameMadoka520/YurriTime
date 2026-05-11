@@ -690,6 +690,44 @@ describe("Dashboard", () => {
     expect(recommendationAiHref.searchParams.get("draftText")).toContain(
       "项目 AI 规划"
     );
+    const diagnosticsExportPanel = within(card).getByTestId(
+      "dashboard-ai-recommendation-diagnostics-export"
+    );
+    expect(diagnosticsExportPanel.textContent).toContain("推荐诊断导出");
+    expect(
+      within(diagnosticsExportPanel).getByRole("button", {
+        name: "复制推荐诊断",
+      })
+    ).toBeTruthy();
+    expect(
+      within(diagnosticsExportPanel).getByRole("button", {
+        name: "下载诊断 Markdown",
+      })
+    ).toBeTruthy();
+    expect(
+      within(diagnosticsExportPanel).getByRole("button", {
+        name: "导出诊断 CSV",
+      })
+    ).toBeTruthy();
+    const diagnosticsAiHref = new URL(
+      within(diagnosticsExportPanel)
+        .getByRole("link", { name: "AI 分析推荐" })
+        .getAttribute("href") ?? "/ai",
+      "https://example.test"
+    );
+    expect(diagnosticsAiHref.pathname).toBe("/ai");
+    expect(diagnosticsAiHref.searchParams.get("action")).toBe(
+      "inbox-preview"
+    );
+    expect(diagnosticsAiHref.searchParams.get("draftText")).toContain(
+      "AI 推荐诊断"
+    );
+    expect(diagnosticsAiHref.searchParams.get("draftText")).toContain(
+      "Dashboard 推荐调试"
+    );
+    expect(diagnosticsAiHref.searchParams.get("draftText")).toContain(
+      "项目 AI 规划"
+    );
 
     const planHref = new URL(
       within(

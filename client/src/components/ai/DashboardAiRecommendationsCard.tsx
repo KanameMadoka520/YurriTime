@@ -9,6 +9,11 @@ import {
   formatDashboardAiRecommendationsCsv,
   formatDashboardAiRecommendationsMarkdown,
 } from "@/lib/dashboardAiExports";
+import {
+  buildAiPlaybookRecommendationDiagnosticsAiHref,
+  formatAiPlaybookRecommendationDiagnosticsCsv,
+  formatAiPlaybookRecommendationDiagnosticsMarkdown,
+} from "@/lib/aiRecommendationDiagnosticsExports";
 import { AiRecommendationActionCard } from "@/components/ai/AiRecommendationActionCard";
 import { AiRecommendationDiagnosticsPanel } from "@/components/ai/AiRecommendationDiagnosticsPanel";
 import { Badge } from "@/components/ui/badge";
@@ -83,6 +88,21 @@ export function DashboardAiRecommendationsCard({
   const recommendationsAiHref = buildDashboardAiRecommendationsAiHref(
     recommendationExportInput
   );
+  const recommendationDiagnosticsMarkdown =
+    formatAiPlaybookRecommendationDiagnosticsMarkdown({
+      rows: recommendationDiagnostics,
+      scopeLabel: "Dashboard 推荐调试",
+    });
+  const recommendationDiagnosticsCsv =
+    formatAiPlaybookRecommendationDiagnosticsCsv({
+      rows: recommendationDiagnostics,
+      scopeLabel: "Dashboard 推荐调试",
+    });
+  const recommendationDiagnosticsAiHref =
+    buildAiPlaybookRecommendationDiagnosticsAiHref({
+      rows: recommendationDiagnostics,
+      scopeLabel: "Dashboard 推荐调试",
+    });
 
   const handleCopyRecommendations = async () => {
     try {
@@ -116,6 +136,41 @@ export function DashboardAiRecommendationsCard({
       toast.success("已导出 Dashboard AI 推荐 CSV");
     } catch {
       toast.error("导出 Dashboard AI 推荐 CSV 失败");
+    }
+  };
+
+  const handleCopyRecommendationDiagnostics = async () => {
+    try {
+      await copyTextToClipboard(recommendationDiagnosticsMarkdown);
+      toast.success("已复制 Dashboard AI 推荐诊断");
+    } catch {
+      toast.error("复制 Dashboard AI 推荐诊断失败");
+    }
+  };
+
+  const handleDownloadRecommendationDiagnosticsMarkdown = () => {
+    try {
+      downloadTextFile(
+        "yurritime-dashboard-ai-recommendation-diagnostics.md",
+        recommendationDiagnosticsMarkdown,
+        "text/markdown;charset=utf-8"
+      );
+      toast.success("已导出 Dashboard AI 推荐诊断 Markdown");
+    } catch {
+      toast.error("导出 Dashboard AI 推荐诊断 Markdown 失败");
+    }
+  };
+
+  const handleDownloadRecommendationDiagnosticsCsv = () => {
+    try {
+      downloadTextFile(
+        "yurritime-dashboard-ai-recommendation-diagnostics.csv",
+        recommendationDiagnosticsCsv,
+        "text/csv;charset=utf-8"
+      );
+      toast.success("已导出 Dashboard AI 推荐诊断 CSV");
+    } catch {
+      toast.error("导出 Dashboard AI 推荐诊断 CSV 失败");
     }
   };
 
@@ -284,6 +339,53 @@ export function DashboardAiRecommendationsCard({
           rows={recommendationDiagnostics}
           testId="dashboard-ai-recommendation-diagnostics"
         />
+        {recommendationDiagnostics.length > 0 ? (
+          <div
+            className="rounded-xl border border-border/60 bg-background/35 p-4"
+            data-testid="dashboard-ai-recommendation-diagnostics-export"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-sm font-medium">推荐诊断导出</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  导出 Dashboard 当前推荐调试、来源和评分拆解，或让 AI
+                  分析哪些推荐应继续展示、隐藏或改成例程。
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleCopyRecommendationDiagnostics}
+                >
+                  复制推荐诊断
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDownloadRecommendationDiagnosticsMarkdown}
+                >
+                  下载诊断 Markdown
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDownloadRecommendationDiagnosticsCsv}
+                >
+                  导出诊断 CSV
+                </Button>
+                <Button asChild size="sm">
+                  <Link href={recommendationDiagnosticsAiHref}>
+                    AI 分析推荐
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
         {customRecommendationRuleCount > 0 ? (
           <Button asChild size="sm" variant="outline">
             <Link href="/ai">管理自定义推荐规则</Link>
