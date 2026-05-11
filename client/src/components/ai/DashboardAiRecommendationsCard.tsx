@@ -14,6 +14,7 @@ import {
   formatAiPlaybookRecommendationDiagnosticsCsv,
   formatAiPlaybookRecommendationDiagnosticsMarkdown,
 } from "@/lib/aiRecommendationDiagnosticsExports";
+import { AiRecommendationAnalysisPanel } from "@/components/ai/AiRecommendationAnalysisPanel";
 import { AiRecommendationActionCard } from "@/components/ai/AiRecommendationActionCard";
 import { AiRecommendationDiagnosticsPanel } from "@/components/ai/AiRecommendationDiagnosticsPanel";
 import { Badge } from "@/components/ui/badge";
@@ -292,106 +293,80 @@ export function DashboardAiRecommendationsCard({
             </div>
           </div>
         )}
-        <div
-          className="rounded-xl border border-border/60 bg-background/35 p-4"
-          data-testid="dashboard-ai-recommendation-analysis"
-        >
-          <div className="space-y-4">
-            <div className="space-y-1">
-              <p className="text-sm font-medium">推荐分析</p>
-              <p className="text-xs leading-5 text-muted-foreground">
-                一组按钮导出当前推荐和推荐诊断两种视角，或交给 AI
-                分析今天该先执行什么、哪些推荐应隐藏、降权或改成例程。
-              </p>
-            </div>
-            <div
-              className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border/50 bg-background/30 p-3"
-              data-testid="dashboard-ai-recommendations-export"
-            >
-              <div className="space-y-1">
-                <p className="text-sm font-medium">推荐摘要</p>
-                <p className="text-xs leading-5 text-muted-foreground">
-                  把当前推荐、隐藏数、反馈数和规则状态导出，或让 AI
-                  帮你整理今天先执行哪几个入口。
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleCopyRecommendations}
-                >
-                  复制推荐摘要
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleDownloadRecommendationsMarkdown}
-                >
-                  下载推荐 Markdown
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleDownloadRecommendationsCsv}
-                >
-                  导出推荐 CSV
-                </Button>
-                <Button asChild size="sm">
-                  <Link href={recommendationsAiHref}>AI 生成执行清单</Link>
-                </Button>
-              </div>
-            </div>
-            {recommendationDiagnostics.length > 0 ? (
-              <div
-                className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border/50 bg-background/30 p-3"
-                data-testid="dashboard-ai-recommendation-diagnostics-export"
-              >
-                <div className="space-y-1">
-                  <p className="text-sm font-medium">推荐诊断</p>
-                  <p className="text-xs leading-5 text-muted-foreground">
-                    导出 Dashboard 当前推荐调试、来源和评分拆解，或让 AI
-                    分析哪些推荐应继续展示、隐藏或改成例程。
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleCopyRecommendationDiagnostics}
-                  >
-                    复制推荐诊断
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleDownloadRecommendationDiagnosticsMarkdown}
-                  >
-                    下载诊断 Markdown
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleDownloadRecommendationDiagnosticsCsv}
-                  >
-                    导出诊断 CSV
-                  </Button>
-                  <Button asChild size="sm">
-                    <Link href={recommendationDiagnosticsAiHref}>
-                      AI 分析推荐
-                    </Link>
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-          </div>
-        </div>
+        <AiRecommendationAnalysisPanel
+          testId="dashboard-ai-recommendation-analysis"
+          title="推荐分析"
+          description="一组按钮导出当前推荐和推荐诊断两种视角，或交给 AI 分析今天该先执行什么、哪些推荐应隐藏、降权或改成例程。"
+          sections={[
+            {
+              testId: "dashboard-ai-recommendations-export",
+              title: "推荐摘要",
+              description:
+                "把当前推荐、隐藏数、反馈数和规则状态导出，或让 AI 帮你整理今天先执行哪几个入口。",
+              actions: [
+                {
+                  kind: "button" as const,
+                  label: "复制推荐摘要",
+                  variant: "outline" as const,
+                  onClick: handleCopyRecommendations,
+                },
+                {
+                  kind: "button" as const,
+                  label: "下载推荐 Markdown",
+                  variant: "outline" as const,
+                  onClick: handleDownloadRecommendationsMarkdown,
+                },
+                {
+                  kind: "button" as const,
+                  label: "导出推荐 CSV",
+                  variant: "outline" as const,
+                  onClick: handleDownloadRecommendationsCsv,
+                },
+                {
+                  kind: "link" as const,
+                  label: "AI 生成执行清单",
+                  href: recommendationsAiHref,
+                },
+              ],
+            },
+            ...(recommendationDiagnostics.length > 0
+              ? [
+                  {
+                    testId: "dashboard-ai-recommendation-diagnostics-export",
+                    title: "推荐诊断",
+                    description:
+                      "导出 Dashboard 当前推荐调试、来源和评分拆解，或让 AI 分析哪些推荐应继续展示、隐藏或改成例程。",
+                    actions: [
+                      {
+                        kind: "button" as const,
+                        label: "复制推荐诊断",
+                        variant: "outline" as const,
+                        onClick: handleCopyRecommendationDiagnostics,
+                      },
+                      {
+                        kind: "button" as const,
+                        label: "下载诊断 Markdown",
+                        variant: "outline" as const,
+                        onClick:
+                          handleDownloadRecommendationDiagnosticsMarkdown,
+                      },
+                      {
+                        kind: "button" as const,
+                        label: "导出诊断 CSV",
+                        variant: "outline" as const,
+                        onClick: handleDownloadRecommendationDiagnosticsCsv,
+                      },
+                      {
+                        kind: "link" as const,
+                        label: "AI 分析推荐",
+                        href: recommendationDiagnosticsAiHref,
+                      },
+                    ],
+                  },
+                ]
+              : []),
+          ]}
+        />
         <AiRecommendationDiagnosticsPanel
           rows={recommendationDiagnostics}
           testId="dashboard-ai-recommendation-diagnostics"

@@ -25,6 +25,7 @@ import {
 } from "@/lib/aiActionRegistry";
 import { AiCustomRecommendationRulesPanel } from "@/components/ai/AiCustomRecommendationRulesPanel";
 import { AiPlaybookRoutinesPanel } from "@/components/ai/AiPlaybookRoutinesPanel";
+import { AiRecommendationAnalysisPanel } from "@/components/ai/AiRecommendationAnalysisPanel";
 import { AiRecommendationActionCard } from "@/components/ai/AiRecommendationActionCard";
 import { AiRecommendationDiagnosticsPanel } from "@/components/ai/AiRecommendationDiagnosticsPanel";
 import type { AiPlaybookRecommendationFeedbackReason } from "@/lib/aiRecommendationFeedbacks";
@@ -704,67 +705,47 @@ export function AiPlaybookCenter({
               </div>
             )}
             {filteredRecommendationDiagnostics.length > 0 ? (
-              <div
+              <AiRecommendationAnalysisPanel
+                testId="ai-playbook-recommendation-analysis"
+                title="推荐分析"
+                titleClassName="text-sm font-semibold"
                 className="rounded-xl border border-border/60 bg-background/30 p-4"
-                data-testid="ai-playbook-recommendation-analysis"
-              >
-                <div className="space-y-4">
-                  <div className="space-y-1">
-                    <h3 className="text-sm font-semibold">推荐分析</h3>
-                    <p className="text-xs leading-5 text-muted-foreground">
-                      导出当前筛选下的推荐诊断、来源和评分拆解，或交给 AI
-                      分析哪些推荐应该继续展示、降权或改成例程。
-                    </p>
-                  </div>
-                  <div
-                    className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-border/50 bg-background/30 p-3"
-                    data-testid="ai-playbook-recommendation-diagnostics-export"
-                  >
-                    <div className="space-y-1">
-                      <h4 className="text-sm font-semibold">推荐诊断</h4>
-                      <p className="text-xs leading-5 text-muted-foreground">
-                        当前范围：{recommendationDiagnosticsScopeLabel} ·{" "}
-                        {filteredRecommendationDiagnostics.length} 条诊断
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={handleCopyRecommendationDiagnostics}
-                      >
-                        复制诊断
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={handleDownloadRecommendationDiagnosticsMarkdown}
-                      >
-                        下载诊断 Markdown
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={handleDownloadRecommendationDiagnosticsCsv}
-                      >
-                        导出诊断 CSV
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() =>
-                          onOpenAction(recommendationDiagnosticsAiHref)
-                        }
-                      >
-                        AI 分析推荐
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </div>
+                description="导出当前筛选下的推荐诊断、来源和评分拆解，或交给 AI 分析哪些推荐应该继续展示、降权或改成例程。"
+                sections={[
+                  {
+                    testId: "ai-playbook-recommendation-diagnostics-export",
+                    title: "推荐诊断",
+                    description: "",
+                    meta: `当前范围：${recommendationDiagnosticsScopeLabel} · ${filteredRecommendationDiagnostics.length} 条诊断`,
+                    actions: [
+                      {
+                        kind: "button" as const,
+                        label: "复制诊断",
+                        variant: "outline" as const,
+                        onClick: handleCopyRecommendationDiagnostics,
+                      },
+                      {
+                        kind: "button" as const,
+                        label: "下载诊断 Markdown",
+                        variant: "outline" as const,
+                        onClick: handleDownloadRecommendationDiagnosticsMarkdown,
+                      },
+                      {
+                        kind: "button" as const,
+                        label: "导出诊断 CSV",
+                        variant: "outline" as const,
+                        onClick: handleDownloadRecommendationDiagnosticsCsv,
+                      },
+                      {
+                        kind: "button" as const,
+                        label: "AI 分析推荐",
+                        onClick: () =>
+                          onOpenAction(recommendationDiagnosticsAiHref),
+                      },
+                    ],
+                  },
+                ]}
+              />
             ) : null}
             <AiRecommendationDiagnosticsPanel
               rows={filteredRecommendationDiagnostics}
