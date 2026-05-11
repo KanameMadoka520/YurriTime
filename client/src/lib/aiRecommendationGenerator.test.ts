@@ -147,6 +147,7 @@ describe("aiRecommendationGenerator", () => {
     );
 
     expect(activeSearch?.reason).toContain("3 项可执行行动");
+    expect(activeSearch?.reason).toContain("最近治理快照");
     expect(activeSearch?.action.href).toBe(
       "/search?q=AI+%E6%B2%BB%E7%90%86+action_count&section=records"
     );
@@ -197,6 +198,11 @@ describe("aiRecommendationGenerator", () => {
         .find(item => item.action.id === "quick-ai-governance-active-actions")
         ?.details.join(" ")
     ).toContain("当前首页治理状态已显示可执行行动");
+    expect(
+      recommendations.find(
+        item => item.action.id === "quick-ai-governance-active-actions"
+      )?.reason
+    ).toContain("当前治理状态");
   });
 
   it("collects source-tagged recommendation candidates before aggregation", () => {

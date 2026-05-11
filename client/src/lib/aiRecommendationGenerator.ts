@@ -741,11 +741,14 @@ function collectCustomRecordRecommendationCandidates({
       : 0);
 
   if (activeGovernanceActionCount > 0) {
+    const activeReason = latestGovernanceSnapshot
+      ? `最近治理快照里还有 ${activeGovernanceActionCount} 项可执行行动，适合先打开记录集合逐项处理。`
+      : `当前治理状态里还有 ${activeGovernanceActionCount} 项可执行行动，适合先打开记录集合逐项处理。`;
     candidates.push({
       id: "quick-ai-governance-active-actions",
       score: 112,
       scoreBreakdown: buildScoreBreakdown("治理可执行行动", 112, "context"),
-      reason: `最近治理快照里还有 ${activeGovernanceActionCount} 项可执行行动，适合先打开记录集合逐项处理。`,
+      reason: activeReason,
       details: [
         latestGovernanceSnapshot
           ? `最近治理快照：${formatRecommendationRecordDetail(
@@ -762,11 +765,14 @@ function collectCustomRecordRecommendationCandidates({
   }
 
   if (dismissedGovernanceActionCount > 0) {
+    const dismissedReason = latestGovernanceSnapshot
+      ? `最近治理快照里有 ${dismissedGovernanceActionCount} 项已暂隐行动，适合复查是否隐藏过久。`
+      : `当前治理状态里有 ${dismissedGovernanceActionCount} 项已暂隐行动，适合复查是否隐藏过久。`;
     candidates.push({
       id: "quick-ai-governance-dismissed-actions",
       score: 83,
       scoreBreakdown: buildScoreBreakdown("治理暂隐行动", 83, "context"),
-      reason: `最近治理快照里有 ${dismissedGovernanceActionCount} 项已暂隐行动，适合复查是否隐藏过久。`,
+      reason: dismissedReason,
       details: [
         latestGovernanceSnapshot
           ? `最近治理快照：${formatRecommendationRecordDetail(
@@ -783,11 +789,14 @@ function collectCustomRecordRecommendationCandidates({
   }
 
   if (completedGovernanceActionCount > 0) {
+    const completedReason = latestGovernanceSnapshot
+      ? `最近治理快照里有 ${completedGovernanceActionCount} 项已处理行动，适合回看是否沉淀了证据或结论。`
+      : `当前治理状态里有 ${completedGovernanceActionCount} 项已处理行动，适合回看是否沉淀了证据或结论。`;
     candidates.push({
       id: "quick-ai-governance-completed-actions",
       score: 78,
       scoreBreakdown: buildScoreBreakdown("治理已处理行动", 78, "context"),
-      reason: `最近治理快照里有 ${completedGovernanceActionCount} 项已处理行动，适合回看是否沉淀了证据或结论。`,
+      reason: completedReason,
       details: [
         latestGovernanceSnapshot
           ? `最近治理快照：${formatRecommendationRecordDetail(
