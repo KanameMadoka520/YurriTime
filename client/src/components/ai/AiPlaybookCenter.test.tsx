@@ -308,6 +308,44 @@ describe("AiPlaybookCenter", () => {
     expect(screen.getByTestId("ai-playbook-action-quick-ai-file")).toBeTruthy();
   });
 
+  it("exports filtered recommendation diagnostics and routes AI analysis through preview", () => {
+    const onOpenAction = vi.fn();
+    renderCenterWithRecommendations({ onOpenAction });
+
+    const exportPanel = screen.getByTestId(
+      "ai-playbook-recommendation-diagnostics-export"
+    );
+    expect(exportPanel.textContent).toContain("推荐诊断导出");
+    expect(exportPanel.textContent).toContain("推荐调试 / 全部分组");
+    expect(exportPanel.textContent).toContain("1 条诊断");
+    expect(
+      within(exportPanel).getByRole("button", { name: "复制诊断" })
+    ).toBeTruthy();
+    expect(
+      within(exportPanel).getByRole("button", {
+        name: "下载诊断 Markdown",
+      })
+    ).toBeTruthy();
+    expect(
+      within(exportPanel).getByRole("button", { name: "导出诊断 CSV" })
+    ).toBeTruthy();
+
+    fireEvent.click(
+      within(exportPanel).getByRole("button", { name: "AI 分析推荐" })
+    );
+
+    const href = new URL(
+      String(onOpenAction.mock.calls.at(-1)?.[0] ?? ""),
+      "https://example.test"
+    );
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("action")).toBe("inbox-preview");
+    expect(href.searchParams.get("autoRun")).toBe("1");
+    expect(href.searchParams.get("draftText")).toContain("AI 推荐诊断");
+    expect(href.searchParams.get("draftText")).toContain("打开待审批");
+    expect(href.searchParams.get("draftText")).toContain("展示中 1");
+  });
+
   it("filters recommendations with the same search state as regular actions", () => {
     renderCenterWithRecommendations();
 

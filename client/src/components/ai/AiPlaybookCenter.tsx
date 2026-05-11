@@ -52,6 +52,11 @@ import {
   formatAiPlaybookActionCatalogCsv,
   formatAiPlaybookActionCatalogMarkdown,
 } from "@/lib/aiPlaybookExports";
+import {
+  buildAiPlaybookRecommendationDiagnosticsAiHref,
+  formatAiPlaybookRecommendationDiagnosticsCsv,
+  formatAiPlaybookRecommendationDiagnosticsMarkdown,
+} from "@/lib/aiRecommendationDiagnosticsExports";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -242,6 +247,44 @@ export function AiPlaybookCenter({
       ),
     [actions, enabledRoutinesWithActions]
   );
+  const filteredRecommendationDiagnostics = useMemo(
+    () =>
+      recommendationDiagnostics.filter(row => filteredActionIdSet.has(row.actionId)),
+    [filteredActionIdSet, recommendationDiagnostics]
+  );
+  const recommendationDiagnosticsScopeLabel = useMemo(() => {
+    const groupLabel =
+      groupFilter === "all"
+        ? "全部分组"
+        : (AI_PLAYBOOK_GROUPS.find(group => group.id === groupFilter)?.label ??
+          groupFilter);
+    const queryLabel = searchQuery.trim() ? `搜索：${searchQuery.trim()}` : "";
+    return ["推荐调试", groupLabel, queryLabel].filter(Boolean).join(" / ");
+  }, [groupFilter, searchQuery]);
+  const recommendationDiagnosticsMarkdown = useMemo(
+    () =>
+      formatAiPlaybookRecommendationDiagnosticsMarkdown({
+        rows: filteredRecommendationDiagnostics,
+        scopeLabel: recommendationDiagnosticsScopeLabel,
+      }),
+    [filteredRecommendationDiagnostics, recommendationDiagnosticsScopeLabel]
+  );
+  const recommendationDiagnosticsCsv = useMemo(
+    () =>
+      formatAiPlaybookRecommendationDiagnosticsCsv({
+        rows: filteredRecommendationDiagnostics,
+        scopeLabel: recommendationDiagnosticsScopeLabel,
+      }),
+    [filteredRecommendationDiagnostics, recommendationDiagnosticsScopeLabel]
+  );
+  const recommendationDiagnosticsAiHref = useMemo(
+    () =>
+      buildAiPlaybookRecommendationDiagnosticsAiHref({
+        rows: filteredRecommendationDiagnostics,
+        scopeLabel: recommendationDiagnosticsScopeLabel,
+      }),
+    [filteredRecommendationDiagnostics, recommendationDiagnosticsScopeLabel]
+  );
 
   const clearFilters = () => {
     setSearchQuery("");
@@ -280,6 +323,41 @@ export function AiPlaybookCenter({
       toast.success("已导出 AI 行动目录 CSV");
     } catch {
       toast.error("导出 AI 行动目录 CSV 失败");
+    }
+  };
+
+  const handleCopyRecommendationDiagnostics = async () => {
+    try {
+      await copyTextToClipboard(recommendationDiagnosticsMarkdown);
+      toast.success("已复制 AI 推荐诊断");
+    } catch {
+      toast.error("复制 AI 推荐诊断失败");
+    }
+  };
+
+  const handleDownloadRecommendationDiagnosticsMarkdown = () => {
+    try {
+      downloadTextFile(
+        "yurritime-ai-recommendation-diagnostics.md",
+        recommendationDiagnosticsMarkdown,
+        "text/markdown;charset=utf-8"
+      );
+      toast.success("已导出 AI 推荐诊断 Markdown");
+    } catch {
+      toast.error("导出 AI 推荐诊断 Markdown 失败");
+    }
+  };
+
+  const handleDownloadRecommendationDiagnosticsCsv = () => {
+    try {
+      downloadTextFile(
+        "yurritime-ai-recommendation-diagnostics.csv",
+        recommendationDiagnosticsCsv,
+        "text/csv;charset=utf-8"
+      );
+      toast.success("已导出 AI 推荐诊断 CSV");
+    } catch {
+      toast.error("导出 AI 推荐诊断 CSV 失败");
     }
   };
 
@@ -625,10 +703,61 @@ export function AiPlaybookCenter({
                 当前筛选下的推荐已隐藏。可以恢复推荐，或继续从下方全部动作中选择。
               </div>
             )}
+            {filteredRecommendationDiagnostics.length > 0 ? (
+              <div
+                className="rounded-xl border border-border/60 bg-background/30 p-4"
+                data-testid="ai-playbook-recommendation-diagnostics-export"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-semibold">推荐诊断导出</h3>
+                    <p className="text-xs leading-5 text-muted-foreground">
+                      导出当前筛选下的推荐诊断、来源和评分拆解，或交给 AI
+                      分析哪些推荐应该继续展示、降权或改成例程。
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      当前范围：{recommendationDiagnosticsScopeLabel} ·{" "}
+                      {filteredRecommendationDiagnostics.length} 条诊断
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleCopyRecommendationDiagnostics}
+                    >
+                      复制诊断
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleDownloadRecommendationDiagnosticsMarkdown}
+                    >
+                      下载诊断 Markdown
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleDownloadRecommendationDiagnosticsCsv}
+                    >
+                      导出诊断 CSV
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => onOpenAction(recommendationDiagnosticsAiHref)}
+                    >
+                      AI 分析推荐
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
             <AiRecommendationDiagnosticsPanel
-              rows={recommendationDiagnostics.filter(row =>
-                filteredActionIdSet.has(row.actionId)
-              )}
+              rows={filteredRecommendationDiagnostics}
               testId="ai-playbook-recommendation-diagnostics"
             />
           </section>
