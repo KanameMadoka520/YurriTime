@@ -1071,6 +1071,39 @@ describe("ReviewTrendsCharts", () => {
     expect(searchHref.pathname).toBe("/search");
     expect(searchHref.searchParams.get("q")).toBe("AI 治理");
 
+    const activeSearchHref = new URL(
+      within(governance)
+        .getByRole("link", { name: "查看可执行行动" })
+        .getAttribute("href") ?? "/search",
+      "https://example.test"
+    );
+    expect(activeSearchHref.pathname).toBe("/search");
+    expect(activeSearchHref.searchParams.get("q")).toBe(
+      "AI 治理 action_count"
+    );
+
+    const dismissedSearchHref = new URL(
+      within(governance)
+        .getByRole("link", { name: "查看已暂隐行动" })
+        .getAttribute("href") ?? "/search",
+      "https://example.test"
+    );
+    expect(dismissedSearchHref.pathname).toBe("/search");
+    expect(dismissedSearchHref.searchParams.get("q")).toBe(
+      "AI 治理 dismissed_action_count"
+    );
+
+    const completedSearchHref = new URL(
+      within(governance)
+        .getByRole("link", { name: "查看已处理行动" })
+        .getAttribute("href") ?? "/search",
+      "https://example.test"
+    );
+    expect(completedSearchHref.pathname).toBe("/search");
+    expect(completedSearchHref.searchParams.get("q")).toBe(
+      "AI 治理 completed_action_count"
+    );
+
     const reviewHref = new URL(
       within(governance)
         .getByRole("link", { name: "AI 复盘治理记录" })

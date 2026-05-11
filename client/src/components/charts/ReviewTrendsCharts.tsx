@@ -703,6 +703,15 @@ export default function ReviewTrendsCharts({
   const aiGovernanceSearchHref = buildSearchCenterHref({
     query: "AI 治理",
   });
+  const activeGovernanceActionSearchHref = buildSearchCenterHref({
+    query: "AI 治理 action_count",
+  });
+  const dismissedGovernanceActionSearchHref = buildSearchCenterHref({
+    query: "AI 治理 dismissed_action_count",
+  });
+  const completedGovernanceActionSearchHref = buildSearchCenterHref({
+    query: "AI 治理 completed_action_count",
+  });
   const aiGovernanceTrendReviewHref = buildAiGovernanceTrendReviewHref({
     summary: aiGovernanceReview,
     series: aiGovernanceSeries,
@@ -2294,6 +2303,21 @@ export default function ReviewTrendsCharts({
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button asChild size="sm" variant="outline">
                       <Link href={aiGovernanceSearchHref}>查看治理记录</Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={activeGovernanceActionSearchHref}>
+                        查看可执行行动
+                      </Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={dismissedGovernanceActionSearchHref}>
+                        查看已暂隐行动
+                      </Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={completedGovernanceActionSearchHref}>
+                        查看已处理行动
+                      </Link>
                     </Button>
                     <Button asChild size="sm" variant="secondary">
                       <Link href={customRecordAiReviewHref}>
