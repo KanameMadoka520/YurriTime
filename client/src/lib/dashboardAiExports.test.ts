@@ -61,7 +61,23 @@ describe("dashboardAiExports", () => {
         reason: "项目记录正在增加。",
         details: ["2 条项目记录", "周一适合规划"],
         score: 109,
-        scoreBreakdown: [{ label: "项目记录趋势", score: 88 }],
+        scoreBreakdown: [
+          {
+            label: "项目记录趋势",
+            score: 88,
+            weightLabel: "主信号 100%",
+            sourceId: "custom-records",
+            sourceLabel: "自定义记录",
+          },
+          {
+            label: "周一规划节奏（附加）",
+            score: 21,
+            weightLabel: "附加 25%",
+            sourceId: "date-rhythm",
+            sourceLabel: "日期节奏",
+            sourceScore: 78,
+          },
+        ],
       },
     ];
     const markdown = formatDashboardAiRecommendationsMarkdown({
@@ -87,12 +103,27 @@ describe("dashboardAiExports", () => {
     expect(markdown).toContain("# YurriTime Dashboard AI 推荐动作");
     expect(markdown).toContain("项目 AI 规划");
     expect(markdown).toContain("自定义规则：1/3 生效");
-    expect(csv.split("\n")[0]).toBe("id,label,score,mode,reason,details,href");
+    expect(markdown).toContain("来源：自定义记录（custom-records）；日期节奏（date-rhythm）");
+    expect(markdown).toContain(
+      "评分拆解：项目记录趋势 +88（自定义记录/custom-records；主信号 100%）；周一规划节奏（附加） +21（日期节奏/date-rhythm；附加 25%；原始分 78）"
+    );
+    expect(csv.split("\n")[0]).toBe(
+      "id,label,score,mode,reason,details,source_labels,source_ids,score_breakdown,href"
+    );
     expect(csv).toContain("项目记录正在增加");
+    expect(csv).toContain("自定义记录|日期节奏");
+    expect(csv).toContain("custom-records|date-rhythm");
+    expect(csv).toContain("项目记录趋势 +88");
     expect(href.pathname).toBe("/ai");
     expect(href.searchParams.get("action")).toBe("inbox-preview");
     expect(href.searchParams.get("draftText")).toContain("今天的执行清单");
     expect(href.searchParams.get("draftText")).toContain("已隐藏：1");
+    expect(href.searchParams.get("draftText")).toContain(
+      "来源：自定义记录；日期节奏"
+    );
+    expect(href.searchParams.get("draftText")).toContain(
+      "评分拆解：项目记录趋势 +88（自定义记录；主信号 100%）；周一规划节奏（附加） +21（日期节奏；附加 25%；原始分 78）"
+    );
   });
 
   it("formats dashboard routines and builds a maintenance href", () => {

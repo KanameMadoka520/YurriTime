@@ -4,6 +4,7 @@ import {
   getAiPlaybookActionModeBadgeLabel,
   type AiPlaybookAction,
   type AiPlaybookRecommendation,
+  type AiPlaybookRecommendationScoreBreakdownItem,
 } from "./aiActionRegistry";
 import {
   buildAiPlaybookActionCatalogAiHref,
@@ -63,6 +64,115 @@ function compactActionForDraft(action: AiPlaybookAction, index: number) {
   return `${index + 1}. ${action.label} - ${mode} - ${action.description}${
     hint ? ` - ${hint}` : ""
   }`;
+}
+
+function getRecommendationSourceEntries(
+  recommendation: AiPlaybookRecommendation
+) {
+  const entries = recommendation.scoreBreakdown
+    .map(item => ({
+      label: item.sourceLabel?.trim() || "",
+      id: item.sourceId?.trim() || "",
+    }))
+    .filter(item => item.label || item.id);
+
+  return Array.from(
+    new Map(
+      entries.map(item => [`${item.label}::${item.id}`, item] as const)
+    ).values()
+  );
+}
+
+function formatRecommendationSourceSummary(
+  recommendation: AiPlaybookRecommendation,
+  options: { includeIds?: boolean } = {}
+) {
+  const entries = getRecommendationSourceEntries(recommendation);
+  if (entries.length === 0) return "";
+
+  return entries
+    .map(entry => {
+      if (options.includeIds && entry.label && entry.id) {
+        return `${entry.label}（${entry.id}）`;
+      }
+      return entry.label || entry.id;
+    })
+    .filter(Boolean)
+    .join("；");
+}
+
+function formatRecommendationSourceLabelsCsv(
+  recommendation: AiPlaybookRecommendation
+) {
+  return getRecommendationSourceEntries(recommendation)
+    .map(entry => entry.label || entry.id)
+    .filter(Boolean)
+    .join("|");
+}
+
+function formatRecommendationSourceIdsCsv(
+  recommendation: AiPlaybookRecommendation
+) {
+  return getRecommendationSourceEntries(recommendation)
+    .map(entry => entry.id)
+    .filter(Boolean)
+    .join("|");
+}
+
+function formatRecommendationScoreBreakdownItem(
+  item: AiPlaybookRecommendationScoreBreakdownItem,
+  options: { includeSourceIds?: boolean } = {}
+) {
+  const sourceLabel =
+    item.sourceLabel?.trim() ||
+    (options.includeSourceIds ? item.sourceId?.trim() || "" : "");
+  const sourceWithId =
+    options.includeSourceIds && item.sourceLabel?.trim() && item.sourceId?.trim()
+      ? `${item.sourceLabel.trim()}/${item.sourceId.trim()}`
+      : sourceLabel;
+  const metadata = [
+    sourceWithId,
+    item.weightLabel?.trim() || "",
+    typeof item.sourceScore === "number" ? `原始分 ${item.sourceScore}` : "",
+  ].filter(Boolean);
+
+  return `${item.label} +${item.score}${
+    metadata.length > 0 ? `（${metadata.join("；")}）` : ""
+  }`;
+}
+
+function formatRecommendationScoreBreakdownSummary(
+  recommendation: AiPlaybookRecommendation,
+  options: { includeSourceIds?: boolean } = {}
+) {
+  if (recommendation.scoreBreakdown.length === 0) return "";
+  return recommendation.scoreBreakdown
+    .map(item =>
+      formatRecommendationScoreBreakdownItem(item, {
+        includeSourceIds: options.includeSourceIds,
+      })
+    )
+    .join("；");
+}
+
+function formatRecommendationForDraft(
+  recommendation: AiPlaybookRecommendation,
+  index: number
+) {
+  const sourceSummary = formatRecommendationSourceSummary(recommendation);
+  const scoreBreakdown = formatRecommendationScoreBreakdownSummary(
+    recommendation
+  );
+
+  return [
+    `${index + 1}. ${recommendation.action.label} - ${recommendation.score} 分 - ${
+      recommendation.reason
+    }`,
+    sourceSummary ? `   来源：${sourceSummary}` : "",
+    scoreBreakdown ? `   评分拆解：${scoreBreakdown}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function collectDashboardRoutineActions(
@@ -138,6 +248,13 @@ export function formatDashboardAiRecommendationsMarkdown(
 
   for (const recommendation of input.recommendations) {
     const action = recommendation.action;
+    const sourceSummary = formatRecommendationSourceSummary(recommendation, {
+      includeIds: true,
+    });
+    const scoreBreakdown = formatRecommendationScoreBreakdownSummary(
+      recommendation,
+      { includeSourceIds: true }
+    );
     lines.push(`## ${action.label}`);
     lines.push(`- ID：${action.id}`);
     lines.push(`- 分数：${recommendation.score}`);
@@ -145,6 +262,12 @@ export function formatDashboardAiRecommendationsMarkdown(
     lines.push(`- 推荐理由：${recommendation.reason}`);
     if (recommendation.details.length > 0) {
       lines.push(`- 细节：${recommendation.details.join("；")}`);
+    }
+    if (sourceSummary) {
+      lines.push(`- 来源：${sourceSummary}`);
+    }
+    if (scoreBreakdown) {
+      lines.push(`- 评分拆解：${scoreBreakdown}`);
     }
     lines.push(`- 路由：${action.href}`);
     lines.push("");
@@ -157,7 +280,18 @@ export function formatDashboardAiRecommendationsCsv(
   input: DashboardAiRecommendationsExportInput
 ) {
   return [
-    csvLine(["id", "label", "score", "mode", "reason", "details", "href"]),
+    csvLine([
+      "id",
+      "label",
+      "score",
+      "mode",
+      "reason",
+      "details",
+      "source_labels",
+      "source_ids",
+      "score_breakdown",
+      "href",
+    ]),
     ...input.recommendations.map(recommendation =>
       csvLine([
         recommendation.action.id,
@@ -166,6 +300,11 @@ export function formatDashboardAiRecommendationsCsv(
         getAiPlaybookActionModeBadgeLabel(recommendation.action),
         recommendation.reason,
         recommendation.details.join(" | "),
+        formatRecommendationSourceLabelsCsv(recommendation),
+        formatRecommendationSourceIdsCsv(recommendation),
+        formatRecommendationScoreBreakdownSummary(recommendation, {
+          includeSourceIds: true,
+        }),
         recommendation.action.href,
       ])
     ),
@@ -179,9 +318,8 @@ export function buildDashboardAiRecommendationsAiHref(
     input.recommendations.length > 0
       ? input.recommendations
           .slice(0, 8)
-          .map(
-            (recommendation, index) =>
-              `${index + 1}. ${recommendation.action.label} - ${recommendation.score} 分 - ${recommendation.reason}`
+          .map((recommendation, index) =>
+            formatRecommendationForDraft(recommendation, index)
           )
           .join("\n")
       : "当前没有推荐动作。";
