@@ -4,9 +4,14 @@ import {
   type AiPlaybookRecommendationDiagnosticRow,
 } from "./aiRecommendationDiagnostics";
 import {
+  csvLine,
+  formatExportGeneratedAt,
+  formatRecommendationSourceIdsCsv,
+  formatRecommendationSourceLabelsCsv,
+} from "./aiExportUtils";
+import {
   formatAiRecommendationScoreBreakdownSummary,
   formatAiRecommendationSourceSummary,
-  listAiRecommendationSourceEntries,
 } from "./aiRecommendationPresentation";
 
 type AiPlaybookRecommendationDiagnosticsExportInput = {
@@ -14,41 +19,6 @@ type AiPlaybookRecommendationDiagnosticsExportInput = {
   scopeLabel?: string | null;
   generatedAt?: Date | string | null;
 };
-
-function csvEscape(value: unknown) {
-  const text = String(value ?? "");
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-function csvLine(values: readonly unknown[]) {
-  return values.map(csvEscape).join(",");
-}
-
-function formatGeneratedAt(value: Date | string | null | undefined) {
-  if (!value) return new Date().toISOString();
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime())
-    ? new Date().toISOString()
-    : date.toISOString();
-}
-
-function formatRecommendationDiagnosticSourceLabelsCsv(
-  row: AiPlaybookRecommendationDiagnosticRow
-) {
-  return listAiRecommendationSourceEntries(row.scoreBreakdown)
-    .map(entry => entry.label || entry.id)
-    .filter(Boolean)
-    .join("|");
-}
-
-function formatRecommendationDiagnosticSourceIdsCsv(
-  row: AiPlaybookRecommendationDiagnosticRow
-) {
-  return listAiRecommendationSourceEntries(row.scoreBreakdown)
-    .map(entry => entry.id)
-    .filter(Boolean)
-    .join("|");
-}
 
 function formatRecommendationDiagnosticScoreBreakdown(
   row: AiPlaybookRecommendationDiagnosticRow
@@ -93,7 +63,7 @@ export function formatAiPlaybookRecommendationDiagnosticsMarkdown(
   input: AiPlaybookRecommendationDiagnosticsExportInput
 ) {
   const summary = summarizeAiPlaybookRecommendationDiagnostics(input.rows);
-  const generatedAt = formatGeneratedAt(input.generatedAt);
+  const generatedAt = formatExportGeneratedAt(input.generatedAt);
   const scopeLabel = input.scopeLabel?.trim() || "当前推荐调试范围";
   const lines = [
     "# YurriTime AI 推荐诊断",
@@ -200,8 +170,8 @@ export function formatAiPlaybookRecommendationDiagnosticsCsv(
         row.feedbackLabel ?? "",
         row.feedbackCount ?? "",
         row.dismissedUntil ?? "",
-        formatRecommendationDiagnosticSourceLabelsCsv(row),
-        formatRecommendationDiagnosticSourceIdsCsv(row),
+        formatRecommendationSourceLabelsCsv(row),
+        formatRecommendationSourceIdsCsv(row),
         formatRecommendationDiagnosticScoreBreakdown(row),
         row.details.join(" | "),
         row.href,

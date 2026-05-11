@@ -6,6 +6,12 @@ import {
   type AiPlaybookRecommendation,
 } from "./aiActionRegistry";
 import {
+  csvLine,
+  formatExportGeneratedAt,
+  formatRecommendationSourceIdsCsv,
+  formatRecommendationSourceLabelsCsv,
+} from "./aiExportUtils";
+import {
   buildAiPlaybookActionCatalogAiHref,
   formatAiPlaybookActionCatalogCsv,
   formatAiPlaybookActionCatalogMarkdown,
@@ -16,7 +22,6 @@ import {
 import {
   formatAiRecommendationScoreBreakdownSummary,
   formatAiRecommendationSourceSummary,
-  listAiRecommendationSourceEntries,
 } from "./aiRecommendationPresentation";
 import type {
   AiPlaybookRoutineMomentum,
@@ -45,47 +50,12 @@ type DashboardAiRoutinesExportInput = {
   generatedAt?: Date | string | null;
 };
 
-function csvEscape(value: unknown) {
-  const text = String(value ?? "");
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-function csvLine(values: readonly unknown[]) {
-  return values.map(csvEscape).join(",");
-}
-
-function formatGeneratedAt(value: Date | string | null | undefined) {
-  if (!value) return new Date().toISOString();
-  const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime())
-    ? new Date().toISOString()
-    : date.toISOString();
-}
-
 function compactActionForDraft(action: AiPlaybookAction, index: number) {
   const mode = getAiPlaybookActionModeBadgeLabel(action);
   const hint = getAiPlaybookActionLaunchHint(action);
   return `${index + 1}. ${action.label} - ${mode} - ${action.description}${
     hint ? ` - ${hint}` : ""
   }`;
-}
-
-function formatRecommendationSourceLabelsCsv(
-  recommendation: AiPlaybookRecommendation
-) {
-  return listAiRecommendationSourceEntries(recommendation)
-    .map(entry => entry.label || entry.id)
-    .filter(Boolean)
-    .join("|");
-}
-
-function formatRecommendationSourceIdsCsv(
-  recommendation: AiPlaybookRecommendation
-) {
-  return listAiRecommendationSourceEntries(recommendation)
-    .map(entry => entry.id)
-    .filter(Boolean)
-    .join("|");
 }
 
 function formatRecommendationForDraft(
@@ -167,7 +137,7 @@ export function buildDashboardAiFavoritesAiHref(
 export function formatDashboardAiRecommendationsMarkdown(
   input: DashboardAiRecommendationsExportInput
 ) {
-  const generatedAt = formatGeneratedAt(input.generatedAt);
+  const generatedAt = formatExportGeneratedAt(input.generatedAt);
   const lines = [
     "# YurriTime Dashboard AI 推荐动作",
     "",
