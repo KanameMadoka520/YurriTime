@@ -96,6 +96,75 @@ describe("aiRecommendationGenerator", () => {
     );
   });
 
+  it("recommends governance action status searches from recent governance snapshots", () => {
+    const actions = buildAiPlaybookActions();
+    const recommendations = listRecommendedAiPlaybookActions(actions, {
+      now: "2026-05-11T09:00:00.000Z",
+      customRecords: [
+        {
+          id: 101,
+          date: "2026-05-10",
+          createdAt: "2026-05-10T08:00:00.000Z",
+          recordType: "ai-governance-snapshot",
+          title: "AI 治理快照 2026-05-10",
+          tags: ["ai", "governance", "watch"],
+          notes: buildStructuredCustomRecordNotes(
+            {
+              id: "starter_ai_governance_snapshot",
+              name: "AI 治理快照",
+              description: "",
+              recordType: "ai-governance-snapshot",
+              defaultTitle: "AI 治理快照",
+              defaultUnit: "score",
+              defaultTags: ["ai", "governance", "snapshot"],
+              fields: [],
+            },
+            {
+              snapshot_title: "AI 治理快照 2026-05-10",
+              governance_score: 64,
+              governance_level: "watch",
+              risk_summary: "仍有少量治理问题需要处理。",
+              issue_count: 2,
+              action_count: 3,
+              dismissed_action_count: 1,
+              completed_action_count: 2,
+            },
+            ""
+          ),
+        },
+      ],
+      limit: 6,
+    });
+
+    const activeSearch = recommendations.find(
+      item => item.action.id === "quick-ai-governance-active-actions"
+    );
+    const dismissedSearch = recommendations.find(
+      item => item.action.id === "quick-ai-governance-dismissed-actions"
+    );
+    const completedSearch = recommendations.find(
+      item => item.action.id === "quick-ai-governance-completed-actions"
+    );
+
+    expect(activeSearch?.reason).toContain("3 项可执行行动");
+    expect(activeSearch?.action.href).toBe(
+      "/search?q=AI+%E6%B2%BB%E7%90%86+action_count&section=records"
+    );
+    expect(
+      activeSearch?.scoreBreakdown.some(score => score.label === "治理可执行行动")
+    ).toBe(true);
+
+    expect(dismissedSearch?.reason).toContain("1 项已暂隐行动");
+    expect(dismissedSearch?.action.href).toBe(
+      "/search?q=AI+%E6%B2%BB%E7%90%86+dismissed_action_count&section=records"
+    );
+
+    expect(completedSearch?.reason).toContain("2 项已处理行动");
+    expect(completedSearch?.action.href).toBe(
+      "/search?q=AI+%E6%B2%BB%E7%90%86+completed_action_count&section=records"
+    );
+  });
+
   it("collects source-tagged recommendation candidates before aggregation", () => {
     expect(
       AI_PLAYBOOK_RECOMMENDATION_CANDIDATE_COLLECTORS.map(

@@ -15,6 +15,8 @@ import {
   type AiPlaybookRecommendationSignalType,
 } from "./aiRecommendationSignals";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
+import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
+import { buildDashboardAiGovernanceActionSearchHref } from "./dashboardAiGovernanceActionSearch";
 import {
   extractAiPlanEvidenceSupportFromNotes,
   formatAiPlanEvidenceSupportGaps,
@@ -393,6 +395,9 @@ function summarizeRecentCustomRecords(
   const aiReviewRecords = recentRecords.filter(record =>
     isAiReviewRecordType(record.recordType?.trim() ?? "")
   );
+  const aiGovernanceSnapshotRecords = recentRecords.filter(
+    record => record.recordType?.trim() === "ai-governance-snapshot"
+  );
   const aiPlanFollowUpReviewRecords = recentRecords.filter(record =>
     isAiPlanFollowUpReviewRecordType(record.recordType?.trim() ?? "")
   );
@@ -515,6 +520,7 @@ function summarizeRecentCustomRecords(
     recordTypeCount: recordTypes.size,
     projectCount: projectRecords.length,
     aiReviewCount: aiReviewRecords.length,
+    aiGovernanceSnapshotRecords,
     aiPlanFollowUpReviewCount: aiPlanFollowUpReviewRecords.length,
     aiPlanEvidenceCount: aiPlanEvidenceRecords.length,
     aiPlanCount: aiPlanRecords.length,
@@ -545,6 +551,22 @@ function summarizeRecentCustomRecords(
     aiPlanFollowUpAlignmentRate,
     aiPlanAgeDays,
   };
+}
+
+function getStructuredRecordNumber(
+  record: AiActionCustomRecord,
+  fieldKey: string
+) {
+  const value =
+    parseStructuredCustomRecordNotes(record.notes ?? "").meta?.fieldValues?.[
+      fieldKey
+    ];
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
 }
 
 function buildScoreBreakdown(
@@ -685,6 +707,81 @@ function collectCustomRecordRecommendationCandidates({
           5
         )}`,
       ],
+    });
+  }
+
+  const latestGovernanceSnapshot =
+    customRecordSummary.aiGovernanceSnapshotRecords[0] ?? null;
+  const activeGovernanceActionCount = latestGovernanceSnapshot
+    ? getStructuredRecordNumber(latestGovernanceSnapshot, "action_count")
+    : 0;
+  const dismissedGovernanceActionCount = latestGovernanceSnapshot
+    ? getStructuredRecordNumber(
+        latestGovernanceSnapshot,
+        "dismissed_action_count"
+      )
+    : 0;
+  const completedGovernanceActionCount = latestGovernanceSnapshot
+    ? getStructuredRecordNumber(
+        latestGovernanceSnapshot,
+        "completed_action_count"
+      )
+    : 0;
+
+  if (activeGovernanceActionCount > 0) {
+    candidates.push({
+      id: "quick-ai-governance-active-actions",
+      score: 69,
+      scoreBreakdown: buildScoreBreakdown("治理可执行行动", 69, "context"),
+      reason: `最近治理快照里还有 ${activeGovernanceActionCount} 项可执行行动，适合先打开记录集合逐项处理。`,
+      details: [
+        latestGovernanceSnapshot
+          ? `最近治理快照：${formatRecommendationRecordDetail(
+              latestGovernanceSnapshot
+            )}`
+          : "最近已有治理快照记录。",
+        `可执行行动 ${activeGovernanceActionCount} 项。`,
+        "该动作只打开搜索中心记录集合，不会自动写入或修改治理状态。",
+      ],
+      href: buildDashboardAiGovernanceActionSearchHref("active"),
+    });
+  }
+
+  if (dismissedGovernanceActionCount > 0) {
+    candidates.push({
+      id: "quick-ai-governance-dismissed-actions",
+      score: 57,
+      scoreBreakdown: buildScoreBreakdown("治理暂隐行动", 57, "context"),
+      reason: `最近治理快照里有 ${dismissedGovernanceActionCount} 项已暂隐行动，适合复查是否隐藏过久。`,
+      details: [
+        latestGovernanceSnapshot
+          ? `最近治理快照：${formatRecommendationRecordDetail(
+              latestGovernanceSnapshot
+            )}`
+          : "最近已有治理快照记录。",
+        `已暂隐行动 ${dismissedGovernanceActionCount} 项。`,
+        "适合检查是否只是推迟了处理，而不是已经真正闭环。",
+      ],
+      href: buildDashboardAiGovernanceActionSearchHref("dismissed"),
+    });
+  }
+
+  if (completedGovernanceActionCount > 0) {
+    candidates.push({
+      id: "quick-ai-governance-completed-actions",
+      score: 53,
+      scoreBreakdown: buildScoreBreakdown("治理已处理行动", 53, "context"),
+      reason: `最近治理快照里有 ${completedGovernanceActionCount} 项已处理行动，适合回看是否沉淀了证据或结论。`,
+      details: [
+        latestGovernanceSnapshot
+          ? `最近治理快照：${formatRecommendationRecordDetail(
+              latestGovernanceSnapshot
+            )}`
+          : "最近已有治理快照记录。",
+        `已处理行动 ${completedGovernanceActionCount} 项。`,
+        "适合确认这些处理结果是否已经进入快照、处置计划、记忆或复盘记录。",
+      ],
+      href: buildDashboardAiGovernanceActionSearchHref("completed"),
     });
   }
 
