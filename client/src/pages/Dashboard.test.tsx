@@ -706,6 +706,67 @@ describe("Dashboard", () => {
     expect(planHref.searchParams.get("autoRun")).toBe("1");
   });
 
+  it("surfaces governance action status recommendations on the dashboard", () => {
+    mocks.authUser = { id: 1, username: "local" };
+    mocks.customRecords = [
+      {
+        id: 41,
+        date: "2026-04-20",
+        createdAt: "2026-04-20T09:00:00.000Z",
+        title: "AI 治理快照 2026-04-20",
+        recordType: "ai-governance-snapshot",
+        value: 64,
+        unit: "score",
+        tags: ["ai", "governance", "watch"],
+        notes: buildStructuredCustomRecordNotes(
+          {
+            id: "starter_ai_governance_snapshot",
+            name: "AI 治理快照",
+            description: "",
+            recordType: "ai-governance-snapshot",
+            defaultTitle: "AI 治理快照",
+            defaultUnit: "score",
+            defaultTags: ["ai", "governance", "snapshot"],
+            fields: [],
+          },
+          {
+            snapshot_title: "AI 治理快照 2026-04-20",
+            governance_score: 64,
+            governance_level: "watch",
+            risk_summary: "仍有治理动作待处理。",
+            issue_count: 2,
+            action_count: 3,
+            dismissed_action_count: 1,
+            completed_action_count: 2,
+          },
+          ""
+        ),
+      },
+    ];
+
+    render(<Dashboard />);
+
+    const card = screen.getByTestId("dashboard-ai-recommendations");
+    expect(
+      within(card).getByTestId(
+        "dashboard-ai-recommendation-quick-ai-governance-active-actions"
+      )
+    ).toBeTruthy();
+    expect(card.textContent).toContain("3 项可执行行动");
+    const governanceHref = new URL(
+      within(
+        within(card).getByTestId(
+          "dashboard-ai-recommendation-quick-ai-governance-active-actions"
+        )
+      )
+        .getByRole("link", { name: /查找 查找可执行治理行动/ })
+        .getAttribute("href") ?? "/search",
+      "https://example.test"
+    );
+    expect(governanceHref.pathname).toBe("/search");
+    expect(governanceHref.searchParams.get("q")).toBe("AI 治理 action_count");
+  });
+
   it("surfaces an AI plan evidence support alert on the dashboard", () => {
     mocks.authUser = { id: 1, username: "local" };
     mocks.customRecords = [
