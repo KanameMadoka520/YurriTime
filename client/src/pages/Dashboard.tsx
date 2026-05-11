@@ -896,43 +896,6 @@ export default function Dashboard() {
       ),
     [aiCustomRecommendationRules, customRecords]
   );
-  const rawRecommendedAiActions = useMemo(
-    () =>
-      listRecommendedAiPlaybookActions(aiPlaybookActions, {
-        latestFile: latestAiActionFile,
-        firstPendingRun: firstPendingAiActionRun,
-        customRecords,
-        customRecommendationRules: aiCustomRecommendationRules,
-        recommendationFeedbacks: aiRecommendationFeedbacks,
-      }),
-    [
-      aiPlaybookActions,
-      aiCustomRecommendationRules,
-      aiRecommendationFeedbacks,
-      customRecords,
-      firstPendingAiActionRun,
-      latestAiActionFile,
-    ]
-  );
-  const recommendedAiActions = useMemo(
-    () =>
-      filterAiPlaybookRecommendationsByDismissals(
-        rawRecommendedAiActions,
-        aiRecommendationDismissals
-      ),
-    [aiRecommendationDismissals, rawRecommendedAiActions]
-  );
-  const aiPlanEvidenceSupportRecommendation = useMemo(
-    () =>
-      recommendedAiActions.find(
-        recommendation =>
-          recommendation.action.id === "quick-ai-plan-evidence" &&
-          recommendation.scoreBreakdown.some(
-            item => item.label === "AI 计划证据缺支撑"
-          )
-      ) ?? null,
-    [recommendedAiActions]
-  );
   const aiPlanEvidenceGapQueue = useMemo(
     () => buildAiPlanEvidenceGapQueue(customRecords),
     [customRecords]
@@ -961,27 +924,6 @@ export default function Dashboard() {
   const aiPlanEvidenceSprintHref = useMemo(
     () => buildAiPlanEvidenceGapSprintHref(aiPlanEvidenceGapQueue),
     [aiPlanEvidenceGapQueue]
-  );
-  const hiddenAiRecommendationCount =
-    rawRecommendedAiActions.length - recommendedAiActions.length;
-  const aiRecommendationDiagnostics = useMemo(
-    () =>
-      buildAiPlaybookRecommendationDiagnostics({
-        actions: aiPlaybookActions,
-        recommendations: rawRecommendedAiActions,
-        visibleRecommendations: recommendedAiActions,
-        dismissals: aiRecommendationDismissals,
-        feedbacks: aiRecommendationFeedbacks,
-        customRuleEvaluations: aiCustomRecommendationRuleEvaluations,
-      }),
-    [
-      aiCustomRecommendationRuleEvaluations,
-      aiRecommendationDismissals,
-      aiRecommendationFeedbacks,
-      aiPlaybookActions,
-      rawRecommendedAiActions,
-      recommendedAiActions,
-    ]
   );
   const aiWorkspaceAssets = useMemo(
     () => parseAiWorkspaceAssets(aiAssetsRaw),
@@ -1058,6 +1000,72 @@ export default function Dashboard() {
         aiGovernanceActionCompletions
       ),
     [aiGovernanceActionCompletions, aiGovernanceSummary.actionQueue]
+  );
+  const rawRecommendedAiActions = useMemo(
+    () =>
+      listRecommendedAiPlaybookActions(aiPlaybookActions, {
+        latestFile: latestAiActionFile,
+        firstPendingRun: firstPendingAiActionRun,
+        customRecords,
+        governanceActionStatus: {
+          activeCount: visibleGovernanceActionQueue.length,
+          dismissedCount: dismissedGovernanceActions.length,
+          completedCount: completedGovernanceActions.length,
+        },
+        customRecommendationRules: aiCustomRecommendationRules,
+        recommendationFeedbacks: aiRecommendationFeedbacks,
+      }),
+    [
+      aiPlaybookActions,
+      aiCustomRecommendationRules,
+      aiRecommendationFeedbacks,
+      customRecords,
+      dismissedGovernanceActions.length,
+      completedGovernanceActions.length,
+      firstPendingAiActionRun,
+      latestAiActionFile,
+      visibleGovernanceActionQueue.length,
+    ]
+  );
+  const recommendedAiActions = useMemo(
+    () =>
+      filterAiPlaybookRecommendationsByDismissals(
+        rawRecommendedAiActions,
+        aiRecommendationDismissals
+      ),
+    [aiRecommendationDismissals, rawRecommendedAiActions]
+  );
+  const aiPlanEvidenceSupportRecommendation = useMemo(
+    () =>
+      recommendedAiActions.find(
+        recommendation =>
+          recommendation.action.id === "quick-ai-plan-evidence" &&
+          recommendation.scoreBreakdown.some(
+            item => item.label === "AI 计划证据缺支撑"
+          )
+      ) ?? null,
+    [recommendedAiActions]
+  );
+  const hiddenAiRecommendationCount =
+    rawRecommendedAiActions.length - recommendedAiActions.length;
+  const aiRecommendationDiagnostics = useMemo(
+    () =>
+      buildAiPlaybookRecommendationDiagnostics({
+        actions: aiPlaybookActions,
+        recommendations: rawRecommendedAiActions,
+        visibleRecommendations: recommendedAiActions,
+        dismissals: aiRecommendationDismissals,
+        feedbacks: aiRecommendationFeedbacks,
+        customRuleEvaluations: aiCustomRecommendationRuleEvaluations,
+      }),
+    [
+      aiCustomRecommendationRuleEvaluations,
+      aiRecommendationDismissals,
+      aiRecommendationFeedbacks,
+      aiPlaybookActions,
+      rawRecommendedAiActions,
+      recommendedAiActions,
+    ]
   );
   const activeAiMemoryCards = useMemo(
     () => aiWorkspaceAssets.memoryCards.filter(card => !card.archived),

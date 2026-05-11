@@ -165,6 +165,40 @@ describe("aiRecommendationGenerator", () => {
     );
   });
 
+  it("recommends governance action status searches from live dashboard status without snapshots", () => {
+    const actions = buildAiPlaybookActions();
+    const recommendations = listRecommendedAiPlaybookActions(actions, {
+      now: "2026-05-11T09:00:00.000Z",
+      governanceActionStatus: {
+        activeCount: 2,
+        dismissedCount: 1,
+        completedCount: 1,
+      },
+      limit: 6,
+    });
+
+    expect(
+      recommendations.some(
+        item => item.action.id === "quick-ai-governance-active-actions"
+      )
+    ).toBe(true);
+    expect(
+      recommendations.some(
+        item => item.action.id === "quick-ai-governance-dismissed-actions"
+      )
+    ).toBe(true);
+    expect(
+      recommendations.some(
+        item => item.action.id === "quick-ai-governance-completed-actions"
+      )
+    ).toBe(true);
+    expect(
+      recommendations
+        .find(item => item.action.id === "quick-ai-governance-active-actions")
+        ?.details.join(" ")
+    ).toContain("当前首页治理状态已显示可执行行动");
+  });
+
   it("collects source-tagged recommendation candidates before aggregation", () => {
     expect(
       AI_PLAYBOOK_RECOMMENDATION_CANDIDATE_COLLECTORS.map(

@@ -706,7 +706,7 @@ describe("Dashboard", () => {
     expect(planHref.searchParams.get("autoRun")).toBe("1");
   });
 
-  it("surfaces governance action status recommendations on the dashboard", () => {
+  it("does not surface stale governance snapshot status recommendations when the live queue is empty", () => {
     mocks.authUser = { id: 1, username: "local" };
     mocks.customRecords = [
       {
@@ -748,23 +748,103 @@ describe("Dashboard", () => {
 
     const card = screen.getByTestId("dashboard-ai-recommendations");
     expect(
+      within(card).queryByTestId(
+        "dashboard-ai-recommendation-quick-ai-governance-active-actions"
+      )
+    ).toBeNull();
+  });
+
+  it("surfaces live governance status recommendations without saved snapshots", () => {
+    mocks.authUser = { id: 1, username: "local" };
+    mocks.aiConfigState = {
+      routingPreferences: {
+        configTest: null,
+        preview: "local",
+        records: null,
+        analysis: null,
+        review: "cloud",
+        planning: "cloud",
+        memory: null,
+        alerts: null,
+        workflow: "cloud",
+      },
+      profiles: [
+        {
+          id: "local",
+          providerLabel: "Local",
+          model: "qwen2.5:14b-instruct",
+          baseUrl: "http://127.0.0.1:11434/v1",
+        },
+        {
+          id: "cloud",
+          providerLabel: "Cloud",
+          model: "gpt-4o-mini",
+          baseUrl: "https://api.openai.com/v1",
+        },
+      ],
+    };
+    mocks.aiRuns = [
+      {
+        id: "run-review-1",
+        feature: "review",
+        status: "failed",
+        createdAt: "2026-05-08T08:00:00.000Z",
+        updatedAt: "2026-05-08T08:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "",
+        summary: "",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: "timeout",
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "Cloud",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+          configFingerprint: "fp1",
+        },
+      },
+      {
+        id: "run-review-2",
+        feature: "review",
+        status: "failed",
+        createdAt: "2026-05-08T09:00:00.000Z",
+        updatedAt: "2026-05-08T09:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "",
+        summary: "",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: "timeout",
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "Cloud",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+          configFingerprint: "fp1",
+        },
+      },
+    ];
+
+    render(<Dashboard />);
+
+    const card = screen.getByTestId("dashboard-ai-recommendations");
+    expect(
       within(card).getByTestId(
         "dashboard-ai-recommendation-quick-ai-governance-active-actions"
       )
     ).toBeTruthy();
-    expect(card.textContent).toContain("3 项可执行行动");
-    const governanceHref = new URL(
-      within(
-        within(card).getByTestId(
-          "dashboard-ai-recommendation-quick-ai-governance-active-actions"
-        )
-      )
-        .getByRole("link", { name: /查找 查找可执行治理行动/ })
-        .getAttribute("href") ?? "/search",
-      "https://example.test"
-    );
-    expect(governanceHref.pathname).toBe("/search");
-    expect(governanceHref.searchParams.get("q")).toBe("AI 治理 action_count");
+    expect(card.textContent).toContain("2 项可执行行动");
   });
 
   it("surfaces an AI plan evidence support alert on the dashboard", () => {

@@ -62,6 +62,11 @@ export type AiPlaybookRecommendationCandidateCollectorContext = {
   now: Date;
   day: number;
   customRecords: readonly AiActionCustomRecord[];
+  governanceActionStatus: {
+    activeCount: number;
+    dismissedCount: number;
+    completedCount: number;
+  } | null;
   customRecordSummary: ReturnType<typeof summarizeRecentCustomRecords>;
   customRecommendationRules: readonly AiPlaybookCustomRecommendationRule[];
 };
@@ -657,6 +662,7 @@ function collectLatestFileRecommendationCandidates({
 
 function collectCustomRecordRecommendationCandidates({
   customRecordSummary,
+  governanceActionStatus,
 }: AiPlaybookRecommendationCandidateCollectorContext) {
   const candidates: AiPlaybookRecommendationCandidate[] = [];
 
@@ -712,34 +718,42 @@ function collectCustomRecordRecommendationCandidates({
 
   const latestGovernanceSnapshot =
     customRecordSummary.aiGovernanceSnapshotRecords[0] ?? null;
-  const activeGovernanceActionCount = latestGovernanceSnapshot
-    ? getStructuredRecordNumber(latestGovernanceSnapshot, "action_count")
-    : 0;
-  const dismissedGovernanceActionCount = latestGovernanceSnapshot
-    ? getStructuredRecordNumber(
-        latestGovernanceSnapshot,
-        "dismissed_action_count"
-      )
-    : 0;
-  const completedGovernanceActionCount = latestGovernanceSnapshot
-    ? getStructuredRecordNumber(
-        latestGovernanceSnapshot,
-        "completed_action_count"
-      )
-    : 0;
+  const activeGovernanceActionCount =
+    governanceActionStatus?.activeCount ??
+    (latestGovernanceSnapshot
+      ? getStructuredRecordNumber(latestGovernanceSnapshot, "action_count")
+      : 0);
+  const dismissedGovernanceActionCount =
+    governanceActionStatus?.dismissedCount ??
+    (latestGovernanceSnapshot
+      ? getStructuredRecordNumber(
+          latestGovernanceSnapshot,
+          "dismissed_action_count"
+        )
+      : 0);
+  const completedGovernanceActionCount =
+    governanceActionStatus?.completedCount ??
+    (latestGovernanceSnapshot
+      ? getStructuredRecordNumber(
+          latestGovernanceSnapshot,
+          "completed_action_count"
+        )
+      : 0);
 
   if (activeGovernanceActionCount > 0) {
     candidates.push({
       id: "quick-ai-governance-active-actions",
-      score: 95,
-      scoreBreakdown: buildScoreBreakdown("治理可执行行动", 95, "context"),
+      score: 112,
+      scoreBreakdown: buildScoreBreakdown("治理可执行行动", 112, "context"),
       reason: `最近治理快照里还有 ${activeGovernanceActionCount} 项可执行行动，适合先打开记录集合逐项处理。`,
       details: [
         latestGovernanceSnapshot
           ? `最近治理快照：${formatRecommendationRecordDetail(
               latestGovernanceSnapshot
             )}`
-          : "最近已有治理快照记录。",
+          : governanceActionStatus
+            ? "当前首页治理状态已显示可执行行动。"
+            : "最近已有治理快照记录。",
         `可执行行动 ${activeGovernanceActionCount} 项。`,
         "该动作只打开搜索中心记录集合，不会自动写入或修改治理状态。",
       ],
@@ -758,7 +772,9 @@ function collectCustomRecordRecommendationCandidates({
           ? `最近治理快照：${formatRecommendationRecordDetail(
               latestGovernanceSnapshot
             )}`
-          : "最近已有治理快照记录。",
+          : governanceActionStatus
+            ? "当前首页治理状态已显示暂隐行动。"
+            : "最近已有治理快照记录。",
         `已暂隐行动 ${dismissedGovernanceActionCount} 项。`,
         "适合检查是否只是推迟了处理，而不是已经真正闭环。",
       ],
@@ -777,7 +793,9 @@ function collectCustomRecordRecommendationCandidates({
           ? `最近治理快照：${formatRecommendationRecordDetail(
               latestGovernanceSnapshot
             )}`
-          : "最近已有治理快照记录。",
+          : governanceActionStatus
+            ? "当前首页治理状态已显示已处理行动。"
+            : "最近已有治理快照记录。",
         `已处理行动 ${completedGovernanceActionCount} 项。`,
         "适合确认这些处理结果是否已经进入快照、处置计划、记忆或复盘记录。",
       ],
@@ -1283,6 +1301,7 @@ function buildRecommendationCandidateCollectorContext(
     now,
     day: now.getDay(),
     customRecords: context.customRecords ?? [],
+    governanceActionStatus: context.governanceActionStatus ?? null,
     customRecordSummary: summarizeRecentCustomRecords(
       context.customRecords ?? [],
       now

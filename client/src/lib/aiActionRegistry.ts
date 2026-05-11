@@ -97,6 +97,11 @@ export type AiPlaybookRecommendation = {
 
 export type AiPlaybookRecommendationContext = AiPlaybookContext & {
   customRecords?: readonly AiActionCustomRecord[];
+  governanceActionStatus?: {
+    activeCount: number;
+    dismissedCount: number;
+    completedCount: number;
+  } | null;
   customRecommendationRules?: readonly AiPlaybookCustomRecommendationRule[];
   recommendationFeedbacks?: readonly AiPlaybookRecommendationFeedback[];
   now?: Date | string | null;
