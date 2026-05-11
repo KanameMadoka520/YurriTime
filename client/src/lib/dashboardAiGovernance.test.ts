@@ -690,6 +690,10 @@ describe("dashboardAiGovernance", () => {
     expect(recordHref.searchParams.get("unit")).toBe("score");
     expect(recordHref.searchParams.get("tags")).toContain("governance");
     expect(recordHref.searchParams.get("notes")).toContain("失败运行：1");
+    expect(recordHref.searchParams.get("notes")).toContain("检索入口：");
+    expect(recordHref.searchParams.get("notes")).toContain(
+      "/search?q=AI+%E6%B2%BB%E7%90%86+action_count&section=records"
+    );
     expect(recordHref.searchParams.get("field.snapshot_title")).toContain(
       "AI 治理快照"
     );
@@ -719,6 +723,7 @@ describe("dashboardAiGovernance", () => {
     expect(actionPlanHref.searchParams.get("unit")).toBe("items");
     expect(actionPlanHref.searchParams.get("notes")).toContain("治理行动队列");
     expect(actionPlanHref.searchParams.get("notes")).toContain("执行摘要");
+    expect(actionPlanHref.searchParams.get("notes")).toContain("检索入口：");
     expect(actionPlanHref.searchParams.get("notes")).toContain("风险处置背景");
     expect(actionPlanHref.searchParams.get("field.plan_title")).toContain(
       "AI 治理处置计划"

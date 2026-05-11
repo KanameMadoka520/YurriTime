@@ -792,6 +792,10 @@ describe("DashboardAiGovernanceCard", () => {
       "ai-governance-snapshot"
     );
     expect(snapshotHref.searchParams.get("value")).toBe("42");
+    expect(snapshotHref.searchParams.get("notes")).toContain("检索入口：");
+    expect(snapshotHref.searchParams.get("notes")).toContain(
+      "/search?q=AI+%E6%B2%BB%E7%90%86+completed_action_count&section=records"
+    );
 
     const actionPlanLink = screen.getByRole("link", {
       name: /保存处置计划/,
@@ -813,6 +817,7 @@ describe("DashboardAiGovernanceCard", () => {
     expect(actionPlanHref.searchParams.get("notes")).toContain("治理行动队列");
     expect(actionPlanHref.searchParams.get("notes")).toContain("已暂隐行动");
     expect(actionPlanHref.searchParams.get("notes")).toContain("已处理行动");
+    expect(actionPlanHref.searchParams.get("notes")).toContain("检索入口：");
     expect(actionPlanHref.searchParams.get("field.action_items")).toContain(
       "审批 1 个高风险草稿"
     );

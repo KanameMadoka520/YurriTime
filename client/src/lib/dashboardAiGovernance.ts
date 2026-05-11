@@ -23,6 +23,7 @@ import {
 } from "./aiWorkspaceInventory";
 import { parseStructuredCustomRecordNotes } from "./customRecordTemplates";
 import { buildCustomRecordsHref } from "./recordsRoute";
+import { buildSearchCenterHref } from "./searchRoute";
 
 export type DashboardAiGovernanceLevel =
   | "empty"
@@ -2044,6 +2045,20 @@ export function buildDashboardAiGovernanceSnapshotRecordHref(
       visibleSummary
     )}`,
     "",
+    "检索入口：",
+    `- 可执行行动记录：${buildSearchCenterHref({
+      query: "AI 治理 action_count",
+      section: "records",
+    })}`,
+    `- 已暂隐行动记录：${buildSearchCenterHref({
+      query: "AI 治理 dismissed_action_count",
+      section: "records",
+    })}`,
+    `- 已处理行动记录：${buildSearchCenterHref({
+      query: "AI 治理 completed_action_count",
+      section: "records",
+    })}`,
+    "",
     "优先建议：",
     ...summary.recommendations.map(item => `- ${item.title}：${item.body}`),
   ].join("\n");
@@ -2124,6 +2139,20 @@ export function buildDashboardAiGovernanceActionPlanRecordHref(
     "",
     "已处理行动：",
     ...completedActionLines,
+    "",
+    "检索入口：",
+    `- 可执行行动记录：${buildSearchCenterHref({
+      query: "AI 治理 action_count",
+      section: "records",
+    })}`,
+    `- 已暂隐行动记录：${buildSearchCenterHref({
+      query: "AI 治理 dismissed_action_count",
+      section: "records",
+    })}`,
+    `- 已处理行动记录：${buildSearchCenterHref({
+      query: "AI 治理 completed_action_count",
+      section: "records",
+    })}`,
     "",
     "风险处置背景：",
     ...issueLines,
