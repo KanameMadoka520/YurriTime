@@ -218,6 +218,46 @@ describe("aiActionRegistry", () => {
       "搜索中心"
     );
 
+    const governanceActiveHref = getHref("quick-ai-governance-active-actions");
+    const governanceActiveAction = getAction(
+      "quick-ai-governance-active-actions"
+    );
+    expect(governanceActiveHref.pathname).toBe("/search");
+    expect(governanceActiveHref.searchParams.get("q")).toBe(
+      "AI 治理 action_count"
+    );
+    expect(governanceActiveHref.searchParams.get("section")).toBe("records");
+    expect(governanceActiveAction.launchKind).toBe("search");
+
+    const governanceDismissedHref = getHref(
+      "quick-ai-governance-dismissed-actions"
+    );
+    expect(governanceDismissedHref.pathname).toBe("/search");
+    expect(governanceDismissedHref.searchParams.get("q")).toBe(
+      "AI 治理 dismissed_action_count"
+    );
+    expect(governanceDismissedHref.searchParams.get("section")).toBe(
+      "records"
+    );
+
+    const governanceCompletedHref = getHref(
+      "quick-ai-governance-completed-actions"
+    );
+    expect(governanceCompletedHref.pathname).toBe("/search");
+    expect(governanceCompletedHref.searchParams.get("q")).toBe(
+      "AI 治理 completed_action_count"
+    );
+    expect(governanceCompletedHref.searchParams.get("section")).toBe(
+      "records"
+    );
+    expect(getAiPlaybookActionButtonLabel(governanceActiveAction)).toBe("查找");
+    expect(getAiPlaybookActionModeBadgeLabel(governanceActiveAction)).toBe(
+      "搜索"
+    );
+    expect(getAiPlaybookActionLaunchHint(governanceActiveAction)).toContain(
+      "搜索中心"
+    );
+
     expect(getHref("quick-ai-memory").searchParams.get("action")).toBe(
       "memory-query"
     );
@@ -320,6 +360,21 @@ describe("aiActionRegistry", () => {
         action => action.id
       )
     ).toEqual(["quick-ai-evidence-gaps"]);
+    expect(
+      filterAiPlaybookActions(actions, { query: "治理 可执行" }).map(
+        action => action.id
+      )
+    ).toEqual(["quick-ai-governance-active-actions"]);
+    expect(
+      filterAiPlaybookActions(actions, { query: "治理 暂隐" }).map(
+        action => action.id
+      )
+    ).toEqual(["quick-ai-governance-dismissed-actions"]);
+    expect(
+      filterAiPlaybookActions(actions, { query: "治理 已处理" }).map(
+        action => action.id
+      )
+    ).toEqual(["quick-ai-governance-completed-actions"]);
     expect(
       filterAiPlaybookActions(actions, { query: "记录复盘" }).map(
         action => action.id
