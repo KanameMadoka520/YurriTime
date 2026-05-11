@@ -696,6 +696,15 @@ describe("dashboardAiGovernance", () => {
     expect(recordHref.searchParams.get("field.governance_score")).toBe(
       String(summary.score)
     );
+    expect(recordHref.searchParams.get("field.action_count")).toBe(
+      String(summary.actionQueue.length)
+    );
+    expect(recordHref.searchParams.get("field.dismissed_action_count")).toBe(
+      "0"
+    );
+    expect(recordHref.searchParams.get("field.completed_action_count")).toBe(
+      "0"
+    );
     expect(actionPlanHref.pathname).toBe("/records");
     expect(actionPlanHref.searchParams.get("new")).toBe("1");
     expect(actionPlanHref.searchParams.get("templateId")).toBe(

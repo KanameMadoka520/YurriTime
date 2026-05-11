@@ -40,10 +40,19 @@ export type AiGovernanceReviewSummary = {
   scoreTrendDelta: number | null;
   openActionPlans: number;
   plannedActionItems: number;
+  activeGovernanceActions: number;
+  dismissedGovernanceActions: number;
+  completedGovernanceActions: number;
   previousTotalRecords: number;
   recordTrendDelta: number;
   previousPlannedActionItems: number;
   actionItemTrendDelta: number;
+  previousActiveGovernanceActions: number;
+  activeGovernanceActionTrendDelta: number;
+  previousDismissedGovernanceActions: number;
+  dismissedGovernanceActionTrendDelta: number;
+  previousCompletedGovernanceActions: number;
+  completedGovernanceActionTrendDelta: number;
   unstableProviderReports: number;
   unstableProviderCount: number;
   previousUnstableProviderCount: number;
@@ -61,6 +70,9 @@ export type AiGovernanceReviewRow = {
   avgScore: number | null;
   scoreCount: number;
   plannedActionItems: number;
+  activeGovernanceActions: number;
+  dismissedGovernanceActions: number;
+  completedGovernanceActions: number;
   unstableProviderCount: number;
 };
 
@@ -137,10 +149,19 @@ function createEmptyAiGovernanceReviewSummary(): AiGovernanceReviewSummary {
     scoreTrendDelta: null,
     openActionPlans: 0,
     plannedActionItems: 0,
+    activeGovernanceActions: 0,
+    dismissedGovernanceActions: 0,
+    completedGovernanceActions: 0,
     previousTotalRecords: 0,
     recordTrendDelta: 0,
     previousPlannedActionItems: 0,
     actionItemTrendDelta: 0,
+    previousActiveGovernanceActions: 0,
+    activeGovernanceActionTrendDelta: 0,
+    previousDismissedGovernanceActions: 0,
+    dismissedGovernanceActionTrendDelta: 0,
+    previousCompletedGovernanceActions: 0,
+    completedGovernanceActionTrendDelta: 0,
     unstableProviderReports: 0,
     unstableProviderCount: 0,
     previousUnstableProviderCount: 0,
@@ -205,6 +226,21 @@ function getGovernanceActionItemCount(record: CustomReviewRecord) {
     getRecordMetricNumber(record, "issue_count") ??
     countActionItemLines(getStructuredFieldValue(record, "action_items"))
   );
+}
+
+function getGovernanceSnapshotActionCount(
+  record: CustomReviewRecord,
+  fieldKey: "action_count" | "dismissed_action_count" | "completed_action_count"
+) {
+  const fieldValue = getStructuredFieldValue(record, fieldKey);
+  if (typeof fieldValue === "number" && Number.isFinite(fieldValue)) {
+    return fieldValue;
+  }
+  if (typeof fieldValue === "string" && fieldValue.trim()) {
+    const parsed = Number(fieldValue);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
 }
 
 function normalizeAiGovernanceRiskLevel(
@@ -272,6 +308,9 @@ function formatAiGovernanceTrendRow(row: AiGovernanceReviewRow) {
     `Provider 健康 ${row.providerHealthReports} 条`,
     `治理均分 ${formatNullableScore(row.avgScore)}`,
     `处置项 ${row.plannedActionItems} 项`,
+    `可执行行动 ${row.activeGovernanceActions} 项`,
+    `已暂隐 ${row.dismissedGovernanceActions} 项`,
+    `已处理 ${row.completedGovernanceActions} 项`,
     `Provider 关注接口 ${row.unstableProviderCount} 个`,
   ].join("；");
 }
@@ -620,6 +659,15 @@ export function buildCurrentAiGovernanceReviewSummary(
     if (bucketIndex === previousBucketIndex) {
       summary.previousTotalRecords += 1;
 
+      if (record.recordType === AI_GOVERNANCE_SNAPSHOT_RECORD_TYPE) {
+        summary.previousActiveGovernanceActions +=
+          getGovernanceSnapshotActionCount(record, "action_count");
+        summary.previousDismissedGovernanceActions +=
+          getGovernanceSnapshotActionCount(record, "dismissed_action_count");
+        summary.previousCompletedGovernanceActions +=
+          getGovernanceSnapshotActionCount(record, "completed_action_count");
+      }
+
       if (record.recordType === AI_GOVERNANCE_ACTION_PLAN_RECORD_TYPE) {
         summary.previousPlannedActionItems +=
           getGovernanceActionItemCount(record);
@@ -638,6 +686,12 @@ export function buildCurrentAiGovernanceReviewSummary(
 
     if (record.recordType === AI_GOVERNANCE_SNAPSHOT_RECORD_TYPE) {
       summary.snapshotRecords += 1;
+      summary.activeGovernanceActions +=
+        getGovernanceSnapshotActionCount(record, "action_count");
+      summary.dismissedGovernanceActions +=
+        getGovernanceSnapshotActionCount(record, "dismissed_action_count");
+      summary.completedGovernanceActions +=
+        getGovernanceSnapshotActionCount(record, "completed_action_count");
       continue;
     }
 
@@ -669,6 +723,14 @@ export function buildCurrentAiGovernanceReviewSummary(
     summary.totalRecords - summary.previousTotalRecords;
   summary.actionItemTrendDelta =
     summary.plannedActionItems - summary.previousPlannedActionItems;
+  summary.activeGovernanceActionTrendDelta =
+    summary.activeGovernanceActions - summary.previousActiveGovernanceActions;
+  summary.dismissedGovernanceActionTrendDelta =
+    summary.dismissedGovernanceActions -
+    summary.previousDismissedGovernanceActions;
+  summary.completedGovernanceActionTrendDelta =
+    summary.completedGovernanceActions -
+    summary.previousCompletedGovernanceActions;
   summary.unstableProviderTrendDelta =
     summary.unstableProviderCount - summary.previousUnstableProviderCount;
 
@@ -691,6 +753,9 @@ export function buildAiGovernanceReviewSeries(
     scoreCount: 0,
     scoreTotal: 0,
     plannedActionItems: 0,
+    activeGovernanceActions: 0,
+    dismissedGovernanceActions: 0,
+    completedGovernanceActions: 0,
     unstableProviderCount: 0,
   }));
 
@@ -711,6 +776,12 @@ export function buildAiGovernanceReviewSeries(
         row.scoreCount += 1;
         row.scoreTotal += score;
       }
+      row.activeGovernanceActions +=
+        getGovernanceSnapshotActionCount(record, "action_count");
+      row.dismissedGovernanceActions +=
+        getGovernanceSnapshotActionCount(record, "dismissed_action_count");
+      row.completedGovernanceActions +=
+        getGovernanceSnapshotActionCount(record, "completed_action_count");
       continue;
     }
 
@@ -814,6 +885,16 @@ export function buildCustomRecordReviewInsights(
   if (aiGovernanceReview.totalRecords > 0) {
     suggestedFocuses.push(
       `当前周期有 ${aiGovernanceReview.totalRecords} 条 AI 治理记录：快照 ${aiGovernanceReview.snapshotRecords} 条、处置计划 ${aiGovernanceReview.actionPlanRecords} 条、Provider 健康 ${aiGovernanceReview.providerHealthReports} 条。`
+    );
+  }
+
+  if (
+    aiGovernanceReview.activeGovernanceActions > 0 ||
+    aiGovernanceReview.dismissedGovernanceActions > 0 ||
+    aiGovernanceReview.completedGovernanceActions > 0
+  ) {
+    suggestedFocuses.push(
+      `当前周期快照记录了 ${aiGovernanceReview.activeGovernanceActions} 项可执行行动、${aiGovernanceReview.dismissedGovernanceActions} 项已暂隐行动、${aiGovernanceReview.completedGovernanceActions} 项已处理行动，可复盘是否存在过度隐藏或只标记处理未沉淀证据的情况。`
     );
   }
 
@@ -925,6 +1006,7 @@ export function formatCustomRecordReviewInsightMarkdown(input: {
     `- AI 治理记录变化：较上一周期 ${formatSignedCount(insights.aiGovernanceReview.recordTrendDelta)} 条（上一周期 ${insights.aiGovernanceReview.previousTotalRecords} 条）`,
     `- AI 治理评分：最新 ${formatNullableScore(insights.aiGovernanceReview.latestScore)}，均值 ${formatNullableScore(insights.aiGovernanceReview.averageScore)}，较上一周期 ${formatNullableScoreDelta(insights.aiGovernanceReview.scoreTrendDelta)}`,
     `- AI 治理风险分布：${formatAiGovernanceRiskCounts(insights.aiGovernanceReview.riskLevelCounts)}`,
+    `- 治理行动状态：可执行 ${insights.aiGovernanceReview.activeGovernanceActions} 项（较上一周期 ${formatSignedCount(insights.aiGovernanceReview.activeGovernanceActionTrendDelta)}），已暂隐 ${insights.aiGovernanceReview.dismissedGovernanceActions} 项（较上一周期 ${formatSignedCount(insights.aiGovernanceReview.dismissedGovernanceActionTrendDelta)}），已处理 ${insights.aiGovernanceReview.completedGovernanceActions} 项（较上一周期 ${formatSignedCount(insights.aiGovernanceReview.completedGovernanceActionTrendDelta)}）`,
     `- Provider 健康：${insights.aiGovernanceReview.unstableProviderReports} 份报告提示不稳定，共 ${insights.aiGovernanceReview.unstableProviderCount} 个接口需关注，较上一周期 ${formatSignedCount(insights.aiGovernanceReview.unstableProviderTrendDelta)} 个`,
     `- 治理处置计划：${insights.aiGovernanceReview.openActionPlans} 条仍有处置项，共 ${insights.aiGovernanceReview.plannedActionItems} 项，较上一周期 ${formatSignedCount(insights.aiGovernanceReview.actionItemTrendDelta)} 项`,
     "",
@@ -1029,6 +1111,7 @@ export function formatAiGovernanceTrendReviewMarkdown(input: {
     `- 当前治理评分：最新 ${formatNullableScore(input.summary.latestScore)}，均值 ${formatNullableScore(input.summary.averageScore)}，较上一周期 ${formatNullableScoreDelta(input.summary.scoreTrendDelta)}`,
     `- 风险等级分布：${formatAiGovernanceRiskCounts(input.summary.riskLevelCounts)}`,
     `- 治理处置项：${input.summary.plannedActionItems} 项，较上一周期 ${formatSignedCount(input.summary.actionItemTrendDelta)} 项`,
+    `- 治理行动状态：可执行 ${input.summary.activeGovernanceActions} 项（较上一周期 ${formatSignedCount(input.summary.activeGovernanceActionTrendDelta)}），已暂隐 ${input.summary.dismissedGovernanceActions} 项（较上一周期 ${formatSignedCount(input.summary.dismissedGovernanceActionTrendDelta)}），已处理 ${input.summary.completedGovernanceActions} 项（较上一周期 ${formatSignedCount(input.summary.completedGovernanceActionTrendDelta)}）`,
     `- Provider 关注接口：${input.summary.unstableProviderCount} 个，较上一周期 ${formatSignedCount(input.summary.unstableProviderTrendDelta)} 个`,
     "",
     "## 周期趋势",

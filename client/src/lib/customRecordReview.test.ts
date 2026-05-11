@@ -229,6 +229,9 @@ describe("custom record review analytics", () => {
             governance_level: "critical",
             risk_summary: "旧周期存在明显风险。",
             issue_count: 4,
+            action_count: 5,
+            dismissed_action_count: 0,
+            completed_action_count: 1,
           },
           ""
         ),
@@ -246,6 +249,9 @@ describe("custom record review analytics", () => {
             governance_level: "watch",
             risk_summary: "当前周期部分问题已缓解。",
             issue_count: 3,
+            action_count: 3,
+            dismissed_action_count: 1,
+            completed_action_count: 2,
           },
           ""
         ),
@@ -388,11 +394,13 @@ describe("custom record review analytics", () => {
     });
     expect(insights.aiGovernanceReview).toEqual(summary);
     expect(insights.suggestedFocuses.join("\n")).toContain("AI 治理记录");
+    expect(insights.suggestedFocuses.join("\n")).toContain("已暂隐行动");
     expect(insights.suggestedFocuses.join("\n")).toContain(
       "Provider 健康报告提示 2 个接口需关注"
     );
     expect(insights.suggestedFocuses.join("\n")).toContain("治理处置计划");
     expect(markdown).toContain("- AI 治理记录：共 3 条");
+    expect(markdown).toContain("- 治理行动状态：可执行 3 项");
     expect(markdown).toContain(
       "- AI 治理记录变化：较上一周期 +2 条（上一周期 1 条）"
     );
@@ -414,6 +422,9 @@ describe("custom record review analytics", () => {
     );
     expect(governanceTrendMarkdown).toContain(
       "- Provider 关注接口：2 个，较上一周期 +2 个"
+    );
+    expect(governanceTrendMarkdown).toContain(
+      "- 治理行动状态：可执行 3 项（较上一周期 -2）"
     );
     expect(governanceTrendMarkdown).toContain("04/08");
     expect(governanceTrendMarkdown).toContain("治理均分 72");

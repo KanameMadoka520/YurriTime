@@ -2012,9 +2012,16 @@ export function buildDashboardAiGovernanceReviewHref(
 }
 
 export function buildDashboardAiGovernanceSnapshotRecordHref(
-  summary: DashboardAiGovernanceSummary
+  summary: DashboardAiGovernanceSummary,
+  actionState?: DashboardAiGovernanceExportActionState
 ) {
   const date = formatGeneratedDate(summary.generatedAt);
+  const {
+    visibleActions,
+    dismissedActions,
+    completedActions,
+    visibleSummary,
+  } = getDashboardAiGovernanceExportActionState(summary, actionState);
   const notes = [
     `AI 治理评分：${summary.score}/100（${summary.levelLabel}）`,
     summary.headline,
@@ -2030,6 +2037,12 @@ export function buildDashboardAiGovernanceSnapshotRecordHref(
     `- 长期未复查记忆：${summary.staleMemoryCards}`,
     `- 无标签记忆：${summary.untaggedMemoryCards}`,
     `- 计划证据债务：${summary.planEvidenceDebtScore}`,
+    `- 可执行行动：${visibleActions.length}`,
+    `- 已暂隐行动：${dismissedActions.length}`,
+    `- 已处理行动：${completedActions.length}`,
+    `- 行动队列摘要：${formatDashboardAiGovernanceActionQueueSummary(
+      visibleSummary
+    )}`,
     "",
     "优先建议：",
     ...summary.recommendations.map(item => `- ${item.title}：${item.body}`),
@@ -2050,6 +2063,9 @@ export function buildDashboardAiGovernanceSnapshotRecordHref(
       governance_level: summary.level,
       risk_summary: summary.headline,
       issue_count: summary.issueQueue.length,
+      action_count: visibleActions.length,
+      dismissed_action_count: dismissedActions.length,
+      completed_action_count: completedActions.length,
     },
   });
 }

@@ -220,11 +220,22 @@ describe("customRecordTemplates", () => {
   });
 
   it("builds AI governance and provider health records from starter templates", () => {
+    const governanceSnapshotTemplate = getStarterCustomRecordTemplates().find(
+      item => item.id === "starter_ai_governance_snapshot"
+    );
     const governanceTemplate = getStarterCustomRecordTemplates().find(
       item => item.id === "starter_ai_governance_action_plan"
     );
     const providerTemplate = getStarterCustomRecordTemplates().find(
       item => item.id === "starter_ai_provider_health_report"
+    );
+    expect(governanceSnapshotTemplate).toBeTruthy();
+    expect(governanceSnapshotTemplate?.fields.map(field => field.key)).toEqual(
+      expect.arrayContaining([
+        "action_count",
+        "dismissed_action_count",
+        "completed_action_count",
+      ])
     );
     expect(governanceTemplate).toBeTruthy();
     expect(providerTemplate).toBeTruthy();

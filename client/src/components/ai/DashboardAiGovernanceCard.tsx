@@ -242,7 +242,7 @@ export function DashboardAiGovernanceCard({
     exportActionState
   );
   const snapshotRecordHref =
-    buildDashboardAiGovernanceSnapshotRecordHref(summary);
+    buildDashboardAiGovernanceSnapshotRecordHref(summary, exportActionState);
   const actionPlanRecordHref =
     buildDashboardAiGovernanceActionPlanRecordHref(summary, exportActionState);
   const providerHealthRecordHref =
