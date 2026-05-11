@@ -101,6 +101,8 @@ describe("AiRecommendationActionCard", () => {
       "unit-ai-recommendation-quick-ai-approvals"
     );
     expect(card.textContent).toContain("推荐理由：");
+    expect(card.textContent).toContain("推荐分 110");
+    expect(card.textContent).toContain("来源：待审批草稿");
     expect(card.textContent).toContain("为什么推荐");
     expect(card.textContent).toContain("run_preview_1");
     expect(card.textContent).toContain("手动确认");
@@ -169,6 +171,8 @@ describe("AiRecommendationActionCard", () => {
     expect(link.getAttribute("href")).toBe(recommendation.action.href);
     expect(card.textContent).toContain("推荐理由：");
     expect(card.textContent).toContain("为什么推荐");
+    expect(card.textContent).toContain("推荐分");
+    expect(card.textContent).toContain("来源：");
     expect(card.textContent).toContain("自动运行");
     expect(card.textContent).toContain("生成草稿");
     expect(card.textContent).toContain("所属例程：晨间启动、周复盘收束");

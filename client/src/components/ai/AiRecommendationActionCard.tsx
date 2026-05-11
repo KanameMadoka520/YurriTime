@@ -92,6 +92,26 @@ const ICONS = {
   workflow: GitBranchPlus,
 } satisfies Record<AiPlaybookIconKey, LucideIcon>;
 
+function getRecommendationSourceLabels(
+  recommendation: AiPlaybookRecommendation
+) {
+  return Array.from(
+    new Set(
+      recommendation.scoreBreakdown
+        .map(item => item.sourceLabel ?? item.sourceId ?? "")
+        .filter(Boolean)
+    )
+  );
+}
+
+function formatRecommendationSourceBadge(labels: readonly string[]) {
+  const visibleLabels = labels.slice(0, 2);
+  const hiddenCount = Math.max(0, labels.length - visibleLabels.length);
+  return `来源：${visibleLabels.join(" + ")}${
+    hiddenCount > 0 ? ` +${hiddenCount}` : ""
+  }`;
+}
+
 export function AiRecommendationActionCard({
   recommendation,
   testIdPrefix,
@@ -109,6 +129,7 @@ export function AiRecommendationActionCard({
   const Icon = ICONS[action.iconKey];
   const buttonLabel = getAiPlaybookActionButtonLabel(action);
   const launchHint = getAiPlaybookActionLaunchHint(action);
+  const sourceLabels = getRecommendationSourceLabels(recommendation);
   const buttonText =
     buttonLabelMode === "verb-action"
       ? `${buttonLabel} ${action.label}`
@@ -226,6 +247,12 @@ export function AiRecommendationActionCard({
         ) : null}
 
         <div className="mt-auto flex flex-wrap items-center gap-2">
+          <Badge variant="secondary">推荐分 {recommendation.score}</Badge>
+          {sourceLabels.length > 0 ? (
+            <Badge variant="outline">
+              {formatRecommendationSourceBadge(sourceLabels)}
+            </Badge>
+          ) : null}
           <Badge variant={action.autoRun ? "secondary" : "outline"}>
             {getAiPlaybookActionModeBadgeLabel(action, {
               manualLabel: manualBadgeLabel,
