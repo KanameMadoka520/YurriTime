@@ -312,10 +312,14 @@ describe("AiPlaybookCenter", () => {
     const onOpenAction = vi.fn();
     renderCenterWithRecommendations({ onOpenAction });
 
-    const exportPanel = screen.getByTestId(
+    const analysisPanel = screen.getByTestId(
+      "ai-playbook-recommendation-analysis"
+    );
+    expect(analysisPanel.textContent).toContain("推荐分析");
+    const exportPanel = within(analysisPanel).getByTestId(
       "ai-playbook-recommendation-diagnostics-export"
     );
-    expect(exportPanel.textContent).toContain("推荐诊断导出");
+    expect(exportPanel.textContent).toContain("推荐诊断");
     expect(exportPanel.textContent).toContain("推荐调试 / 全部分组");
     expect(exportPanel.textContent).toContain("1 条诊断");
     expect(
