@@ -891,13 +891,13 @@ describe("AIAssistant route hydration", () => {
 
     fireEvent.click(
       within(
-        screen.getByTestId("ai-playbook-action-quick-ai-review")
+        screen.getByTestId("ai-playbook-action-quick-ai-governance-active-actions")
       ).getByRole("button", {
-        name: /收藏 生成 AI 复盘/,
+        name: /收藏 查找可执行治理行动/,
       })
     );
 
-    const serialized = JSON.stringify(["quick-ai-review"]);
+    const serialized = JSON.stringify(["quick-ai-governance-active-actions"]);
     expect(mocks.settingsGetSetData).toHaveBeenCalledWith(
       { key: AI_PLAYBOOK_FAVORITES_KEY },
       serialized
@@ -909,7 +909,7 @@ describe("AIAssistant route hydration", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("ai-playbook-favorites").textContent).toContain(
-        "生成 AI 复盘"
+        "查找可执行治理行动"
       );
     });
   });

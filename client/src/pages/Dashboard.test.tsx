@@ -496,10 +496,10 @@ describe("Dashboard", () => {
   it("renders saved AI favorite actions on the dashboard", () => {
     mocks.authUser = { id: 1, username: "local" };
     mocks.settingsValuesByKey[AI_PLAYBOOK_FAVORITES_KEY] = JSON.stringify([
-      "quick-ai-memory",
+      "quick-ai-governance-active-actions",
+      "quick-ai-governance-dismissed-actions",
+      "quick-ai-governance-completed-actions",
       "missing",
-      "quick-ai-review",
-      "quick-ai-plan-evidence",
     ]);
 
     render(<Dashboard />);
@@ -508,16 +508,20 @@ describe("Dashboard", () => {
     expect(within(card).getByText("AI 常用动作")).toBeTruthy();
     expect(within(card).getByText("3 个收藏")).toBeTruthy();
     expect(
-      within(card).getByTestId("dashboard-ai-favorite-quick-ai-memory")
+      within(card).getByTestId(
+        "dashboard-ai-favorite-quick-ai-governance-active-actions"
+      )
     ).toBeTruthy();
     expect(
-      within(card).getByTestId("dashboard-ai-favorite-quick-ai-review")
+      within(card).getByTestId(
+        "dashboard-ai-favorite-quick-ai-governance-dismissed-actions"
+      )
     ).toBeTruthy();
-    const evidenceCard = within(card).getByTestId(
-      "dashboard-ai-favorite-quick-ai-plan-evidence"
+    const completedCard = within(card).getByTestId(
+      "dashboard-ai-favorite-quick-ai-governance-completed-actions"
     );
-    expect(evidenceCard.textContent).toContain("记录模板");
-    expect(evidenceCard.textContent).toContain("不会自动调用 AI");
+    expect(completedCard.textContent).toContain("搜索");
+    expect(completedCard.textContent).toContain("搜索中心");
     const exportPanel = within(card).getByTestId(
       "dashboard-ai-favorites-export"
     );
@@ -547,25 +551,24 @@ describe("Dashboard", () => {
     );
     expect(favoritesAiHref.searchParams.get("draftText")).toContain("高频入口");
 
-    const memoryHref = new URL(
+    const activeHref = new URL(
       within(card)
-        .getByRole("link", { name: /运行 AI 趋势问答/ })
-        .getAttribute("href") ?? "/ai",
+        .getByRole("link", { name: /查找 查找可执行治理行动/ })
+        .getAttribute("href") ?? "/search",
       "https://example.test"
     );
-    expect(memoryHref.pathname).toBe("/ai");
-    expect(memoryHref.searchParams.get("action")).toBe("memory-query");
-    expect(memoryHref.searchParams.get("autoRun")).toBe("1");
+    expect(activeHref.pathname).toBe("/search");
+    expect(activeHref.searchParams.get("q")).toBe("AI 治理 action_count");
 
-    const evidenceHref = new URL(
-      within(evidenceCard)
-        .getByRole("link", { name: /打开 补记计划证据/ })
-        .getAttribute("href") ?? "/records",
+    const completedHref = new URL(
+      within(completedCard)
+        .getByRole("link", { name: /查找 查找已处理治理行动/ })
+        .getAttribute("href") ?? "/search",
       "https://example.test"
     );
-    expect(evidenceHref.pathname).toBe("/records");
-    expect(evidenceHref.searchParams.get("templateId")).toBe(
-      "starter_ai_plan_evidence"
+    expect(completedHref.pathname).toBe("/search");
+    expect(completedHref.searchParams.get("q")).toBe(
+      "AI 治理 completed_action_count"
     );
   });
 
