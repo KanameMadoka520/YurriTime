@@ -659,10 +659,17 @@ describe("Dashboard", () => {
         "dashboard-ai-recommendation-details-quick-project-plan"
       )
     ).toBeTruthy();
-    const exportPanel = within(card).getByTestId(
+    const analysisPanel = within(card).getByTestId(
+      "dashboard-ai-recommendation-analysis"
+    );
+    expect(analysisPanel.textContent).toContain("推荐分析");
+    expect(analysisPanel.textContent).toContain(
+      "当前推荐和推荐诊断两种视角"
+    );
+    const exportPanel = within(analysisPanel).getByTestId(
       "dashboard-ai-recommendations-export"
     );
-    expect(exportPanel.textContent).toContain("推荐动作导出");
+    expect(exportPanel.textContent).toContain("推荐摘要");
     expect(
       within(exportPanel).getByRole("button", { name: "复制推荐摘要" })
     ).toBeTruthy();
@@ -690,10 +697,10 @@ describe("Dashboard", () => {
     expect(recommendationAiHref.searchParams.get("draftText")).toContain(
       "项目 AI 规划"
     );
-    const diagnosticsExportPanel = within(card).getByTestId(
+    const diagnosticsExportPanel = within(analysisPanel).getByTestId(
       "dashboard-ai-recommendation-diagnostics-export"
     );
-    expect(diagnosticsExportPanel.textContent).toContain("推荐诊断导出");
+    expect(diagnosticsExportPanel.textContent).toContain("推荐诊断");
     expect(
       within(diagnosticsExportPanel).getByRole("button", {
         name: "复制推荐诊断",
