@@ -1,5 +1,4 @@
 import { Bot, Sparkles } from "lucide-react";
-import { toast } from "sonner";
 import type { AiPlaybookRecommendation } from "@/lib/aiActionRegistry";
 import type { AiPlaybookRecommendationFeedbackReason } from "@/lib/aiRecommendationFeedbacks";
 import type { AiPlaybookRecommendationDiagnosticRow } from "@/lib/aiRecommendationDiagnostics";
@@ -14,6 +13,7 @@ import {
   formatAiPlaybookRecommendationDiagnosticsCsv,
   formatAiPlaybookRecommendationDiagnosticsMarkdown,
 } from "@/lib/aiRecommendationDiagnosticsExports";
+import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import { AiRecommendationAnalysisPanel } from "@/components/ai/AiRecommendationAnalysisPanel";
 import { AiRecommendationActionCard } from "@/components/ai/AiRecommendationActionCard";
 import { AiRecommendationDiagnosticsPanel } from "@/components/ai/AiRecommendationDiagnosticsPanel";
@@ -41,24 +41,6 @@ type DashboardAiRecommendationsCardProps = {
   ) => void;
   onResetRecommendationFeedbacks?: () => void;
 };
-
-function downloadTextFile(filename: string, content: string, type: string) {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
-async function copyTextToClipboard(value: string) {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(value);
-    return;
-  }
-  throw new Error("Clipboard API unavailable");
-}
 
 export function DashboardAiRecommendationsCard({
   recommendations,
@@ -104,76 +86,20 @@ export function DashboardAiRecommendationsCard({
       rows: recommendationDiagnostics,
       scopeLabel: "Dashboard 推荐调试",
     });
-
-  const handleCopyRecommendations = async () => {
-    try {
-      await copyTextToClipboard(recommendationsMarkdown);
-      toast.success("已复制 Dashboard AI 推荐摘要");
-    } catch {
-      toast.error("复制 Dashboard AI 推荐摘要失败");
-    }
-  };
-
-  const handleDownloadRecommendationsMarkdown = () => {
-    try {
-      downloadTextFile(
-        "yurritime-dashboard-ai-recommendations.md",
-        recommendationsMarkdown,
-        "text/markdown;charset=utf-8"
-      );
-      toast.success("已导出 Dashboard AI 推荐 Markdown");
-    } catch {
-      toast.error("导出 Dashboard AI 推荐 Markdown 失败");
-    }
-  };
-
-  const handleDownloadRecommendationsCsv = () => {
-    try {
-      downloadTextFile(
-        "yurritime-dashboard-ai-recommendations.csv",
-        recommendationsCsv,
-        "text/csv;charset=utf-8"
-      );
-      toast.success("已导出 Dashboard AI 推荐 CSV");
-    } catch {
-      toast.error("导出 Dashboard AI 推荐 CSV 失败");
-    }
-  };
-
-  const handleCopyRecommendationDiagnostics = async () => {
-    try {
-      await copyTextToClipboard(recommendationDiagnosticsMarkdown);
-      toast.success("已复制 Dashboard AI 推荐诊断");
-    } catch {
-      toast.error("复制 Dashboard AI 推荐诊断失败");
-    }
-  };
-
-  const handleDownloadRecommendationDiagnosticsMarkdown = () => {
-    try {
-      downloadTextFile(
-        "yurritime-dashboard-ai-recommendation-diagnostics.md",
-        recommendationDiagnosticsMarkdown,
-        "text/markdown;charset=utf-8"
-      );
-      toast.success("已导出 Dashboard AI 推荐诊断 Markdown");
-    } catch {
-      toast.error("导出 Dashboard AI 推荐诊断 Markdown 失败");
-    }
-  };
-
-  const handleDownloadRecommendationDiagnosticsCsv = () => {
-    try {
-      downloadTextFile(
-        "yurritime-dashboard-ai-recommendation-diagnostics.csv",
-        recommendationDiagnosticsCsv,
-        "text/csv;charset=utf-8"
-      );
-      toast.success("已导出 Dashboard AI 推荐诊断 CSV");
-    } catch {
-      toast.error("导出 Dashboard AI 推荐诊断 CSV 失败");
-    }
-  };
+  const recommendationExportInteractions = buildAiExportInteractions({
+    label: " Dashboard AI 推荐摘要",
+    markdown: recommendationsMarkdown,
+    markdownFilename: "yurritime-dashboard-ai-recommendations.md",
+    csv: recommendationsCsv,
+    csvFilename: "yurritime-dashboard-ai-recommendations.csv",
+  });
+  const recommendationDiagnosticsExportInteractions = buildAiExportInteractions({
+    label: " Dashboard AI 推荐诊断",
+    markdown: recommendationDiagnosticsMarkdown,
+    markdownFilename: "yurritime-dashboard-ai-recommendation-diagnostics.md",
+    csv: recommendationDiagnosticsCsv,
+    csvFilename: "yurritime-dashboard-ai-recommendation-diagnostics.csv",
+  });
 
   return (
     <Card
@@ -308,19 +234,19 @@ export function DashboardAiRecommendationsCard({
                   kind: "button" as const,
                   label: "复制推荐摘要",
                   variant: "outline" as const,
-                  onClick: handleCopyRecommendations,
+                  onClick: recommendationExportInteractions.copyMarkdown,
                 },
                 {
                   kind: "button" as const,
                   label: "下载推荐 Markdown",
                   variant: "outline" as const,
-                  onClick: handleDownloadRecommendationsMarkdown,
+                  onClick: recommendationExportInteractions.downloadMarkdown,
                 },
                 {
                   kind: "button" as const,
                   label: "导出推荐 CSV",
                   variant: "outline" as const,
-                  onClick: handleDownloadRecommendationsCsv,
+                  onClick: recommendationExportInteractions.downloadCsv,
                 },
                 {
                   kind: "link" as const,
@@ -341,20 +267,22 @@ export function DashboardAiRecommendationsCard({
                         kind: "button" as const,
                         label: "复制推荐诊断",
                         variant: "outline" as const,
-                        onClick: handleCopyRecommendationDiagnostics,
+                        onClick:
+                          recommendationDiagnosticsExportInteractions.copyMarkdown,
                       },
                       {
                         kind: "button" as const,
                         label: "下载诊断 Markdown",
                         variant: "outline" as const,
                         onClick:
-                          handleDownloadRecommendationDiagnosticsMarkdown,
+                          recommendationDiagnosticsExportInteractions.downloadMarkdown,
                       },
                       {
                         kind: "button" as const,
                         label: "导出诊断 CSV",
                         variant: "outline" as const,
-                        onClick: handleDownloadRecommendationDiagnosticsCsv,
+                        onClick:
+                          recommendationDiagnosticsExportInteractions.downloadCsv,
                       },
                       {
                         kind: "link" as const,

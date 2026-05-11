@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 import {
   BellRing,
   Bot,
@@ -25,6 +24,7 @@ import {
 } from "@/lib/aiActionRegistry";
 import { AiCustomRecommendationRulesPanel } from "@/components/ai/AiCustomRecommendationRulesPanel";
 import { AiPlaybookRoutinesPanel } from "@/components/ai/AiPlaybookRoutinesPanel";
+import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import { AiRecommendationAnalysisPanel } from "@/components/ai/AiRecommendationAnalysisPanel";
 import { AiRecommendationActionCard } from "@/components/ai/AiRecommendationActionCard";
 import { AiRecommendationDiagnosticsPanel } from "@/components/ai/AiRecommendationDiagnosticsPanel";
@@ -122,24 +122,6 @@ const ICONS = {
   workflow: GitBranchPlus,
 } satisfies Record<AiPlaybookIconKey, LucideIcon>;
 
-function downloadTextFile(filename: string, content: string, type: string) {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
-async function copyTextToClipboard(value: string) {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(value);
-    return;
-  }
-  throw new Error("Clipboard API unavailable");
-}
-
 export function AiPlaybookCenter({
   actions,
   favoriteActionIds = [],
@@ -231,6 +213,17 @@ export function AiPlaybookCenter({
       }),
     [actionCatalogScopeLabel, filteredActions]
   );
+  const actionCatalogExportInteractions = useMemo(
+    () =>
+      buildAiExportInteractions({
+        label: " AI 行动目录",
+        markdown: actionCatalogMarkdown,
+        markdownFilename: "yurritime-ai-action-catalog.md",
+        csv: actionCatalogCsv,
+        csvFilename: "yurritime-ai-action-catalog.csv",
+      }),
+    [actionCatalogCsv, actionCatalogMarkdown]
+  );
   const enabledRoutinesWithActions = useMemo(
     () => listEnabledAiPlaybookRoutines(routines, actions),
     [actions, routines]
@@ -286,80 +279,21 @@ export function AiPlaybookCenter({
       }),
     [filteredRecommendationDiagnostics, recommendationDiagnosticsScopeLabel]
   );
+  const recommendationDiagnosticsExportInteractions = useMemo(
+    () =>
+      buildAiExportInteractions({
+        label: " AI 推荐诊断",
+        markdown: recommendationDiagnosticsMarkdown,
+        markdownFilename: "yurritime-ai-recommendation-diagnostics.md",
+        csv: recommendationDiagnosticsCsv,
+        csvFilename: "yurritime-ai-recommendation-diagnostics.csv",
+      }),
+    [recommendationDiagnosticsCsv, recommendationDiagnosticsMarkdown]
+  );
 
   const clearFilters = () => {
     setSearchQuery("");
     setGroupFilter("all");
-  };
-
-  const handleCopyActionCatalog = async () => {
-    try {
-      await copyTextToClipboard(actionCatalogMarkdown);
-      toast.success("已复制 AI 行动目录");
-    } catch {
-      toast.error("复制 AI 行动目录失败");
-    }
-  };
-
-  const handleDownloadActionCatalogMarkdown = () => {
-    try {
-      downloadTextFile(
-        "yurritime-ai-action-catalog.md",
-        actionCatalogMarkdown,
-        "text/markdown;charset=utf-8"
-      );
-      toast.success("已导出 AI 行动目录 Markdown");
-    } catch {
-      toast.error("导出 AI 行动目录 Markdown 失败");
-    }
-  };
-
-  const handleDownloadActionCatalogCsv = () => {
-    try {
-      downloadTextFile(
-        "yurritime-ai-action-catalog.csv",
-        actionCatalogCsv,
-        "text/csv;charset=utf-8"
-      );
-      toast.success("已导出 AI 行动目录 CSV");
-    } catch {
-      toast.error("导出 AI 行动目录 CSV 失败");
-    }
-  };
-
-  const handleCopyRecommendationDiagnostics = async () => {
-    try {
-      await copyTextToClipboard(recommendationDiagnosticsMarkdown);
-      toast.success("已复制 AI 推荐诊断");
-    } catch {
-      toast.error("复制 AI 推荐诊断失败");
-    }
-  };
-
-  const handleDownloadRecommendationDiagnosticsMarkdown = () => {
-    try {
-      downloadTextFile(
-        "yurritime-ai-recommendation-diagnostics.md",
-        recommendationDiagnosticsMarkdown,
-        "text/markdown;charset=utf-8"
-      );
-      toast.success("已导出 AI 推荐诊断 Markdown");
-    } catch {
-      toast.error("导出 AI 推荐诊断 Markdown 失败");
-    }
-  };
-
-  const handleDownloadRecommendationDiagnosticsCsv = () => {
-    try {
-      downloadTextFile(
-        "yurritime-ai-recommendation-diagnostics.csv",
-        recommendationDiagnosticsCsv,
-        "text/csv;charset=utf-8"
-      );
-      toast.success("已导出 AI 推荐诊断 CSV");
-    } catch {
-      toast.error("导出 AI 推荐诊断 CSV 失败");
-    }
   };
 
   const renderActionCard = (
@@ -529,7 +463,7 @@ export function AiPlaybookCenter({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={handleCopyActionCatalog}
+                onClick={actionCatalogExportInteractions.copyMarkdown}
               >
                 复制目录
               </Button>
@@ -537,7 +471,7 @@ export function AiPlaybookCenter({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={handleDownloadActionCatalogMarkdown}
+                onClick={actionCatalogExportInteractions.downloadMarkdown}
               >
                 下载 Markdown
               </Button>
@@ -545,7 +479,7 @@ export function AiPlaybookCenter({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={handleDownloadActionCatalogCsv}
+                onClick={actionCatalogExportInteractions.downloadCsv}
               >
                 导出 CSV
               </Button>
@@ -722,19 +656,22 @@ export function AiPlaybookCenter({
                         kind: "button" as const,
                         label: "复制诊断",
                         variant: "outline" as const,
-                        onClick: handleCopyRecommendationDiagnostics,
+                        onClick:
+                          recommendationDiagnosticsExportInteractions.copyMarkdown,
                       },
                       {
                         kind: "button" as const,
                         label: "下载诊断 Markdown",
                         variant: "outline" as const,
-                        onClick: handleDownloadRecommendationDiagnosticsMarkdown,
+                        onClick:
+                          recommendationDiagnosticsExportInteractions.downloadMarkdown,
                       },
                       {
                         kind: "button" as const,
                         label: "导出诊断 CSV",
                         variant: "outline" as const,
-                        onClick: handleDownloadRecommendationDiagnosticsCsv,
+                        onClick:
+                          recommendationDiagnosticsExportInteractions.downloadCsv,
                       },
                       {
                         kind: "button" as const,
