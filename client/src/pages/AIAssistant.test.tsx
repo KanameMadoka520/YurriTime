@@ -75,6 +75,7 @@ const mocks = vi.hoisted(() => {
     createQuery,
     runs: [] as unknown[],
     files: [] as unknown[],
+    customRecords: [] as unknown[],
     notificationStateRaw: null as string | null,
     settingsValuesByKey: {} as Record<string, string | null | undefined>,
     settingsSuccessByKey: {} as Record<string, boolean | undefined>,
@@ -350,14 +351,7 @@ vi.mock("@/lib/trpc", () => ({
     },
     customRecord: {
       list: {
-        useQuery: () =>
-          mocks.createQuery([
-            {
-              id: 21,
-              title: "项目目标页",
-              recordType: "project",
-            },
-          ]),
+        useQuery: () => mocks.createQuery(mocks.customRecords),
       },
       add: { useMutation: () => mocks.createMutation() },
     },
@@ -426,6 +420,12 @@ describe("AIAssistant route hydration", () => {
         status: "completed",
         createdAt: "2026-04-18T00:00:00.000Z",
         updatedAt: "2026-04-18T00:00:00.000Z",
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "OpenAI",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+        },
       },
       {
         id: "run_job_2",
@@ -433,6 +433,19 @@ describe("AIAssistant route hydration", () => {
         status: "completed",
         createdAt: "2026-04-18T01:00:00.000Z",
         updatedAt: "2026-04-18T01:00:00.000Z",
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "OpenAI",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+        },
+      },
+    ];
+    mocks.customRecords = [
+      {
+        id: 21,
+        title: "项目目标页",
+        recordType: "project",
       },
     ];
 
@@ -1032,6 +1045,67 @@ describe("AIAssistant route hydration", () => {
       key: AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_KEY,
       value: "[]",
     });
+  });
+
+  it("surfaces live governance status recommendations without saved snapshots", async () => {
+    mocks.runs = [
+      {
+        id: "run-review-1",
+        feature: "review",
+        status: "failed",
+        inputText: "",
+        createdAt: "2026-05-08T08:00:00.000Z",
+        updatedAt: "2026-05-08T08:00:00.000Z",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: "timeout",
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "Cloud",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+        },
+      },
+      {
+        id: "run-review-2",
+        feature: "review",
+        status: "failed",
+        inputText: "",
+        createdAt: "2026-05-08T09:00:00.000Z",
+        updatedAt: "2026-05-08T09:00:00.000Z",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: null,
+        error: "timeout",
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "Cloud",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+        },
+      },
+    ];
+    mocks.customRecords = [];
+
+    render(<AIAssistant />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId(
+          "ai-playbook-recommendation-quick-ai-governance-active-actions"
+        )
+      ).toBeTruthy();
+    });
+    expect(screen.getByTestId("ai-playbook-recommendations").textContent).toContain(
+      "1 项可执行行动"
+    );
   });
 
   it("keeps route file handoff state when saved drafts hydrate later", async () => {
