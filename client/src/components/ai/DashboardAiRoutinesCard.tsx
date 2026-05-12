@@ -20,6 +20,7 @@ import {
   formatDashboardAiRoutinesMarkdown,
 } from "@/lib/dashboardAiExports";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
+import { AiExportPanel } from "@/components/ai/AiExportPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -197,49 +198,36 @@ export function DashboardAiRoutinesCard({
             </p>
           </div>
         ) : null}
-        <div
-          className="rounded-xl border border-border/60 bg-background/35 p-4"
-          data-testid="dashboard-ai-routines-export"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1">
-              <p className="text-sm font-medium">例程摘要导出</p>
-              <p className="text-xs leading-5 text-muted-foreground">
-                导出首页启用例程、今日进度、完成率和健康判断；AI
-                维护入口只生成建议，不会批量运行例程。
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={routinesExportInteractions.copyMarkdown}
-              >
-                复制例程摘要
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={routinesExportInteractions.downloadMarkdown}
-              >
-                下载例程 Markdown
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={routinesExportInteractions.downloadCsv}
-              >
-                导出例程 CSV
-              </Button>
-              <Button asChild size="sm">
-                <Link href={routinesAiHref}>AI 维护例程</Link>
-              </Button>
-            </div>
-          </div>
-        </div>
+        <AiExportPanel
+          testId="dashboard-ai-routines-export"
+          title="例程摘要导出"
+          description="导出首页启用例程、今日进度、完成率和健康判断；AI 维护入口只生成建议，不会批量运行例程。"
+          actions={[
+            {
+              kind: "button",
+              label: "复制例程摘要",
+              variant: "outline",
+              onClick: routinesExportInteractions.copyMarkdown,
+            },
+            {
+              kind: "button",
+              label: "下载例程 Markdown",
+              variant: "outline",
+              onClick: routinesExportInteractions.downloadMarkdown,
+            },
+            {
+              kind: "button",
+              label: "导出例程 CSV",
+              variant: "outline",
+              onClick: routinesExportInteractions.downloadCsv,
+            },
+            {
+              kind: "link",
+              label: "AI 维护例程",
+              href: routinesAiHref,
+            },
+          ]}
+        />
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {routines.map(routine => {
             const scheduleItem = routineScheduleById.get(routine.id);

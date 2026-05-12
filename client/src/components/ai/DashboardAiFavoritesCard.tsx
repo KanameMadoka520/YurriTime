@@ -23,6 +23,7 @@ import {
   formatDashboardAiFavoritesMarkdown,
 } from "@/lib/dashboardAiExports";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
+import { AiExportPanel } from "@/components/ai/AiExportPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -160,49 +161,36 @@ export function DashboardAiFavoritesCard({
         )}
 
         {actions.length > 0 ? (
-          <div
-            className="rounded-xl border border-border/60 bg-background/35 p-4"
-            data-testid="dashboard-ai-favorites-export"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-1">
-                <p className="text-sm font-medium">常用动作导出</p>
-                <p className="text-xs leading-5 text-muted-foreground">
-                  把首页收藏的 AI 入口导出成 Markdown/CSV，或交给 AI
-                  判断哪些入口应该继续置顶、取消收藏或改成例程。
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={favoritesExportInteractions.copyMarkdown}
-              >
-                复制收藏摘要
-                </Button>
-                <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={favoritesExportInteractions.downloadMarkdown}
-              >
-                下载收藏 Markdown
-                </Button>
-                <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={favoritesExportInteractions.downloadCsv}
-              >
-                导出收藏 CSV
-                </Button>
-                <Button asChild size="sm">
-                  <Link href={favoritesAiHref}>AI 优化收藏</Link>
-                </Button>
-              </div>
-            </div>
-          </div>
+          <AiExportPanel
+            testId="dashboard-ai-favorites-export"
+            title="常用动作导出"
+            description="把首页收藏的 AI 入口导出成 Markdown/CSV，或交给 AI 判断哪些入口应该继续置顶、取消收藏或改成例程。"
+            actions={[
+              {
+                kind: "button",
+                label: "复制收藏摘要",
+                variant: "outline",
+                onClick: favoritesExportInteractions.copyMarkdown,
+              },
+              {
+                kind: "button",
+                label: "下载收藏 Markdown",
+                variant: "outline",
+                onClick: favoritesExportInteractions.downloadMarkdown,
+              },
+              {
+                kind: "button",
+                label: "导出收藏 CSV",
+                variant: "outline",
+                onClick: favoritesExportInteractions.downloadCsv,
+              },
+              {
+                kind: "link",
+                label: "AI 优化收藏",
+                href: favoritesAiHref,
+              },
+            ]}
+          />
         ) : null}
 
         <div className="flex flex-wrap gap-2">
