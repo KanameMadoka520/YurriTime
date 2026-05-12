@@ -15,6 +15,7 @@ import {
 } from "@/lib/aiRecommendationDiagnosticsExports";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import { AiRecommendationAnalysisPanel } from "@/components/ai/AiRecommendationAnalysisPanel";
+import { buildAiExportPanelActions } from "@/components/ai/AiExportPanel";
 import { AiRecommendationActionCard } from "@/components/ai/AiRecommendationActionCard";
 import { AiRecommendationDiagnosticsPanel } from "@/components/ai/AiRecommendationDiagnosticsPanel";
 import { Badge } from "@/components/ui/badge";
@@ -229,31 +230,19 @@ export function DashboardAiRecommendationsCard({
               title: "推荐摘要",
               description:
                 "把当前推荐、隐藏数、反馈数和规则状态导出，或让 AI 帮你整理今天先执行哪几个入口。",
-              actions: [
-                {
-                  kind: "button" as const,
-                  label: "复制推荐摘要",
-                  variant: "outline" as const,
-                  onClick: recommendationExportInteractions.copyMarkdown,
-                },
-                {
-                  kind: "button" as const,
-                  label: "下载推荐 Markdown",
-                  variant: "outline" as const,
-                  onClick: recommendationExportInteractions.downloadMarkdown,
-                },
-                {
-                  kind: "button" as const,
-                  label: "导出推荐 CSV",
-                  variant: "outline" as const,
-                  onClick: recommendationExportInteractions.downloadCsv,
-                },
-                {
-                  kind: "link" as const,
-                  label: "AI 生成执行清单",
-                  href: recommendationsAiHref,
-                },
-              ],
+              actions: buildAiExportPanelActions({
+                interactions: recommendationExportInteractions,
+                copyLabel: "复制推荐摘要",
+                markdownLabel: "下载推荐 Markdown",
+                csvLabel: "导出推荐 CSV",
+                extraActions: [
+                  {
+                    kind: "link",
+                    label: "AI 生成执行清单",
+                    href: recommendationsAiHref,
+                  },
+                ],
+              }),
             },
             ...(recommendationDiagnostics.length > 0
               ? [
@@ -262,34 +251,20 @@ export function DashboardAiRecommendationsCard({
                     title: "推荐诊断",
                     description:
                       "导出 Dashboard 当前推荐调试、来源和评分拆解，或让 AI 分析哪些推荐应继续展示、隐藏或改成例程。",
-                    actions: [
-                      {
-                        kind: "button" as const,
-                        label: "复制推荐诊断",
-                        variant: "outline" as const,
-                        onClick:
-                          recommendationDiagnosticsExportInteractions.copyMarkdown,
-                      },
-                      {
-                        kind: "button" as const,
-                        label: "下载诊断 Markdown",
-                        variant: "outline" as const,
-                        onClick:
-                          recommendationDiagnosticsExportInteractions.downloadMarkdown,
-                      },
-                      {
-                        kind: "button" as const,
-                        label: "导出诊断 CSV",
-                        variant: "outline" as const,
-                        onClick:
-                          recommendationDiagnosticsExportInteractions.downloadCsv,
-                      },
-                      {
-                        kind: "link" as const,
-                        label: "AI 分析推荐",
-                        href: recommendationDiagnosticsAiHref,
-                      },
-                    ],
+                    actions: buildAiExportPanelActions({
+                      interactions:
+                        recommendationDiagnosticsExportInteractions,
+                      copyLabel: "复制推荐诊断",
+                      markdownLabel: "下载诊断 Markdown",
+                      csvLabel: "导出诊断 CSV",
+                      extraActions: [
+                        {
+                          kind: "link",
+                          label: "AI 分析推荐",
+                          href: recommendationDiagnosticsAiHref,
+                        },
+                      ],
+                    }),
                   },
                 ]
               : []),

@@ -27,6 +27,7 @@ import { AiExportPanel } from "@/components/ai/AiExportPanel";
 import { AiPlaybookRoutinesPanel } from "@/components/ai/AiPlaybookRoutinesPanel";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import { AiRecommendationAnalysisPanel } from "@/components/ai/AiRecommendationAnalysisPanel";
+import { buildAiExportPanelActions } from "@/components/ai/AiExportPanel";
 import { AiRecommendationActionCard } from "@/components/ai/AiRecommendationActionCard";
 import { AiRecommendationDiagnosticsPanel } from "@/components/ai/AiRecommendationDiagnosticsPanel";
 import type { AiPlaybookRecommendationFeedbackReason } from "@/lib/aiRecommendationFeedbacks";
@@ -449,31 +450,19 @@ export function AiPlaybookCenter({
           description="把当前筛选下的 AI 入口导出成 Markdown/CSV，或交给 AI 审查入口是否该置顶、合并、拆短。这里只导出入口元数据，不会执行动作。"
           meta={`当前范围：${actionCatalogScopeLabel} · ${filteredActions.length} 个动作`}
           className="rounded-xl border border-border/60 bg-background/30 p-4"
-          actions={[
-            {
-              kind: "button",
-              label: "复制目录",
-              variant: "outline",
-              onClick: actionCatalogExportInteractions.copyMarkdown,
-            },
-            {
-              kind: "button",
-              label: "下载 Markdown",
-              variant: "outline",
-              onClick: actionCatalogExportInteractions.downloadMarkdown,
-            },
-            {
-              kind: "button",
-              label: "导出 CSV",
-              variant: "outline",
-              onClick: actionCatalogExportInteractions.downloadCsv,
-            },
-            {
-              kind: "button",
-              label: "AI 优化目录",
-              onClick: () => onOpenAction(actionCatalogAiHref),
-            },
-          ]}
+          actions={buildAiExportPanelActions({
+            interactions: actionCatalogExportInteractions,
+            copyLabel: "复制目录",
+            markdownLabel: "下载 Markdown",
+            csvLabel: "导出 CSV",
+            extraActions: [
+              {
+                kind: "button",
+                label: "AI 优化目录",
+                onClick: () => onOpenAction(actionCatalogAiHref),
+              },
+            ],
+          })}
         />
 
         {filteredActions.length === 0 ? (
@@ -633,35 +622,21 @@ export function AiPlaybookCenter({
                     title: "推荐诊断",
                     description: "",
                     meta: `当前范围：${recommendationDiagnosticsScopeLabel} · ${filteredRecommendationDiagnostics.length} 条诊断`,
-                    actions: [
-                      {
-                        kind: "button" as const,
-                        label: "复制诊断",
-                        variant: "outline" as const,
-                        onClick:
-                          recommendationDiagnosticsExportInteractions.copyMarkdown,
-                      },
-                      {
-                        kind: "button" as const,
-                        label: "下载诊断 Markdown",
-                        variant: "outline" as const,
-                        onClick:
-                          recommendationDiagnosticsExportInteractions.downloadMarkdown,
-                      },
-                      {
-                        kind: "button" as const,
-                        label: "导出诊断 CSV",
-                        variant: "outline" as const,
-                        onClick:
-                          recommendationDiagnosticsExportInteractions.downloadCsv,
-                      },
-                      {
-                        kind: "button" as const,
-                        label: "AI 分析推荐",
-                        onClick: () =>
-                          onOpenAction(recommendationDiagnosticsAiHref),
-                      },
-                    ],
+                    actions: buildAiExportPanelActions({
+                      interactions:
+                        recommendationDiagnosticsExportInteractions,
+                      copyLabel: "复制诊断",
+                      markdownLabel: "下载诊断 Markdown",
+                      csvLabel: "导出诊断 CSV",
+                      extraActions: [
+                        {
+                          kind: "button",
+                          label: "AI 分析推荐",
+                          onClick: () =>
+                            onOpenAction(recommendationDiagnosticsAiHref),
+                        },
+                      ],
+                    }),
                   },
                 ]}
               />

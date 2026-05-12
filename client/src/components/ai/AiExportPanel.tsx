@@ -18,6 +18,13 @@ export type AiExportPanelAction =
       variant?: "default" | "outline" | "secondary" | "ghost" | "link";
     };
 
+export type AiExportPanelInteractions = {
+  copyMarkdown: () => void | Promise<void>;
+  downloadMarkdown: () => void;
+  downloadCsv: () => void;
+  downloadJson?: () => void;
+};
+
 type AiExportPanelProps = {
   testId: string;
   title: string;
@@ -28,6 +35,56 @@ type AiExportPanelProps = {
   className?: string;
   titleClassName?: string;
 };
+
+type BuildAiExportPanelActionsInput = {
+  interactions: AiExportPanelInteractions;
+  copyLabel: string;
+  markdownLabel: string;
+  csvLabel: string;
+  jsonLabel?: string;
+  extraActions?: readonly AiExportPanelAction[];
+};
+
+export function buildAiExportPanelActions({
+  interactions,
+  copyLabel,
+  markdownLabel,
+  csvLabel,
+  jsonLabel,
+  extraActions = [],
+}: BuildAiExportPanelActionsInput): AiExportPanelAction[] {
+  return [
+    {
+      kind: "button",
+      label: copyLabel,
+      variant: "outline",
+      onClick: interactions.copyMarkdown,
+    },
+    {
+      kind: "button",
+      label: markdownLabel,
+      variant: "outline",
+      onClick: interactions.downloadMarkdown,
+    },
+    {
+      kind: "button",
+      label: csvLabel,
+      variant: "outline",
+      onClick: interactions.downloadCsv,
+    },
+    ...(jsonLabel && interactions.downloadJson
+      ? [
+          {
+            kind: "button" as const,
+            label: jsonLabel,
+            variant: "outline" as const,
+            onClick: interactions.downloadJson,
+          },
+        ]
+      : []),
+    ...extraActions,
+  ];
+}
 
 function ExportPanelActionButton({
   action,
