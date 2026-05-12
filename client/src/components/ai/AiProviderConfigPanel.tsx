@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { AiSectionPanel } from "@/components/ai/AiSectionPanel";
 import { AI_PROVIDER_SETUP_PRESETS, buildAiProviderPresetFormPatch, type AiProviderSetupHint, type AiProviderSetupPreset } from "@/lib/aiProviderSetup";
 import type {
   AiProviderConfigImportImpact,
@@ -238,15 +239,11 @@ export function AiProviderConfigPanel({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4 pb-5">
-        <div className="rounded-xl border border-border/60 bg-background/40 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-medium text-foreground">Provider 档案</p>
-              <p className="text-xs text-muted-foreground">
-                可维护主用模型与最多 4 个回退模型，本地和云端接口可以混合配置。
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
+        <AiSectionPanel
+          title="Provider 档案"
+          description="可维护主用模型与最多 4 个回退模型，本地和云端接口可以混合配置。"
+          actions={
+            <>
               <Button
                 type="button"
                 size="sm"
@@ -395,10 +392,10 @@ export function AiProviderConfigPanel({
                 <Plus size={14} />
                 新建档案
               </Button>
-            </div>
-          </div>
-
-          <div className="mt-3 space-y-2">
+            </>
+          }
+        >
+          <div className="space-y-2">
             {profiles.length ? (
               profiles.map(profile => (
                 <div
@@ -536,15 +533,13 @@ export function AiProviderConfigPanel({
               </div>
             )}
           </div>
-        </div>
+        </AiSectionPanel>
 
-        <div className="rounded-xl border border-border/60 bg-background/40 p-4">
-          <div>
-            <p className="text-sm font-medium text-foreground">能力路由</p>
-            <p className="text-xs text-muted-foreground">
-              为不同 AI 能力指定首选 Provider。未指定时继续使用主用档案，再按回退链尝试。
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
+        <AiSectionPanel
+          title="能力路由"
+          description="为不同 AI 能力指定首选 Provider。未指定时继续使用主用档案，再按回退链尝试。"
+          meta={
+            <>
               当前已分配 {AI_PROVIDER_ROUTE_SCOPE_OPTIONS.length - unassignedRoutingScopes.length}/
               {AI_PROVIDER_ROUTE_SCOPE_OPTIONS.length} 个能力路由
               {unassignedRoutingScopes.length > 0
@@ -554,9 +549,10 @@ export function AiProviderConfigPanel({
                     .join("、")}${unassignedRoutingScopes.length > 3 ? " 等" : ""}`
                 : "，已完成全部能力分配"}
               。
-            </p>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
+            </>
+          }
+        >
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
               size="sm"
@@ -724,7 +720,7 @@ export function AiProviderConfigPanel({
               );
             })}
           </div>
-        </div>
+        </AiSectionPanel>
 
         <div className="flex flex-wrap gap-2">
           {AI_PROVIDER_SETUP_PRESETS.map(preset => (
@@ -801,68 +797,70 @@ export function AiProviderConfigPanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-border/60 bg-background/40 p-4 text-xs text-muted-foreground">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-medium text-foreground">
-              {providerSetupHint.label} 配置提示
-            </p>
-            <Badge variant="outline">
-              API Key：
-              {providerSetupHint.apiKeyRequirement === "required"
-                ? "必填"
-                : providerSetupHint.apiKeyRequirement === "not-needed"
-                  ? "通常不需要"
-                  : "按网关要求"}
-            </Badge>
-            <Badge variant="outline">{providerSetupHint.networkScopeLabel}</Badge>
-            <Badge
-              variant={
-                providerSetupHint.validationStatus === "ready"
-                  ? "outline"
-                  : "secondary"
-              }
-            >
-              校验：{providerValidationSummary.ok} 通过 /{" "}
-              {providerValidationSummary.warning} 提醒 /{" "}
-              {providerValidationSummary.action} 需处理
-            </Badge>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => void handleCopyProviderSetupReport()}
-            >
-              <Copy size={14} />
-              复制诊断
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => void handleCopyProviderSetupJson()}
-            >
-              <Copy size={14} />
-              复制 JSON
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => void handleCopyProviderConnectionTestPlan()}
-            >
-              <Copy size={14} />
-              复制测试计划
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              onClick={() => void handleCopyProviderTroubleshootingPrompt()}
-            >
-              <Copy size={14} />
-              复制排查提示
-            </Button>
-          </div>
+        <AiSectionPanel
+          title={`${providerSetupHint.label} 配置提示`}
+          className="rounded-xl border border-border/60 bg-background/40 p-4 text-xs text-muted-foreground"
+          actions={
+            <>
+              <Badge variant="outline">
+                API Key：
+                {providerSetupHint.apiKeyRequirement === "required"
+                  ? "必填"
+                  : providerSetupHint.apiKeyRequirement === "not-needed"
+                    ? "通常不需要"
+                    : "按网关要求"}
+              </Badge>
+              <Badge variant="outline">{providerSetupHint.networkScopeLabel}</Badge>
+              <Badge
+                variant={
+                  providerSetupHint.validationStatus === "ready"
+                    ? "outline"
+                    : "secondary"
+                }
+              >
+                校验：{providerValidationSummary.ok} 通过 /{" "}
+                {providerValidationSummary.warning} 提醒 /{" "}
+                {providerValidationSummary.action} 需处理
+              </Badge>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleCopyProviderSetupReport()}
+              >
+                <Copy size={14} />
+                复制诊断
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleCopyProviderSetupJson()}
+              >
+                <Copy size={14} />
+                复制 JSON
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void handleCopyProviderConnectionTestPlan()}
+              >
+                <Copy size={14} />
+                复制测试计划
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => void handleCopyProviderTroubleshootingPrompt()}
+              >
+                <Copy size={14} />
+                复制排查提示
+              </Button>
+            </>
+          }
+        >
           {providerSetupHint.endpointPreview ? (
             <p className="mt-2 break-all">实际请求端点预览：{providerSetupHint.endpointPreview}</p>
           ) : null}
@@ -903,7 +901,7 @@ export function AiProviderConfigPanel({
               </div>
             ))}
           </div>
-        </div>
+        </AiSectionPanel>
 
         <div className="grid gap-4 lg:grid-cols-[1fr_220px]">
           <div className="space-y-2">
