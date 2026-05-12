@@ -763,6 +763,9 @@ describe("DashboardAiGovernanceCard", () => {
     expect(issueQueue.textContent).toContain("接口");
     expect(issueQueue.textContent).toContain("审批");
     expect(issueQueue.textContent).toContain("运行");
+    expect(screen.getByTestId("dashboard-ai-governance-export").textContent).toContain(
+      "治理导出与处置"
+    );
 
     expect(screen.getByRole("button", { name: /复制治理摘要/ })).toBeTruthy();
     expect(

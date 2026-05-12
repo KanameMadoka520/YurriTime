@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
+import { AiExportPanel } from "@/components/ai/AiExportPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1558,58 +1559,73 @@ export function DashboardAiGovernanceCard({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={exportInteractions.copyMarkdown}
-          >
-            复制治理摘要
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={exportInteractions.downloadMarkdown}
-          >
-            下载治理 Markdown
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={exportInteractions.downloadCsv}
-          >
-            导出治理 CSV
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={exportInteractions.downloadJson}
-          >
-            导出治理 JSON
-          </Button>
-          <Button asChild size="sm" variant="outline">
-            <a href={RUN_LOG_HREF}>打开运行洞察</a>
-          </Button>
-          <Button asChild size="sm" variant="outline">
-            <a href={APPROVAL_INBOX_HREF}>打开审批队列</a>
-          </Button>
-          <Button asChild size="sm" variant="outline">
-            <a href={WORKSPACE_ASSETS_HREF}>打开资产体检</a>
-          </Button>
-          <Button asChild size="sm" variant="outline">
-            <a href={snapshotRecordHref}>保存治理快照</a>
-          </Button>
-          <Button asChild size="sm" variant="outline">
-            <a href={actionPlanRecordHref}>保存处置计划</a>
-          </Button>
-          <Button asChild size="sm" variant="outline">
-            <a href={providerHealthRecordHref}>保存 Provider 健康</a>
-          </Button>
-        </div>
+        <AiExportPanel
+          testId="dashboard-ai-governance-export"
+          title="治理导出与处置"
+          description="导出当前治理概览，或快速打开运行洞察、审批队列、资产体检与治理记录入口。"
+          actions={[
+            {
+              kind: "button",
+              label: "复制治理摘要",
+              variant: "outline",
+              onClick: exportInteractions.copyMarkdown,
+            },
+            {
+              kind: "button",
+              label: "下载治理 Markdown",
+              variant: "outline",
+              onClick: exportInteractions.downloadMarkdown,
+            },
+            {
+              kind: "button",
+              label: "导出治理 CSV",
+              variant: "outline",
+              onClick: exportInteractions.downloadCsv,
+            },
+            {
+              kind: "button",
+              label: "导出治理 JSON",
+              variant: "outline",
+              onClick: exportInteractions.downloadJson,
+            },
+            {
+              kind: "link",
+              label: "打开运行洞察",
+              href: RUN_LOG_HREF,
+              variant: "outline",
+            },
+            {
+              kind: "link",
+              label: "打开审批队列",
+              href: APPROVAL_INBOX_HREF,
+              variant: "outline",
+            },
+            {
+              kind: "link",
+              label: "打开资产体检",
+              href: WORKSPACE_ASSETS_HREF,
+              variant: "outline",
+            },
+            {
+              kind: "link",
+              label: "保存治理快照",
+              href: snapshotRecordHref,
+              variant: "outline",
+            },
+            {
+              kind: "link",
+              label: "保存处置计划",
+              href: actionPlanRecordHref,
+              variant: "outline",
+            },
+            {
+              kind: "link",
+              label: "保存 Provider 健康",
+              href: providerHealthRecordHref,
+              variant: "outline",
+            },
+          ]}
+        />
       </CardContent>
     </Card>
   );
