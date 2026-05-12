@@ -1,5 +1,4 @@
 import { Bot, ListChecks } from "lucide-react";
-import { toast } from "sonner";
 import { getAiPlaybookActionButtonLabel } from "@/lib/aiActionRegistry";
 import type {
   AiPlaybookRoutineMomentum,
@@ -20,6 +19,7 @@ import {
   formatDashboardAiRoutinesCsv,
   formatDashboardAiRoutinesMarkdown,
 } from "@/lib/dashboardAiExports";
+import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,24 +32,6 @@ type DashboardAiRoutinesCardProps = {
   onCompleteRoutineStep?: (routineId: string, actionId: string) => void;
   onResetRoutineProgress?: (routineId: string) => void;
 };
-
-function downloadTextFile(filename: string, content: string, type: string) {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
-async function copyTextToClipboard(value: string) {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(value);
-    return;
-  }
-  throw new Error("Clipboard API unavailable");
-}
 
 export function DashboardAiRoutinesCard({
   routines,
@@ -104,6 +86,13 @@ export function DashboardAiRoutinesCard({
     formatDashboardAiRoutinesMarkdown(routineExportInput);
   const routinesCsv = formatDashboardAiRoutinesCsv(routineExportInput);
   const routinesAiHref = buildDashboardAiRoutinesAiHref(routineExportInput);
+  const routinesExportInteractions = buildAiExportInteractions({
+    label: " Dashboard AI 例程摘要",
+    markdown: routinesMarkdown,
+    markdownFilename: "yurritime-dashboard-ai-routines.md",
+    csv: routinesCsv,
+    csvFilename: "yurritime-dashboard-ai-routines.csv",
+  });
   const dueRoutineCount = routineScheduleItems.filter(
     item => item.dueState === "due"
   ).length;
@@ -118,41 +107,6 @@ export function DashboardAiRoutinesCard({
       item => item.dueState === "upcoming" && item.nextAction
     ) ??
     routineScheduleItems.find(item => item.nextAction);
-
-  const handleCopyRoutines = async () => {
-    try {
-      await copyTextToClipboard(routinesMarkdown);
-      toast.success("已复制 Dashboard AI 例程摘要");
-    } catch {
-      toast.error("复制 Dashboard AI 例程摘要失败");
-    }
-  };
-
-  const handleDownloadRoutinesMarkdown = () => {
-    try {
-      downloadTextFile(
-        "yurritime-dashboard-ai-routines.md",
-        routinesMarkdown,
-        "text/markdown;charset=utf-8"
-      );
-      toast.success("已导出 Dashboard AI 例程 Markdown");
-    } catch {
-      toast.error("导出 Dashboard AI 例程 Markdown 失败");
-    }
-  };
-
-  const handleDownloadRoutinesCsv = () => {
-    try {
-      downloadTextFile(
-        "yurritime-dashboard-ai-routines.csv",
-        routinesCsv,
-        "text/csv;charset=utf-8"
-      );
-      toast.success("已导出 Dashboard AI 例程 CSV");
-    } catch {
-      toast.error("导出 Dashboard AI 例程 CSV 失败");
-    }
-  };
 
   return (
     <Card className="glass-card border-0" data-testid="dashboard-ai-routines">
@@ -260,7 +214,7 @@ export function DashboardAiRoutinesCard({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={handleCopyRoutines}
+                onClick={routinesExportInteractions.copyMarkdown}
               >
                 复制例程摘要
               </Button>
@@ -268,7 +222,7 @@ export function DashboardAiRoutinesCard({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={handleDownloadRoutinesMarkdown}
+                onClick={routinesExportInteractions.downloadMarkdown}
               >
                 下载例程 Markdown
               </Button>
@@ -276,7 +230,7 @@ export function DashboardAiRoutinesCard({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={handleDownloadRoutinesCsv}
+                onClick={routinesExportInteractions.downloadCsv}
               >
                 导出例程 CSV
               </Button>

@@ -8,7 +8,6 @@ import {
   Star,
   type LucideIcon,
 } from "lucide-react";
-import { toast } from "sonner";
 import type {
   AiPlaybookAction,
   AiPlaybookIconKey,
@@ -23,6 +22,7 @@ import {
   formatDashboardAiFavoritesCsv,
   formatDashboardAiFavoritesMarkdown,
 } from "@/lib/dashboardAiExports";
+import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,65 +43,19 @@ const ICONS = {
   workflow: GitBranchPlus,
 } satisfies Record<AiPlaybookIconKey, LucideIcon>;
 
-function downloadTextFile(filename: string, content: string, type: string) {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
-async function copyTextToClipboard(value: string) {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(value);
-    return;
-  }
-  throw new Error("Clipboard API unavailable");
-}
-
 export function DashboardAiFavoritesCard({
   actions,
 }: DashboardAiFavoritesCardProps) {
   const favoritesMarkdown = formatDashboardAiFavoritesMarkdown({ actions });
   const favoritesCsv = formatDashboardAiFavoritesCsv({ actions });
   const favoritesAiHref = buildDashboardAiFavoritesAiHref({ actions });
-
-  const handleCopyFavorites = async () => {
-    try {
-      await copyTextToClipboard(favoritesMarkdown);
-      toast.success("已复制 Dashboard AI 常用动作摘要");
-    } catch {
-      toast.error("复制 Dashboard AI 常用动作摘要失败");
-    }
-  };
-
-  const handleDownloadFavoritesMarkdown = () => {
-    try {
-      downloadTextFile(
-        "yurritime-dashboard-ai-favorites.md",
-        favoritesMarkdown,
-        "text/markdown;charset=utf-8"
-      );
-      toast.success("已导出 Dashboard AI 常用动作 Markdown");
-    } catch {
-      toast.error("导出 Dashboard AI 常用动作 Markdown 失败");
-    }
-  };
-
-  const handleDownloadFavoritesCsv = () => {
-    try {
-      downloadTextFile(
-        "yurritime-dashboard-ai-favorites.csv",
-        favoritesCsv,
-        "text/csv;charset=utf-8"
-      );
-      toast.success("已导出 Dashboard AI 常用动作 CSV");
-    } catch {
-      toast.error("导出 Dashboard AI 常用动作 CSV 失败");
-    }
-  };
+  const favoritesExportInteractions = buildAiExportInteractions({
+    label: " Dashboard AI 常用动作摘要",
+    markdown: favoritesMarkdown,
+    markdownFilename: "yurritime-dashboard-ai-favorites.md",
+    csv: favoritesCsv,
+    csvFilename: "yurritime-dashboard-ai-favorites.csv",
+  });
 
   return (
     <Card className="glass-card border-0" data-testid="dashboard-ai-favorites">
@@ -220,28 +174,28 @@ export function DashboardAiFavoritesCard({
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleCopyFavorites}
-                >
-                  复制收藏摘要
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={favoritesExportInteractions.copyMarkdown}
+              >
+                复制收藏摘要
                 </Button>
                 <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleDownloadFavoritesMarkdown}
-                >
-                  下载收藏 Markdown
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={favoritesExportInteractions.downloadMarkdown}
+              >
+                下载收藏 Markdown
                 </Button>
                 <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleDownloadFavoritesCsv}
-                >
-                  导出收藏 CSV
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={favoritesExportInteractions.downloadCsv}
+              >
+                导出收藏 CSV
                 </Button>
                 <Button asChild size="sm">
                   <Link href={favoritesAiHref}>AI 优化收藏</Link>
