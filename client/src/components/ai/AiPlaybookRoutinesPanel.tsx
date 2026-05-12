@@ -1,7 +1,10 @@
 import * as React from "react";
 import { toast } from "sonner";
 import { AiExportPanel } from "@/components/ai/AiExportPanel";
-import { AiJsonTransferPanel } from "@/components/ai/AiJsonTransferPanel";
+import {
+  AiJsonTransferPanel,
+  buildAiJsonTransferActions,
+} from "@/components/ai/AiJsonTransferPanel";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import {
   getAiPlaybookActionButtonLabel,
@@ -985,26 +988,15 @@ export function AiPlaybookRoutinesPanel({
             importPreview.status === "invalid" ? "destructive" : "default"
           }
           previewTestId="ai-playbook-routine-import-preview"
-          actions={[
-            ...(onMergeRoutines
-              ? [
-                  {
-                    label: "合并导入",
-                    disabled: !canImport,
-                    onClick: () => onMergeRoutines(importPreview.routines),
-                  },
-                ]
-              : []),
-            ...(onReplaceRoutines
-              ? [
-                  {
-                    label: "替换导入",
-                    disabled: !canImport,
-                    onClick: () => onReplaceRoutines(importPreview.routines),
-                  },
-                ]
-              : []),
-          ]}
+          actions={buildAiJsonTransferActions({
+            canImport,
+            onMerge: onMergeRoutines
+              ? () => onMergeRoutines(importPreview.routines)
+              : undefined,
+            onReplace: onReplaceRoutines
+              ? () => onReplaceRoutines(importPreview.routines)
+              : undefined,
+          })}
         />
       ) : null}
     </section>

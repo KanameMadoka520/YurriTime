@@ -1,12 +1,49 @@
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
-type AiJsonTransferAction = {
+export type AiJsonTransferAction = {
   label: string;
   onClick: () => void;
   disabled?: boolean;
   variant?: "default" | "outline" | "secondary" | "ghost" | "link";
 };
+
+type BuildAiJsonTransferActionsInput = {
+  canImport: boolean;
+  onMerge?: () => void;
+  onReplace?: () => void;
+  mergeLabel?: string;
+  replaceLabel?: string;
+};
+
+export function buildAiJsonTransferActions({
+  canImport,
+  onMerge,
+  onReplace,
+  mergeLabel = "合并导入",
+  replaceLabel = "替换导入",
+}: BuildAiJsonTransferActionsInput): AiJsonTransferAction[] {
+  return [
+    ...(onMerge
+      ? [
+          {
+            label: mergeLabel,
+            disabled: !canImport,
+            onClick: onMerge,
+          },
+        ]
+      : []),
+    ...(onReplace
+      ? [
+          {
+            label: replaceLabel,
+            disabled: !canImport,
+            onClick: onReplace,
+          },
+        ]
+      : []),
+  ];
+}
 
 type AiJsonTransferPanelProps = {
   exportLabel: string;

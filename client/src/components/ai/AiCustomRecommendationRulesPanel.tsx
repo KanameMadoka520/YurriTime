@@ -1,5 +1,8 @@
 import * as React from "react";
-import { AiJsonTransferPanel } from "@/components/ai/AiJsonTransferPanel";
+import {
+  AiJsonTransferPanel,
+  buildAiJsonTransferActions,
+} from "@/components/ai/AiJsonTransferPanel";
 import type { AiPlaybookAction } from "@/lib/aiActionRegistry";
 import {
   AI_PLAYBOOK_CUSTOM_RECOMMENDATION_RULE_TEMPLATES,
@@ -364,26 +367,15 @@ export function AiCustomRecommendationRulesPanel({
             importPreview.status === "invalid" ? "destructive" : "default"
           }
           previewTestId="ai-playbook-custom-rule-import-preview"
-          actions={[
-            ...(onMergeRules
-              ? [
-                  {
-                    label: "合并导入",
-                    disabled: !canImport,
-                    onClick: () => onMergeRules(importPreview.rules),
-                  },
-                ]
-              : []),
-            ...(onReplaceRules
-              ? [
-                  {
-                    label: "替换导入",
-                    disabled: !canImport,
-                    onClick: () => onReplaceRules(importPreview.rules),
-                  },
-                ]
-              : []),
-          ]}
+          actions={buildAiJsonTransferActions({
+            canImport,
+            onMerge: onMergeRules
+              ? () => onMergeRules(importPreview.rules)
+              : undefined,
+            onReplace: onReplaceRules
+              ? () => onReplaceRules(importPreview.rules)
+              : undefined,
+          })}
         />
       ) : null}
     </section>
