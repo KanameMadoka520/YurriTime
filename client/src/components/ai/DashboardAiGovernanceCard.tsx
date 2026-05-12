@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -115,24 +116,6 @@ const WORKSPACE_ASSETS_HREF = buildAiAssistantHref({
 const AI_CONFIG_HREF = buildAiAssistantHref({
   sectionId: "ai-provider-config",
 });
-
-function downloadTextFile(filename: string, content: string, type: string) {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
-async function copyTextToClipboard(value: string) {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(value);
-    return;
-  }
-  throw new Error("Clipboard API unavailable");
-}
 
 function getLevelTone(level: DashboardAiGovernanceLevel) {
   switch (level) {
@@ -244,6 +227,15 @@ export function DashboardAiGovernanceCard({
     summary,
     exportActionState
   );
+  const exportInteractions = buildAiExportInteractions({
+    label: " Dashboard AI 治理概览",
+    markdown,
+    markdownFilename: "yurritime-dashboard-ai-governance.md",
+    csv,
+    csvFilename: "yurritime-dashboard-ai-governance.csv",
+    json,
+    jsonFilename: "yurritime-dashboard-ai-governance.json",
+  });
   const snapshotRecordHref =
     buildDashboardAiGovernanceSnapshotRecordHref(summary, exportActionState);
   const actionPlanRecordHref =
@@ -334,54 +326,6 @@ export function DashboardAiGovernanceCard({
       href: AI_CONFIG_HREF,
     },
   ];
-
-  const handleCopy = async () => {
-    try {
-      await copyTextToClipboard(markdown);
-      toast.success("已复制 Dashboard AI 治理概览");
-    } catch {
-      toast.error("复制 Dashboard AI 治理概览失败");
-    }
-  };
-
-  const handleDownloadMarkdown = () => {
-    try {
-      downloadTextFile(
-        "yurritime-dashboard-ai-governance.md",
-        markdown,
-        "text/markdown;charset=utf-8"
-      );
-      toast.success("已导出 Dashboard AI 治理 Markdown");
-    } catch {
-      toast.error("导出 Dashboard AI 治理 Markdown 失败");
-    }
-  };
-
-  const handleDownloadCsv = () => {
-    try {
-      downloadTextFile(
-        "yurritime-dashboard-ai-governance.csv",
-        csv,
-        "text/csv;charset=utf-8"
-      );
-      toast.success("已导出 Dashboard AI 治理 CSV");
-    } catch {
-      toast.error("导出 Dashboard AI 治理 CSV 失败");
-    }
-  };
-
-  const handleDownloadJson = () => {
-    try {
-      downloadTextFile(
-        "yurritime-dashboard-ai-governance.json",
-        json,
-        "application/json;charset=utf-8"
-      );
-      toast.success("已导出 Dashboard AI 治理 JSON");
-    } catch {
-      toast.error("导出 Dashboard AI 治理 JSON 失败");
-    }
-  };
 
   return (
     <Card className="glass-card border-0" data-testid="dashboard-ai-governance">
@@ -1619,7 +1563,7 @@ export function DashboardAiGovernanceCard({
             type="button"
             size="sm"
             variant="outline"
-            onClick={handleCopy}
+            onClick={exportInteractions.copyMarkdown}
           >
             复制治理摘要
           </Button>
@@ -1627,7 +1571,7 @@ export function DashboardAiGovernanceCard({
             type="button"
             size="sm"
             variant="outline"
-            onClick={handleDownloadMarkdown}
+            onClick={exportInteractions.downloadMarkdown}
           >
             下载治理 Markdown
           </Button>
@@ -1635,7 +1579,7 @@ export function DashboardAiGovernanceCard({
             type="button"
             size="sm"
             variant="outline"
-            onClick={handleDownloadCsv}
+            onClick={exportInteractions.downloadCsv}
           >
             导出治理 CSV
           </Button>
@@ -1643,7 +1587,7 @@ export function DashboardAiGovernanceCard({
             type="button"
             size="sm"
             variant="outline"
-            onClick={handleDownloadJson}
+            onClick={exportInteractions.downloadJson}
           >
             导出治理 JSON
           </Button>

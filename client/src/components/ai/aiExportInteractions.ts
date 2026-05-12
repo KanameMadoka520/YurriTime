@@ -24,6 +24,8 @@ type ExportInteractionInput = {
   markdownFilename: string;
   csv: string;
   csvFilename: string;
+  json?: string;
+  jsonFilename?: string;
 };
 
 export function buildAiExportInteractions(input: ExportInteractionInput) {
@@ -54,6 +56,20 @@ export function buildAiExportInteractions(input: ExportInteractionInput) {
         toast.success(`已导出${input.label} CSV`);
       } catch {
         toast.error(`导出${input.label} CSV 失败`);
+      }
+    },
+    downloadJson: () => {
+      if (!input.json || !input.jsonFilename) return;
+
+      try {
+        downloadTextFile(
+          input.jsonFilename,
+          input.json,
+          "application/json;charset=utf-8"
+        );
+        toast.success(`已导出${input.label} JSON`);
+      } catch {
+        toast.error(`导出${input.label} JSON 失败`);
       }
     },
   };

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { toast } from "sonner";
+import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import {
   getAiPlaybookActionButtonLabel,
   type AiPlaybookAction,
@@ -56,24 +57,6 @@ type AiPlaybookRoutinesPanelProps = {
 };
 
 const MAX_ROUTINE_ACTION_SLOTS = 6;
-
-function downloadTextFile(filename: string, content: string, type: string) {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
-
-async function copyTextToClipboard(value: string) {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(value);
-    return;
-  }
-  throw new Error("Clipboard API unavailable");
-}
 
 function getValidRoutineActionIds(actionIds: readonly string[]) {
   const seen = new Set<string>();
@@ -253,6 +236,17 @@ export function AiPlaybookRoutinesPanel({
       routines,
     ]
   );
+  const routineOverviewExportInteractions = React.useMemo(
+    () =>
+      buildAiExportInteractions({
+        label: " AI 例程概览",
+        markdown: routineOverviewMarkdown,
+        markdownFilename: "yurritime-ai-routines.md",
+        csv: routineOverviewCsv,
+        csvFilename: "yurritime-ai-routines.csv",
+      }),
+    [routineOverviewCsv, routineOverviewMarkdown]
+  );
   const routineOptimizationHrefById = React.useMemo(
     () =>
       new Map(
@@ -395,41 +389,6 @@ export function AiPlaybookRoutinesPanel({
 
   const canImport = importPreview.status === "valid";
 
-  const handleCopyRoutineOverview = async () => {
-    try {
-      await copyTextToClipboard(routineOverviewMarkdown);
-      toast.success("已复制 AI 例程概览");
-    } catch {
-      toast.error("复制 AI 例程概览失败");
-    }
-  };
-
-  const handleDownloadRoutineOverviewMarkdown = () => {
-    try {
-      downloadTextFile(
-        "yurritime-ai-routines.md",
-        routineOverviewMarkdown,
-        "text/markdown;charset=utf-8"
-      );
-      toast.success("已导出 AI 例程 Markdown");
-    } catch {
-      toast.error("导出 AI 例程 Markdown 失败");
-    }
-  };
-
-  const handleDownloadRoutineOverviewCsv = () => {
-    try {
-      downloadTextFile(
-        "yurritime-ai-routines.csv",
-        routineOverviewCsv,
-        "text/csv;charset=utf-8"
-      );
-      toast.success("已导出 AI 例程 CSV");
-    } catch {
-      toast.error("导出 AI 例程 CSV 失败");
-    }
-  };
-
   return (
     <section
       className="space-y-4 rounded-xl border border-dashed border-border/70 bg-background/25 p-4"
@@ -532,7 +491,7 @@ export function AiPlaybookRoutinesPanel({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={handleCopyRoutineOverview}
+                onClick={routineOverviewExportInteractions.copyMarkdown}
               >
                 复制例程概览
               </Button>
@@ -540,7 +499,7 @@ export function AiPlaybookRoutinesPanel({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={handleDownloadRoutineOverviewMarkdown}
+                onClick={routineOverviewExportInteractions.downloadMarkdown}
               >
                 下载例程 Markdown
               </Button>
@@ -548,7 +507,7 @@ export function AiPlaybookRoutinesPanel({
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={handleDownloadRoutineOverviewCsv}
+                onClick={routineOverviewExportInteractions.downloadCsv}
               >
                 导出例程 CSV
               </Button>
