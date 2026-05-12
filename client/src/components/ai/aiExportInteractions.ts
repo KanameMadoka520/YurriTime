@@ -28,16 +28,28 @@ type ExportInteractionInput = {
   jsonFilename?: string;
 };
 
+type CopyInteractionInput = {
+  label: string;
+  getText: () => string;
+};
+
+export function buildAiCopyInteraction(input: CopyInteractionInput) {
+  return async () => {
+    try {
+      await copyTextToClipboard(input.getText());
+      toast.success(`已复制${input.label}`);
+    } catch {
+      toast.error(`复制${input.label}失败`);
+    }
+  };
+}
+
 export function buildAiExportInteractions(input: ExportInteractionInput) {
   return {
-    copyMarkdown: async () => {
-      try {
-        await copyTextToClipboard(input.markdown);
-        toast.success(`已复制${input.label}`);
-      } catch {
-        toast.error(`复制${input.label}失败`);
-      }
-    },
+    copyMarkdown: buildAiCopyInteraction({
+      label: input.label,
+      getText: () => input.markdown,
+    }),
     downloadMarkdown: () => {
       try {
         downloadTextFile(

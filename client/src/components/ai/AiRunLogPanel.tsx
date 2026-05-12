@@ -1,6 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
-import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
+import {
+  buildAiCopyInteraction,
+  buildAiExportInteractions,
+} from "@/components/ai/aiExportInteractions";
 import {
   aiProviderTypeSchema,
   type AiProviderRouteScope,
@@ -121,14 +123,6 @@ function formatRouteScopeLabel(scope: ReturnType<typeof mapAiRunFeatureToRouteSc
     case "workflow":
       return "工作流";
   }
-}
-
-async function copyTextToClipboard(value: string) {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(value);
-    return;
-  }
-  throw new Error("Clipboard API unavailable");
 }
 
 type AiRunLogPanelProps = {
@@ -421,6 +415,18 @@ export function AiRunLogPanel({
       statusFilter,
     ]
   );
+  const copyRunLogViewLink = useMemo(
+    () =>
+      buildAiCopyInteraction({
+        label: "运行日志视图链接",
+        getText: () => {
+          const origin =
+            typeof window === "undefined" ? "" : window.location.origin;
+          return `${origin}${currentRunLogHref}`;
+        },
+      }),
+    [currentRunLogHref]
+  );
   const currentPresetState = useMemo(
     () =>
       ({
@@ -545,16 +551,6 @@ export function AiRunLogPanel({
     setMaintenanceResult(result);
   };
 
-  const handleCopyRunLogViewLink = async () => {
-    try {
-      const origin =
-        typeof window === "undefined" ? "" : window.location.origin;
-      await copyTextToClipboard(`${origin}${currentRunLogHref}`);
-      toast.success("已复制运行日志视图链接");
-    } catch {
-      toast.error("复制运行日志视图链接失败");
-    }
-  };
   const handleRunIssueClusterPrimaryAction = (
     cluster: (typeof runLogInsights.issueClusters)[number]
   ) => {
@@ -1006,7 +1002,7 @@ export function AiRunLogPanel({
                     size="sm"
                     variant="outline"
                     onClick={() => {
-                      void handleCopyRunLogViewLink();
+                      void copyRunLogViewLink();
                     }}
                   >
                     复制当前视图链接
