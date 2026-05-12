@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 
-type AiExportPanelAction =
+export type AiExportPanelAction =
   | {
       kind: "button";
       label: string;
@@ -26,6 +26,7 @@ type AiExportPanelProps = {
   actions: readonly AiExportPanelAction[];
   children?: ReactNode;
   className?: string;
+  titleClassName?: string;
 };
 
 function ExportPanelActionButton({
@@ -65,13 +66,14 @@ export function AiExportPanel({
   actions,
   children,
   className = "rounded-xl border border-border/60 bg-background/35 p-4",
+  titleClassName = "text-sm font-medium",
 }: AiExportPanelProps) {
   return (
     <div className={className} data-testid={testId}>
       <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <p className="text-sm font-medium">{title}</p>
+            <p className={titleClassName}>{title}</p>
             <p className="text-xs leading-5 text-muted-foreground">
               {description}
             </p>

@@ -1,26 +1,14 @@
-import { Link } from "wouter";
-import { Button } from "@/components/ui/button";
-
-type AiRecommendationAnalysisAction =
-  | {
-      kind: "button";
-      label: string;
-      onClick: () => void;
-      variant?: "default" | "outline" | "secondary" | "ghost" | "link";
-    }
-  | {
-      kind: "link";
-      label: string;
-      href: string;
-      variant?: "default" | "outline" | "secondary" | "ghost" | "link";
-    };
+import {
+  AiExportPanel,
+  type AiExportPanelAction,
+} from "@/components/ai/AiExportPanel";
 
 type AiRecommendationAnalysisSection = {
   testId: string;
   title: string;
   description: string;
   meta?: string;
-  actions: readonly AiRecommendationAnalysisAction[];
+  actions: readonly AiExportPanelAction[];
 };
 
 type AiRecommendationAnalysisPanelProps = {
@@ -32,31 +20,6 @@ type AiRecommendationAnalysisPanelProps = {
   sectionClassName?: string;
   titleClassName?: string;
 };
-
-function AnalysisActionButton({
-  action,
-}: {
-  action: AiRecommendationAnalysisAction;
-}) {
-  if (action.kind === "link") {
-    return (
-      <Button asChild size="sm" variant={action.variant ?? "default"}>
-        <Link href={action.href}>{action.label}</Link>
-      </Button>
-    );
-  }
-
-  return (
-    <Button
-      type="button"
-      size="sm"
-      variant={action.variant ?? "default"}
-      onClick={action.onClick}
-    >
-      {action.label}
-    </Button>
-  );
-}
 
 export function AiRecommendationAnalysisPanel({
   testId,
@@ -77,29 +40,16 @@ export function AiRecommendationAnalysisPanel({
           </p>
         </div>
         {sections.map(section => (
-          <div
+          <AiExportPanel
             key={section.testId}
+            testId={section.testId}
+            title={section.title}
+            description={section.description}
+            meta={section.meta}
+            actions={section.actions}
             className={sectionClassName}
-            data-testid={section.testId}
-          >
-            <div className="space-y-1">
-              <p className={titleClassName}>{section.title}</p>
-              <p className="text-xs leading-5 text-muted-foreground">
-                {section.description}
-              </p>
-              {section.meta ? (
-                <p className="text-xs text-muted-foreground">{section.meta}</p>
-              ) : null}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {section.actions.map(action => (
-                <AnalysisActionButton
-                  key={`${section.testId}-${action.label}`}
-                  action={action}
-                />
-              ))}
-            </div>
-          </div>
+            titleClassName={titleClassName}
+          />
         ))}
       </div>
     </div>
