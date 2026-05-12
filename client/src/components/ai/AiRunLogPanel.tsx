@@ -17,6 +17,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import { AiExportPanel } from "@/components/ai/AiExportPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -838,61 +839,41 @@ export function AiRunLogPanel({
           </div>
         ) : (
           <>
-            <div
-              className="rounded-xl border border-border/60 bg-background/35 p-4"
-              data-testid="ai-run-log-insights"
+            <AiExportPanel
+              testId="ai-run-log-insights"
+              title="运行质量概览"
+              description={`当前筛选下共有 ${runLogInsights.totalCount} 条运行，失败 ${runLogInsights.failedCount} 条，待确认 ${runLogInsights.previewReadyCount} 条，已写入 ${runLogInsights.appliedCount} 条，待确认积压 ${runLogInsights.stalePreviewCount} 条。`}
+              meta={`成功率 ${Math.round(runLogInsights.successRate * 100)}%，最近更新时间 ${runLogInsights.newestUpdatedAt ?? "无"}。`}
+              actions={[
+                {
+                  kind: "button",
+                  label: "复制洞察摘要",
+                  icon: <Copy />,
+                  variant: "outline",
+                  onClick: runLogInsightsExportInteractions.copyMarkdown,
+                },
+                {
+                  kind: "button",
+                  label: "下载洞察 Markdown",
+                  icon: <Download />,
+                  variant: "outline",
+                  onClick: runLogInsightsExportInteractions.downloadMarkdown,
+                },
+                {
+                  kind: "button",
+                  label: "导出洞察 CSV",
+                  icon: <Download />,
+                  variant: "outline",
+                  onClick: runLogInsightsExportInteractions.downloadCsv,
+                },
+                {
+                  kind: "link",
+                  label: "AI 复盘洞察",
+                  icon: <Bot />,
+                  href: runLogInsightsHref,
+                },
+              ]}
             >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-sm font-medium">运行质量概览</p>
-                  <p className="text-xs leading-5 text-muted-foreground">
-                    当前筛选下共有 {runLogInsights.totalCount} 条运行，失败{" "}
-                    {runLogInsights.failedCount} 条，待确认{" "}
-                    {runLogInsights.previewReadyCount} 条，已写入{" "}
-                    {runLogInsights.appliedCount} 条，待确认积压{" "}
-                    {runLogInsights.stalePreviewCount} 条。
-                  </p>
-                  <p className="text-xs leading-5 text-muted-foreground">
-                    成功率 {Math.round(runLogInsights.successRate * 100)}%，
-                    最近更新时间 {runLogInsights.newestUpdatedAt ?? "无"}。
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={runLogInsightsExportInteractions.copyMarkdown}
-                  >
-                    <Copy />
-                    复制洞察摘要
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={runLogInsightsExportInteractions.downloadMarkdown}
-                  >
-                    <Download />
-                    下载洞察 Markdown
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={runLogInsightsExportInteractions.downloadCsv}
-                  >
-                    <Download />
-                    导出洞察 CSV
-                  </Button>
-                  <Button asChild size="sm">
-                    <a href={runLogInsightsHref}>
-                      <Bot />
-                      AI 复盘洞察
-                    </a>
-                  </Button>
-                </div>
-              </div>
               {runLogInsights.issueClusters.length > 0 ? (
                 <div className="mt-4 space-y-2">
                   <p className="text-xs font-medium text-muted-foreground">
@@ -981,7 +962,7 @@ export function AiRunLogPanel({
                   </div>
                 </div>
               ) : null}
-            </div>
+            </AiExportPanel>
 
             <div className="rounded-xl border border-border/60 bg-background/30 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1431,56 +1412,40 @@ export function AiRunLogPanel({
               </div>
             </div>
 
-            <div
-              className="rounded-xl border border-border/60 bg-background/35 p-4"
-              data-testid="ai-run-log-export"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-sm font-medium">运行日志导出与复盘</p>
-                  <p className="text-xs leading-5 text-muted-foreground">
-                    范围：{runLogScopeLabel}。导出当前筛选的{" "}
-                    {filteredRuns.length} 条记录，或交给 AI
-                    聚类失败、沉淀配方和检查审批风险。
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={runLogExportInteractions.copyMarkdown}
-                  >
-                    <Copy />
-                    复制日志摘要
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={runLogExportInteractions.downloadMarkdown}
-                  >
-                    <Download />
-                    下载日志 Markdown
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={runLogExportInteractions.downloadCsv}
-                  >
-                    <Download />
-                    导出日志 CSV
-                  </Button>
-                  <Button asChild size="sm">
-                    <a href={runLogAiReviewHref}>
-                      <Bot />
-                      AI 复盘日志
-                    </a>
-                  </Button>
-                </div>
-              </div>
-            </div>
+            <AiExportPanel
+              testId="ai-run-log-export"
+              title="运行日志导出与复盘"
+              description={`范围：${runLogScopeLabel}。导出当前筛选的 ${filteredRuns.length} 条记录，或交给 AI 聚类失败、沉淀配方和检查审批风险。`}
+              actions={[
+                {
+                  kind: "button",
+                  label: "复制日志摘要",
+                  icon: <Copy />,
+                  variant: "outline",
+                  onClick: runLogExportInteractions.copyMarkdown,
+                },
+                {
+                  kind: "button",
+                  label: "下载日志 Markdown",
+                  icon: <Download />,
+                  variant: "outline",
+                  onClick: runLogExportInteractions.downloadMarkdown,
+                },
+                {
+                  kind: "button",
+                  label: "导出日志 CSV",
+                  icon: <Download />,
+                  variant: "outline",
+                  onClick: runLogExportInteractions.downloadCsv,
+                },
+                {
+                  kind: "link",
+                  label: "AI 复盘日志",
+                  icon: <Bot />,
+                  href: runLogAiReviewHref,
+                },
+              ]}
+            />
 
             {filteredRuns.length === 0 ? (
               <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground">
