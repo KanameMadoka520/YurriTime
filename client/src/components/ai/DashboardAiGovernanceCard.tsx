@@ -10,7 +10,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
-import { AiExportPanel } from "@/components/ai/AiExportPanel";
+import {
+  AiExportPanel,
+  buildAiExportPanelActions,
+} from "@/components/ai/AiExportPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1563,68 +1566,51 @@ export function DashboardAiGovernanceCard({
           testId="dashboard-ai-governance-export"
           title="治理导出与处置"
           description="导出当前治理概览，或快速打开运行洞察、审批队列、资产体检与治理记录入口。"
-          actions={[
-            {
-              kind: "button",
-              label: "复制治理摘要",
-              variant: "outline",
-              onClick: exportInteractions.copyMarkdown,
-            },
-            {
-              kind: "button",
-              label: "下载治理 Markdown",
-              variant: "outline",
-              onClick: exportInteractions.downloadMarkdown,
-            },
-            {
-              kind: "button",
-              label: "导出治理 CSV",
-              variant: "outline",
-              onClick: exportInteractions.downloadCsv,
-            },
-            {
-              kind: "button",
-              label: "导出治理 JSON",
-              variant: "outline",
-              onClick: exportInteractions.downloadJson,
-            },
-            {
-              kind: "link",
-              label: "打开运行洞察",
-              href: RUN_LOG_HREF,
-              variant: "outline",
-            },
-            {
-              kind: "link",
-              label: "打开审批队列",
-              href: APPROVAL_INBOX_HREF,
-              variant: "outline",
-            },
-            {
-              kind: "link",
-              label: "打开资产体检",
-              href: WORKSPACE_ASSETS_HREF,
-              variant: "outline",
-            },
-            {
-              kind: "link",
-              label: "保存治理快照",
-              href: snapshotRecordHref,
-              variant: "outline",
-            },
-            {
-              kind: "link",
-              label: "保存处置计划",
-              href: actionPlanRecordHref,
-              variant: "outline",
-            },
-            {
-              kind: "link",
-              label: "保存 Provider 健康",
-              href: providerHealthRecordHref,
-              variant: "outline",
-            },
-          ]}
+          actions={buildAiExportPanelActions({
+            interactions: exportInteractions,
+            copyLabel: "复制治理摘要",
+            markdownLabel: "下载治理 Markdown",
+            csvLabel: "导出治理 CSV",
+            jsonLabel: "导出治理 JSON",
+            extraActions: [
+              {
+                kind: "link",
+                label: "打开运行洞察",
+                href: RUN_LOG_HREF,
+                variant: "outline",
+              },
+              {
+                kind: "link",
+                label: "打开审批队列",
+                href: APPROVAL_INBOX_HREF,
+                variant: "outline",
+              },
+              {
+                kind: "link",
+                label: "打开资产体检",
+                href: WORKSPACE_ASSETS_HREF,
+                variant: "outline",
+              },
+              {
+                kind: "link",
+                label: "保存治理快照",
+                href: snapshotRecordHref,
+                variant: "outline",
+              },
+              {
+                kind: "link",
+                label: "保存处置计划",
+                href: actionPlanRecordHref,
+                variant: "outline",
+              },
+              {
+                kind: "link",
+                label: "保存 Provider 健康",
+                href: providerHealthRecordHref,
+                variant: "outline",
+              },
+            ],
+          })}
         />
       </CardContent>
     </Card>

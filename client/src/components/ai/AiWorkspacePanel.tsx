@@ -104,7 +104,10 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { toast } from "sonner";
-import { AiExportPanel } from "@/components/ai/AiExportPanel";
+import {
+  AiExportPanel,
+  buildAiExportPanelActions,
+} from "@/components/ai/AiExportPanel";
 
 type AiWorkspacePanelProps = {
   runRecipes: AiRunRecipe[];
@@ -863,35 +866,27 @@ export function AiWorkspacePanel({
           title="AI 资产体检"
           description={`当前资产总数 ${workspaceInventory.total} 项，重名资产 ${workspaceInventory.duplicateTitleGroups.length} 组，长期未复查记忆 ${workspaceInventory.staleMemoryCards.length} 张，接近容量类型 ${workspaceInventory.nearCapacityKinds.length} 个。`}
           meta={`推荐下一步：${workspaceInventory.recommendations[0]}`}
-          actions={[
-            {
-              kind: "button",
-              label: "复制体检摘要",
-              variant: "outline",
-              onClick: () =>
+          actions={buildAiExportPanelActions({
+            interactions: {
+              copyMarkdown: () =>
                 handleCopyMemoryText(
                   "AI 资产体检摘要",
                   workspaceInventoryMarkdown
                 ),
+              downloadMarkdown: () => handleDownloadWorkspaceInventory("md"),
+              downloadCsv: () => handleDownloadWorkspaceInventory("csv"),
             },
-            {
-              kind: "button",
-              label: "下载 Markdown",
-              variant: "outline",
-              onClick: () => handleDownloadWorkspaceInventory("md"),
-            },
-            {
-              kind: "button",
-              label: "导出 CSV",
-              variant: "outline",
-              onClick: () => handleDownloadWorkspaceInventory("csv"),
-            },
-            {
-              kind: "link",
-              label: "AI 整理资产",
-              href: workspaceInventoryHref,
-            },
-          ]}
+            copyLabel: "复制体检摘要",
+            markdownLabel: "下载 Markdown",
+            csvLabel: "导出 CSV",
+            extraActions: [
+              {
+                kind: "link",
+                label: "AI 整理资产",
+                href: workspaceInventoryHref,
+              },
+            ],
+          })}
         />
 
         {!hasAssets ? (

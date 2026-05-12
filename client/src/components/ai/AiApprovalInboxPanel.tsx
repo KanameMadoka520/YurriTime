@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AiRunRecord } from "@shared/ai";
-import { AiExportPanel } from "@/components/ai/AiExportPanel";
+import {
+  AiExportPanel,
+  buildAiExportPanelActions,
+} from "@/components/ai/AiExportPanel";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
@@ -314,41 +317,29 @@ export function AiApprovalInboxPanel({
           testId="ai-approval-queue-export"
           title="审批队列导出与复盘"
           description={`范围：${approvalQueueScopeLabel}。可导出当前待审批草稿，也可以交给 AI 先生成审批清单，再决定哪些确认、哪些保留人工审核。`}
-          actions={[
-            {
-              kind: "button",
-              label: "复制审批队列",
-              variant: "outline",
-              onClick: approvalQueueExportInteractions.copyMarkdown,
-            },
-            {
-              kind: "button",
-              label: "下载 Markdown",
-              variant: "outline",
-              onClick: approvalQueueExportInteractions.downloadMarkdown,
-            },
-            {
-              kind: "button",
-              label: "导出 CSV",
-              variant: "outline",
-              onClick: approvalQueueExportInteractions.downloadCsv,
-            },
-            {
-              kind: "link",
-              label: "AI 生成审批清单",
-              href: approvalQueueAiHref,
-            },
-            ...(selectedRunIds.length > 0
-              ? [
-                  {
-                    kind: "link" as const,
-                    label: "AI 复盘所选",
-                    href: selectedApprovalAiHref,
-                    variant: "outline" as const,
-                  },
-                ]
-              : []),
-          ]}
+          actions={buildAiExportPanelActions({
+            interactions: approvalQueueExportInteractions,
+            copyLabel: "复制审批队列",
+            markdownLabel: "下载 Markdown",
+            csvLabel: "导出 CSV",
+            extraActions: [
+              {
+                kind: "link",
+                label: "AI 生成审批清单",
+                href: approvalQueueAiHref,
+              },
+              ...(selectedRunIds.length > 0
+                ? [
+                    {
+                      kind: "link" as const,
+                      label: "AI 复盘所选",
+                      href: selectedApprovalAiHref,
+                      variant: "outline" as const,
+                    },
+                  ]
+                : []),
+            ],
+          })}
         />
 
         {filteredRuns.length === 0 ? (

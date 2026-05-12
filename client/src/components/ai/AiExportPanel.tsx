@@ -42,6 +42,10 @@ type BuildAiExportPanelActionsInput = {
   markdownLabel: string;
   csvLabel: string;
   jsonLabel?: string;
+  copyIcon?: ReactNode;
+  markdownIcon?: ReactNode;
+  csvIcon?: ReactNode;
+  jsonIcon?: ReactNode;
   extraActions?: readonly AiExportPanelAction[];
 };
 
@@ -51,24 +55,31 @@ export function buildAiExportPanelActions({
   markdownLabel,
   csvLabel,
   jsonLabel,
+  copyIcon,
+  markdownIcon,
+  csvIcon,
+  jsonIcon,
   extraActions = [],
 }: BuildAiExportPanelActionsInput): AiExportPanelAction[] {
   return [
     {
       kind: "button",
       label: copyLabel,
+      icon: copyIcon,
       variant: "outline",
       onClick: interactions.copyMarkdown,
     },
     {
       kind: "button",
       label: markdownLabel,
+      icon: markdownIcon,
       variant: "outline",
       onClick: interactions.downloadMarkdown,
     },
     {
       kind: "button",
       label: csvLabel,
+      icon: csvIcon,
       variant: "outline",
       onClick: interactions.downloadCsv,
     },
@@ -77,6 +88,7 @@ export function buildAiExportPanelActions({
           {
             kind: "button" as const,
             label: jsonLabel,
+            icon: jsonIcon,
             variant: "outline" as const,
             onClick: interactions.downloadJson,
           },

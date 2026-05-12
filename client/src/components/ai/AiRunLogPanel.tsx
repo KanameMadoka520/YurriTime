@@ -17,7 +17,10 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { AiExportPanel } from "@/components/ai/AiExportPanel";
+import {
+  AiExportPanel,
+  buildAiExportPanelActions,
+} from "@/components/ai/AiExportPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -844,35 +847,23 @@ export function AiRunLogPanel({
               title="运行质量概览"
               description={`当前筛选下共有 ${runLogInsights.totalCount} 条运行，失败 ${runLogInsights.failedCount} 条，待确认 ${runLogInsights.previewReadyCount} 条，已写入 ${runLogInsights.appliedCount} 条，待确认积压 ${runLogInsights.stalePreviewCount} 条。`}
               meta={`成功率 ${Math.round(runLogInsights.successRate * 100)}%，最近更新时间 ${runLogInsights.newestUpdatedAt ?? "无"}。`}
-              actions={[
-                {
-                  kind: "button",
-                  label: "复制洞察摘要",
-                  icon: <Copy />,
-                  variant: "outline",
-                  onClick: runLogInsightsExportInteractions.copyMarkdown,
-                },
-                {
-                  kind: "button",
-                  label: "下载洞察 Markdown",
-                  icon: <Download />,
-                  variant: "outline",
-                  onClick: runLogInsightsExportInteractions.downloadMarkdown,
-                },
-                {
-                  kind: "button",
-                  label: "导出洞察 CSV",
-                  icon: <Download />,
-                  variant: "outline",
-                  onClick: runLogInsightsExportInteractions.downloadCsv,
-                },
-                {
-                  kind: "link",
-                  label: "AI 复盘洞察",
-                  icon: <Bot />,
-                  href: runLogInsightsHref,
-                },
-              ]}
+              actions={buildAiExportPanelActions({
+                interactions: runLogInsightsExportInteractions,
+                copyLabel: "复制洞察摘要",
+                markdownLabel: "下载洞察 Markdown",
+                csvLabel: "导出洞察 CSV",
+                copyIcon: <Copy />,
+                markdownIcon: <Download />,
+                csvIcon: <Download />,
+                extraActions: [
+                  {
+                    kind: "link",
+                    label: "AI 复盘洞察",
+                    icon: <Bot />,
+                    href: runLogInsightsHref,
+                  },
+                ],
+              })}
             >
               {runLogInsights.issueClusters.length > 0 ? (
                 <div className="mt-4 space-y-2">
@@ -1416,35 +1407,23 @@ export function AiRunLogPanel({
               testId="ai-run-log-export"
               title="运行日志导出与复盘"
               description={`范围：${runLogScopeLabel}。导出当前筛选的 ${filteredRuns.length} 条记录，或交给 AI 聚类失败、沉淀配方和检查审批风险。`}
-              actions={[
-                {
-                  kind: "button",
-                  label: "复制日志摘要",
-                  icon: <Copy />,
-                  variant: "outline",
-                  onClick: runLogExportInteractions.copyMarkdown,
-                },
-                {
-                  kind: "button",
-                  label: "下载日志 Markdown",
-                  icon: <Download />,
-                  variant: "outline",
-                  onClick: runLogExportInteractions.downloadMarkdown,
-                },
-                {
-                  kind: "button",
-                  label: "导出日志 CSV",
-                  icon: <Download />,
-                  variant: "outline",
-                  onClick: runLogExportInteractions.downloadCsv,
-                },
-                {
-                  kind: "link",
-                  label: "AI 复盘日志",
-                  icon: <Bot />,
-                  href: runLogAiReviewHref,
-                },
-              ]}
+              actions={buildAiExportPanelActions({
+                interactions: runLogExportInteractions,
+                copyLabel: "复制日志摘要",
+                markdownLabel: "下载日志 Markdown",
+                csvLabel: "导出日志 CSV",
+                copyIcon: <Copy />,
+                markdownIcon: <Download />,
+                csvIcon: <Download />,
+                extraActions: [
+                  {
+                    kind: "link",
+                    label: "AI 复盘日志",
+                    icon: <Bot />,
+                    href: runLogAiReviewHref,
+                  },
+                ],
+              })}
             />
 
             {filteredRuns.length === 0 ? (
