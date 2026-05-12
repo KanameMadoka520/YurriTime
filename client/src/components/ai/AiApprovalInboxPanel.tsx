@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 import type { AiRunRecord } from "@shared/ai";
+import { AiExportPanel } from "@/components/ai/AiExportPanel";
+import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,10 +16,7 @@ import {
 import { buildAiApprovalState } from "@/lib/aiApprovals";
 import { formatFeatureLabel, formatRunTime } from "@/lib/aiDisplay";
 import {
-  Bot,
   CheckCheck,
-  Copy,
-  Download,
   ExternalLink,
   ListChecks,
   Save,
@@ -193,52 +191,13 @@ export function AiApprovalInboxPanel({
     setSelectedRunIds([]);
   };
 
-  const handleCopyApprovalQueue = async () => {
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(approvalQueueMarkdown);
-      } else {
-        throw new Error("Clipboard API unavailable");
-      }
-      toast.success("已复制审批队列摘要");
-    } catch {
-      toast.error("复制审批队列摘要失败");
-    }
-  };
-
-  const handleDownloadApprovalQueueMarkdown = () => {
-    try {
-      const blob = new Blob([approvalQueueMarkdown], {
-        type: "text/markdown;charset=utf-8",
-      });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = "yurritime-ai-approval-queue.md";
-      anchor.click();
-      URL.revokeObjectURL(url);
-      toast.success("已导出审批队列 Markdown");
-    } catch {
-      toast.error("导出审批队列 Markdown 失败");
-    }
-  };
-
-  const handleDownloadApprovalQueueCsv = () => {
-    try {
-      const blob = new Blob([approvalQueueCsv], {
-        type: "text/csv;charset=utf-8",
-      });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = "yurritime-ai-approval-queue.csv";
-      anchor.click();
-      URL.revokeObjectURL(url);
-      toast.success("已导出审批队列 CSV");
-    } catch {
-      toast.error("导出审批队列 CSV 失败");
-    }
-  };
+  const approvalQueueExportInteractions = buildAiExportInteractions({
+    label: "审批队列摘要",
+    markdown: approvalQueueMarkdown,
+    markdownFilename: "yurritime-ai-approval-queue.md",
+    csv: approvalQueueCsv,
+    csvFilename: "yurritime-ai-approval-queue.csv",
+  });
 
   return (
     <Card className="glass-card border-0">
@@ -351,63 +310,46 @@ export function AiApprovalInboxPanel({
           </div>
         </div>
 
-        <div
-          className="rounded-xl border border-border/60 bg-background/35 p-4"
-          data-testid="ai-approval-queue-export"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1">
-              <p className="text-sm font-medium">审批队列导出与复盘</p>
-              <p className="text-xs leading-5 text-muted-foreground">
-                范围：{approvalQueueScopeLabel}。可导出当前待审批草稿，
-                也可以交给 AI 先生成审批清单，再决定哪些确认、哪些保留人工审核。
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleCopyApprovalQueue}
-              >
-                <Copy />
-                复制审批队列
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleDownloadApprovalQueueMarkdown}
-              >
-                <Download />
-                下载 Markdown
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={handleDownloadApprovalQueueCsv}
-              >
-                <Download />
-                导出 CSV
-              </Button>
-              <Button asChild size="sm">
-                <a href={approvalQueueAiHref}>
-                  <Bot />
-                  AI 生成审批清单
-                </a>
-              </Button>
-              {selectedRunIds.length > 0 ? (
-                <Button asChild size="sm" variant="outline">
-                  <a href={selectedApprovalAiHref}>
-                    <Bot />
-                    AI 复盘所选
-                  </a>
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        </div>
+        <AiExportPanel
+          testId="ai-approval-queue-export"
+          title="审批队列导出与复盘"
+          description={`范围：${approvalQueueScopeLabel}。可导出当前待审批草稿，也可以交给 AI 先生成审批清单，再决定哪些确认、哪些保留人工审核。`}
+          actions={[
+            {
+              kind: "button",
+              label: "复制审批队列",
+              variant: "outline",
+              onClick: approvalQueueExportInteractions.copyMarkdown,
+            },
+            {
+              kind: "button",
+              label: "下载 Markdown",
+              variant: "outline",
+              onClick: approvalQueueExportInteractions.downloadMarkdown,
+            },
+            {
+              kind: "button",
+              label: "导出 CSV",
+              variant: "outline",
+              onClick: approvalQueueExportInteractions.downloadCsv,
+            },
+            {
+              kind: "link",
+              label: "AI 生成审批清单",
+              href: approvalQueueAiHref,
+            },
+            ...(selectedRunIds.length > 0
+              ? [
+                  {
+                    kind: "link" as const,
+                    label: "AI 复盘所选",
+                    href: selectedApprovalAiHref,
+                    variant: "outline" as const,
+                  },
+                ]
+              : []),
+          ]}
+        />
 
         {filteredRuns.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground">
