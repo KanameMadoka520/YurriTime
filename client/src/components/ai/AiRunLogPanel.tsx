@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import {
   aiProviderTypeSchema,
   type AiProviderRouteScope,
@@ -120,16 +121,6 @@ function formatRouteScopeLabel(scope: ReturnType<typeof mapAiRunFeatureToRouteSc
     case "workflow":
       return "工作流";
   }
-}
-
-function downloadTextFile(filename: string, content: string, type: string) {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
 }
 
 async function copyTextToClipboard(value: string) {
@@ -361,6 +352,17 @@ export function AiRunLogPanel({
       }),
     [filteredRuns, runLogScopeLabel, sourceFileNameByRunId]
   );
+  const runLogExportInteractions = useMemo(
+    () =>
+      buildAiExportInteractions({
+        label: " AI 运行日志摘要",
+        markdown: runLogMarkdown,
+        markdownFilename: "yurritime-ai-run-log.md",
+        csv: runLogCsv,
+        csvFilename: "yurritime-ai-run-log.csv",
+      }),
+    [runLogCsv, runLogMarkdown]
+  );
   const runLogInsights = useMemo(
     () => buildAiRunLogInsights(filteredRuns),
     [filteredRuns]
@@ -388,6 +390,17 @@ export function AiRunLogPanel({
         scopeLabel: runLogScopeLabel,
       }),
     [filteredRuns, runLogScopeLabel]
+  );
+  const runLogInsightsExportInteractions = useMemo(
+    () =>
+      buildAiExportInteractions({
+        label: " AI 运行洞察摘要",
+        markdown: runLogInsightsMarkdown,
+        markdownFilename: "yurritime-ai-run-log-insights.md",
+        csv: runLogInsightsCsv,
+        csvFilename: "yurritime-ai-run-log-insights.csv",
+      }),
+    [runLogInsightsCsv, runLogInsightsMarkdown]
   );
   const currentRunLogHref = useMemo(
     () =>
@@ -532,75 +545,6 @@ export function AiRunLogPanel({
     setMaintenanceResult(result);
   };
 
-  const handleCopyRunLog = async () => {
-    try {
-      await copyTextToClipboard(runLogMarkdown);
-      toast.success("已复制 AI 运行日志摘要");
-    } catch {
-      toast.error("复制 AI 运行日志摘要失败");
-    }
-  };
-
-  const handleDownloadRunLogMarkdown = () => {
-    try {
-      downloadTextFile(
-        "yurritime-ai-run-log.md",
-        runLogMarkdown,
-        "text/markdown;charset=utf-8"
-      );
-      toast.success("已导出 AI 运行日志 Markdown");
-    } catch {
-      toast.error("导出 AI 运行日志 Markdown 失败");
-    }
-  };
-
-  const handleDownloadRunLogCsv = () => {
-    try {
-      downloadTextFile(
-        "yurritime-ai-run-log.csv",
-        runLogCsv,
-        "text/csv;charset=utf-8"
-      );
-      toast.success("已导出 AI 运行日志 CSV");
-    } catch {
-      toast.error("导出 AI 运行日志 CSV 失败");
-    }
-  };
-
-  const handleCopyRunLogInsights = async () => {
-    try {
-      await copyTextToClipboard(runLogInsightsMarkdown);
-      toast.success("已复制 AI 运行洞察摘要");
-    } catch {
-      toast.error("复制 AI 运行洞察摘要失败");
-    }
-  };
-
-  const handleDownloadRunLogInsightsMarkdown = () => {
-    try {
-      downloadTextFile(
-        "yurritime-ai-run-log-insights.md",
-        runLogInsightsMarkdown,
-        "text/markdown;charset=utf-8"
-      );
-      toast.success("已导出 AI 运行洞察 Markdown");
-    } catch {
-      toast.error("导出 AI 运行洞察 Markdown 失败");
-    }
-  };
-
-  const handleDownloadRunLogInsightsCsv = () => {
-    try {
-      downloadTextFile(
-        "yurritime-ai-run-log-insights.csv",
-        runLogInsightsCsv,
-        "text/csv;charset=utf-8"
-      );
-      toast.success("已导出 AI 运行洞察 CSV");
-    } catch {
-      toast.error("导出 AI 运行洞察 CSV 失败");
-    }
-  };
   const handleCopyRunLogViewLink = async () => {
     try {
       const origin =
@@ -922,7 +866,7 @@ export function AiRunLogPanel({
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={handleCopyRunLogInsights}
+                    onClick={runLogInsightsExportInteractions.copyMarkdown}
                   >
                     <Copy />
                     复制洞察摘要
@@ -931,7 +875,7 @@ export function AiRunLogPanel({
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={handleDownloadRunLogInsightsMarkdown}
+                    onClick={runLogInsightsExportInteractions.downloadMarkdown}
                   >
                     <Download />
                     下载洞察 Markdown
@@ -940,7 +884,7 @@ export function AiRunLogPanel({
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={handleDownloadRunLogInsightsCsv}
+                    onClick={runLogInsightsExportInteractions.downloadCsv}
                   >
                     <Download />
                     导出洞察 CSV
@@ -1509,7 +1453,7 @@ export function AiRunLogPanel({
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={handleCopyRunLog}
+                    onClick={runLogExportInteractions.copyMarkdown}
                   >
                     <Copy />
                     复制日志摘要
@@ -1518,7 +1462,7 @@ export function AiRunLogPanel({
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={handleDownloadRunLogMarkdown}
+                    onClick={runLogExportInteractions.downloadMarkdown}
                   >
                     <Download />
                     下载日志 Markdown
@@ -1527,7 +1471,7 @@ export function AiRunLogPanel({
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={handleDownloadRunLogCsv}
+                    onClick={runLogExportInteractions.downloadCsv}
                   >
                     <Download />
                     导出日志 CSV
