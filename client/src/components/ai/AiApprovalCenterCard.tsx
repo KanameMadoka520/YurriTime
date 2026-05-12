@@ -2,6 +2,7 @@ import type { AiRunRecord } from "@shared/ai";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AiSectionPanel } from "@/components/ai/AiSectionPanel";
 import { buildAiApprovalState } from "@/lib/aiApprovals";
 import { formatFeatureLabel, formatRunTime } from "@/lib/aiDisplay";
 import { BellRing, Bot, ExternalLink } from "lucide-react";
@@ -43,10 +44,14 @@ export function AiApprovalCenterCard({
       </CardHeader>
       <CardContent className="space-y-4 pb-5">
         <div className="grid gap-3 md:grid-cols-2">
-          <div className="rounded-xl border border-border/60 bg-background/40 p-4">
-            <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-              待审批草稿
-            </p>
+          <AiSectionPanel
+            title={
+              <span className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                待审批草稿
+              </span>
+            }
+            className="rounded-xl border border-border/60 bg-background/40 p-4"
+          >
             <p className="mt-2 text-2xl font-semibold">
               {state.summary.pendingPreviewCount}
             </p>
@@ -55,12 +60,16 @@ export function AiApprovalCenterCard({
                 ? `${state.summary.stalePreviewCount} 条已积压超过 12 小时`
                 : "当前没有长时间积压的草稿"}
             </p>
-          </div>
-          <div className="rounded-xl border border-border/60 bg-background/40 p-4">
-            <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-              审批分布
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
+          </AiSectionPanel>
+          <AiSectionPanel
+            title={
+              <span className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                审批分布
+              </span>
+            }
+            className="rounded-xl border border-border/60 bg-background/40 p-4"
+          >
+            <div className="flex flex-wrap gap-2">
               {state.featureBreakdown.length === 0 ? (
                 <span className="text-sm text-muted-foreground">
                   当前没有待审批项
@@ -73,7 +82,7 @@ export function AiApprovalCenterCard({
                 ))
               )}
             </div>
-          </div>
+          </AiSectionPanel>
         </div>
 
         {state.recentPendingPreviewRuns.length === 0 ? (
@@ -84,36 +93,29 @@ export function AiApprovalCenterCard({
         ) : (
           <div className="space-y-3">
             {state.recentPendingPreviewRuns.slice(0, 4).map(run => (
-              <div
+              <AiSectionPanel
                 key={run.id}
-                className="rounded-xl border border-border/60 bg-background/40 p-4"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-medium">
-                        {formatFeatureLabel(run.feature)}
-                      </p>
-                      <Badge variant="outline">
-                        {run.operations.length} 条操作
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      最近更新于 {formatRunTime(run.updatedAt)}
-                    </p>
-                    <p className="text-sm text-muted-foreground line-clamp-2">
-                      {run.summary || "草稿已就绪，等待确认。"}
-                    </p>
+                title={
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span>{formatFeatureLabel(run.feature)}</span>
+                    <Badge variant="outline">{run.operations.length} 条操作</Badge>
                   </div>
-
+                }
+                description={`最近更新于 ${formatRunTime(run.updatedAt)}`}
+                actions={
                   <Button asChild size="sm">
                     <Link href={`/ai?runId=${encodeURIComponent(run.id)}`}>
                       <ExternalLink />
                       打开审批
                     </Link>
                   </Button>
-                </div>
-              </div>
+                }
+                className="rounded-xl border border-border/60 bg-background/40 p-4"
+              >
+                <p className="text-sm text-muted-foreground line-clamp-2">
+                  {run.summary || "草稿已就绪，等待确认。"}
+                </p>
+              </AiSectionPanel>
             ))}
           </div>
         )}

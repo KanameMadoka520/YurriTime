@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { AiSectionPanel } from "@/components/ai/AiSectionPanel";
 import { toast } from "sonner";
 import { CheckCheck, NotebookPen, Save, SkipForward } from "lucide-react";
 import {
@@ -276,12 +277,11 @@ export function AiPreviewCard({
         </div>
       </CardHeader>
       <CardContent className="space-y-4 pb-5">
-        <div className="rounded-xl border border-border/60 bg-background/40 p-4">
-          <p className="text-sm font-medium">AI 总结</p>
-          <p className="mt-1 text-sm text-muted-foreground">
+        <AiSectionPanel title="AI 总结">
+          <p className="text-sm text-muted-foreground">
             {run.summary || "模型返回了草稿，但没有给出额外总结。"}
           </p>
-        </div>
+        </AiSectionPanel>
 
         {previewQueueTotal > 0 ? (
           <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-900/40 dark:bg-sky-950/20">
@@ -647,14 +647,12 @@ export function AiPreviewCard({
         </div>
 
         {editingPreviewJson ? (
-          <div className="space-y-3 rounded-xl border border-border/60 bg-background/40 p-4">
-            <div>
-              <p className="text-sm font-medium">编辑草稿 JSON</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                支持修改 `summary`、`warnings`、`followUpQuestions` 和
-                `operations`，保存后再确认写入。
-              </p>
-            </div>
+          <AiSectionPanel
+            title="编辑草稿 JSON"
+            description="支持修改 `summary`、`warnings`、`followUpQuestions` 和 `operations`，保存后再确认写入。"
+            className="space-y-3 rounded-xl border border-border/60 bg-background/40 p-4"
+            bodyClassName="space-y-3"
+          >
             <Textarea
               value={previewEditorText}
               onChange={event => setPreviewEditorText(event.target.value)}
@@ -677,7 +675,7 @@ export function AiPreviewCard({
                 取消编辑
               </Button>
             </div>
-          </div>
+          </AiSectionPanel>
         ) : null}
       </CardContent>
     </Card>
