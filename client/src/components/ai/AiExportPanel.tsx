@@ -19,6 +19,7 @@ type AiExportPanelProps = {
   testId: string;
   title: string;
   description: string;
+  meta?: string;
   actions: readonly AiExportPanelAction[];
   className?: string;
 };
@@ -52,6 +53,7 @@ export function AiExportPanel({
   testId,
   title,
   description,
+  meta,
   actions,
   className = "rounded-xl border border-border/60 bg-background/35 p-4",
 }: AiExportPanelProps) {
@@ -63,6 +65,9 @@ export function AiExportPanel({
           <p className="text-xs leading-5 text-muted-foreground">
             {description}
           </p>
+          {meta ? (
+            <p className="text-xs text-muted-foreground">{meta}</p>
+          ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {actions.map(action => (

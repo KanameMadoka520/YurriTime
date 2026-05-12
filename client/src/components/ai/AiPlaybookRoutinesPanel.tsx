@@ -1,5 +1,6 @@
 import * as React from "react";
 import { toast } from "sonner";
+import { AiExportPanel } from "@/components/ai/AiExportPanel";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import {
   getAiPlaybookActionButtonLabel,
@@ -474,53 +475,37 @@ export function AiPlaybookRoutinesPanel({
       ) : null}
 
       {routines.length > 0 ? (
-        <div
+        <AiExportPanel
+          testId="ai-playbook-routine-overview-export"
+          title="例程导出与维护"
+          description="导出当前 AI 例程、今日节奏、健康分和维护建议；AI 维护入口只生成建议，不会批量运行例程或写入数据。"
           className="rounded-lg border border-border/50 bg-background/30 p-3 text-xs"
-          data-testid="ai-playbook-routine-overview-export"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1">
-              <p className="font-medium text-foreground">例程导出与维护</p>
-              <p className="leading-5 text-muted-foreground">
-                导出当前 AI 例程、今日节奏、健康分和维护建议；AI
-                维护入口只生成建议，不会批量运行例程或写入数据。
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={routineOverviewExportInteractions.copyMarkdown}
-              >
-                复制例程概览
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={routineOverviewExportInteractions.downloadMarkdown}
-              >
-                下载例程 Markdown
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={routineOverviewExportInteractions.downloadCsv}
-              >
-                导出例程 CSV
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => onOpenAction(routineMaintenanceAiHref)}
-              >
-                AI 维护例程
-              </Button>
-            </div>
-          </div>
-        </div>
+          actions={[
+            {
+              kind: "button",
+              label: "复制例程概览",
+              variant: "outline",
+              onClick: routineOverviewExportInteractions.copyMarkdown,
+            },
+            {
+              kind: "button",
+              label: "下载例程 Markdown",
+              variant: "outline",
+              onClick: routineOverviewExportInteractions.downloadMarkdown,
+            },
+            {
+              kind: "button",
+              label: "导出例程 CSV",
+              variant: "outline",
+              onClick: routineOverviewExportInteractions.downloadCsv,
+            },
+            {
+              kind: "button",
+              label: "AI 维护例程",
+              onClick: () => onOpenAction(routineMaintenanceAiHref),
+            },
+          ]}
+        />
       ) : null}
 
       {onUpsertRoutine ? (

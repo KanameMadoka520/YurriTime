@@ -23,6 +23,7 @@ import {
   type AiPlaybookRecommendation,
 } from "@/lib/aiActionRegistry";
 import { AiCustomRecommendationRulesPanel } from "@/components/ai/AiCustomRecommendationRulesPanel";
+import { AiExportPanel } from "@/components/ai/AiExportPanel";
 import { AiPlaybookRoutinesPanel } from "@/components/ai/AiPlaybookRoutinesPanel";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import { AiRecommendationAnalysisPanel } from "@/components/ai/AiRecommendationAnalysisPanel";
@@ -442,57 +443,38 @@ export function AiPlaybookCenter({
           </div>
         </section>
 
-        <section
+        <AiExportPanel
+          testId="ai-playbook-action-catalog-export"
+          title="AI 行动目录导出"
+          description="把当前筛选下的 AI 入口导出成 Markdown/CSV，或交给 AI 审查入口是否该置顶、合并、拆短。这里只导出入口元数据，不会执行动作。"
+          meta={`当前范围：${actionCatalogScopeLabel} · ${filteredActions.length} 个动作`}
           className="rounded-xl border border-border/60 bg-background/30 p-4"
-          data-testid="ai-playbook-action-catalog-export"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1">
-              <h2 className="text-sm font-semibold">AI 行动目录导出</h2>
-              <p className="text-xs leading-5 text-muted-foreground">
-                把当前筛选下的 AI 入口导出成 Markdown/CSV，或交给 AI
-                审查入口是否该置顶、合并、拆短。这里只导出入口元数据，不会执行动作。
-              </p>
-              <p className="text-xs text-muted-foreground">
-                当前范围：{actionCatalogScopeLabel} · {filteredActions.length}{" "}
-                个动作
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={actionCatalogExportInteractions.copyMarkdown}
-              >
-                复制目录
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={actionCatalogExportInteractions.downloadMarkdown}
-              >
-                下载 Markdown
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={actionCatalogExportInteractions.downloadCsv}
-              >
-                导出 CSV
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => onOpenAction(actionCatalogAiHref)}
-              >
-                AI 优化目录
-              </Button>
-            </div>
-          </div>
-        </section>
+          actions={[
+            {
+              kind: "button",
+              label: "复制目录",
+              variant: "outline",
+              onClick: actionCatalogExportInteractions.copyMarkdown,
+            },
+            {
+              kind: "button",
+              label: "下载 Markdown",
+              variant: "outline",
+              onClick: actionCatalogExportInteractions.downloadMarkdown,
+            },
+            {
+              kind: "button",
+              label: "导出 CSV",
+              variant: "outline",
+              onClick: actionCatalogExportInteractions.downloadCsv,
+            },
+            {
+              kind: "button",
+              label: "AI 优化目录",
+              onClick: () => onOpenAction(actionCatalogAiHref),
+            },
+          ]}
+        />
 
         {filteredActions.length === 0 ? (
           <div
