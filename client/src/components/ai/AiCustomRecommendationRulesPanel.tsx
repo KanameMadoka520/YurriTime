@@ -1,4 +1,5 @@
 import * as React from "react";
+import { AiJsonTransferPanel } from "@/components/ai/AiJsonTransferPanel";
 import type { AiPlaybookAction } from "@/lib/aiActionRegistry";
 import {
   AI_PLAYBOOK_CUSTOM_RECOMMENDATION_RULE_TEMPLATES,
@@ -349,65 +350,41 @@ export function AiCustomRecommendationRulesPanel({
       )}
 
       {onReplaceRules || onMergeRules ? (
-        <div className="grid gap-3 rounded-lg border border-border/50 bg-background/30 p-3 lg:grid-cols-2">
-          <label className="grid gap-1 text-xs">
-            <span className="font-medium text-muted-foreground">导出 JSON</span>
-            <Textarea
-              aria-label="导出的自定义推荐规则 JSON"
-              readOnly
-              value={exportJson}
-              className="min-h-28 font-mono text-[11px]"
-            />
-          </label>
-          <div className="space-y-2">
-            <label className="grid gap-1 text-xs">
-              <span className="font-medium text-muted-foreground">
-                导入 JSON
-              </span>
-              <Textarea
-                aria-label="导入自定义推荐规则 JSON"
-                value={importJson}
-                onChange={event => setImportJson(event.currentTarget.value)}
-                placeholder="粘贴从 YurriTime 导出的规则数组 JSON"
-                className="min-h-28 font-mono text-[11px]"
-              />
-            </label>
-            <p
-              className={
-                importPreview.status === "invalid"
-                  ? "text-xs text-destructive"
-                  : "text-xs text-muted-foreground"
-              }
-              data-testid="ai-playbook-custom-rule-import-preview"
-            >
-              {importPreview.message}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {onMergeRules ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={!canImport}
-                  onClick={() => onMergeRules(importPreview.rules)}
-                >
-                  合并导入
-                </Button>
-              ) : null}
-              {onReplaceRules ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={!canImport}
-                  onClick={() => onReplaceRules(importPreview.rules)}
-                >
-                  替换导入
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        </div>
+        <AiJsonTransferPanel
+          exportLabel="导出 JSON"
+          exportAriaLabel="导出的自定义推荐规则 JSON"
+          exportValue={exportJson}
+          importLabel="导入 JSON"
+          importAriaLabel="导入自定义推荐规则 JSON"
+          importValue={importJson}
+          importPlaceholder="粘贴从 YurriTime 导出的规则数组 JSON"
+          onImportChange={setImportJson}
+          previewMessage={importPreview.message}
+          previewTone={
+            importPreview.status === "invalid" ? "destructive" : "default"
+          }
+          previewTestId="ai-playbook-custom-rule-import-preview"
+          actions={[
+            ...(onMergeRules
+              ? [
+                  {
+                    label: "合并导入",
+                    disabled: !canImport,
+                    onClick: () => onMergeRules(importPreview.rules),
+                  },
+                ]
+              : []),
+            ...(onReplaceRules
+              ? [
+                  {
+                    label: "替换导入",
+                    disabled: !canImport,
+                    onClick: () => onReplaceRules(importPreview.rules),
+                  },
+                ]
+              : []),
+          ]}
+        />
       ) : null}
     </section>
   );

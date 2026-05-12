@@ -1,6 +1,7 @@
 import * as React from "react";
 import { toast } from "sonner";
 import { AiExportPanel } from "@/components/ai/AiExportPanel";
+import { AiJsonTransferPanel } from "@/components/ai/AiJsonTransferPanel";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import {
   getAiPlaybookActionButtonLabel,
@@ -970,67 +971,41 @@ export function AiPlaybookRoutinesPanel({
       ) : null}
 
       {onReplaceRoutines || onMergeRoutines ? (
-        <div className="grid gap-3 rounded-lg border border-border/50 bg-background/30 p-3 lg:grid-cols-2">
-          <label className="grid gap-1 text-xs">
-            <span className="font-medium text-muted-foreground">
-              导出 AI 例程 JSON
-            </span>
-            <Textarea
-              aria-label="导出的 AI 例程 JSON"
-              readOnly
-              value={exportJson}
-              className="min-h-28 font-mono text-[11px]"
-            />
-          </label>
-          <div className="space-y-2">
-            <label className="grid gap-1 text-xs">
-              <span className="font-medium text-muted-foreground">
-                导入 AI 例程 JSON
-              </span>
-              <Textarea
-                aria-label="导入 AI 例程 JSON"
-                value={importJson}
-                onChange={event => setImportJson(event.currentTarget.value)}
-                placeholder="粘贴从 YurriTime 导出的 AI 例程数组 JSON"
-                className="min-h-28 font-mono text-[11px]"
-              />
-            </label>
-            <p
-              className={
-                importPreview.status === "invalid"
-                  ? "text-xs text-destructive"
-                  : "text-xs text-muted-foreground"
-              }
-              data-testid="ai-playbook-routine-import-preview"
-            >
-              {importPreview.message}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {onMergeRoutines ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={!canImport}
-                  onClick={() => onMergeRoutines(importPreview.routines)}
-                >
-                  合并导入
-                </Button>
-              ) : null}
-              {onReplaceRoutines ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={!canImport}
-                  onClick={() => onReplaceRoutines(importPreview.routines)}
-                >
-                  替换导入
-                </Button>
-              ) : null}
-            </div>
-          </div>
-        </div>
+        <AiJsonTransferPanel
+          exportLabel="导出 AI 例程 JSON"
+          exportAriaLabel="导出的 AI 例程 JSON"
+          exportValue={exportJson}
+          importLabel="导入 AI 例程 JSON"
+          importAriaLabel="导入 AI 例程 JSON"
+          importValue={importJson}
+          importPlaceholder="粘贴从 YurriTime 导出的 AI 例程数组 JSON"
+          onImportChange={setImportJson}
+          previewMessage={importPreview.message}
+          previewTone={
+            importPreview.status === "invalid" ? "destructive" : "default"
+          }
+          previewTestId="ai-playbook-routine-import-preview"
+          actions={[
+            ...(onMergeRoutines
+              ? [
+                  {
+                    label: "合并导入",
+                    disabled: !canImport,
+                    onClick: () => onMergeRoutines(importPreview.routines),
+                  },
+                ]
+              : []),
+            ...(onReplaceRoutines
+              ? [
+                  {
+                    label: "替换导入",
+                    disabled: !canImport,
+                    onClick: () => onReplaceRoutines(importPreview.routines),
+                  },
+                ]
+              : []),
+          ]}
+        />
       ) : null}
     </section>
   );
