@@ -5,6 +5,7 @@ import {
   AiJsonTransferPanel,
   buildAiJsonTransferActions,
 } from "@/components/ai/AiJsonTransferPanel";
+import { AiSummaryQueuePanel } from "@/components/ai/AiSummaryQueuePanel";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import {
   getAiPlaybookActionButtonLabel,
@@ -435,16 +436,13 @@ export function AiPlaybookRoutinesPanel({
       ) : null}
 
       {routineMaintenancePlans.length > 0 ? (
-        <div
+        <AiSummaryQueuePanel
+          testId="ai-playbook-routine-maintenance-queue"
+          title="例程维护队列"
+          badgeLabel={`${routineMaintenancePlans.length} 个建议`}
+          footer="维护队列只读，不会修改例程、不会启动动作，也不会绕过 AI 写入确认。"
           className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs"
-          data-testid="ai-playbook-routine-maintenance-queue"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-medium text-foreground">例程维护队列</p>
-            <Badge variant="secondary">
-              {routineMaintenancePlans.length} 个建议
-            </Badge>
-          </div>
           <div className="grid gap-2 md:grid-cols-3">
             {routineMaintenancePlans.map(plan => (
               <div
@@ -472,10 +470,7 @@ export function AiPlaybookRoutinesPanel({
               </div>
             ))}
           </div>
-          <p className="text-muted-foreground">
-            维护队列只读，不会修改例程、不会启动动作，也不会绕过 AI 写入确认。
-          </p>
-        </div>
+        </AiSummaryQueuePanel>
       ) : null}
 
       {routines.length > 0 ? (

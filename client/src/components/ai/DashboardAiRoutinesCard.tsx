@@ -1,5 +1,6 @@
 import { Bot, ListChecks } from "lucide-react";
 import { getAiPlaybookActionButtonLabel } from "@/lib/aiActionRegistry";
+import { AiSummaryQueuePanel } from "@/components/ai/AiSummaryQueuePanel";
 import type {
   AiPlaybookRoutineMomentum,
   AiPlaybookRoutineProgressSummary,
@@ -164,16 +165,12 @@ export function DashboardAiRoutinesCard({
           </div>
         ) : null}
         {routineMaintenancePlans.length > 0 ? (
-          <div
-            className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm"
-            data-testid="dashboard-ai-routine-maintenance-queue"
+          <AiSummaryQueuePanel
+            testId="dashboard-ai-routine-maintenance-queue"
+            title="例程维护队列"
+            badgeLabel={`${routineMaintenancePlans.length} 个建议`}
+            footer="队列只读，只帮助判断哪些例程要维护；不会修改例程或自动运行 AI 动作。"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-medium text-foreground">例程维护队列</p>
-              <Badge variant="secondary">
-                {routineMaintenancePlans.length} 个建议
-              </Badge>
-            </div>
             <div className="grid gap-2 md:grid-cols-2">
               {routineMaintenancePlans.map(plan => (
                 <div
@@ -192,11 +189,7 @@ export function DashboardAiRoutinesCard({
                 </div>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground">
-              队列只读，只帮助判断哪些例程要维护；不会修改例程或自动运行 AI
-              动作。
-            </p>
-          </div>
+          </AiSummaryQueuePanel>
         ) : null}
         <AiExportPanel
           testId="dashboard-ai-routines-export"
