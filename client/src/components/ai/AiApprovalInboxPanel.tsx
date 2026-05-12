@@ -4,6 +4,7 @@ import {
   AiExportPanel,
   buildAiExportPanelActions,
 } from "@/components/ai/AiExportPanel";
+import { AiEmptyStatePanel } from "@/components/ai/AiEmptyStatePanel";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
@@ -343,11 +344,11 @@ export function AiApprovalInboxPanel({
         />
 
         {filteredRuns.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground">
+          <AiEmptyStatePanel>
             {state.pendingPreviewRuns.length === 0
               ? "当前没有待审批草稿。自动化和 AI 运行生成新 preview 后，会自动出现在这里。"
               : "当前筛选条件下没有待审批草稿。"}
-          </div>
+          </AiEmptyStatePanel>
         ) : (
           <div className="space-y-3">
             {filteredRuns.map(run => {

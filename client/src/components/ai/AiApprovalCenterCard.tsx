@@ -2,6 +2,7 @@ import type { AiRunRecord } from "@shared/ai";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AiEmptyStatePanel } from "@/components/ai/AiEmptyStatePanel";
 import { AiSectionPanel } from "@/components/ai/AiSectionPanel";
 import { buildAiApprovalState } from "@/lib/aiApprovals";
 import { formatFeatureLabel, formatRunTime } from "@/lib/aiDisplay";
@@ -86,10 +87,10 @@ export function AiApprovalCenterCard({
         </div>
 
         {state.recentPendingPreviewRuns.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground">
+          <AiEmptyStatePanel>
             当前没有待审批 AI
             草稿。自动化或文件工作流生成新草稿后，会在这里集中出现。
-          </div>
+          </AiEmptyStatePanel>
         ) : (
           <div className="space-y-3">
             {state.recentPendingPreviewRuns.slice(0, 4).map(run => (

@@ -21,6 +21,7 @@ import {
   AiExportPanel,
   buildAiExportPanelActions,
 } from "@/components/ai/AiExportPanel";
+import { AiEmptyStatePanel } from "@/components/ai/AiEmptyStatePanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1427,9 +1428,9 @@ export function AiRunLogPanel({
             />
 
             {filteredRuns.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground">
+              <AiEmptyStatePanel>
                 当前筛选条件下没有匹配的运行记录。
-              </div>
+              </AiEmptyStatePanel>
             ) : (
               <Accordion
                 type="multiple"

@@ -108,6 +108,7 @@ import {
   AiExportPanel,
   buildAiExportPanelActions,
 } from "@/components/ai/AiExportPanel";
+import { AiEmptyStatePanel } from "@/components/ai/AiEmptyStatePanel";
 
 type AiWorkspacePanelProps = {
   runRecipes: AiRunRecipe[];
@@ -890,9 +891,9 @@ export function AiWorkspacePanel({
         />
 
         {!hasAssets ? (
-          <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground">
+          <AiEmptyStatePanel>
             还没有保存的运行配方、提示词或模板。先在运行日志或待确认草稿里保存，之后就能在这里复用。
-          </div>
+          </AiEmptyStatePanel>
         ) : null}
 
         {memoryTimelineItems.length > 0 ? (
