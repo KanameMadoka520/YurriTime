@@ -3,6 +3,10 @@ import type { AiPreview, AiRunRecord } from "@shared/ai";
 import type { AutomationRule } from "@shared/automation";
 import type { AiMemoryCard } from "@shared/aiMemory";
 import {
+  copyAiTextToClipboard,
+  downloadAiTextFile,
+} from "@/components/ai/aiExportInteractions";
+import {
   Accordion,
   AccordionContent,
   AccordionItem,
@@ -498,24 +502,7 @@ export function AiWorkspacePanel({
 
   const handleCopyMemoryText = async (label: string, value: string) => {
     try {
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(value);
-      } else {
-        const textarea = document.createElement("textarea");
-        textarea.value = value;
-        textarea.setAttribute("readonly", "true");
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.select();
-
-        const copied = document.execCommand("copy");
-        document.body.removeChild(textarea);
-        if (!copied) {
-          throw new Error("copy failed");
-        }
-      }
-
+      await copyAiTextToClipboard(value);
       toast.success(`已复制${label}`);
     } catch {
       toast.error(`复制${label}失败`);
@@ -535,20 +522,13 @@ export function AiWorkspacePanel({
         .slice(0, 48) || "memory-card";
     const datePart = (card.updatedAt || card.createdAt).slice(0, 10);
     const fileName = `yurritime-memory-${datePart}-${safeTitle}.${format}`;
-    const blob = new Blob([content], {
-      type:
-        format === "json"
-          ? "application/json;charset=utf-8"
-          : "text/markdown;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = fileName;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    URL.revokeObjectURL(url);
+    downloadAiTextFile(
+      fileName,
+      content,
+      format === "json"
+        ? "application/json;charset=utf-8"
+        : "text/markdown;charset=utf-8"
+    );
     toast.success(`已导出 ${fileName}`);
   };
 
@@ -610,17 +590,11 @@ export function AiWorkspacePanel({
   const handleDownloadWorkspaceExport = () => {
     const datePart = new Date().toISOString().slice(0, 10);
     const fileName = `yurritime-ai-workspace-${datePart}.json`;
-    const blob = new Blob([serializeAiWorkspaceExportBundle(workspaceAssets)], {
-      type: "application/json;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = fileName;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    URL.revokeObjectURL(url);
+    downloadAiTextFile(
+      fileName,
+      serializeAiWorkspaceExportBundle(workspaceAssets),
+      "application/json;charset=utf-8"
+    );
     toast.success("AI 工作区已导出");
   };
 
@@ -629,20 +603,13 @@ export function AiWorkspacePanel({
     const fileName = `yurritime-ai-workspace-inventory-${datePart}.${format}`;
     const content =
       format === "md" ? workspaceInventoryMarkdown : workspaceInventoryCsv;
-    const blob = new Blob([content], {
-      type:
-        format === "md"
-          ? "text/markdown;charset=utf-8"
-          : "text/csv;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = fileName;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    URL.revokeObjectURL(url);
+    downloadAiTextFile(
+      fileName,
+      content,
+      format === "md"
+        ? "text/markdown;charset=utf-8"
+        : "text/csv;charset=utf-8"
+    );
     toast.success(`已导出 ${fileName}`);
   };
 
