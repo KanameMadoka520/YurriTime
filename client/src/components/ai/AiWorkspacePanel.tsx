@@ -1924,9 +1924,8 @@ export function AiWorkspacePanel({
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
-              <AiSectionPanel
+              <AiWorkspaceSection
                 title="导入说明"
-                className="rounded-xl border border-border/60 bg-background/30 p-4"
                 bodyClassName="mt-2"
               >
                 <p className="text-sm text-muted-foreground">
@@ -1934,13 +1933,10 @@ export function AiWorkspacePanel({
                   以及数据安全页导出的整库备份 JSON。此操作只影响 AI
                   工作区资产，不会改动算法训练、日程、睡眠等其他模块。
                 </p>
-              </AiSectionPanel>
+              </AiWorkspaceSection>
 
               {workspaceImportState ? (
-                <AiSectionPanel
-                  title={workspaceImportState.fileName}
-                  className="rounded-xl border border-border/60 bg-background/30 p-4"
-                >
+                <AiWorkspaceSection title={workspaceImportState.fileName}>
                   <div className="space-y-1 text-xs text-muted-foreground">
                     <p>来源：{workspaceImportState.source}</p>
                     <p>
@@ -1961,7 +1957,7 @@ export function AiWorkspacePanel({
                       </p>
                     ) : null}
                   </div>
-                </AiSectionPanel>
+                </AiWorkspaceSection>
               ) : (
                 <div className="space-y-2">
                   <Input
@@ -2097,7 +2093,7 @@ export function AiWorkspacePanel({
                 {workspaceImportProfiles.length > 0 ? (
                   <div className="space-y-2">
                     {workspaceImportProfiles.map(profile => (
-                      <AiSectionPanel
+                      <AiWorkspaceSection
                         key={profile.id}
                         title={profile.title}
                         description={formatAiWorkspaceImportProfileScope(profile)}
@@ -2137,9 +2133,8 @@ export function AiWorkspacePanel({
                             </Button>
                           </>
                         }
-                        className="rounded-xl border border-border/60 bg-background/30 p-4"
                       >
-                      </AiSectionPanel>
+                      </AiWorkspaceSection>
                     ))}
                   </div>
                 ) : (
@@ -2190,7 +2185,7 @@ export function AiWorkspacePanel({
                 {workspaceImportHistory.length > 0 ? (
                   <div className="space-y-2">
                     {workspaceImportHistory.slice(0, 4).map(item => (
-                      <AiSectionPanel
+                      <AiWorkspaceSection
                         key={item.id}
                         title={item.fileName}
                         description={`${formatRunTime(item.createdAt)} · ${formatAiWorkspaceImportSourceLabel(item.source)}`}
@@ -2205,12 +2200,11 @@ export function AiWorkspacePanel({
                             回填选择
                           </Button>
                         }
-                        className="rounded-xl border border-border/60 bg-background/30 p-4"
                       >
                         <p className="text-xs text-muted-foreground">
                           {formatAiWorkspaceImportHistorySummary(item)}
                         </p>
-                      </AiSectionPanel>
+                      </AiWorkspaceSection>
                     ))}
                   </div>
                 ) : (
@@ -2276,7 +2270,7 @@ export function AiWorkspacePanel({
                   bodyClassName="space-y-2"
                 >
                     {visibleWorkspaceImportDiff.map(item => (
-                      <AiSectionPanel
+                      <AiWorkspaceSection
                         key={item.key}
                         title={item.label}
                         description={`当前 ${item.currentCount} · 导入 ${item.importedCount} · 结果 ${item.resultCount}`}
@@ -2319,7 +2313,6 @@ export function AiWorkspacePanel({
                             </Button>
                           </>
                         }
-                        className="rounded-xl border border-border/60 bg-background/30 p-4"
                       >
                         {expandedImportDiffKeys.includes(item.key) &&
                         item.samples.length > 0 ? (
@@ -2339,7 +2332,7 @@ export function AiWorkspacePanel({
                             当前没有变化。
                           </p>
                         ) : null}
-                      </AiSectionPanel>
+                      </AiWorkspaceSection>
                     ))}
                     {visibleWorkspaceImportDiff.length === 0 ? (
                       <AiEmptyStatePanel className="rounded-xl border border-dashed border-border/60 bg-background/30 p-4 text-sm text-muted-foreground">
@@ -2383,15 +2376,14 @@ export function AiWorkspacePanel({
             <div className="space-y-4">
               {memoryRuleDialogState ? (
                 <>
-                  <AiSectionPanel
+                  <AiWorkspaceSection
                     title={memoryRuleDialogState.card.title}
-                    className="rounded-xl border border-border/60 bg-background/30 p-4"
                     bodyClassName="mt-2"
                   >
                     <p className="text-sm text-muted-foreground">
                       {memoryRuleDialogState.card.summary}
                     </p>
-                  </AiSectionPanel>
+                  </AiWorkspaceSection>
 
                   <div className="space-y-2">
                     <AiSectionHeading title="选择触发标签" />
@@ -2423,9 +2415,8 @@ export function AiWorkspacePanel({
                   </div>
 
                   {previewMemoryRule ? (
-                    <AiSectionPanel
+                    <AiWorkspaceSection
                       title="规则预览"
-                      className="rounded-xl border border-border/60 bg-background/30 p-4"
                       bodyClassName="mt-2 space-y-2 text-sm text-muted-foreground"
                     >
                       <p>
@@ -2453,7 +2444,7 @@ export function AiWorkspacePanel({
                           ? `每日 ${previewMemoryRule.time}`
                           : `每周 ${previewMemoryRule.time}`}
                       </p>
-                    </AiSectionPanel>
+                    </AiWorkspaceSection>
                   ) : null}
 
                   <div className="flex justify-end gap-2">
