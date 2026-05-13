@@ -1925,11 +1925,17 @@ export function AiWorkspacePanel({
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
-              <div className="rounded-xl border border-border/60 bg-background/30 p-4 text-sm text-muted-foreground">
-                支持三种文件：AI 工作区导出包、AI 工作区原始
-                JSON，以及数据安全页导出的整库备份 JSON。此操作只影响 AI
-                工作区资产，不会改动算法训练、日程、睡眠等其他模块。
-              </div>
+              <AiSectionPanel
+                title="导入说明"
+                className="rounded-xl border border-border/60 bg-background/30 p-4"
+                bodyClassName="mt-2"
+              >
+                <p className="text-sm text-muted-foreground">
+                  支持三种文件：AI 工作区导出包、AI 工作区原始 JSON，
+                  以及数据安全页导出的整库备份 JSON。此操作只影响 AI
+                  工作区资产，不会改动算法训练、日程、睡眠等其他模块。
+                </p>
+              </AiSectionPanel>
 
               {workspaceImportState ? (
                 <AiSectionPanel
