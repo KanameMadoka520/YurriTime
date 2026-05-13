@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { AiCalloutPanel } from "@/components/ai/AiCalloutPanel";
 import { AiSectionPanel } from "@/components/ai/AiSectionPanel";
 import { toast } from "sonner";
 import { CheckCheck, NotebookPen, Save, SkipForward } from "lucide-react";
@@ -284,23 +285,18 @@ export function AiPreviewCard({
         </AiSectionPanel>
 
         {previewQueueTotal > 0 ? (
-          <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-900/40 dark:bg-sky-950/20">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium text-sky-900 dark:text-sky-200">
-                  审批队列
-                </p>
-                <p className="mt-1 text-sm text-sky-800 dark:text-sky-300">
-                  当前第 {previewQueuePosition} / {previewQueueTotal}{" "}
-                  份，后面还有 {previewQueueRemaining} 份待处理。
-                </p>
-                <p className="mt-1 text-xs text-sky-700 dark:text-sky-400">
-                  {nextPreview
-                    ? `下一条：${formatFeatureLabel(nextPreview.feature)}`
-                    : "当前已经是最后一份待审批草稿。"}
-                </p>
-              </div>
-              {nextPreview ? (
+          <AiCalloutPanel
+            title={
+              <span className="text-sky-900 dark:text-sky-200">审批队列</span>
+            }
+            description={
+              <>
+                当前第 {previewQueuePosition} / {previewQueueTotal}{" "}
+                份，后面还有 {previewQueueRemaining} 份待处理。
+              </>
+            }
+            actions={
+              nextPreview ? (
                 <Button
                   size="sm"
                   variant="outline"
@@ -316,9 +312,16 @@ export function AiPreviewCard({
                   <SkipForward />
                   跳过到下一个
                 </Button>
-              ) : null}
-            </div>
-          </div>
+              ) : null
+            }
+            className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 text-xs text-sky-800 dark:border-sky-900/40 dark:bg-sky-950/20 dark:text-sky-300"
+          >
+            <p className="text-xs text-sky-700 dark:text-sky-400">
+              {nextPreview
+                ? `下一条：${formatFeatureLabel(nextPreview.feature)}`
+                : "当前已经是最后一份待审批草稿。"}
+            </p>
+          </AiCalloutPanel>
         ) : null}
 
         {run.artifacts.length > 0 ? (
@@ -375,37 +378,52 @@ export function AiPreviewCard({
         ) : null}
 
         {run.warnings.length > 0 ? (
-          <div className="space-y-2">
-            <p className="text-sm font-medium">警告</p>
-            {run.warnings.map((warning, index) => (
-              <div
-                key={`${warning}-${index}`}
-                className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
-              >
-                {warning}
-              </div>
-            ))}
-          </div>
+          <AiCalloutPanel
+            title={
+              <span className="text-amber-800 dark:text-amber-300">警告</span>
+            }
+          >
+            <div className="space-y-2">
+              {run.warnings.map((warning, index) => (
+                <div
+                  key={`${warning}-${index}`}
+                  className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
+                >
+                  {warning}
+                </div>
+              ))}
+            </div>
+          </AiCalloutPanel>
         ) : null}
 
         {run.followUpQuestions.length > 0 ? (
-          <div className="space-y-2">
-            <p className="text-sm font-medium">建议你补充的信息</p>
-            {run.followUpQuestions.map((question, index) => (
-              <div
-                key={`${question}-${index}`}
-                className="rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-sm text-muted-foreground"
-              >
-                {question}
-              </div>
-            ))}
-          </div>
+          <AiCalloutPanel
+            title="建议你补充的信息"
+            className="rounded-lg border border-border/60 bg-background/40 p-3 text-sm text-muted-foreground"
+          >
+            <div className="space-y-2">
+              {run.followUpQuestions.map((question, index) => (
+                <div
+                  key={`${question}-${index}`}
+                  className="rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-sm text-muted-foreground"
+                >
+                  {question}
+                </div>
+              ))}
+            </div>
+          </AiCalloutPanel>
         ) : null}
 
         {hasPendingFieldEdits ? (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
-            当前有未保存的字段修改。请先保存字段修改，再执行确认写入或保存为记录。
-          </div>
+          <AiCalloutPanel
+            title={
+              <span className="text-amber-800 dark:text-amber-300">
+                未保存的字段修改
+              </span>
+            }
+            description="当前有未保存的字段修改。请先保存字段修改，再执行确认写入或保存为记录。"
+            className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
+          />
         ) : null}
 
         <div className="space-y-2">
