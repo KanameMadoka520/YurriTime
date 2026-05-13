@@ -1659,23 +1659,23 @@ export function AiWorkspacePanel({
                     >
                       <div className="space-y-3">
                         {detailRelatedRules.map(item => (
-                          <div
+                          <AiSectionPanel
                             key={item.rule.id}
+                            title={
+                              <span className="inline-flex flex-wrap items-center gap-2">
+                                <span>{item.rule.label}</span>
+                                <Badge variant="outline">
+                                  {formatAutomationFeatureLabel(
+                                    item.rule.feature
+                                  )}
+                                </Badge>
+                                <Badge variant="outline">
+                                  {item.rule.enabled ? "启用中" : "已停用"}
+                                </Badge>
+                              </span>
+                            }
                             className="rounded-lg border border-border/60 bg-background/40 p-3"
                           >
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="text-sm font-medium">
-                                {item.rule.label}
-                              </p>
-                              <Badge variant="outline">
-                                {formatAutomationFeatureLabel(
-                                  item.rule.feature
-                                )}
-                              </Badge>
-                              <Badge variant="outline">
-                                {item.rule.enabled ? "启用中" : "已停用"}
-                              </Badge>
-                            </div>
                             <p className="mt-2 text-sm text-muted-foreground">
                               {item.relation.reason}
                             </p>
@@ -1688,7 +1688,7 @@ export function AiWorkspacePanel({
                             <p className="mt-1 text-xs text-muted-foreground">
                               执行内容：{item.relation.objectiveSummary}
                             </p>
-                          </div>
+                          </AiSectionPanel>
                         ))}
                       </div>
                     </AiSectionPanel>
@@ -1701,19 +1701,11 @@ export function AiWorkspacePanel({
                     >
                       <div className="space-y-3">
                         {detailRelatedRuns.map(run => (
-                          <div
+                          <AiSectionPanel
                             key={run.id}
-                            className="rounded-lg border border-border/60 bg-background/40 p-3"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                              <div>
-                                <p className="text-sm font-medium">
-                                  {formatFeatureLabel(run.feature)}
-                                </p>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  {formatRunTime(run.createdAt)}
-                                </p>
-                              </div>
+                            title={formatFeatureLabel(run.feature)}
+                            description={formatRunTime(run.createdAt)}
+                            actions={
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -1721,11 +1713,13 @@ export function AiWorkspacePanel({
                               >
                                 打开
                               </Button>
-                            </div>
+                            }
+                            className="rounded-lg border border-border/60 bg-background/40 p-3"
+                          >
                             <p className="mt-2 text-sm text-muted-foreground">
                               {run.summary || run.inputText}
                             </p>
-                          </div>
+                          </AiSectionPanel>
                         ))}
                       </div>
                     </AiSectionPanel>
@@ -1737,23 +1731,23 @@ export function AiWorkspacePanel({
                   >
                     <div className="space-y-3">
                       {detailTimelineItems.map(item => (
-                        <div
+                        <AiSectionPanel
                           key={item.id}
+                          title={
+                            <span className="inline-flex flex-wrap items-center gap-2">
+                              <span>{item.label}</span>
+                              <Badge variant="outline">{item.eventType}</Badge>
+                            </span>
+                          }
+                          description={formatRunTime(item.createdAt)}
                           className="rounded-lg border border-border/60 bg-background/40 p-3"
                         >
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-medium">{item.label}</p>
-                            <Badge variant="outline">{item.eventType}</Badge>
-                          </div>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {formatRunTime(item.createdAt)}
-                          </p>
                           {item.detail ? (
                             <p className="mt-2 text-sm text-muted-foreground">
                               {item.detail}
                             </p>
                           ) : null}
-                        </div>
+                        </AiSectionPanel>
                       ))}
                     </div>
                   </AiSectionPanel>
