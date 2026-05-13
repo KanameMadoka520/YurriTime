@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AiCalloutPanel } from "@/components/ai/AiCalloutPanel";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import {
   AiExportPanel,
@@ -714,21 +715,17 @@ export function DashboardAiGovernanceCard({
               ))}
             </div>
             {summary.providerRoutingPatchSuggestions.length > 0 ? (
-              <div
-                className="mt-3 rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 text-xs text-muted-foreground"
-                data-testid="dashboard-ai-governance-routing-patch-preview"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-medium text-foreground">
-                      建议路由补丁预览
-                    </p>
-                    <p className="mt-1">
-                      将一次性处理
-                      {summary.providerRoutingPatchSuggestions.length}
-                      个能力域的路由缺口或异常分配。
-                    </p>
-                  </div>
+              <AiCalloutPanel
+                testId="dashboard-ai-governance-routing-patch-preview"
+                title="建议路由补丁预览"
+                description={
+                  <>
+                    将一次性处理
+                    {summary.providerRoutingPatchSuggestions.length}
+                    个能力域的路由缺口或异常分配。
+                  </>
+                }
+                actions={
                   <Button
                     type="button"
                     size="sm"
@@ -740,8 +737,10 @@ export function DashboardAiGovernanceCard({
                   >
                     一键应用建议路由
                   </Button>
-                </div>
-                <div className="mt-3 space-y-1">
+                }
+                className="mt-3 rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 text-xs text-muted-foreground"
+              >
+                <div className="space-y-1">
                   {summary.providerRoutingPatchSuggestions.map(item => (
                     <p key={`routing-patch-${item.scope}`}>
                       {item.label}：
@@ -764,7 +763,7 @@ export function DashboardAiGovernanceCard({
                     </p>
                   </div>
                 ) : null}
-              </div>
+              </AiCalloutPanel>
             ) : null}
           </div>
         ) : null}
@@ -1268,22 +1267,18 @@ export function DashboardAiGovernanceCard({
               ))}
             </div>
             {runLogPresetMaintenance.totalIssues > 0 ? (
-              <div
-                className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-xs text-muted-foreground"
-                data-testid="dashboard-ai-governance-run-log-preset-maintenance"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-medium text-foreground">预设维护提醒</p>
-                    <Badge variant="outline">
-                      {runLogPresetMaintenance.totalIssues} 项
-                    </Badge>
-                  </div>
+              <AiCalloutPanel
+                testId="dashboard-ai-governance-run-log-preset-maintenance"
+                title="预设维护提醒"
+                badgeLabel={`${runLogPresetMaintenance.totalIssues} 项`}
+                actions={
                   <Button asChild size="sm" variant="outline">
                     <a href={RUN_LOG_HREF}>打开日志预设管理</a>
                   </Button>
-                </div>
-                <div className="mt-2 flex flex-wrap gap-2">
+                }
+                className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/10 p-3 text-xs text-muted-foreground"
+              >
+                <div className="flex flex-wrap gap-2">
                   {runLogPresetMaintenance.stalePresets.length > 0 ? (
                     <Button
                       type="button"
@@ -1436,14 +1431,15 @@ export function DashboardAiGovernanceCard({
                     </p>
                   ) : null}
                 </div>
-              </div>
+              </AiCalloutPanel>
             ) : null}
             {recommendedRunLogPreset ? (
-              <div className="mt-3 rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 text-xs text-muted-foreground">
-                <p className="font-medium text-foreground">推荐打开的预设</p>
-                <p className="mt-1">{recommendedRunLogPreset.reason}</p>
-                <div className="mt-2">
-                  <div className="flex flex-wrap gap-2">
+              <AiCalloutPanel
+                title="推荐打开的预设"
+                description={recommendedRunLogPreset.reason}
+                className="mt-3 rounded-lg border border-sky-500/20 bg-sky-500/5 p-3 text-xs text-muted-foreground"
+              >
+                <div className="flex flex-wrap gap-2">
                     <Button asChild size="sm" variant="outline">
                       <a
                         href={buildAiRunLogHref({
@@ -1481,9 +1477,8 @@ export function DashboardAiGovernanceCard({
                     >
                       关闭推荐
                     </Button>
-                  </div>
                 </div>
-              </div>
+              </AiCalloutPanel>
             ) : null}
           </div>
         ) : null}
