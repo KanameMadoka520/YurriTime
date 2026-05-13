@@ -2351,17 +2351,18 @@ export function AiWorkspacePanel({
             <div className="space-y-4">
               {memoryRuleDialogState ? (
                 <>
-                  <div className="rounded-xl border border-border/60 bg-background/30 p-4">
-                    <p className="text-sm font-medium">
-                      {memoryRuleDialogState.card.title}
-                    </p>
-                    <p className="mt-2 text-sm text-muted-foreground">
+                  <AiSectionPanel
+                    title={memoryRuleDialogState.card.title}
+                    className="rounded-xl border border-border/60 bg-background/30 p-4"
+                    bodyClassName="mt-2"
+                  >
+                    <p className="text-sm text-muted-foreground">
                       {memoryRuleDialogState.card.summary}
                     </p>
-                  </div>
+                  </AiSectionPanel>
 
                   <div className="space-y-2">
-                    <p className="text-sm font-medium">选择触发标签</p>
+                    <AiSectionHeading title="选择触发标签" />
                     <div className="flex flex-wrap gap-2">
                       {memoryRuleTags.map(tag => (
                         <Button
@@ -2390,7 +2391,11 @@ export function AiWorkspacePanel({
                   </div>
 
                   {previewMemoryRule ? (
-                    <div className="rounded-xl border border-border/60 bg-background/30 p-4 text-sm text-muted-foreground">
+                    <AiSectionPanel
+                      title="规则预览"
+                      className="rounded-xl border border-border/60 bg-background/30 p-4"
+                      bodyClassName="mt-2 space-y-2 text-sm text-muted-foreground"
+                    >
                       <p>
                         将生成：
                         {previewMemoryRule.feature === "workflow"
@@ -2402,7 +2407,7 @@ export function AiWorkspacePanel({
                               : "提醒"}
                         规则
                       </p>
-                      <p className="mt-2">
+                      <p>
                         触发条件：
                         {previewMemoryRule.conditionType ===
                         "pinned-memory-tag-present"
@@ -2410,13 +2415,13 @@ export function AiWorkspacePanel({
                           : "存在记忆标签"}{" "}
                         {previewMemoryRule.conditionTag}
                       </p>
-                      <p className="mt-2">
+                      <p>
                         调度：
                         {previewMemoryRule.scheduleType === "daily"
                           ? `每日 ${previewMemoryRule.time}`
                           : `每周 ${previewMemoryRule.time}`}
                       </p>
-                    </div>
+                    </AiSectionPanel>
                   ) : null}
 
                   <div className="flex justify-end gap-2">
