@@ -111,6 +111,7 @@ import {
 import { AiSectionPanel } from "@/components/ai/AiSectionPanel";
 import { AiEmptyStatePanel } from "@/components/ai/AiEmptyStatePanel";
 import { AiLabeledListItem } from "@/components/ai/AiLabeledListItem";
+import { AiSectionHeading } from "@/components/ai/AiSectionHeading";
 
 type AiWorkspacePanelProps = {
   runRecipes: AiRunRecipe[];
@@ -900,10 +901,10 @@ export function AiWorkspacePanel({
 
         {memoryTimelineItems.length > 0 ? (
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <Clock3 size={16} className="text-slate-500" />
-              <p className="text-sm font-medium">记忆时间线</p>
-            </div>
+            <AiSectionHeading
+              icon={<Clock3 size={16} className="text-slate-500" />}
+              title="记忆时间线"
+            />
 
             <div className="space-y-2">
               {memoryTimelineItems.map(item => {
@@ -970,10 +971,10 @@ export function AiWorkspacePanel({
 
         {runRecipes.length > 0 ? (
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <RefreshCw size={16} className="text-sky-500" />
-              <p className="text-sm font-medium">运行配方</p>
-            </div>
+            <AiSectionHeading
+              icon={<RefreshCw size={16} className="text-sky-500" />}
+              title="运行配方"
+            />
 
             <Accordion type="multiple" className="space-y-3">
               {runRecipes.map(recipe => {
@@ -1065,10 +1066,10 @@ export function AiWorkspacePanel({
 
         {memoryReviewSuggestions.length > 0 ? (
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <RefreshCw size={16} className="text-rose-500" />
-              <p className="text-sm font-medium">待复查记忆</p>
-            </div>
+            <AiSectionHeading
+              icon={<RefreshCw size={16} className="text-rose-500" />}
+              title="待复查记忆"
+            />
 
             <div className="space-y-2">
               {memoryReviewSuggestions.map(item => {
@@ -1132,10 +1133,10 @@ export function AiWorkspacePanel({
 
         {memoryFollowUpSuggestions.length > 0 ? (
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <WandSparkles size={16} className="text-indigo-500" />
-              <p className="text-sm font-medium">复查后动作</p>
-            </div>
+            <AiSectionHeading
+              icon={<WandSparkles size={16} className="text-indigo-500" />}
+              title="复查后动作"
+            />
 
             <div className="space-y-2">
               {memoryFollowUpSuggestions.map(item => {
@@ -1230,10 +1231,10 @@ export function AiWorkspacePanel({
 
         {memoryCards.length > 0 ? (
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <Brain size={16} className="text-emerald-500" />
-              <p className="text-sm font-medium">记忆卡片</p>
-            </div>
+            <AiSectionHeading
+              icon={<Brain size={16} className="text-emerald-500" />}
+              title="记忆卡片"
+            />
 
             <div className="rounded-xl border border-border/60 bg-background/30 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -2475,10 +2476,10 @@ export function AiWorkspacePanel({
 
         {promptPresets.length > 0 ? (
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <NotebookPen size={16} className="text-violet-500" />
-              <p className="text-sm font-medium">提示词收藏</p>
-            </div>
+            <AiSectionHeading
+              icon={<NotebookPen size={16} className="text-violet-500" />}
+              title="提示词收藏"
+            />
 
             {promptGroups.map(group => (
               <AiSectionPanel
@@ -2535,10 +2536,10 @@ export function AiWorkspacePanel({
 
         {previewTemplates.length > 0 ? (
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <BookTemplate size={16} className="text-emerald-500" />
-              <p className="text-sm font-medium">预览模板</p>
-            </div>
+            <AiSectionHeading
+              icon={<BookTemplate size={16} className="text-emerald-500" />}
+              title="预览模板"
+            />
 
             <Accordion type="multiple" className="space-y-3">
               {previewTemplates.map(template => (
