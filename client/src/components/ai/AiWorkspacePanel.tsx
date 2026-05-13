@@ -2477,33 +2477,28 @@ export function AiWorkspacePanel({
             </div>
 
             {promptGroups.map(group => (
-              <div
+              <AiSectionPanel
                 key={group.target}
+                title={
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">
+                      {formatPromptPresetTarget(group.target)}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground">
+                      {group.items.length} 条
+                    </span>
+                  </span>
+                }
                 className="rounded-xl border border-border/60 bg-background/30 p-4"
               >
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline">
-                    {formatPromptPresetTarget(group.target)}
-                  </Badge>
-                  <span className="text-xs text-muted-foreground">
-                    {group.items.length} 条
-                  </span>
-                </div>
-
-                <div className="mt-3 space-y-2">
+                <div className="space-y-2">
                   {group.items.map(preset => (
-                    <div
+                    <AiSectionPanel
                       key={preset.id}
+                      title={preset.title}
                       className="rounded-lg border border-border/60 bg-background/40 p-3"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="space-y-1">
-                          <p className="text-sm font-medium">{preset.title}</p>
-                          <p className="text-xs text-muted-foreground line-clamp-2">
-                            {preset.content}
-                          </p>
-                        </div>
-
+                      bodyClassName="mt-1"
+                      actions={
                         <div className="flex flex-wrap gap-2">
                           <Button
                             size="sm"
@@ -2521,11 +2516,15 @@ export function AiWorkspacePanel({
                             删除
                           </Button>
                         </div>
-                      </div>
-                    </div>
+                      }
+                    >
+                      <p className="text-xs text-muted-foreground line-clamp-2">
+                        {preset.content}
+                      </p>
+                    </AiSectionPanel>
                   ))}
                 </div>
-              </div>
+              </AiSectionPanel>
             ))}
           </div>
         ) : null}
