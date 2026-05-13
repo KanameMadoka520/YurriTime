@@ -110,6 +110,7 @@ import {
 } from "@/components/ai/AiExportPanel";
 import { AiSectionPanel } from "@/components/ai/AiSectionPanel";
 import { AiEmptyStatePanel } from "@/components/ai/AiEmptyStatePanel";
+import { AiLabeledListItem } from "@/components/ai/AiLabeledListItem";
 
 type AiWorkspacePanelProps = {
   runRecipes: AiRunRecipe[];
@@ -2280,21 +2281,13 @@ export function AiWorkspacePanel({
                         item.samples.length > 0 ? (
                           <div className="mt-3 space-y-2">
                             {item.samples.map(sample => (
-                              <div
+                              <AiLabeledListItem
                                 key={`${item.key}-${sample.change}-${sample.title}`}
-                                className="rounded-lg border border-border/60 bg-background/40 px-3 py-2"
-                              >
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <Badge variant="outline">
-                                    {formatWorkspaceImportChangeLabel(
-                                      sample.change
-                                    )}
-                                  </Badge>
-                                  <p className="text-xs text-muted-foreground">
-                                    {sample.title}
-                                  </p>
-                                </div>
-                              </div>
+                                badgeLabel={formatWorkspaceImportChangeLabel(
+                                  sample.change
+                                )}
+                                text={sample.title}
+                              />
                             ))}
                           </div>
                         ) : expandedImportDiffKeys.includes(item.key) ? (
