@@ -22,6 +22,7 @@ import {
   buildAiExportPanelActions,
 } from "@/components/ai/AiExportPanel";
 import { AiEmptyStatePanel } from "@/components/ai/AiEmptyStatePanel";
+import { AiSectionPanel } from "@/components/ai/AiSectionPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -956,21 +957,19 @@ export function AiRunLogPanel({
               ) : null}
             </AiExportPanel>
 
-            <div className="rounded-xl border border-border/60 bg-background/30 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <p className="text-sm font-medium flex items-center gap-2">
-                    <SlidersHorizontal size={16} />
-                    搜索与筛选
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    当前显示 {filteredRuns.length} / {runs.length} 条运行记录
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    当前过滤：{runLogScopeLabel}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
+            <AiSectionPanel
+              title={
+                <span className="inline-flex items-center gap-2">
+                  <SlidersHorizontal size={16} />
+                  搜索与筛选
+                </span>
+              }
+              description={`当前显示 ${filteredRuns.length} / ${runs.length} 条运行记录`}
+              meta={`当前过滤：${runLogScopeLabel}`}
+              className="rounded-xl border border-border/60 bg-background/30 p-4"
+              bodyClassName="mt-4"
+              actions={
+                <>
                   <Button
                     size="sm"
                     variant="outline"
@@ -983,11 +982,11 @@ export function AiRunLogPanel({
                   <Button size="sm" variant="outline" onClick={resetFilters}>
                     重置筛选
                   </Button>
-                </div>
-              </div>
-
+                </>
+              }
+            >
               <div
-                className="mt-4 rounded-xl border border-border/50 bg-background/40 p-3"
+                className="rounded-xl border border-border/50 bg-background/40 p-3"
                 data-testid="ai-run-log-presets"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1402,7 +1401,7 @@ export function AiRunLogPanel({
                   </Select>
                 </div>
               </div>
-            </div>
+            </AiSectionPanel>
 
             <AiExportPanel
               testId="ai-run-log-export"
