@@ -269,6 +269,57 @@ function AiWorkspaceContentBlock({
   );
 }
 
+type AiWorkspaceImportKindOptionProps = {
+  kind: AiWorkspaceAssetKind;
+  count: number;
+  declared: boolean;
+  checked: boolean;
+  onToggle: () => void;
+};
+
+function AiWorkspaceImportKindOption({
+  kind,
+  count,
+  declared,
+  checked,
+  onToggle,
+}: AiWorkspaceImportKindOptionProps) {
+  return (
+    <button
+      type="button"
+      className={`rounded-xl border px-4 py-3 text-left transition ${
+        checked
+          ? "border-primary/60 bg-primary/5"
+          : "border-border/60 bg-background/30"
+      } ${!declared ? "opacity-50" : ""}`}
+      onClick={onToggle}
+      disabled={!declared}
+    >
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border ${
+            checked
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-input bg-background/40"
+          }`}
+        >
+          {checked ? <Check className="size-3" /> : null}
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-medium">
+            {formatAiWorkspaceAssetKindLabel(kind)}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            导入文件中共有 {count} 项
+            {declared && count === 0 ? " · 可用于清空当前同类资产" : ""}
+          </p>
+        </div>
+      </div>
+    </button>
+  );
+}
+
 export function AiWorkspacePanel({
   runRecipes,
   promptPresets,
@@ -1969,48 +2020,23 @@ export function AiWorkspacePanel({
                         const checked =
                           selectedWorkspaceImportKinds.includes(kind);
                         return (
-                          <button
+                          <AiWorkspaceImportKindOption
                             key={kind}
-                            type="button"
-                            className={`rounded-xl border px-4 py-3 text-left transition ${
-                              checked
-                                ? "border-primary/60 bg-primary/5"
-                                : "border-border/60 bg-background/30"
-                            } ${!declared ? "opacity-50" : ""}`}
-                            onClick={() =>
-                              declared &&
+                            kind={kind}
+                            count={count}
+                            declared={declared}
+                            checked={checked}
+                            onToggle={() => {
+                              if (!declared) {
+                                return;
+                              }
                               setSelectedWorkspaceImportKinds(current =>
                                 current.includes(kind)
                                   ? current.filter(item => item !== kind)
                                   : [...current, kind]
-                              )
-                            }
-                            disabled={!declared}
-                          >
-                            <div className="flex items-start gap-3">
-                              <span
-                                aria-hidden="true"
-                                className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border ${
-                                  checked
-                                    ? "border-primary bg-primary text-primary-foreground"
-                                    : "border-input bg-background/40"
-                                }`}
-                              >
-                                {checked ? <Check className="size-3" /> : null}
-                              </span>
-                              <div className="min-w-0">
-                                <p className="text-sm font-medium">
-                                  {formatAiWorkspaceAssetKindLabel(kind)}
-                                </p>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  导入文件中共有 {count} 项
-                                  {declared && count === 0
-                                    ? " · 可用于清空当前同类资产"
-                                    : ""}
-                                </p>
-                              </div>
-                            </div>
-                          </button>
+                              );
+                            }}
+                          />
                         );
                       })}
                     </div>
