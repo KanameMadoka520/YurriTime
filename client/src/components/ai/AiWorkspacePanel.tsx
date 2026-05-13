@@ -1593,16 +1593,20 @@ export function AiWorkspacePanel({
                     </div>
                   ) : null}
 
-                  <div className="rounded-xl border border-border/60 bg-background/30 p-4">
-                    <p className="text-sm font-medium">完整内容</p>
-                    <p className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">
+                  <AiSectionPanel
+                    title="完整内容"
+                    className="rounded-xl border border-border/60 bg-background/30 p-4"
+                  >
+                    <p className="whitespace-pre-wrap text-sm text-muted-foreground">
                       {detailCard.content}
                     </p>
-                  </div>
+                  </AiSectionPanel>
 
-                  <div className="rounded-xl border border-border/60 bg-background/30 p-4">
-                    <p className="text-sm font-medium">标签</p>
-                    <div className="mt-3 flex flex-wrap gap-2">
+                  <AiSectionPanel
+                    title="标签"
+                    className="rounded-xl border border-border/60 bg-background/30 p-4"
+                  >
+                    <div className="flex flex-wrap gap-2">
                       {detailCard.tags.map(tag => (
                         <Badge
                           key={`${detailCard.id}-detail-${tag}`}
@@ -1612,18 +1616,15 @@ export function AiWorkspacePanel({
                         </Badge>
                       ))}
                     </div>
-                  </div>
+                  </AiSectionPanel>
 
                   {detailSourceRun ? (
-                    <div className="rounded-xl border border-border/60 bg-background/30 p-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <div>
-                          <p className="text-sm font-medium">来源运行</p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {formatFeatureLabel(detailSourceRun.feature)} ·{" "}
-                            {formatRunTime(detailSourceRun.createdAt)}
-                          </p>
-                        </div>
+                    <AiSectionPanel
+                      title="来源运行"
+                      description={`${formatFeatureLabel(
+                        detailSourceRun.feature
+                      )} · ${formatRunTime(detailSourceRun.createdAt)}`}
+                      actions={
                         <Button
                           size="sm"
                           variant="outline"
@@ -1631,17 +1632,21 @@ export function AiWorkspacePanel({
                         >
                           打开运行
                         </Button>
-                      </div>
-                      <p className="mt-3 text-sm text-muted-foreground">
+                      }
+                      className="rounded-xl border border-border/60 bg-background/30 p-4"
+                    >
+                      <p className="text-sm text-muted-foreground">
                         {detailSourceRun.summary || detailSourceRun.inputText}
                       </p>
-                    </div>
+                    </AiSectionPanel>
                   ) : null}
 
                   {detailRelatedRules.length > 0 ? (
-                    <div className="rounded-xl border border-border/60 bg-background/30 p-4">
-                      <p className="text-sm font-medium">关联规则</p>
-                      <div className="mt-3 space-y-3">
+                    <AiSectionPanel
+                      title="关联规则"
+                      className="rounded-xl border border-border/60 bg-background/30 p-4"
+                    >
+                      <div className="space-y-3">
                         {detailRelatedRules.map(item => (
                           <div
                             key={item.rule.id}
@@ -1675,13 +1680,15 @@ export function AiWorkspacePanel({
                           </div>
                         ))}
                       </div>
-                    </div>
+                    </AiSectionPanel>
                   ) : null}
 
                   {detailRelatedRuns.length > 0 ? (
-                    <div className="rounded-xl border border-border/60 bg-background/30 p-4">
-                      <p className="text-sm font-medium">相关运行</p>
-                      <div className="mt-3 space-y-3">
+                    <AiSectionPanel
+                      title="相关运行"
+                      className="rounded-xl border border-border/60 bg-background/30 p-4"
+                    >
+                      <div className="space-y-3">
                         {detailRelatedRuns.map(run => (
                           <div
                             key={run.id}
@@ -1710,12 +1717,14 @@ export function AiWorkspacePanel({
                           </div>
                         ))}
                       </div>
-                    </div>
+                    </AiSectionPanel>
                   ) : null}
 
-                  <div className="rounded-xl border border-border/60 bg-background/30 p-4">
-                    <p className="text-sm font-medium">完整时间线</p>
-                    <div className="mt-3 space-y-3">
+                  <AiSectionPanel
+                    title="完整时间线"
+                    className="rounded-xl border border-border/60 bg-background/30 p-4"
+                  >
+                    <div className="space-y-3">
                       {detailTimelineItems.map(item => (
                         <div
                           key={item.id}
@@ -1736,7 +1745,7 @@ export function AiWorkspacePanel({
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </AiSectionPanel>
                 </div>
               </>
             ) : null}
