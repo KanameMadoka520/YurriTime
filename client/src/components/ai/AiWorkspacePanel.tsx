@@ -2529,7 +2529,7 @@ export function AiWorkspacePanel({
             />
 
             {promptGroups.map(group => (
-              <AiSectionPanel
+              <AiWorkspaceSection
                 key={group.target}
                 title={
                   <span className="inline-flex flex-wrap items-center gap-2">
@@ -2541,14 +2541,12 @@ export function AiWorkspacePanel({
                     </span>
                   </span>
                 }
-                className="rounded-xl border border-border/60 bg-background/30 p-4"
               >
                 <div className="space-y-2">
                   {group.items.map(preset => (
-                    <AiSectionPanel
+                    <AiWorkspaceInsetSection
                       key={preset.id}
                       title={preset.title}
-                      className="rounded-lg border border-border/60 bg-background/40 p-3"
                       bodyClassName="mt-1"
                       actions={
                         <div className="flex flex-wrap gap-2">
@@ -2573,10 +2571,10 @@ export function AiWorkspacePanel({
                       <p className="text-xs text-muted-foreground line-clamp-2">
                         {preset.content}
                       </p>
-                    </AiSectionPanel>
+                    </AiWorkspaceInsetSection>
                   ))}
                 </div>
-              </AiSectionPanel>
+              </AiWorkspaceSection>
             ))}
           </div>
         ) : null}
