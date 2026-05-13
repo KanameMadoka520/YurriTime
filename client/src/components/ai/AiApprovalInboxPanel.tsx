@@ -5,6 +5,7 @@ import {
   buildAiExportPanelActions,
 } from "@/components/ai/AiExportPanel";
 import { AiEmptyStatePanel } from "@/components/ai/AiEmptyStatePanel";
+import { AiSectionPanel } from "@/components/ai/AiSectionPanel";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
@@ -270,21 +271,20 @@ export function AiApprovalInboxPanel({
         </div>
       </CardHeader>
       <CardContent className="space-y-4 pb-5">
-        <div className="rounded-xl border border-border/60 bg-background/30 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-sm font-medium">
-                已选 {selectedRunIds.length} 份草稿
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                本次会顺序确认每个草稿的全部结构化操作，共{" "}
-                {selectedOperationCount}{" "}
-                条。每份草稿后续仍可在运行日志里单独撤销。风险分布：高{" "}
-                {riskSummary.high} / 中 {riskSummary.medium} / 低{" "}
-                {riskSummary.low}。
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
+        <AiSectionPanel
+          title={`已选 ${selectedRunIds.length} 份草稿`}
+          description={
+            <>
+              本次会顺序确认每个草稿的全部结构化操作，共{" "}
+              {selectedOperationCount}{" "}
+              条。每份草稿后续仍可在运行日志里单独撤销。风险分布：高{" "}
+              {riskSummary.high} / 中 {riskSummary.medium} / 低{" "}
+              {riskSummary.low}。
+            </>
+          }
+          className="rounded-xl border border-border/60 bg-background/30 p-4"
+          actions={
+            <>
               <Button
                 variant="outline"
                 onClick={() => void onSaveRunsAsRecords(selectedRunIds)}
@@ -310,9 +310,9 @@ export function AiApprovalInboxPanel({
                   ? "批量确认中..."
                   : `确认所选 (${selectedRunIds.length})`}
               </Button>
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        />
 
         <AiExportPanel
           testId="ai-approval-queue-export"
