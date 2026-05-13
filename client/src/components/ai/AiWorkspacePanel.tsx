@@ -1409,9 +1409,9 @@ export function AiWorkspacePanel({
 
             <div className="space-y-2">
               {sortedMemoryCards.map(card => (
-                <div
+                <AiWorkspaceSection
                   key={card.id}
-                  className="rounded-xl border border-border/60 bg-background/30 p-4"
+                  title={null}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 items-start gap-3">
@@ -1533,7 +1533,7 @@ export function AiWorkspacePanel({
                       </Button>
                     </div>
                   </div>
-                </div>
+                </AiWorkspaceSection>
               ))}
             </div>
           </div>
