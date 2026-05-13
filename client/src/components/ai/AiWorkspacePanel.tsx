@@ -108,6 +108,7 @@ import {
   AiExportPanel,
   buildAiExportPanelActions,
 } from "@/components/ai/AiExportPanel";
+import { AiSectionPanel } from "@/components/ai/AiSectionPanel";
 import { AiEmptyStatePanel } from "@/components/ai/AiEmptyStatePanel";
 
 type AiWorkspacePanelProps = {
@@ -1878,11 +1879,11 @@ export function AiWorkspacePanel({
               </div>
 
               {workspaceImportState ? (
-                <div className="rounded-xl border border-border/60 bg-background/30 p-4">
-                  <p className="text-sm font-medium">
-                    {workspaceImportState.fileName}
-                  </p>
-                  <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                <AiSectionPanel
+                  title={workspaceImportState.fileName}
+                  className="rounded-xl border border-border/60 bg-background/30 p-4"
+                >
+                  <div className="space-y-1 text-xs text-muted-foreground">
                     <p>来源：{workspaceImportState.source}</p>
                     <p>
                       导出时间：
@@ -1902,7 +1903,7 @@ export function AiWorkspacePanel({
                       </p>
                     ) : null}
                   </div>
-                </div>
+                </AiSectionPanel>
               ) : (
                 <div className="space-y-2">
                   <Input

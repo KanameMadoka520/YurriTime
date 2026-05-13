@@ -322,22 +322,18 @@ export function AiProviderConfigPanel({
                       </div>
                     ) : null}
                     {importPreview ? (
-                      <div className="rounded-lg border border-border/50 bg-background/30 p-3 text-xs text-muted-foreground">
-                        <p className="font-medium text-foreground">导入前摘要</p>
-                        <p className="mt-1">档案数：{importPreview.profileCount}</p>
-                        <p className="mt-1">
-                          主用档案：{importPreview.activeProfileLabel ?? "无"}
-                        </p>
-                        <p className="mt-1">回退档案：{importPreview.fallbackCount}</p>
-                        <p className="mt-1">
-                          路由覆盖：{importPreview.routingAssignedCount}/9
-                        </p>
-                        <p className="mt-1">
-                          含密钥档案：{importPreview.secretProfileCount}
-                        </p>
-                        <p className="mt-1">
-                          Provider：{importPreview.providerLabels.join("、")}
-                        </p>
+                      <AiSectionPanel
+                        title="导入前摘要"
+                        className="rounded-lg border border-border/50 bg-background/30 p-3 text-xs text-muted-foreground"
+                      >
+                        <div className="space-y-1">
+                          <p>档案数：{importPreview.profileCount}</p>
+                          <p>主用档案：{importPreview.activeProfileLabel ?? "无"}</p>
+                          <p>回退档案：{importPreview.fallbackCount}</p>
+                          <p>路由覆盖：{importPreview.routingAssignedCount}/9</p>
+                          <p>含密钥档案：{importPreview.secretProfileCount}</p>
+                          <p>Provider：{importPreview.providerLabels.join("、")}</p>
+                        </div>
                         {importPreview.secretProfileCount > 0 ? (
                           <p className="mt-2 text-amber-600">
                             提示：当前导入包包含已保存 API Key，导入后会一并写入本地配置。
@@ -362,7 +358,7 @@ export function AiProviderConfigPanel({
                             </p>
                           </div>
                         ) : null}
-                      </div>
+                      </AiSectionPanel>
                     ) : null}
                     <div className="flex justify-end gap-2">
                       <Button
