@@ -2217,10 +2217,10 @@ export function AiWorkspacePanel({
               </p>
 
               {workspaceImportState ? (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-medium">导入差异预览</p>
-                    <div className="flex flex-wrap gap-2">
+                <AiSectionPanel
+                  title="导入差异预览"
+                  actions={
+                    <>
                       <Button
                         size="sm"
                         variant={
@@ -2239,9 +2239,11 @@ export function AiWorkspacePanel({
                       >
                         查看全部
                       </Button>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
+                    </>
+                  }
+                  className="space-y-3"
+                  bodyClassName="space-y-2"
+                >
                     {visibleWorkspaceImportDiff.map(item => (
                       <AiSectionPanel
                         key={item.key}
@@ -2313,8 +2315,7 @@ export function AiWorkspacePanel({
                         当前筛选下没有变化项。可切换到“查看全部”确认每一类资产的导入结果。
                       </AiEmptyStatePanel>
                     ) : null}
-                  </div>
-                </div>
+                </AiSectionPanel>
               ) : null}
 
               <div className="flex justify-end gap-2">
