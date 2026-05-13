@@ -1472,9 +1472,11 @@ export function AiWorkspacePanel({
                     ) : null}
                   </div>
 
-                  <div className="rounded-xl border border-border/60 bg-background/30 p-4">
-                    <p className="text-sm font-medium">最近状态</p>
-                    <div className="mt-3 space-y-2 text-sm text-muted-foreground">
+                  <AiSectionPanel
+                    title="最近状态"
+                    className="rounded-xl border border-border/60 bg-background/30 p-4"
+                  >
+                    <div className="space-y-2 text-sm text-muted-foreground">
                       <p>创建时间：{formatRunTime(detailCard.createdAt)}</p>
                       <p>最近更新：{formatRunTime(detailCard.updatedAt)}</p>
                       <p>
@@ -1484,12 +1486,14 @@ export function AiWorkspacePanel({
                           : "尚未复查"}
                       </p>
                     </div>
-                  </div>
+                  </AiSectionPanel>
 
                   {detailCardExportContent ? (
-                    <div className="rounded-xl border border-border/60 bg-background/30 p-4">
-                      <p className="text-sm font-medium">导出与速用</p>
-                      <div className="mt-3 flex flex-wrap gap-2">
+                    <AiSectionPanel
+                      title="导出与速用"
+                      className="rounded-xl border border-border/60 bg-background/30 p-4"
+                    >
+                      <div className="flex flex-wrap gap-2">
                         <Button
                           size="sm"
                           variant="outline"
@@ -1571,7 +1575,7 @@ export function AiWorkspacePanel({
                           下载 JSON
                         </Button>
                       </div>
-                    </div>
+                    </AiSectionPanel>
                   ) : null}
 
                   <AiSectionPanel
