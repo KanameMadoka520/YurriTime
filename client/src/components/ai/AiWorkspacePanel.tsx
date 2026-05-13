@@ -1012,7 +1012,7 @@ export function AiWorkspacePanel({
                   memoryCards.find(card => card.id === item.cardId) ?? null;
 
                 return (
-                  <AiSectionPanel
+                  <AiWorkspaceSection
                     key={item.id}
                     title={
                       <span className="inline-flex flex-wrap items-center gap-2">
@@ -1057,12 +1057,11 @@ export function AiWorkspacePanel({
                         </Button>
                       </>
                     }
-                    className="rounded-xl border border-border/60 bg-background/30 p-4"
                   >
                     <p className="text-sm text-muted-foreground">
                       {item.detail || "无补充说明"}
                     </p>
-                  </AiSectionPanel>
+                  </AiWorkspaceSection>
                 );
               })}
             </div>
@@ -1177,7 +1176,7 @@ export function AiWorkspacePanel({
                   memoryCards.find(card => card.id === item.cardId) ?? null;
 
                 return (
-                  <AiSectionPanel
+                  <AiWorkspaceSection
                     key={item.id}
                     title={
                       <span className="inline-flex flex-wrap items-center gap-2">
@@ -1220,11 +1219,10 @@ export function AiWorkspacePanel({
                         </Button>
                       </>
                     }
-                    className="rounded-xl border border-border/60 bg-background/30 p-4"
                   >
                     <p className="text-sm text-muted-foreground">{item.reason}</p>
                     <p className="text-xs text-muted-foreground">{item.summary}</p>
-                  </AiSectionPanel>
+                  </AiWorkspaceSection>
                 );
               })}
             </div>
@@ -1244,7 +1242,7 @@ export function AiWorkspacePanel({
                   memoryCards.find(card => card.id === item.cardId) ?? null;
 
                 return (
-                  <AiSectionPanel
+                  <AiWorkspaceSection
                     key={item.id}
                     title={
                       <span className="inline-flex flex-wrap items-center gap-2">
@@ -1318,11 +1316,10 @@ export function AiWorkspacePanel({
                         ) : null}
                       </>
                     }
-                    className="rounded-xl border border-border/60 bg-background/30 p-4"
                   >
                     <p className="text-sm text-muted-foreground">{item.reason}</p>
                     <p className="text-xs text-muted-foreground">{item.summary}</p>
-                  </AiSectionPanel>
+                  </AiWorkspaceSection>
                 );
               })}
             </div>
@@ -1336,7 +1333,7 @@ export function AiWorkspacePanel({
               title="记忆卡片"
             />
 
-            <AiSectionPanel
+            <AiWorkspaceSection
               title={`已选 ${selectedMemoryCardIds.length} 张记忆卡片`}
               description={
                 <>
@@ -1370,7 +1367,6 @@ export function AiWorkspacePanel({
                   </Button>
                 </>
               }
-              className="rounded-xl border border-border/60 bg-background/30 p-4"
               bodyClassName="mt-4"
             >
               {selectedMemoryCardIds.length > 0 ? (
@@ -1409,7 +1405,7 @@ export function AiWorkspacePanel({
                   </Button>
                 </div>
               ) : null}
-            </AiSectionPanel>
+            </AiWorkspaceSection>
 
             <div className="space-y-2">
               {sortedMemoryCards.map(card => (
@@ -1816,7 +1812,7 @@ export function AiWorkspacePanel({
 
             <div className="space-y-2">
               {memorySuggestions.map(item => (
-                <AiSectionPanel
+                <AiWorkspaceSection
                   key={item.id}
                   title={
                     <span className="inline-flex flex-wrap items-center gap-2">
@@ -1835,10 +1831,9 @@ export function AiWorkspacePanel({
                       保存为记忆
                     </Button>
                   }
-                  className="rounded-xl border border-border/60 bg-background/30 p-4"
                 >
                   <p className="text-sm text-muted-foreground">{item.summary}</p>
-                </AiSectionPanel>
+                </AiWorkspaceSection>
               ))}
             </div>
           </div>
@@ -1852,7 +1847,7 @@ export function AiWorkspacePanel({
             />
 
             {memoryManagementSuggestions.length > 1 ? (
-              <AiSectionPanel
+              <AiWorkspaceSection
                 title="批量整理"
                 description={`当前共有 ${memoryManagementSuggestions.length} 条整理建议，可一次性执行。`}
                 actions={
@@ -1869,13 +1864,12 @@ export function AiWorkspacePanel({
                     执行全部建议
                   </Button>
                 }
-                className="rounded-xl border border-border/60 bg-background/30 p-4"
               />
             ) : null}
 
             <div className="space-y-2">
               {memoryManagementSuggestions.map(item => (
-                <AiSectionPanel
+                <AiWorkspaceSection
                   key={item.id}
                   title={
                     <span className="inline-flex flex-wrap items-center gap-2">
@@ -1896,11 +1890,10 @@ export function AiWorkspacePanel({
                       {item.action === "pin" ? "按建议置顶" : "按建议归档"}
                     </Button>
                   }
-                  className="rounded-xl border border-border/60 bg-background/30 p-4"
                 >
                   <p className="text-sm text-muted-foreground">{item.reason}</p>
                   <p className="text-xs text-muted-foreground">{item.summary}</p>
-                </AiSectionPanel>
+                </AiWorkspaceSection>
               ))}
             </div>
           </div>
