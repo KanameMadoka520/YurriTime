@@ -2054,20 +2054,12 @@ export function AiWorkspacePanel({
                 {workspaceImportProfiles.length > 0 ? (
                   <div className="space-y-2">
                     {workspaceImportProfiles.map(profile => (
-                      <div
+                      <AiSectionPanel
                         key={profile.id}
-                        className="rounded-xl border border-border/60 bg-background/30 p-4"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div>
-                            <p className="text-sm font-medium">
-                              {profile.title}
-                            </p>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {formatAiWorkspaceImportProfileScope(profile)}
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap gap-2">
+                        title={profile.title}
+                        description={formatAiWorkspaceImportProfileScope(profile)}
+                        actions={
+                          <>
                             <Button
                               size="sm"
                               variant="outline"
@@ -2100,9 +2092,11 @@ export function AiWorkspacePanel({
                             >
                               删除
                             </Button>
-                          </div>
-                        </div>
-                      </div>
+                          </>
+                        }
+                        className="rounded-xl border border-border/60 bg-background/30 p-4"
+                      >
+                      </AiSectionPanel>
                     ))}
                   </div>
                 ) : (
@@ -2237,19 +2231,12 @@ export function AiWorkspacePanel({
                   </div>
                   <div className="space-y-2">
                     {visibleWorkspaceImportDiff.map(item => (
-                      <div
+                      <AiSectionPanel
                         key={item.key}
-                        className="rounded-xl border border-border/60 bg-background/30 p-4"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div>
-                            <p className="text-sm font-medium">{item.label}</p>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              当前 {item.currentCount} · 导入{" "}
-                              {item.importedCount}· 结果 {item.resultCount}
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap gap-2">
+                        title={item.label}
+                        description={`当前 ${item.currentCount} · 导入 ${item.importedCount} · 结果 ${item.resultCount}`}
+                        actions={
+                          <>
                             {item.addedCount > 0 ? (
                               <Badge variant="outline">
                                 新增 {item.addedCount}
@@ -2285,8 +2272,10 @@ export function AiWorkspacePanel({
                                 ? "收起"
                                 : "展开"}
                             </Button>
-                          </div>
-                        </div>
+                          </>
+                        }
+                        className="rounded-xl border border-border/60 bg-background/30 p-4"
+                      >
                         {expandedImportDiffKeys.includes(item.key) &&
                         item.samples.length > 0 ? (
                           <div className="mt-3 space-y-2">
@@ -2313,12 +2302,12 @@ export function AiWorkspacePanel({
                             当前没有变化。
                           </p>
                         ) : null}
-                      </div>
+                      </AiSectionPanel>
                     ))}
                     {visibleWorkspaceImportDiff.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-border/60 bg-background/30 p-4 text-sm text-muted-foreground">
+                      <AiEmptyStatePanel className="rounded-xl border border-dashed border-border/60 bg-background/30 p-4 text-sm text-muted-foreground">
                         当前筛选下没有变化项。可切换到“查看全部”确认每一类资产的导入结果。
-                      </div>
+                      </AiEmptyStatePanel>
                     ) : null}
                   </div>
                 </div>
