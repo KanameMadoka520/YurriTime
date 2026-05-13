@@ -1761,24 +1761,16 @@ export function AiWorkspacePanel({
 
             <div className="space-y-2">
               {memorySuggestions.map(item => (
-                <div
+                <AiSectionPanel
                   key={item.id}
-                  className="rounded-xl border border-border/60 bg-background/30 p-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-medium">{item.title}</p>
-                        <Badge variant="outline">{item.featureLabel}</Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {formatRunTime(item.createdAt)}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {item.summary}
-                      </p>
-                    </div>
-
+                  title={
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <span>{item.title}</span>
+                      <Badge variant="outline">{item.featureLabel}</Badge>
+                    </span>
+                  }
+                  description={formatRunTime(item.createdAt)}
+                  actions={
                     <Button
                       size="sm"
                       variant="outline"
@@ -1787,8 +1779,11 @@ export function AiWorkspacePanel({
                       <Brain />
                       保存为记忆
                     </Button>
-                  </div>
-                </div>
+                  }
+                  className="rounded-xl border border-border/60 bg-background/30 p-4"
+                >
+                  <p className="text-sm text-muted-foreground">{item.summary}</p>
+                </AiSectionPanel>
               ))}
             </div>
           </div>
@@ -1802,12 +1797,10 @@ export function AiWorkspacePanel({
             </div>
 
             {memoryManagementSuggestions.length > 1 ? (
-              <div className="rounded-xl border border-border/60 bg-background/30 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm text-muted-foreground">
-                    当前共有 {memoryManagementSuggestions.length}{" "}
-                    条整理建议，可一次性执行。
-                  </p>
+              <AiSectionPanel
+                title="批量整理"
+                description={`当前共有 ${memoryManagementSuggestions.length} 条整理建议，可一次性执行。`}
+                actions={
                   <Button
                     size="sm"
                     variant="outline"
@@ -1820,35 +1813,25 @@ export function AiWorkspacePanel({
                     <Archive />
                     执行全部建议
                   </Button>
-                </div>
-              </div>
+                }
+                className="rounded-xl border border-border/60 bg-background/30 p-4"
+              />
             ) : null}
 
             <div className="space-y-2">
               {memoryManagementSuggestions.map(item => (
-                <div
+                <AiSectionPanel
                   key={item.id}
-                  className="rounded-xl border border-border/60 bg-background/30 p-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-medium">{item.cardTitle}</p>
-                        <Badge variant="outline">
-                          {item.action === "pin" ? "建议置顶" : "建议归档"}
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {formatRunTime(item.createdAt)}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {item.reason}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.summary}
-                      </p>
-                    </div>
-
+                  title={
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <span>{item.cardTitle}</span>
+                      <Badge variant="outline">
+                        {item.action === "pin" ? "建议置顶" : "建议归档"}
+                      </Badge>
+                    </span>
+                  }
+                  description={formatRunTime(item.createdAt)}
+                  actions={
                     <Button
                       size="sm"
                       variant="outline"
@@ -1857,8 +1840,12 @@ export function AiWorkspacePanel({
                       {item.action === "pin" ? <Pin /> : <Archive />}
                       {item.action === "pin" ? "按建议置顶" : "按建议归档"}
                     </Button>
-                  </div>
-                </div>
+                  }
+                  className="rounded-xl border border-border/60 bg-background/30 p-4"
+                >
+                  <p className="text-sm text-muted-foreground">{item.reason}</p>
+                  <p className="text-xs text-muted-foreground">{item.summary}</p>
+                </AiSectionPanel>
               ))}
             </div>
           </div>
@@ -2154,19 +2141,11 @@ export function AiWorkspacePanel({
                 {workspaceImportHistory.length > 0 ? (
                   <div className="space-y-2">
                     {workspaceImportHistory.slice(0, 4).map(item => (
-                      <div
+                      <AiSectionPanel
                         key={item.id}
-                        className="rounded-xl border border-border/60 bg-background/30 p-4"
-                      >
-                        <p className="text-sm font-medium">{item.fileName}</p>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {formatRunTime(item.createdAt)} ·{" "}
-                          {formatAiWorkspaceImportSourceLabel(item.source)}
-                        </p>
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          {formatAiWorkspaceImportHistorySummary(item)}
-                        </p>
-                        <div className="mt-3 flex flex-wrap gap-2">
+                        title={item.fileName}
+                        description={`${formatRunTime(item.createdAt)} · ${formatAiWorkspaceImportSourceLabel(item.source)}`}
+                        actions={
                           <Button
                             size="sm"
                             variant="outline"
@@ -2176,8 +2155,13 @@ export function AiWorkspacePanel({
                           >
                             回填选择
                           </Button>
-                        </div>
-                      </div>
+                        }
+                        className="rounded-xl border border-border/60 bg-background/30 p-4"
+                      >
+                        <p className="text-xs text-muted-foreground">
+                          {formatAiWorkspaceImportHistorySummary(item)}
+                        </p>
+                      </AiSectionPanel>
                     ))}
                   </div>
                 ) : (
