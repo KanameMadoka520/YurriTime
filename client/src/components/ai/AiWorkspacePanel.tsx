@@ -244,6 +244,31 @@ function formatWorkspaceImportChangeLabel(
   }
 }
 
+type AiWorkspaceContentBlockProps = {
+  summary: string;
+  meta?: string;
+  code: string;
+  actions: React.ReactNode;
+};
+
+function AiWorkspaceContentBlock({
+  summary,
+  meta,
+  code,
+  actions,
+}: AiWorkspaceContentBlockProps) {
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">{summary}</p>
+      {meta ? <p className="text-xs text-muted-foreground">{meta}</p> : null}
+      <pre className="whitespace-pre-wrap rounded-lg border border-border/60 bg-background/40 p-3 text-xs text-muted-foreground">
+        {code}
+      </pre>
+      <div className="flex flex-wrap gap-2">{actions}</div>
+    </>
+  );
+}
+
 export function AiWorkspacePanel({
   runRecipes,
   promptPresets,
@@ -993,69 +1018,69 @@ export function AiWorkspacePanel({
                         <span className="text-sm font-medium">
                           {recipe.title}
                         </span>
-                        <Badge variant="outline">
-                          {formatFeatureLabel(recipe.feature)}
-                        </Badge>
-                      </div>
+                      <Badge variant="outline">
+                        {formatFeatureLabel(recipe.feature)}
+                      </Badge>
+                    </div>
                     </AccordionTrigger>
                     <AccordionContent className="space-y-3 pb-4">
-                      <p className="text-sm text-muted-foreground">
-                        {replayPlan
-                          ? summarizeAiRunReplayPlan(replayPlan)
-                          : recipe.inputText}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        保存于 {formatRunTime(recipe.createdAt)}
-                      </p>
-                      <pre className="whitespace-pre-wrap rounded-lg border border-border/60 bg-background/40 p-3 text-xs text-muted-foreground">
-                        {recipe.inputText}
-                      </pre>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => onApplyRunRecipe(recipe)}
-                        >
-                          填入面板
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => onRunRecipe(recipe)}
-                          disabled={isRunningRecipe}
-                        >
-                          <Play />
-                          立即运行
-                        </Button>
-                        {canCreateAutomation ? (
+                      <AiWorkspaceContentBlock
+                        summary={
+                          replayPlan
+                            ? summarizeAiRunReplayPlan(replayPlan)
+                            : recipe.inputText
+                        }
+                        meta={`保存于 ${formatRunTime(recipe.createdAt)}`}
+                        code={recipe.inputText}
+                        actions={
                           <>
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => onCreateAutomationRule(recipe)}
-                              disabled={isCreatingAutomationRule}
+                              onClick={() => onApplyRunRecipe(recipe)}
                             >
-                              <RefreshCw />
-                              生成规则
+                              填入面板
                             </Button>
                             <Button
                               size="sm"
-                              variant="outline"
-                              onClick={() => onOpenAutomationRuleEditor(recipe)}
+                              onClick={() => onRunRecipe(recipe)}
+                              disabled={isRunningRecipe}
                             >
-                              <NotebookPen />
-                              编辑后生成
+                              <Play />
+                              立即运行
+                            </Button>
+                            {canCreateAutomation ? (
+                              <>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => onCreateAutomationRule(recipe)}
+                                  disabled={isCreatingAutomationRule}
+                                >
+                                  <RefreshCw />
+                                  生成规则
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => onOpenAutomationRuleEditor(recipe)}
+                                >
+                                  <NotebookPen />
+                                  编辑后生成
+                                </Button>
+                              </>
+                            ) : null}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => onDeleteRunRecipe(recipe.id)}
+                            >
+                              <Trash2 />
+                              删除
                             </Button>
                           </>
-                        ) : null}
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => onDeleteRunRecipe(recipe.id)}
-                        >
-                          <Trash2 />
-                          删除
-                        </Button>
-                      </div>
+                        }
+                      />
                     </AccordionContent>
                   </AccordionItem>
                 );
@@ -2547,8 +2572,8 @@ export function AiWorkspacePanel({
                   key={template.id}
                   value={template.id}
                   className="rounded-xl border border-border/60 bg-background/30 px-4"
-                >
-                  <AccordionTrigger className="py-3 hover:no-underline">
+                  >
+                    <AccordionTrigger className="py-3 hover:no-underline">
                     <div className="flex flex-wrap items-center gap-2 text-left">
                       <span className="text-sm font-medium">
                         {template.title}
@@ -2560,40 +2585,40 @@ export function AiWorkspacePanel({
                         {formatFeatureLabel(template.sourceFeature)}
                       </Badge>
                     </div>
-                  </AccordionTrigger>
-                  <AccordionContent className="space-y-3 pb-4">
-                    <p className="text-sm text-muted-foreground">
-                      {template.preview.summary || "模板未保存额外总结。"}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {summarizeOperations(template.preview)}
-                    </p>
-                    <pre className="whitespace-pre-wrap rounded-lg border border-border/60 bg-background/40 p-3 text-xs text-muted-foreground">
-                      {JSON.stringify(template.preview, null, 2)}
-                    </pre>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => onApplyPreviewTemplate(template)}
-                        disabled={!canApplyTemplate || isApplyingTemplate}
-                      >
-                        {canApplyTemplate
-                          ? "应用到当前草稿"
-                          : "需要先打开一个草稿"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => onDeletePreviewTemplate(template.id)}
-                      >
-                        <Trash2 />
-                        删除
-                      </Button>
-                    </div>
-                  </AccordionContent>
-                </AccordionItem>
-              ))}
+                    </AccordionTrigger>
+                    <AccordionContent className="space-y-3 pb-4">
+                      <AiWorkspaceContentBlock
+                        summary={
+                          template.preview.summary || "模板未保存额外总结。"
+                        }
+                        meta={summarizeOperations(template.preview)}
+                        code={JSON.stringify(template.preview, null, 2)}
+                        actions={
+                          <>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => onApplyPreviewTemplate(template)}
+                              disabled={!canApplyTemplate || isApplyingTemplate}
+                            >
+                              {canApplyTemplate
+                                ? "应用到当前草稿"
+                                : "需要先打开一个草稿"}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => onDeletePreviewTemplate(template.id)}
+                            >
+                              <Trash2 />
+                              删除
+                            </Button>
+                          </>
+                        }
+                      />
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
             </Accordion>
           </div>
         ) : null}
