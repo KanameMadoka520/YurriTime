@@ -1901,96 +1901,105 @@ export function AiWorkspacePanel({
 
               {workspaceImportState ? (
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-medium">选择导入内容</p>
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          setSelectedWorkspaceImportKinds(
-                            listNonEmptyAiWorkspaceAssetKinds(
-                              workspaceImportState.assets
-                            ).filter(kind =>
-                              workspaceImportState.availableKinds.includes(kind)
-                            )
-                          )
-                        }
-                      >
-                        全选有内容项
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setSelectedWorkspaceImportKinds([])}
-                        disabled={selectedWorkspaceImportKinds.length === 0}
-                      >
-                        清空
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {AI_WORKSPACE_ASSET_KINDS.map(kind => {
-                      const count = summarizeAiWorkspaceAssets(
-                        workspaceImportState.assets
-                      )[kind];
-                      const declared =
-                        workspaceImportState.availableKinds.includes(kind);
-                      const checked =
-                        selectedWorkspaceImportKinds.includes(kind);
-                      return (
-                        <button
-                          key={kind}
-                          type="button"
-                          className={`rounded-xl border px-4 py-3 text-left transition ${
-                            checked
-                              ? "border-primary/60 bg-primary/5"
-                              : "border-border/60 bg-background/30"
-                          } ${!declared ? "opacity-50" : ""}`}
+                  <AiSectionPanel
+                    title="选择导入内容"
+                    className="space-y-3"
+                    bodyClassName="mt-0"
+                    actions={
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
                           onClick={() =>
-                            declared &&
-                            setSelectedWorkspaceImportKinds(current =>
-                              current.includes(kind)
-                                ? current.filter(item => item !== kind)
-                                : [...current, kind]
+                            setSelectedWorkspaceImportKinds(
+                              listNonEmptyAiWorkspaceAssetKinds(
+                                workspaceImportState.assets
+                              ).filter(kind =>
+                                workspaceImportState.availableKinds.includes(
+                                  kind
+                                )
+                              )
                             )
                           }
-                          disabled={!declared}
                         >
-                          <div className="flex items-start gap-3">
-                            <span
-                              aria-hidden="true"
-                              className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border ${
-                                checked
-                                  ? "border-primary bg-primary text-primary-foreground"
-                                  : "border-input bg-background/40"
-                              }`}
-                            >
-                              {checked ? <Check className="size-3" /> : null}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium">
-                                {formatAiWorkspaceAssetKindLabel(kind)}
-                              </p>
-                              <p className="mt-1 text-xs text-muted-foreground">
-                                导入文件中共有 {count} 项
-                                {declared && count === 0
-                                  ? " · 可用于清空当前同类资产"
-                                  : ""}
-                              </p>
+                          全选有内容项
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setSelectedWorkspaceImportKinds([])}
+                          disabled={selectedWorkspaceImportKinds.length === 0}
+                        >
+                          清空
+                        </Button>
+                      </>
+                    }
+                  >
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {AI_WORKSPACE_ASSET_KINDS.map(kind => {
+                        const count = summarizeAiWorkspaceAssets(
+                          workspaceImportState.assets
+                        )[kind];
+                        const declared =
+                          workspaceImportState.availableKinds.includes(kind);
+                        const checked =
+                          selectedWorkspaceImportKinds.includes(kind);
+                        return (
+                          <button
+                            key={kind}
+                            type="button"
+                            className={`rounded-xl border px-4 py-3 text-left transition ${
+                              checked
+                                ? "border-primary/60 bg-primary/5"
+                                : "border-border/60 bg-background/30"
+                            } ${!declared ? "opacity-50" : ""}`}
+                            onClick={() =>
+                              declared &&
+                              setSelectedWorkspaceImportKinds(current =>
+                                current.includes(kind)
+                                  ? current.filter(item => item !== kind)
+                                  : [...current, kind]
+                              )
+                            }
+                            disabled={!declared}
+                          >
+                            <div className="flex items-start gap-3">
+                              <span
+                                aria-hidden="true"
+                                className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border ${
+                                  checked
+                                    ? "border-primary bg-primary text-primary-foreground"
+                                    : "border-input bg-background/40"
+                                }`}
+                              >
+                                {checked ? <Check className="size-3" /> : null}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium">
+                                  {formatAiWorkspaceAssetKindLabel(kind)}
+                                </p>
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  导入文件中共有 {count} 项
+                                  {declared && count === 0
+                                    ? " · 可用于清空当前同类资产"
+                                    : ""}
+                                </p>
+                              </div>
                             </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </AiSectionPanel>
                 </div>
               ) : null}
 
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-medium">导入方案</p>
-                  <div className="flex flex-wrap gap-2">
+              <AiSectionPanel
+                title="导入方案"
+                className="space-y-3"
+                bodyClassName="mt-0"
+                actions={
+                  <>
                     {editingWorkspaceImportProfileId ? (
                       <Button
                         size="sm"
@@ -2013,8 +2022,9 @@ export function AiWorkspacePanel({
                         ? "更新当前方案"
                         : "保存当前方案"}
                     </Button>
-                  </div>
-                </div>
+                  </>
+                }
+              >
                 <label
                   htmlFor="workspace-import-profile-title-input"
                   className="sr-only"
@@ -2078,17 +2088,19 @@ export function AiWorkspacePanel({
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-muted-foreground">
+                  <AiEmptyStatePanel className="rounded-xl border border-dashed border-border/60 bg-background/30 p-4 text-xs text-muted-foreground">
                     还没有保存的导入方案。保存后可在不同导入文件之间快速复用。
-                  </p>
+                  </AiEmptyStatePanel>
                 )}
-              </div>
+              </AiSectionPanel>
 
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-medium">最近导入</p>
-                  {workspaceImportHistory.length > 0 ? (
-                    <div className="flex flex-wrap gap-2">
+              <AiSectionPanel
+                title="最近导入"
+                className="space-y-3"
+                bodyClassName="mt-0"
+                actions={
+                  workspaceImportHistory.length > 0 ? (
+                    <>
                       <Button
                         size="sm"
                         variant="outline"
@@ -2116,9 +2128,10 @@ export function AiWorkspacePanel({
                       >
                         清空历史
                       </Button>
-                    </div>
-                  ) : null}
-                </div>
+                    </>
+                  ) : null
+                }
+              >
                 {workspaceImportHistory.length > 0 ? (
                   <div className="space-y-2">
                     {workspaceImportHistory.slice(0, 4).map(item => (
@@ -2146,11 +2159,11 @@ export function AiWorkspacePanel({
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-muted-foreground">
+                  <AiEmptyStatePanel className="rounded-xl border border-dashed border-border/60 bg-background/30 p-4 text-xs text-muted-foreground">
                     还没有导入记录。完成一次导入后会在这里显示最近记录。
-                  </p>
+                  </AiEmptyStatePanel>
                 )}
-              </div>
+              </AiSectionPanel>
 
               <div className="flex flex-wrap gap-2">
                 <Button
