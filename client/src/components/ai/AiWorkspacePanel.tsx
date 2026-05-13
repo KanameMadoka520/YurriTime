@@ -911,25 +911,17 @@ export function AiWorkspacePanel({
                   memoryCards.find(card => card.id === item.cardId) ?? null;
 
                 return (
-                  <div
+                  <AiSectionPanel
                     key={item.id}
-                    className="rounded-xl border border-border/60 bg-background/30 p-4"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0 space-y-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-medium">{item.label}</p>
-                          <Badge variant="outline">{item.cardTitle}</Badge>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          {formatRunTime(item.createdAt)}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {item.detail || "无补充说明"}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap gap-2">
+                    title={
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        <span>{item.label}</span>
+                        <Badge variant="outline">{item.cardTitle}</Badge>
+                      </span>
+                    }
+                    description={formatRunTime(item.createdAt)}
+                    actions={
+                      <>
                         <Button
                           size="sm"
                           variant="outline"
@@ -962,9 +954,14 @@ export function AiWorkspacePanel({
                           <RefreshCw />
                           再次复查
                         </Button>
-                      </div>
-                    </div>
-                  </div>
+                      </>
+                    }
+                    className="rounded-xl border border-border/60 bg-background/30 p-4"
+                  >
+                    <p className="text-sm text-muted-foreground">
+                      {item.detail || "无补充说明"}
+                    </p>
+                  </AiSectionPanel>
                 );
               })}
             </div>
@@ -1079,37 +1076,26 @@ export function AiWorkspacePanel({
                   memoryCards.find(card => card.id === item.cardId) ?? null;
 
                 return (
-                  <div
+                  <AiSectionPanel
                     key={item.id}
-                    className="rounded-xl border border-border/60 bg-background/30 p-4"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0 space-y-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-medium">
-                            {item.cardTitle}
-                          </p>
-                          <Badge variant="outline">复查提醒</Badge>
-                          {item.reviewCount > 0 ? (
-                            <Badge variant="outline">
-                              已复查 {item.reviewCount} 次
-                            </Badge>
-                          ) : null}
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          {item.lastReviewedAt
-                            ? `最近复查：${formatRunTime(item.lastReviewedAt)}`
-                            : `尚未复查，最近更新：${formatRunTime(item.createdAt)}`}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {item.reason}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.summary}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap gap-2">
+                    title={
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        <span>{item.cardTitle}</span>
+                        <Badge variant="outline">复查提醒</Badge>
+                        {item.reviewCount > 0 ? (
+                          <Badge variant="outline">
+                            已复查 {item.reviewCount} 次
+                          </Badge>
+                        ) : null}
+                      </span>
+                    }
+                    description={
+                      item.lastReviewedAt
+                        ? `最近复查：${formatRunTime(item.lastReviewedAt)}`
+                        : `尚未复查，最近更新：${formatRunTime(item.createdAt)}`
+                    }
+                    actions={
+                      <>
                         <Button
                           size="sm"
                           variant="outline"
@@ -1131,9 +1117,13 @@ export function AiWorkspacePanel({
                           <RefreshCw />
                           标记已复查
                         </Button>
-                      </div>
-                    </div>
-                  </div>
+                      </>
+                    }
+                    className="rounded-xl border border-border/60 bg-background/30 p-4"
+                  >
+                    <p className="text-sm text-muted-foreground">{item.reason}</p>
+                    <p className="text-xs text-muted-foreground">{item.summary}</p>
+                  </AiSectionPanel>
                 );
               })}
             </div>
@@ -1153,38 +1143,25 @@ export function AiWorkspacePanel({
                   memoryCards.find(card => card.id === item.cardId) ?? null;
 
                 return (
-                  <div
+                  <AiSectionPanel
                     key={item.id}
-                    className="rounded-xl border border-border/60 bg-background/30 p-4"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0 space-y-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-medium">
-                            {item.cardTitle}
-                          </p>
-                          <Badge variant="outline">
-                            {item.action === "planning"
-                              ? "转成计划"
-                              : item.action === "workflow"
-                                ? "转成工作流"
-                                : item.action === "automation"
-                                  ? "转成规则"
-                                  : "生成草稿"}
-                          </Badge>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          最近复查：{formatRunTime(item.createdAt)}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {item.reason}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.summary}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap gap-2">
+                    title={
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        <span>{item.cardTitle}</span>
+                        <Badge variant="outline">
+                          {item.action === "planning"
+                            ? "转成计划"
+                            : item.action === "workflow"
+                              ? "转成工作流"
+                              : item.action === "automation"
+                                ? "转成规则"
+                                : "生成草稿"}
+                        </Badge>
+                      </span>
+                    }
+                    description={`最近复查：${formatRunTime(item.createdAt)}`}
+                    actions={
+                      <>
                         {item.action === "planning" ? (
                           <Button
                             size="sm"
@@ -1238,9 +1215,13 @@ export function AiWorkspacePanel({
                             生成草稿
                           </Button>
                         ) : null}
-                      </div>
-                    </div>
-                  </div>
+                      </>
+                    }
+                    className="rounded-xl border border-border/60 bg-background/30 p-4"
+                  >
+                    <p className="text-sm text-muted-foreground">{item.reason}</p>
+                    <p className="text-xs text-muted-foreground">{item.summary}</p>
+                  </AiSectionPanel>
                 );
               })}
             </div>
