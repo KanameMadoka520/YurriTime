@@ -394,50 +394,34 @@ export function AiProviderConfigPanel({
           <div className="space-y-2">
             {profiles.length ? (
               profiles.map(profile => (
-                <div
+                <AiSectionPanel
                   key={profile.id}
-                  className="rounded-lg border border-border/50 bg-background/30 p-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-medium text-foreground">
-                          {profile.providerLabel || "未命名 Provider"}
-                        </span>
-                        <Badge variant="outline">{profile.providerType}</Badge>
-                        {profile.isActive ? (
-                          <Badge variant="secondary">主用</Badge>
-                        ) : null}
-                        {profile.isFallback ? (
-                          <Badge variant="secondary">回退</Badge>
-                        ) : null}
-                        {profile.hasApiKey ? (
-                          <Badge variant="outline">已保存 Key</Badge>
-                        ) : null}
-                        {(assignedScopeCountByProfileId.get(profile.id) ?? 0) > 0 ? (
-                          <Badge variant="outline">
-                            路由 {assignedScopeCountByProfileId.get(profile.id)}
-                          </Badge>
-                        ) : null}
-                      </div>
-                      <p className="text-xs text-muted-foreground">
-                        {profile.model || "未填写模型"} ·{" "}
-                        {profile.baseUrl || "未填写 Base URL"}
-                      </p>
-                      <p className="text-[11px] text-muted-foreground">
-                        最近测试：{formatIsoPreview(profile.latestTestedAt)}{" "}
-                        · 最近运行：{formatIsoPreview(profile.latestRunAt)}
-                        {profile.latestRunStatus
-                          ? ` · 状态 ${profile.latestRunStatus}`
-                          : ""}
-                      </p>
-                      {profile.latestError ? (
-                        <p className="text-[11px] text-amber-600">
-                          最近错误：{profile.latestError}
-                        </p>
+                  title={
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <span>{profile.providerLabel || "未命名 Provider"}</span>
+                      <Badge variant="outline">{profile.providerType}</Badge>
+                      {profile.isActive ? (
+                        <Badge variant="secondary">主用</Badge>
                       ) : null}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
+                      {profile.isFallback ? (
+                        <Badge variant="secondary">回退</Badge>
+                      ) : null}
+                      {profile.hasApiKey ? (
+                        <Badge variant="outline">已保存 Key</Badge>
+                      ) : null}
+                      {(assignedScopeCountByProfileId.get(profile.id) ?? 0) > 0 ? (
+                        <Badge variant="outline">
+                          路由 {assignedScopeCountByProfileId.get(profile.id)}
+                        </Badge>
+                      ) : null}
+                    </span>
+                  }
+                  description={`${profile.model || "未填写模型"} · ${profile.baseUrl || "未填写 Base URL"}`}
+                  meta={`最近测试：${formatIsoPreview(profile.latestTestedAt)} · 最近运行：${formatIsoPreview(profile.latestRunAt)}${
+                    profile.latestRunStatus ? ` · 状态 ${profile.latestRunStatus}` : ""
+                  }`}
+                  actions={
+                    <>
                       <Button asChild type="button" size="sm" variant="outline">
                         <a
                           aria-label={`查看 ${
@@ -459,7 +443,9 @@ export function AiProviderConfigPanel({
                       <Button
                         type="button"
                         size="sm"
-                        variant={editingProfileId === profile.id ? "default" : "outline"}
+                        variant={
+                          editingProfileId === profile.id ? "default" : "outline"
+                        }
                         onClick={() => handleSelectProviderProfile(profile)}
                       >
                         编辑
@@ -518,9 +504,16 @@ export function AiProviderConfigPanel({
                         <Trash2 size={14} />
                         删除
                       </Button>
-                    </div>
-                  </div>
-                </div>
+                    </>
+                  }
+                  className="rounded-lg border border-border/50 bg-background/30 p-3"
+                >
+                  {profile.latestError ? (
+                    <p className="text-[11px] text-amber-600">
+                      最近错误：{profile.latestError}
+                    </p>
+                  ) : null}
+                </AiSectionPanel>
               ))
             ) : (
               <div className="rounded-lg border border-dashed border-border/50 px-3 py-4 text-sm text-muted-foreground">
@@ -624,13 +617,61 @@ export function AiProviderConfigPanel({
               );
 
               return (
-                <div
+                <AiSectionPanel
                   key={`diagnostic-${item.scope}`}
+                  title={item.label}
+                  description={`当前路由：${item.assignedProfileLabel ?? "跟随主用/回退链"}`}
+                  meta={`最近运行 ${item.recentRunCount} 次，失败 ${item.recentFailedCount} 次${
+                    item.latestStatus ? `，最新状态 ${item.latestStatus}` : ""
+                  } · 最近时间：${formatIsoPreview(item.latestRunAt)}`}
+                  actions={
+                    <>
+                      <Button asChild type="button" size="sm" variant="outline">
+                        <a
+                          aria-label={`查看${item.label}能力运行`}
+                          href={item.runLogHref}
+                        >
+                          查看该能力运行
+                        </a>
+                      </Button>
+                      {item.recentFailedCount > 0 ? (
+                        <Button asChild type="button" size="sm" variant="outline">
+                          <a
+                            aria-label={`只看${item.label}失败运行`}
+                            href={item.failedRunLogHref}
+                          >
+                            只看失败
+                          </a>
+                        </Button>
+                      ) : null}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={!onSaveRunLogPreset || isSavingRunLogPreset}
+                        aria-label={`${matchingPreset ? "更新" : "保存"}${item.label}日志预设`}
+                        onClick={() => {
+                          if (!onSaveRunLogPreset) return;
+                          void onSaveRunLogPreset({
+                            label: matchingPreset?.label ?? presetDraft.label,
+                            presetId: matchingPreset?.id ?? null,
+                            sourceType:
+                              matchingPreset?.sourceType ?? presetDraft.sourceType,
+                            sourceLabel:
+                              matchingPreset?.sourceLabel ??
+                              presetDraft.sourceLabel,
+                            state: presetDraft.state,
+                          });
+                        }}
+                      >
+                        {matchingPreset ? "更新预设" : "保存预设"}
+                      </Button>
+                    </>
+                  }
                   className="rounded-lg border border-border/50 bg-background/30 p-2 text-xs text-muted-foreground"
                 >
-                  <p className="font-medium text-foreground">{item.label}</p>
                   {matchingPreset ? (
-                    <div className="mt-1">
+                    <div>
                       <Badge variant="secondary">
                         已存预设 ·{" "}
                         {formatAiRunLogPresetSourceLabel(
@@ -640,60 +681,8 @@ export function AiProviderConfigPanel({
                       </Badge>
                     </div>
                   ) : null}
-                  <p className="mt-1">
-                    当前路由：
-                    {item.assignedProfileLabel ?? "跟随主用/回退链"}
-                  </p>
-                  <p className="mt-1">
-                    最近运行 {item.recentRunCount} 次，失败 {item.recentFailedCount} 次
-                    {item.latestStatus ? `，最新状态 ${item.latestStatus}` : ""}
-                  </p>
-                  <p className="mt-1">
-                    最近时间：{formatIsoPreview(item.latestRunAt)}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Button asChild type="button" size="sm" variant="outline">
-                      <a
-                        aria-label={`查看${item.label}能力运行`}
-                        href={item.runLogHref}
-                      >
-                        查看该能力运行
-                      </a>
-                    </Button>
-                    {item.recentFailedCount > 0 ? (
-                      <Button asChild type="button" size="sm" variant="outline">
-                        <a
-                          aria-label={`只看${item.label}失败运行`}
-                          href={item.failedRunLogHref}
-                        >
-                          只看失败
-                        </a>
-                      </Button>
-                    ) : null}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={!onSaveRunLogPreset || isSavingRunLogPreset}
-                      aria-label={`${matchingPreset ? "更新" : "保存"}${item.label}日志预设`}
-                      onClick={() => {
-                        if (!onSaveRunLogPreset) return;
-                        void onSaveRunLogPreset({
-                          label: matchingPreset?.label ?? presetDraft.label,
-                          presetId: matchingPreset?.id ?? null,
-                          sourceType:
-                            matchingPreset?.sourceType ?? presetDraft.sourceType,
-                          sourceLabel:
-                            matchingPreset?.sourceLabel ?? presetDraft.sourceLabel,
-                          state: presetDraft.state,
-                        });
-                      }}
-                    >
-                      {matchingPreset ? "更新预设" : "保存预设"}
-                    </Button>
-                  </div>
                   {suggestionText ? (
-                    <div className="mt-1 space-y-2">
+                    <div className="space-y-2">
                       <p className="text-amber-600">{suggestionText}</p>
                       {item.suggestedProfileId ? (
                         <Button
@@ -712,7 +701,7 @@ export function AiProviderConfigPanel({
                       ) : null}
                     </div>
                   ) : null}
-                </div>
+                </AiSectionPanel>
               );
             })}
           </div>
