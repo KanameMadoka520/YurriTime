@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AiExportPanel,
   buildAiExportPanelActions,
@@ -7,6 +7,7 @@ import {
   buildAiExportInteractions,
   copyAiTextToClipboard,
 } from "@/components/ai/aiExportInteractions";
+import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { trpc } from "@/lib/trpc";
 import {
   Accordion,
@@ -51,6 +52,10 @@ type AiLearningPlanCenterProps = {
     auditEventId?: string;
     agentEnvelopeId?: string;
     receiptKey?: string;
+    observabilitySearch?: string;
+    auditEventFilter?: string;
+    agentStatusFilter?: string;
+    receiptActionFilter?: string;
   } | null;
 };
 
@@ -134,6 +139,22 @@ export function AiLearningPlanCenter({
   const [agentStatusFilter, setAgentStatusFilter] = useState<string>("all");
   const [receiptActionFilter, setReceiptActionFilter] = useState<string>("all");
   const [observabilitySearch, setObservabilitySearch] = useState("");
+
+  useEffect(() => {
+    if (!routeSeed) return;
+    if (routeSeed.observabilitySearch !== undefined) {
+      setObservabilitySearch(routeSeed.observabilitySearch);
+    }
+    if (routeSeed.auditEventFilter !== undefined) {
+      setAuditEventFilter(routeSeed.auditEventFilter);
+    }
+    if (routeSeed.agentStatusFilter !== undefined) {
+      setAgentStatusFilter(routeSeed.agentStatusFilter);
+    }
+    if (routeSeed.receiptActionFilter !== undefined) {
+      setReceiptActionFilter(routeSeed.receiptActionFilter);
+    }
+  }, [routeSeed?.key]);
 
   const learningState = stateQuery.data ?? null;
   const latestDraft = useMemo(
@@ -446,6 +467,37 @@ export function AiLearningPlanCenter({
       }),
     [observabilityCsv, observabilityJson, observabilityMarkdown]
   );
+  const observabilityShareHref = useMemo(() => {
+    const href = buildAiAssistantHref({
+      sectionId: "ai-learning-plan-center",
+      learningView: routeSeed?.view ?? "audit",
+      learningDraftId: routeSeed?.draftId ?? null,
+      learningGovernanceActionId: routeSeed?.governanceActionId ?? null,
+      learningAuditEventId: routeSeed?.auditEventId ?? null,
+      learningAgentEnvelopeId: routeSeed?.agentEnvelopeId ?? null,
+      learningReceiptKey: routeSeed?.receiptKey ?? null,
+      learningObservabilitySearch: observabilitySearch || null,
+      learningAuditEventFilter:
+        auditEventFilter !== "all" ? auditEventFilter : null,
+      learningAgentStatusFilter:
+        agentStatusFilter !== "all" ? agentStatusFilter : null,
+      learningReceiptActionFilter:
+        receiptActionFilter !== "all" ? receiptActionFilter : null,
+    });
+    if (typeof window === "undefined") return href;
+    return `${window.location.origin}${href}`;
+  }, [
+    agentStatusFilter,
+    auditEventFilter,
+    observabilitySearch,
+    receiptActionFilter,
+    routeSeed?.agentEnvelopeId,
+    routeSeed?.auditEventId,
+    routeSeed?.draftId,
+    routeSeed?.governanceActionId,
+    routeSeed?.receiptKey,
+    routeSeed?.view,
+  ]);
 
   const handleCopyObservabilityJson = async (
     label: string,
@@ -456,6 +508,15 @@ export function AiLearningPlanCenter({
       toast.success(`已复制${label} JSON`);
     } catch {
       toast.error(`复制${label} JSON 失败`);
+    }
+  };
+
+  const handleCopyObservabilityShareLink = async () => {
+    try {
+      await copyAiTextToClipboard(observabilityShareHref);
+      toast.success("已复制学习闭环筛选深链");
+    } catch {
+      toast.error("复制学习闭环筛选深链失败");
     }
   };
 
@@ -961,6 +1022,16 @@ export function AiLearningPlanCenter({
             markdownLabel: "下载 Markdown",
             csvLabel: "导出 CSV",
             jsonLabel: "导出 JSON",
+            extraActions: [
+              {
+                kind: "button",
+                label: "复制筛选深链",
+                variant: "outline",
+                onClick: () => {
+                  void handleCopyObservabilityShareLink();
+                },
+              },
+            ],
           })}
           className="rounded-xl border border-border/60 bg-background/35 p-4 xl:col-span-3"
         >

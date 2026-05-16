@@ -116,6 +116,10 @@ export type AiAssistantRouteIntent = {
   learningAuditEventId: string | null;
   learningAgentEnvelopeId: string | null;
   learningReceiptKey: string | null;
+  learningObservabilitySearch: string;
+  learningAuditEventFilter: string;
+  learningAgentStatusFilter: string;
+  learningReceiptActionFilter: string;
   automationLabel: string;
   automationStarter: AutomationStarterKind | null;
   automationSourceKind: "project" | null;
@@ -173,6 +177,10 @@ export type AiAssistantHrefInput = Partial<{
   learningAuditEventId: string | null;
   learningAgentEnvelopeId: string | null;
   learningReceiptKey: string | null;
+  learningObservabilitySearch: string | null;
+  learningAuditEventFilter: string | null;
+  learningAgentStatusFilter: string | null;
+  learningReceiptActionFilter: string | null;
   automationLabel: string | null;
   automationStarter: AutomationStarterKind | null;
   automationSourceKind: "project" | null;
@@ -366,6 +374,22 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
   const learningAgentEnvelopeId =
     params.get("learningAgentEnvelopeId")?.trim() || null;
   const learningReceiptKey = params.get("learningReceiptKey")?.trim() || null;
+  const learningObservabilitySearch = parseTextParam(
+    params,
+    "learningObservabilitySearch"
+  );
+  const learningAuditEventFilter = parseTextParam(
+    params,
+    "learningAuditEventFilter"
+  );
+  const learningAgentStatusFilter = parseTextParam(
+    params,
+    "learningAgentStatusFilter"
+  );
+  const learningReceiptActionFilter = parseTextParam(
+    params,
+    "learningReceiptActionFilter"
+  );
   const automationLabel = parseTextParam(params, "automationLabel");
   const automationStarter = parseEnumParam(
     params,
@@ -441,6 +465,10 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
     learningAuditEventId,
     learningAgentEnvelopeId,
     learningReceiptKey,
+    learningObservabilitySearch,
+    learningAuditEventFilter,
+    learningAgentStatusFilter,
+    learningReceiptActionFilter,
     automationLabel,
     automationStarter,
     automationSourceKind,
@@ -483,6 +511,10 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
         learningAuditEventId ||
         learningAgentEnvelopeId ||
         learningReceiptKey ||
+        learningObservabilitySearch ||
+        learningAuditEventFilter ||
+        learningAgentStatusFilter ||
+        learningReceiptActionFilter ||
         automationLabel ||
         automationStarter ||
         automationSourceKind ||
@@ -589,6 +621,26 @@ export function buildAiAssistantHref(input: AiAssistantHrefInput = {}) {
     input.learningAgentEnvelopeId
   );
   appendStringParam(params, "learningReceiptKey", input.learningReceiptKey);
+  appendStringParam(
+    params,
+    "learningObservabilitySearch",
+    input.learningObservabilitySearch
+  );
+  appendStringParam(
+    params,
+    "learningAuditEventFilter",
+    input.learningAuditEventFilter
+  );
+  appendStringParam(
+    params,
+    "learningAgentStatusFilter",
+    input.learningAgentStatusFilter
+  );
+  appendStringParam(
+    params,
+    "learningReceiptActionFilter",
+    input.learningReceiptActionFilter
+  );
   appendStringParam(params, "automationLabel", input.automationLabel);
 
   if (input.automationStarter) {

@@ -335,6 +335,10 @@ type AiLearningPlanRouteSeed = {
   auditEventId?: string;
   agentEnvelopeId?: string;
   receiptKey?: string;
+  observabilitySearch?: string;
+  auditEventFilter?: string;
+  agentStatusFilter?: string;
+  receiptActionFilter?: string;
 };
 
 type AiRouteProtectedDraftFields = Partial<
@@ -1184,7 +1188,11 @@ export default function AIAssistant() {
         routeIntent.learningGovernanceActionId ||
         routeIntent.learningAuditEventId ||
         routeIntent.learningAgentEnvelopeId ||
-        routeIntent.learningReceiptKey
+        routeIntent.learningReceiptKey ||
+        routeIntent.learningObservabilitySearch ||
+        routeIntent.learningAuditEventFilter ||
+        routeIntent.learningAgentStatusFilter ||
+        routeIntent.learningReceiptActionFilter
     );
 
     if (
@@ -1200,6 +1208,12 @@ export default function AIAssistant() {
         auditEventId: routeIntent.learningAuditEventId ?? undefined,
         agentEnvelopeId: routeIntent.learningAgentEnvelopeId ?? undefined,
         receiptKey: routeIntent.learningReceiptKey ?? undefined,
+        observabilitySearch:
+          routeIntent.learningObservabilitySearch || undefined,
+        auditEventFilter: routeIntent.learningAuditEventFilter || undefined,
+        agentStatusFilter: routeIntent.learningAgentStatusFilter || undefined,
+        receiptActionFilter:
+          routeIntent.learningReceiptActionFilter || undefined,
       });
     } else if (hasRouteParams) {
       setLearningPlanRouteSeed(null);

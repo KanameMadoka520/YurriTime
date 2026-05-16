@@ -297,7 +297,7 @@ describe("AiLearningPlanCenter", () => {
 
   it("copies a single observability item as JSON", async () => {
     mocks.learningCenterState = createLearningState();
-    const writeText = vi.fn(async () => undefined);
+    const writeText = vi.fn(async (_value: string) => undefined);
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: { writeText },
@@ -316,5 +316,49 @@ describe("AiLearningPlanCenter", () => {
       expect(writeText).toHaveBeenCalledTimes(1);
     });
     expect(mocks.toast.success).toHaveBeenCalled();
+  });
+
+  it("hydrates observability filters from route seed and copies a share link", async () => {
+    mocks.learningCenterState = createLearningState();
+    const writeText = vi.fn(async (_value: string) => undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(
+      <AiLearningPlanCenter
+        onJumpToApprovals={vi.fn()}
+        onJumpToAutomation={vi.fn()}
+        routeSeed={{
+          key: "route_filters_1",
+          view: "agents",
+          draftId: "draft_1",
+          agentEnvelopeId: "agent_1",
+          receiptKey: "learning-generate-1",
+          observabilitySearch: "planner",
+          auditEventFilter: "draft-created",
+          agentStatusFilter: "completed",
+          receiptActionFilter: "generate-draft",
+        }}
+      />
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "复制筛选深链" })
+    );
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const copiedLink = String(writeText.mock.calls[0]?.[0] ?? "");
+    expect(copiedLink).toContain("section=ai-learning-plan-center");
+    expect(copiedLink).toContain("learningView=agents");
+    expect(copiedLink).toContain("learningAgentEnvelopeId=agent_1");
+    expect(copiedLink).toContain("learningReceiptKey=learning-generate-1");
+    expect(copiedLink).toContain("learningObservabilitySearch=planner");
+    expect(copiedLink).toContain("learningAuditEventFilter=draft-created");
+    expect(copiedLink).toContain("learningAgentStatusFilter=completed");
+    expect(copiedLink).toContain("learningReceiptActionFilter=generate-draft");
   });
 });
