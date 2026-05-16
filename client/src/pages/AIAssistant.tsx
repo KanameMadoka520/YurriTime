@@ -327,6 +327,16 @@ type AiAutomationRouteSeed = {
   searchQuery?: string;
 };
 
+type AiLearningPlanRouteSeed = {
+  key: string;
+  view?: "drafts" | "governance" | "audit" | "agents" | "receipts";
+  draftId?: string;
+  governanceActionId?: string;
+  auditEventId?: string;
+  agentEnvelopeId?: string;
+  receiptKey?: string;
+};
+
 type AiRouteProtectedDraftFields = Partial<
   Record<keyof AiAssistantDrafts, true>
 >;
@@ -337,6 +347,7 @@ const AI_ASSISTANT_SCROLL_SECTION_MAP = {
   "ai-automation-evaluations": "ai-automation-panel",
   "ai-automation-jobs": "ai-automation-panel",
   "ai-provider-config": "ai-provider-config",
+  "ai-learning-plan-center": "ai-learning-plan-center",
 } as const;
 
 const QUICK_PROMPTS = [
@@ -372,6 +383,13 @@ function downloadTextFile(filename: string, content: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
+function createClientIdempotencyKey(prefix: string) {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}`;
+}
+
 const loadAiPreviewCard = () =>
   import("@/components/ai/AiPreviewCard").then(module => ({
     default: module.AiPreviewCard,
@@ -395,6 +413,11 @@ const loadAiAlertsWorkflowPanels = () =>
 const loadAiReviewPlanningPanels = () =>
   import("@/components/ai/AiReviewPlanningPanels").then(module => ({
     default: module.AiReviewPlanningPanels,
+  }));
+
+const loadAiLearningPlanCenter = () =>
+  import("@/components/ai/AiLearningPlanCenter").then(module => ({
+    default: module.AiLearningPlanCenter,
   }));
 
 const loadAiWorkspacePanel = () =>
@@ -422,6 +445,7 @@ const AiRunLogPanel = lazy(loadAiRunLogPanel);
 const AiMemoryFilePanels = lazy(loadAiMemoryFilePanels);
 const AiAlertsWorkflowPanels = lazy(loadAiAlertsWorkflowPanels);
 const AiReviewPlanningPanels = lazy(loadAiReviewPlanningPanels);
+const AiLearningPlanCenter = lazy(loadAiLearningPlanCenter);
 const AiWorkspacePanel = lazy(loadAiWorkspacePanel);
 const AiAutomationPanel = lazy(loadAiAutomationPanel);
 const AiWorkbenchPanel = lazy(loadAiWorkbenchPanel);
@@ -515,6 +539,7 @@ function SectionStackFallback({
 function preloadAiPanels() {
   return Promise.allSettled([
     loadAiReviewPlanningPanels(),
+    loadAiLearningPlanCenter(),
     loadAiMemoryFilePanels(),
     loadAiAlertsWorkflowPanels(),
     loadAiPreviewCard(),
@@ -560,6 +585,10 @@ export default function AIAssistant() {
     [configQuery.data?.profiles]
   );
   const runsQuery = trpc.ai.listRuns.useQuery(undefined, {
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const learningCenterQuery = trpc.ai.getLearningCenter.useQuery(undefined, {
     retry: false,
     refetchOnWindowFocus: false,
   });
@@ -793,6 +822,8 @@ export default function AIAssistant() {
   } | null>(null);
   const [automationRouteSeed, setAutomationRouteSeed] =
     useState<AiAutomationRouteSeed | null>(null);
+  const [learningPlanRouteSeed, setLearningPlanRouteSeed] =
+    useState<AiLearningPlanRouteSeed | null>(null);
   const [hasHydratedDrafts, setHasHydratedDrafts] = useState(false);
   const [aiPlaybookFavoriteIds, setAiPlaybookFavoriteIds] = useState<string[]>(
     []
@@ -1147,6 +1178,33 @@ export default function AIAssistant() {
       setAutomationRouteSeed(null);
     }
 
+    const hasLearningRouteFilters = Boolean(
+      routeIntent.learningView ||
+        routeIntent.learningDraftId ||
+        routeIntent.learningGovernanceActionId ||
+        routeIntent.learningAuditEventId ||
+        routeIntent.learningAgentEnvelopeId ||
+        routeIntent.learningReceiptKey
+    );
+
+    if (
+      hasLearningRouteFilters ||
+      routeIntent.sectionId === "ai-learning-plan-center"
+    ) {
+      setLearningPlanRouteSeed({
+        key: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        view: routeIntent.learningView ?? undefined,
+        draftId: routeIntent.learningDraftId ?? undefined,
+        governanceActionId:
+          routeIntent.learningGovernanceActionId ?? undefined,
+        auditEventId: routeIntent.learningAuditEventId ?? undefined,
+        agentEnvelopeId: routeIntent.learningAgentEnvelopeId ?? undefined,
+        receiptKey: routeIntent.learningReceiptKey ?? undefined,
+      });
+    } else if (hasRouteParams) {
+      setLearningPlanRouteSeed(null);
+    }
+
     if (routeIntent.consumed && !shouldAutoRunRoute) {
       setLocation("/ai", { replace: true });
     }
@@ -1157,6 +1215,8 @@ export default function AIAssistant() {
         ? "ai-automation-panel"
         : hasAutomationDrilldownFilters
           ? "ai-automation-panel"
+          : hasLearningRouteFilters
+            ? "ai-learning-plan-center"
           : routeIntent.action
             ? getAiAssistantRouteActionSection(routeIntent.action)
             : null);
@@ -1309,6 +1369,55 @@ export default function AIAssistant() {
     },
     onError: error => toast.error(error.message),
   });
+  const approveLearningPlanDraftMutation =
+    trpc.ai.approveLearningPlanDraft.useMutation({
+      onSuccess: async () => {
+        await utils.ai.getLearningCenter.invalidate();
+        toast.success("学习计划草稿已审批");
+      },
+      onError: error => toast.error(error.message),
+    });
+  const activateLearningPlanDraftMutation =
+    trpc.ai.activateLearningPlanDraft.useMutation({
+      onSuccess: async () => {
+        await Promise.all([
+          utils.ai.getLearningCenter.invalidate(),
+          utils.automation.listRules.invalidate(),
+        ]);
+        toast.success("学习计划已执行");
+      },
+      onError: error => toast.error(error.message),
+    });
+  const resolveLearningGovernanceActionMutation =
+    trpc.ai.resolveLearningGovernanceAction.useMutation({
+      onSuccess: async () => {
+        await utils.ai.getLearningCenter.invalidate();
+        toast.success("治理动作已更新");
+      },
+      onError: error => toast.error(error.message),
+    });
+  const applyLearningAutomationRecommendationMutation =
+    trpc.ai.applyLearningAutomationRecommendation.useMutation({
+      onSuccess: async () => {
+        await Promise.all([
+          utils.ai.getLearningCenter.invalidate(),
+          utils.automation.listRules.invalidate(),
+        ]);
+        toast.success("自动化推荐已应用");
+      },
+      onError: error => toast.error(error.message),
+    });
+  const undoLearningAutomationRecommendationMutation =
+    trpc.ai.undoLearningAutomationRecommendation.useMutation({
+      onSuccess: async () => {
+        await Promise.all([
+          utils.ai.getLearningCenter.invalidate(),
+          utils.automation.listRules.invalidate(),
+        ]);
+        toast.success("自动化推荐已撤销");
+      },
+      onError: error => toast.error(error.message),
+    });
   const saveDraftsSettingMutation = trpc.settings.set.useMutation({
     onError: error => toast.error(error.message),
   });
@@ -1730,10 +1839,17 @@ export default function AIAssistant() {
         ? buildDashboardAiGovernanceSummary({
             runs,
             workspaceAssets,
+            learningCenterState: learningCenterQuery.data ?? null,
             governanceSnapshotRecords: customRecords,
           })
         : null,
-    [customRecords, governanceRunsReady, runs, workspaceAssets]
+    [
+      customRecords,
+      governanceRunsReady,
+      learningCenterQuery.data,
+      runs,
+      workspaceAssets,
+    ]
   );
   const aiGovernanceActionDismissals = useMemo(
     () =>
@@ -4605,13 +4721,69 @@ export default function AIAssistant() {
             <AiApprovalInboxPanel
               runs={runs}
               activeRunId={activeRunId}
+              learningState={learningCenterQuery.data ?? null}
               isBatchConfirming={batchConfirmMutation.isPending}
               isBatchSavingRecords={batchSaveRunsMutation.isPending}
               isBatchSavingRecipes={saveAssetsSettingMutation.isPending}
+              isApprovingLearningDraft={
+                approveLearningPlanDraftMutation.isPending
+              }
+              isActivatingLearningDraft={
+                activateLearningPlanDraftMutation.isPending
+              }
+              isResolvingLearningGovernanceAction={
+                resolveLearningGovernanceActionMutation.isPending
+              }
+              isApplyingLearningAutomationRecommendation={
+                applyLearningAutomationRecommendationMutation.isPending
+              }
+              isUndoingLearningAutomationRecommendation={
+                undoLearningAutomationRecommendationMutation.isPending
+              }
               onOpenRun={handleWorkbenchOpenRun}
+              onOpenLearningCenter={() =>
+                scrollToSection("ai-learning-plan-center")
+              }
               onConfirmRuns={handleBatchConfirmRuns}
               onSaveRunsAsRecords={handleBatchSaveRunsAsRecords}
               onSaveRunsAsRecipes={handleBatchSaveRunsAsRecipes}
+              onApproveLearningDraft={draftId =>
+                approveLearningPlanDraftMutation.mutateAsync({
+                  draftId,
+                  idempotencyKey: createClientIdempotencyKey("learning-approve"),
+                })
+              }
+              onActivateLearningDraft={draftId =>
+                activateLearningPlanDraftMutation.mutateAsync({
+                  draftId,
+                  idempotencyKey: createClientIdempotencyKey("learning-activate"),
+                })
+              }
+              onResolveLearningGovernanceAction={(actionId, outcome) =>
+                resolveLearningGovernanceActionMutation.mutateAsync({
+                  actionId,
+                  outcome,
+                  idempotencyKey: createClientIdempotencyKey(
+                    "learning-governance"
+                  ),
+                })
+              }
+              onApplyLearningAutomationRecommendation={recommendationId =>
+                applyLearningAutomationRecommendationMutation.mutateAsync({
+                  recommendationId,
+                  idempotencyKey: createClientIdempotencyKey(
+                    "learning-apply-automation"
+                  ),
+                })
+              }
+              onUndoLearningAutomationRecommendation={recommendationId =>
+                undoLearningAutomationRecommendationMutation.mutateAsync({
+                  recommendationId,
+                  idempotencyKey: createClientIdempotencyKey(
+                    "learning-undo-automation"
+                  ),
+                })
+              }
             />
           </Suspense>
         </div>
@@ -5023,6 +5195,30 @@ export default function AIAssistant() {
               />
             </Suspense>
           </DeferredSection>
+        </div>
+
+        <div
+          id="ai-learning-plan-center"
+          ref={registerScrollTarget("ai-learning-plan-center")}
+        >
+          <Suspense
+            fallback={
+              <SectionStackFallback
+                items={[
+                  {
+                    title: "学习计划中心",
+                    description: "正在加载学习计划与治理入口...",
+                  },
+                ]}
+              />
+            }
+          >
+            <AiLearningPlanCenter
+              onJumpToApprovals={() => scrollToSection("ai-approval-inbox")}
+              onJumpToAutomation={() => scrollToSection("ai-automation-panel")}
+              routeSeed={learningPlanRouteSeed}
+            />
+          </Suspense>
         </div>
 
         <div

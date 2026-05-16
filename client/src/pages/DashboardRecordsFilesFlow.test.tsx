@@ -143,6 +143,9 @@ vi.mock("@/lib/trpc", () => ({
         listRuns: {
           invalidate: mocks.invalidateRuns,
         },
+        getLearningCenter: {
+          invalidate: vi.fn(),
+        },
       },
       settings: {
         get: {
@@ -223,6 +226,18 @@ vi.mock("@/lib/trpc", () => ({
     ai: {
       listRuns: {
         useQuery: () => ({ data: mocks.aiRuns }),
+      },
+      getConfig: {
+        useQuery: () => ({ data: null }),
+      },
+      getLearningCenter: {
+        useQuery: () => ({ data: null }),
+      },
+      setConfig: {
+        useMutation: () => ({
+          isPending: false,
+          mutateAsync: vi.fn(),
+        }),
       },
       runFileWorkflow: {
         useMutation: () => ({

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { AiRunRecord } from "@shared/ai";
+import type { AiRunRecord, LearningCenterState } from "@shared/ai";
 import { AiApprovalInboxPanel } from "./AiApprovalInboxPanel";
 
 const provider: AiRunRecord["provider"] = {
@@ -48,18 +48,231 @@ function createRun(overrides: Partial<AiRunRecord>): AiRunRecord {
   };
 }
 
-function renderPanel(runs: AiRunRecord[]) {
+function createLearningState(
+  overrides?: Partial<LearningCenterState>
+): LearningCenterState {
+  return {
+    version: 1,
+    activePlanId: null,
+    latestDraftId: "draft_1",
+    drafts: [
+      {
+        id: "draft_1",
+        title: "下一周学习计划",
+        objective: "稳定下一周学习节奏",
+        summary: "先审批再执行。",
+        horizon: "week",
+        reviewWindow: "week",
+        window: {
+          startDate: "2026-05-01",
+          endDate: "2026-05-07",
+          timezone: "Etc/UTC",
+        },
+        assumptions: [],
+        successMetrics: [],
+        steps: [
+          {
+            id: "step_1",
+            title: "上午训练",
+            objective: "把高强度任务前移",
+            mode: "practice",
+            plannedDate: "2026-05-01",
+            plannedMinutes: 90,
+            successSignal: "完成两题",
+            dependencies: [],
+            evidenceRecordTypes: ["problem"],
+            notes: "",
+          },
+        ],
+        state: "validated",
+        revision: 1,
+        idempotencyKey: "draft-key",
+        source: "ai",
+        sourceDraftId: null,
+        review: {
+          summary: "最近一周夜间效率波动。",
+          wins: [],
+          gaps: [],
+          signals: [],
+        },
+        riskIds: ["risk_1"],
+        memoryAssetIds: ["memory_1"],
+        automationRecommendationIds: ["rec_1"],
+        governanceActionIds: ["gov_1", "gov_2"],
+        agentEnvelopeIds: [],
+        approvedAt: null,
+        executedAt: null,
+        rejectedAt: null,
+        undoneAt: null,
+        createdAt: "2026-05-01T09:00:00.000Z",
+        updatedAt: "2026-05-01T09:00:00.000Z",
+      },
+    ],
+    plans: [],
+    risks: [
+      {
+        id: "risk_1",
+        draftId: "draft_1",
+        planId: null,
+        title: "晚间补救回流",
+        severity: "high",
+        summary: "高强度任务可能重新堆到晚上。",
+        triggerSignal: "连续两天上午未完成",
+        mitigation: "预留午后补位时段。",
+        ownerRole: "risk-assessor",
+        relatedStepIds: ["step_1"],
+        status: "open",
+        governanceActionId: "gov_2",
+        createdAt: "2026-05-01T09:00:00.000Z",
+        updatedAt: "2026-05-01T09:00:00.000Z",
+        closedAt: null,
+      },
+    ],
+    memoryAssets: [
+      {
+        id: "memory_1",
+        title: "上午深度工作优先",
+        kind: "insight",
+        status: "accepted",
+        summary: "上午更适合高强度任务。",
+        detail: "后续计划继续优先上午安排训练。",
+        tags: ["focus"],
+        evidence: [],
+        confidence: 80,
+        suggestedAction: "",
+        sourceDraftId: "draft_1",
+        sourcePlanId: null,
+        sourceAgentId: "learning-memory-curator",
+        relatedStepIds: ["step_1"],
+        createdAt: "2026-05-01T09:00:00.000Z",
+        updatedAt: "2026-05-01T09:00:00.000Z",
+        lastAppliedAt: null,
+      },
+    ],
+    automationRecommendations: [
+      {
+        id: "rec_1",
+        draftId: "draft_1",
+        planId: "plan_1",
+        kind: "plan-review",
+        status: "draft",
+        title: "每周闭环规划",
+        reason: "为下一轮学习计划建立固定节奏。",
+        sourceAgentId: "learning-planner",
+        governanceActionId: "gov_3",
+        ruleDraft: {
+          label: "每周闭环规划",
+          feature: "planning",
+          aiOperationMode: "learning-plan",
+          scheduleType: "weekly",
+          time: "20:45",
+          weekday: 0,
+          conditionType: "none",
+          conditionThreshold: 1,
+          conditionWindow: "today",
+          conditionTag: "",
+          reviewPeriod: "week",
+          focus: "",
+          planHorizon: "week",
+          planGoal: "生成下周计划",
+          workflowPeriod: "week",
+          workflowHorizon: "week",
+          workflowObjective: "",
+        },
+        createdAt: "2026-05-01T09:00:00.000Z",
+        updatedAt: "2026-05-01T09:00:00.000Z",
+        appliedRuleId: null,
+        appliedAt: null,
+        undoneAt: null,
+      },
+    ],
+    governanceActions: [
+      {
+        id: "gov_1",
+        type: "approve-draft",
+        status: "pending",
+        resourceType: "draft",
+        resourceId: "draft_1",
+        draftId: "draft_1",
+        planId: null,
+        title: "审批学习计划草稿",
+        summary: "草稿已通过结构化校验。",
+        requiresApproval: true,
+        createdAt: "2026-05-01T09:00:00.000Z",
+        updatedAt: "2026-05-01T09:00:00.000Z",
+        approvedAt: null,
+        executedAt: null,
+        undoneAt: null,
+      },
+      {
+        id: "gov_2",
+        type: "review-risk",
+        status: "pending",
+        resourceType: "risk",
+        resourceId: "risk_1",
+        draftId: "draft_1",
+        planId: null,
+        title: "高风险复核",
+        summary: "请先确认缓解措施是否充分。",
+        requiresApproval: false,
+        createdAt: "2026-05-01T09:00:00.000Z",
+        updatedAt: "2026-05-01T09:00:00.000Z",
+        approvedAt: null,
+        executedAt: null,
+        undoneAt: null,
+      },
+      {
+        id: "gov_3",
+        type: "review-automation",
+        status: "pending",
+        resourceType: "automation",
+        resourceId: "rec_1",
+        draftId: "draft_1",
+        planId: "plan_1",
+        title: "审查自动化建议",
+        summary: "确认推荐后再写入 automation rules。",
+        requiresApproval: false,
+        createdAt: "2026-05-01T09:00:00.000Z",
+        updatedAt: "2026-05-01T09:00:00.000Z",
+        approvedAt: null,
+        executedAt: null,
+        undoneAt: null,
+      },
+    ],
+    agentEnvelopes: [],
+    auditLog: [],
+    receipts: [],
+    ...overrides,
+  };
+}
+
+function renderPanel(
+  runs: AiRunRecord[],
+  learningState: LearningCenterState | null = null
+) {
   return render(
     <AiApprovalInboxPanel
       runs={runs}
       activeRunId={null}
+      learningState={learningState}
       isBatchConfirming={false}
       isBatchSavingRecords={false}
       isBatchSavingRecipes={false}
+      isApprovingLearningDraft={false}
+      isActivatingLearningDraft={false}
+      isResolvingLearningGovernanceAction={false}
+      isApplyingLearningAutomationRecommendation={false}
+      isUndoingLearningAutomationRecommendation={false}
       onOpenRun={vi.fn()}
+      onOpenLearningCenter={vi.fn()}
       onConfirmRuns={vi.fn()}
       onSaveRunsAsRecords={vi.fn()}
       onSaveRunsAsRecipes={vi.fn()}
+      onApproveLearningDraft={vi.fn()}
+      onActivateLearningDraft={vi.fn()}
+      onResolveLearningGovernanceAction={vi.fn()}
+      onApplyLearningAutomationRecommendation={vi.fn()}
+      onUndoLearningAutomationRecommendation={vi.fn()}
     />
   );
 }
@@ -204,5 +417,54 @@ describe("AiApprovalInboxPanel", () => {
     expect(screen.getByText(/风险原因/).textContent).toContain("AI 警告");
     expect(screen.getByText(/风险原因/).textContent).toContain("敏感词");
     expect(screen.getByText(/风险分布：高 1/)).toBeTruthy();
+  });
+
+  it("renders pending learning governance actions with direct buttons", () => {
+    const onApproveLearningDraft = vi.fn();
+    const onResolveLearningGovernanceAction = vi.fn();
+    const onApplyLearningAutomationRecommendation = vi.fn();
+
+    render(
+      <AiApprovalInboxPanel
+        runs={[]}
+        activeRunId={null}
+        learningState={createLearningState()}
+        isBatchConfirming={false}
+        isBatchSavingRecords={false}
+        isBatchSavingRecipes={false}
+        isApprovingLearningDraft={false}
+        isActivatingLearningDraft={false}
+        isResolvingLearningGovernanceAction={false}
+        isApplyingLearningAutomationRecommendation={false}
+        isUndoingLearningAutomationRecommendation={false}
+        onOpenRun={vi.fn()}
+        onOpenLearningCenter={vi.fn()}
+        onConfirmRuns={vi.fn()}
+        onSaveRunsAsRecords={vi.fn()}
+        onSaveRunsAsRecipes={vi.fn()}
+        onApproveLearningDraft={onApproveLearningDraft}
+        onActivateLearningDraft={vi.fn()}
+        onResolveLearningGovernanceAction={onResolveLearningGovernanceAction}
+        onApplyLearningAutomationRecommendation={
+          onApplyLearningAutomationRecommendation
+        }
+        onUndoLearningAutomationRecommendation={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/学习治理动作 3 项/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /审批草稿/ }));
+    expect(onApproveLearningDraft).toHaveBeenCalledWith("draft_1");
+
+    fireEvent.click(screen.getAllByRole("button", { name: /标记已审查/ })[0]);
+    expect(onResolveLearningGovernanceAction).toHaveBeenCalledWith(
+      "gov_2",
+      "approved"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /应用自动化/ }));
+    expect(onApplyLearningAutomationRecommendation).toHaveBeenCalledWith(
+      "rec_1"
+    );
   });
 });

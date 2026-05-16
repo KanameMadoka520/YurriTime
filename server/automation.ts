@@ -1046,23 +1046,48 @@ function summarizeRun(run: { summary: string; responseText: string | null }) {
 }
 
 function buildAutomationResultSummary(
-  run: { summary: string; responseText: string | null },
+  result: AutomationExecutionResult,
   memorySaved: boolean
 ) {
-  const baseSummary = summarizeRun(run).trim();
+  const baseSummary =
+    result.kind === "ai-run"
+      ? summarizeRun({
+          summary: result.summary,
+          responseText: result.responseText,
+        }).trim()
+      : result.summary.trim();
   const memoryNote = memorySaved ? "已自动沉淀为记忆卡片。" : "";
 
   return [baseSummary, memoryNote].filter(Boolean).join("\n\n");
 }
 
+type AutomationExecutionResult =
+  | {
+      kind: "ai-run";
+      runId: string;
+      summary: string;
+      responseText: string | null;
+    }
+  | {
+      kind: "learning-plan";
+      runId: null;
+      draftId: string;
+      summary: string;
+      responseText: null;
+    };
+
 async function saveAutomationRunAsMemoryCard(
   userId: number,
   rule: AutomationRule,
-  run: { id: string }
+  result: AutomationExecutionResult
 ) {
+  if (result.kind !== "ai-run") {
+    return false;
+  }
+
   try {
     await ai.saveAiRunAsMemoryCard(userId, {
-      runId: run.id,
+      runId: result.runId,
       title: `自动化 · ${rule.label}`,
       extraTags: ["automation"],
     });
@@ -1072,27 +1097,74 @@ async function saveAutomationRunAsMemoryCard(
   }
 }
 
-async function executeJobForRule(userId: number, rule: AutomationRule) {
+async function executeJobForRule(
+  userId: number,
+  rule: AutomationRule,
+  triggerKey: string
+): Promise<AutomationExecutionResult> {
   switch (rule.feature) {
     case "alerts":
-      return ai.generateAiAlerts(userId);
+      return ai.generateAiAlerts(userId).then(run => ({
+        kind: "ai-run",
+        runId: run.id,
+        summary: run.summary,
+        responseText: run.responseText,
+      }));
     case "review":
-      return ai.generateAiReview(userId, {
-        period: rule.reviewPeriod,
-        focus: rule.focus || undefined,
-      });
+      return ai
+        .generateAiReview(userId, {
+          period: rule.reviewPeriod,
+          focus: rule.focus || undefined,
+        })
+        .then(run => ({
+          kind: "ai-run",
+          runId: run.id,
+          summary: run.summary,
+          responseText: run.responseText,
+        }));
     case "planning":
-      return ai.generateAiPlan(userId, {
-        goal: rule.planGoal || "根据最近状态自动生成下一阶段的计划草稿",
-        horizon: rule.planHorizon,
-      });
+      if (rule.aiOperationMode === "learning-plan") {
+        return ai
+          .generateLearningPlanDraft(userId, {
+            objective:
+              rule.planGoal || "根据最近状态自动生成下一阶段的学习计划草稿",
+            horizon: rule.planHorizon,
+            reviewWindow: rule.reviewPeriod,
+            idempotencyKey: `automation:${rule.id}:${triggerKey}`,
+          })
+          .then(result => ({
+            kind: "learning-plan" as const,
+            runId: null,
+            draftId: result.draft.id,
+            summary: `学习计划草稿已生成：${result.draft.title}\n${result.draft.summary}`,
+            responseText: null,
+          }));
+      }
+      return ai
+        .generateAiPlan(userId, {
+          goal: rule.planGoal || "根据最近状态自动生成下一阶段的计划草稿",
+          horizon: rule.planHorizon,
+        })
+        .then(run => ({
+          kind: "ai-run",
+          runId: run.id,
+          summary: run.summary,
+          responseText: run.responseText,
+        }));
     case "workflow":
-      return ai.runAiWorkflow(userId, {
-        period: rule.workflowPeriod,
-        horizon: rule.workflowHorizon,
-        objective:
-          rule.workflowObjective || "根据最近状态自动生成下一阶段的恢复型计划",
-      });
+      return ai
+        .runAiWorkflow(userId, {
+          period: rule.workflowPeriod,
+          horizon: rule.workflowHorizon,
+          objective:
+            rule.workflowObjective || "根据最近状态自动生成下一阶段的恢复型计划",
+        })
+        .then(run => ({
+          kind: "ai-run",
+          runId: run.id,
+          summary: run.summary,
+          responseText: run.responseText,
+        }));
   }
 }
 
@@ -1163,12 +1235,16 @@ async function runPendingJobsForUserLocked(userId: number) {
       await saveAutomationJobsSetting(userId, jobs);
 
       try {
-        const run = await executeJobForRule(userId, rule);
+        const result = await executeJobForRule(
+          userId,
+          rule,
+          pendingJob.triggerKey
+        );
         const finishedAt = nowIso();
         const memorySaved = await saveAutomationRunAsMemoryCard(
           userId,
           rule,
-          run
+          result
         );
 
         jobs = automationJobLogSchema.parse(
@@ -1179,8 +1255,11 @@ async function runPendingJobsForUserLocked(userId: number) {
                   status: "completed",
                   updatedAt: finishedAt,
                   completedAt: finishedAt,
-                  runId: run.id,
-                  resultSummary: buildAutomationResultSummary(run, memorySaved),
+                  runId: result.runId,
+                  resultSummary: buildAutomationResultSummary(
+                    result,
+                    memorySaved
+                  ),
                   error: null,
                 }
               : job

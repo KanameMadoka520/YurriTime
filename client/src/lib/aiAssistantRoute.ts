@@ -25,6 +25,7 @@ const AI_ASSISTANT_SECTION_IDS = [
   "ai-review-planning",
   "ai-memory-file",
   "ai-alerts-workflow",
+  "ai-learning-plan-center",
   "ai-pending-preview",
   "ai-provider-config",
   "ai-run-log",
@@ -70,6 +71,13 @@ const AI_ASSISTANT_ROUTE_ACTIONS = [
   "file-analysis",
   "workflow",
 ] as const;
+const LEARNING_VIEWS = [
+  "drafts",
+  "governance",
+  "audit",
+  "agents",
+  "receipts",
+] as const;
 
 export type AiAssistantSectionId = (typeof AI_ASSISTANT_SECTION_IDS)[number];
 export type AiAssistantRouteAction =
@@ -96,6 +104,18 @@ export type AiAssistantRouteIntent = {
   workflowPeriod: "week" | "month" | null;
   workflowHorizon: "day" | "week" | null;
   workflowObjective: string;
+  learningView:
+    | "drafts"
+    | "governance"
+    | "audit"
+    | "agents"
+    | "receipts"
+    | null;
+  learningDraftId: string | null;
+  learningGovernanceActionId: string | null;
+  learningAuditEventId: string | null;
+  learningAgentEnvelopeId: string | null;
+  learningReceiptKey: string | null;
   automationLabel: string;
   automationStarter: AutomationStarterKind | null;
   automationSourceKind: "project" | null;
@@ -141,6 +161,18 @@ export type AiAssistantHrefInput = Partial<{
   workflowPeriod: "week" | "month" | null;
   workflowHorizon: "day" | "week" | null;
   workflowObjective: string | null;
+  learningView:
+    | "drafts"
+    | "governance"
+    | "audit"
+    | "agents"
+    | "receipts"
+    | null;
+  learningDraftId: string | null;
+  learningGovernanceActionId: string | null;
+  learningAuditEventId: string | null;
+  learningAgentEnvelopeId: string | null;
+  learningReceiptKey: string | null;
   automationLabel: string | null;
   automationStarter: AutomationStarterKind | null;
   automationSourceKind: "project" | null;
@@ -325,6 +357,15 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
     WORKFLOW_HORIZONS
   );
   const workflowObjective = parseTextParam(params, "workflowObjective");
+  const learningView = parseEnumParam(params, "learningView", LEARNING_VIEWS);
+  const learningDraftId = params.get("learningDraftId")?.trim() || null;
+  const learningGovernanceActionId =
+    params.get("learningGovernanceActionId")?.trim() || null;
+  const learningAuditEventId =
+    params.get("learningAuditEventId")?.trim() || null;
+  const learningAgentEnvelopeId =
+    params.get("learningAgentEnvelopeId")?.trim() || null;
+  const learningReceiptKey = params.get("learningReceiptKey")?.trim() || null;
   const automationLabel = parseTextParam(params, "automationLabel");
   const automationStarter = parseEnumParam(
     params,
@@ -394,6 +435,12 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
     workflowPeriod,
     workflowHorizon,
     workflowObjective,
+    learningView,
+    learningDraftId,
+    learningGovernanceActionId,
+    learningAuditEventId,
+    learningAgentEnvelopeId,
+    learningReceiptKey,
     automationLabel,
     automationStarter,
     automationSourceKind,
@@ -430,6 +477,12 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
         workflowPeriod ||
         workflowHorizon ||
         workflowObjective ||
+        learningView ||
+        learningDraftId ||
+        learningGovernanceActionId ||
+        learningAuditEventId ||
+        learningAgentEnvelopeId ||
+        learningReceiptKey ||
         automationLabel ||
         automationStarter ||
         automationSourceKind ||
@@ -522,6 +575,20 @@ export function buildAiAssistantHref(input: AiAssistantHrefInput = {}) {
     params.set("workflowHorizon", input.workflowHorizon);
   }
   appendStringParam(params, "workflowObjective", input.workflowObjective);
+  if (input.learningView) params.set("learningView", input.learningView);
+  appendStringParam(params, "learningDraftId", input.learningDraftId);
+  appendStringParam(
+    params,
+    "learningGovernanceActionId",
+    input.learningGovernanceActionId
+  );
+  appendStringParam(params, "learningAuditEventId", input.learningAuditEventId);
+  appendStringParam(
+    params,
+    "learningAgentEnvelopeId",
+    input.learningAgentEnvelopeId
+  );
+  appendStringParam(params, "learningReceiptKey", input.learningReceiptKey);
   appendStringParam(params, "automationLabel", input.automationLabel);
 
   if (input.automationStarter) {

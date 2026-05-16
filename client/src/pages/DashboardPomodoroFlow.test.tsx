@@ -219,6 +219,23 @@ vi.mock("@/lib/trpc", () => ({
       listRuns: {
         useQuery: () => ({ data: mocks.aiRuns }),
       },
+      getConfig: {
+        useQuery: () => ({ data: null }),
+      },
+      getLearningCenter: {
+        useQuery: () => ({ data: null }),
+      },
+      setConfig: {
+        useMutation: () => ({
+          isPending: false,
+          mutateAsync: vi.fn(),
+        }),
+      },
+    },
+    file: {
+      list: {
+        useQuery: () => ({ data: [] }),
+      },
     },
     system: {
       health: {

@@ -74,6 +74,7 @@ const mocks = vi.hoisted(() => {
     createMutationWithAsyncSpy,
     createQuery,
     runs: [] as unknown[],
+    learningCenterState: null as unknown,
     files: [] as unknown[],
     customRecords: [] as unknown[],
     notificationStateRaw: null as string | null,
@@ -199,6 +200,15 @@ vi.mock("@/components/ai/AiReviewPlanningPanels", () => ({
   AiReviewPlanningPanels: () => <div>review-planning</div>,
 }));
 
+vi.mock("@/components/ai/AiLearningPlanCenter", () => ({
+  AiLearningPlanCenter: (props: { routeSeed?: unknown }) => (
+    <div data-testid="learning-plan-center">
+      <div data-route-seed={JSON.stringify(props.routeSeed ?? null)} />
+      learning-plan-center
+    </div>
+  ),
+}));
+
 vi.mock("@/components/ai/AiWorkspacePanel", () => ({
   AiWorkspacePanel: () => <div>workspace-panel</div>,
 }));
@@ -236,6 +246,7 @@ vi.mock("@/lib/trpc", () => ({
       ai: {
         listRuns: { invalidate: vi.fn() },
         getConfig: { invalidate: vi.fn() },
+        getLearningCenter: { invalidate: vi.fn() },
       },
       automation: {
         listRules: { invalidate: vi.fn() },
@@ -254,6 +265,9 @@ vi.mock("@/lib/trpc", () => ({
     }),
     ai: {
       getConfig: { useQuery: () => mocks.createQuery() },
+      getLearningCenter: {
+        useQuery: () => mocks.createQuery(mocks.learningCenterState),
+      },
       listRuns: {
         useQuery: () => mocks.createQuery(mocks.runs),
       },
@@ -305,6 +319,17 @@ vi.mock("@/lib/trpc", () => ({
             mocks.runWorkflowMutateAsync,
             options
           ),
+      },
+      approveLearningPlanDraft: { useMutation: () => mocks.createMutation() },
+      activateLearningPlanDraft: { useMutation: () => mocks.createMutation() },
+      resolveLearningGovernanceAction: {
+        useMutation: () => mocks.createMutation(),
+      },
+      applyLearningAutomationRecommendation: {
+        useMutation: () => mocks.createMutation(),
+      },
+      undoLearningAutomationRecommendation: {
+        useMutation: () => mocks.createMutation(),
       },
       saveRunAsRecord: { useMutation: () => mocks.createMutation() },
       saveRunsAsRecordsBatch: { useMutation: () => mocks.createMutation() },
@@ -373,6 +398,7 @@ describe("AIAssistant route hydration", () => {
     mocks.setLocation.mockClear();
     mocks.scrollIntoView.mockReset();
     mocks.scrolledElementIds = [];
+    mocks.learningCenterState = null;
     mocks.settingsGetSetData.mockReset();
     mocks.settingsSetMutate.mockReset();
     mocks.streamAiText.mockReset();
@@ -723,6 +749,36 @@ describe("AIAssistant route hydration", () => {
       expect(
         screen.getByTestId("approval-inbox").getAttribute("data-active-run-id")
       ).toBe("run_job_1");
+    });
+  });
+
+  it("hydrates learning center deep links into a focused route seed and clears the URL", async () => {
+    window.history.replaceState(
+      {},
+      "",
+      "/ai?section=ai-learning-plan-center&learningView=governance&learningDraftId=draft_1&learningGovernanceActionId=gov_1&learningReceiptKey=learning-generate-1"
+    );
+
+    render(<AIAssistant />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("learning-plan-center")).toBeTruthy();
+    });
+
+    const routeSeedPayload = screen
+      .getByTestId("learning-plan-center")
+      .querySelector("[data-route-seed]")
+      ?.getAttribute("data-route-seed");
+
+    expect(JSON.parse(routeSeedPayload ?? "null")).toMatchObject({
+      view: "governance",
+      draftId: "draft_1",
+      governanceActionId: "gov_1",
+      receiptKey: "learning-generate-1",
+    });
+    expect(mocks.setLocation).toHaveBeenCalledWith("/ai", { replace: true });
+    await waitFor(() => {
+      expect(mocks.scrolledElementIds).toContain("ai-learning-plan-center");
     });
   });
 

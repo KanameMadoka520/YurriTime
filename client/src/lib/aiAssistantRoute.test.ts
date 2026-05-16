@@ -163,6 +163,30 @@ describe("aiAssistantRoute", () => {
     });
   });
 
+  it("supports learning center deep links with focused draft/action/receipt targets", () => {
+    const href = buildAiAssistantHref({
+      sectionId: "ai-learning-plan-center",
+      learningView: "governance",
+      learningDraftId: "draft_1",
+      learningGovernanceActionId: "gov_1",
+      learningAuditEventId: "audit_1",
+      learningReceiptKey: "learning-generate-1",
+    });
+
+    expect(href).toBe(
+      "/ai?section=ai-learning-plan-center&learningView=governance&learningDraftId=draft_1&learningGovernanceActionId=gov_1&learningAuditEventId=audit_1&learningReceiptKey=learning-generate-1"
+    );
+    expect(parseAiAssistantRoute(getHrefSearch(href))).toMatchObject({
+      sectionId: "ai-learning-plan-center",
+      learningView: "governance",
+      learningDraftId: "draft_1",
+      learningGovernanceActionId: "gov_1",
+      learningAuditEventId: "audit_1",
+      learningReceiptKey: "learning-generate-1",
+      consumed: true,
+    });
+  });
+
   it("parses and builds run log filter params for deep links", () => {
     const href = buildAiAssistantHref({
       sectionId: "ai-run-log",

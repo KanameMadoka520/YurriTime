@@ -1,0 +1,320 @@
+import * as React from "react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { LearningCenterState } from "@shared/ai";
+import { AiLearningPlanCenter } from "./AiLearningPlanCenter";
+
+const mocks = vi.hoisted(() => ({
+  learningCenterState: null as LearningCenterState | null,
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+  },
+}));
+
+vi.mock("sonner", () => ({
+  toast: mocks.toast,
+}));
+
+vi.mock("@/lib/trpc", () => ({
+  trpc: {
+    useUtils: () => ({
+      ai: {
+        getLearningCenter: { invalidate: vi.fn() },
+      },
+      automation: {
+        listRules: { invalidate: vi.fn() },
+      },
+    }),
+    ai: {
+      getLearningCenter: {
+        useQuery: () => ({
+          data: mocks.learningCenterState,
+          isFetching: false,
+        }),
+      },
+      generateLearningPlanDraft: {
+        useMutation: () => ({ mutate: vi.fn(), isPending: false }),
+      },
+      approveLearningPlanDraft: {
+        useMutation: () => ({ mutate: vi.fn(), isPending: false }),
+      },
+      activateLearningPlanDraft: {
+        useMutation: () => ({ mutate: vi.fn(), isPending: false }),
+      },
+      replayLearningPlanDraft: {
+        useMutation: () => ({ mutate: vi.fn(), isPending: false }),
+      },
+      undoLearningPlanActivation: {
+        useMutation: () => ({ mutate: vi.fn(), isPending: false }),
+      },
+      applyLearningAutomationRecommendation: {
+        useMutation: () => ({ mutate: vi.fn(), isPending: false }),
+      },
+      undoLearningAutomationRecommendation: {
+        useMutation: () => ({ mutate: vi.fn(), isPending: false }),
+      },
+    },
+  },
+}));
+
+function createLearningState(): LearningCenterState {
+  return {
+    version: 1,
+    activePlanId: "plan_1",
+    latestDraftId: "draft_1",
+    drafts: [
+      {
+        id: "draft_1",
+        title: "恢复型学习计划",
+        objective: "稳定下一周学习节奏",
+        summary: "先恢复睡眠，再重建上午深度工作。",
+        horizon: "week",
+        reviewWindow: "week",
+        window: {
+          startDate: "2026-05-01",
+          endDate: "2026-05-07",
+          timezone: "Etc/UTC",
+        },
+        assumptions: [],
+        successMetrics: [],
+        steps: [
+          {
+            id: "step_1",
+            title: "上午算法训练",
+            objective: "优先安排上午深度工作",
+            mode: "practice",
+            plannedDate: "2026-05-01",
+            plannedMinutes: 90,
+            successSignal: "完成 2 题",
+            dependencies: [],
+            evidenceRecordTypes: ["problem"],
+            notes: "",
+          },
+        ],
+        state: "approved",
+        revision: 1,
+        idempotencyKey: "learning-generate-1",
+        source: "ai",
+        sourceDraftId: null,
+        review: {
+          summary: "夜间效率波动偏大。",
+          wins: [],
+          gaps: [],
+          signals: [],
+        },
+        riskIds: ["risk_1"],
+        memoryAssetIds: ["memory_1"],
+        automationRecommendationIds: [],
+        governanceActionIds: [],
+        agentEnvelopeIds: ["agent_1"],
+        approvedAt: "2026-05-01T09:10:00.000Z",
+        executedAt: null,
+        rejectedAt: null,
+        undoneAt: null,
+        createdAt: "2026-05-01T09:00:00.000Z",
+        updatedAt: "2026-05-01T09:10:00.000Z",
+      },
+    ],
+    plans: [
+      {
+        id: "plan_1",
+        sourceDraftId: "draft_1",
+        title: "恢复型学习计划",
+        objective: "稳定下一周学习节奏",
+        summary: "先恢复睡眠，再重建上午深度工作。",
+        horizon: "week",
+        reviewWindow: "week",
+        window: {
+          startDate: "2026-05-01",
+          endDate: "2026-05-07",
+          timezone: "Etc/UTC",
+        },
+        assumptions: [],
+        successMetrics: [],
+        steps: [],
+        version: 1,
+        status: "active",
+        previousPlanId: null,
+        supersededByPlanId: null,
+        activatedAt: "2026-05-01T09:20:00.000Z",
+        archivedAt: null,
+        rolledBackAt: null,
+        createdAt: "2026-05-01T09:20:00.000Z",
+        updatedAt: "2026-05-01T09:20:00.000Z",
+      },
+    ],
+    risks: [
+      {
+        id: "risk_1",
+        draftId: "draft_1",
+        planId: "plan_1",
+        title: "晚间补救回流",
+        severity: "high",
+        summary: "任务可能重新堆到晚上。",
+        triggerSignal: "连续两天上午未完成训练",
+        mitigation: "预留午后补位时段。",
+        ownerRole: "risk-assessor",
+        relatedStepIds: ["step_1"],
+        status: "open",
+        governanceActionId: null,
+        createdAt: "2026-05-01T09:00:00.000Z",
+        updatedAt: "2026-05-01T09:00:00.000Z",
+        closedAt: null,
+      },
+    ],
+    memoryAssets: [
+      {
+        id: "memory_1",
+        title: "上午深度工作优先",
+        kind: "insight",
+        status: "accepted",
+        summary: "上午更适合高强度任务。",
+        detail: "后续计划优先上午安排训练。",
+        tags: ["focus"],
+        evidence: [],
+        confidence: 82,
+        suggestedAction: "",
+        sourceDraftId: "draft_1",
+        sourcePlanId: "plan_1",
+        sourceAgentId: "learning-memory-curator",
+        relatedStepIds: ["step_1"],
+        createdAt: "2026-05-01T09:00:00.000Z",
+        updatedAt: "2026-05-01T09:00:00.000Z",
+        lastAppliedAt: null,
+      },
+    ],
+    automationRecommendations: [],
+    governanceActions: [],
+    agentEnvelopes: [
+      {
+        id: "agent_1",
+        traceId: "trace_1",
+        workflowId: "workflow_1",
+        agent: {
+          id: "learning-planner",
+          role: "planner",
+          responsibility: "生成学习计划草稿",
+          inputSchema: "learningPlannerInputV1",
+          outputSchema: "learningPlannerOutputV1",
+          errorSchema: "learningAgentErrorV1",
+          validationRuleIds: [],
+          logFields: [],
+        },
+        action: "generate-plan",
+        status: "completed",
+        inputSchema: "learningPlannerInputV1",
+        inputPayload: { objective: "稳定学习节奏" },
+        outputSchema: "learningPlannerOutputV1",
+        outputPayload: { plan: { title: "恢复型学习计划" } },
+        validation: {
+          passed: true,
+          issues: [],
+        },
+        error: null,
+        log: {
+          idempotencyKey: "learning-generate-1",
+          routeScope: "planning",
+          startedAt: "2026-05-01T09:00:00.000Z",
+          completedAt: "2026-05-01T09:00:01.000Z",
+          durationMs: 1000,
+          provider: null,
+        },
+        createdAt: "2026-05-01T09:00:00.000Z",
+      },
+    ],
+    auditLog: [
+      {
+        id: "audit_1",
+        type: "draft-created",
+        actor: "system",
+        entityType: "draft",
+        entityId: "draft_1",
+        idempotencyKey: "learning-generate-1",
+        summary: "已生成学习计划草稿：恢复型学习计划",
+        snapshot: { stepCount: 1 },
+        createdAt: "2026-05-01T09:00:01.000Z",
+        undoneAt: null,
+      },
+    ],
+    receipts: [
+      {
+        idempotencyKey: "learning-generate-1",
+        action: "generate-draft",
+        resourceType: "draft",
+        resourceId: "draft_1",
+        responseSnapshot: { draft: { id: "draft_1" }, risks: [] },
+        createdAt: "2026-05-01T09:00:01.000Z",
+      },
+    ],
+  };
+}
+
+describe("AiLearningPlanCenter", () => {
+  it("renders audit events, agent envelopes and idempotent receipts", () => {
+    mocks.learningCenterState = createLearningState();
+
+    render(
+      <AiLearningPlanCenter
+        onJumpToApprovals={vi.fn()}
+        onJumpToAutomation={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("审计日志")).toBeTruthy();
+    expect(
+      screen.getByText("已生成学习计划草稿：恢复型学习计划")
+    ).toBeTruthy();
+    expect(screen.getByText("Agent Envelope")).toBeTruthy();
+    expect(screen.getByText("learning-planner")).toBeTruthy();
+    expect(screen.getByText("幂等回执")).toBeTruthy();
+    expect(screen.getByText("learning-generate-1")).toBeTruthy();
+  });
+
+  it("surfaces a focused route target when deep-linked from governance views", () => {
+    mocks.learningCenterState = createLearningState();
+
+    render(
+      <AiLearningPlanCenter
+        onJumpToApprovals={vi.fn()}
+        onJumpToAutomation={vi.fn()}
+        routeSeed={{
+          key: "route_1",
+          view: "audit",
+          draftId: "draft_1",
+          auditEventId: "audit_1",
+          receiptKey: "learning-generate-1",
+        }}
+      />
+    );
+
+    expect(screen.getByText("路由焦点")).toBeTruthy();
+    expect(screen.getByText("draft draft_1")).toBeTruthy();
+    expect(screen.getByText("audit draft-created")).toBeTruthy();
+    expect(screen.getByText("receipt")).toBeTruthy();
+    expect(screen.getAllByText("learning-generate-1").length).toBeGreaterThan(0);
+  });
+
+  it("copies a single observability item as JSON", async () => {
+    mocks.learningCenterState = createLearningState();
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(
+      <AiLearningPlanCenter
+        onJumpToApprovals={vi.fn()}
+        onJumpToAutomation={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: "复制 JSON" })[0]!);
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    expect(mocks.toast.success).toHaveBeenCalled();
+  });
+});

@@ -1,4 +1,4 @@
-import type { AiRunRecord } from "@shared/ai";
+import type { AiRunRecord, LearningCenterState } from "@shared/ai";
 import type { AiRunLogPresetState } from "./aiRunLogPresets";
 import { summarizeAiApprovalRisks } from "./aiApprovalRisk";
 import { buildAiAssistantHref } from "./aiAssistantRoute";
@@ -345,6 +345,36 @@ export type DashboardAiGovernanceWorkspaceAssetRepairPack = {
   inventoryReviewHref: string;
 };
 
+export type DashboardAiGovernanceLearningObservabilitySummary = {
+  auditEventCount: number;
+  receiptCount: number;
+  failedAgentEnvelopeCount: number;
+  latestAuditEvent: {
+    id: string;
+    type: string;
+    summary: string;
+    href: string;
+    createdAt: string;
+  } | null;
+  latestReceipt: {
+    key: string;
+    action: string;
+    resourceType: string;
+    resourceId: string;
+    href: string;
+    createdAt: string;
+  } | null;
+  firstFailedAgentEnvelope: {
+    id: string;
+    agentId: string;
+    role: string;
+    action: string;
+    errorMessage: string | null;
+    href: string;
+    completedAt: string;
+  } | null;
+};
+
 export type DashboardAiGovernanceSummary = {
   generatedAt: string;
   score: number;
@@ -368,6 +398,7 @@ export type DashboardAiGovernanceSummary = {
   providerHealth: DashboardAiGovernanceProviderHealth[];
   providerHealthBaseline: DashboardAiGovernanceProviderHealthBaseline | null;
   workspaceAssetRepairPack: DashboardAiGovernanceWorkspaceAssetRepairPack;
+  learningObservability: DashboardAiGovernanceLearningObservabilitySummary;
   providerRoutingAssignedCount: number;
   providerRoutingTotalCount: number;
   providerRoutingChecklist: Array<{
@@ -414,6 +445,17 @@ export function buildDashboardAiProviderHealthRunLogPresetDraft(
 type DashboardAiGovernanceInput = {
   runs: readonly AiRunRecord[];
   workspaceAssets: AiWorkspaceAssets;
+  learningCenterState?: Pick<
+    LearningCenterState,
+    | "drafts"
+    | "risks"
+    | "memoryAssets"
+    | "automationRecommendations"
+    | "governanceActions"
+    | "agentEnvelopes"
+    | "auditLog"
+    | "receipts"
+  > | null;
   providerRoutingPreferences?: Partial<AiProviderRoutingPreferences> | null;
   providerRoutingProfiles?: Array<
     AiProviderRoutingProfile & {
@@ -439,6 +481,25 @@ const WORKSPACE_ASSETS_HREF = buildAiAssistantHref({
 const AI_CONFIG_HREF = buildAiAssistantHref({
   sectionId: "ai-provider-config",
 });
+
+function buildLearningCenterHref(input: Partial<{
+  learningView: "drafts" | "governance" | "audit" | "agents" | "receipts";
+  learningDraftId: string | null;
+  learningGovernanceActionId: string | null;
+  learningAuditEventId: string | null;
+  learningAgentEnvelopeId: string | null;
+  learningReceiptKey: string | null;
+}> = {}) {
+  return buildAiAssistantHref({
+    sectionId: "ai-learning-plan-center",
+    learningView: input.learningView ?? null,
+    learningDraftId: input.learningDraftId ?? null,
+    learningGovernanceActionId: input.learningGovernanceActionId ?? null,
+    learningAuditEventId: input.learningAuditEventId ?? null,
+    learningAgentEnvelopeId: input.learningAgentEnvelopeId ?? null,
+    learningReceiptKey: input.learningReceiptKey ?? null,
+  });
+}
 
 function csvEscape(value: unknown) {
   const text = String(value ?? "");
@@ -884,6 +945,9 @@ function buildRecommendations(input: {
   staleApprovals: number;
   highRiskApprovals: number;
   mediumRiskApprovals: number;
+  failedLearningAgentEnvelopes: number;
+  latestLearningAuditEventId: string | null;
+  latestLearningReceiptKey: string | null;
   providerRoutingAssignedCount: number;
   providerRoutingTotalCount: number;
   duplicateAssetGroups: number;
@@ -932,6 +996,44 @@ function buildRecommendations(input: {
       title: `复盘 ${input.failedRuns} 次失败运行`,
       body: "优先检查 provider、模型、JSON 解析、文件读取和提示词约束是否稳定。",
       href: RUN_LOG_HREF,
+    });
+  }
+
+  if (input.failedLearningAgentEnvelopes > 0) {
+    recommendations.push({
+      id: "failed-learning-agent-envelopes",
+      severity: "warning",
+      title: `复核 ${input.failedLearningAgentEnvelopes} 个失败 Agent Envelope`,
+      body: "检查学习闭环中哪一步验证失败、哪个 Agent 输出不满足 schema。",
+      href: buildLearningCenterHref({
+        learningView: "agents",
+      }),
+    });
+  }
+
+  if (input.latestLearningAuditEventId) {
+    recommendations.push({
+      id: "latest-learning-audit",
+      severity: "info",
+      title: "查看最近学习闭环审计轨迹",
+      body: "直接打开最近一次学习闭环审计事件，快速理解状态迁移和治理动作来源。",
+      href: buildLearningCenterHref({
+        learningView: "audit",
+        learningAuditEventId: input.latestLearningAuditEventId,
+      }),
+    });
+  }
+
+  if (input.latestLearningReceiptKey) {
+    recommendations.push({
+      id: "latest-learning-receipt",
+      severity: "info",
+      title: "检查最近幂等回执",
+      body: "快速确认最近一次学习闭环写操作的资源类型、资源 id 和返回快照。",
+      href: buildLearningCenterHref({
+        learningView: "receipts",
+        learningReceiptKey: input.latestLearningReceiptKey,
+      }),
     });
   }
 
@@ -1128,6 +1230,46 @@ function buildActionQueue(input: {
   highRiskApprovals: number;
   mediumRiskApprovals: number;
   failedRuns: number;
+  pendingLearningDraftApprovals: number;
+  pendingLearningRiskReviews: number;
+  pendingLearningMemoryReviews: number;
+  pendingLearningAutomationReviews: number;
+  firstLearningDraftApprovalAction: DashboardAiGovernanceInput["learningCenterState"] extends infer T
+    ? T extends { governanceActions: infer A }
+      ? A extends readonly (infer I)[]
+        ? I | null
+        : null
+      : null
+    : null;
+  firstLearningRiskReviewAction: DashboardAiGovernanceInput["learningCenterState"] extends infer T
+    ? T extends { governanceActions: infer A }
+      ? A extends readonly (infer I)[]
+        ? I | null
+        : null
+      : null
+    : null;
+  firstLearningMemoryReviewAction: DashboardAiGovernanceInput["learningCenterState"] extends infer T
+    ? T extends { governanceActions: infer A }
+      ? A extends readonly (infer I)[]
+        ? I | null
+        : null
+      : null
+    : null;
+  firstLearningAutomationReviewAction: DashboardAiGovernanceInput["learningCenterState"] extends infer T
+    ? T extends { governanceActions: infer A }
+      ? A extends readonly (infer I)[]
+        ? I | null
+        : null
+      : null
+    : null;
+  failedLearningAgentEnvelopeCount: number;
+  firstFailedLearningAgentEnvelope: DashboardAiGovernanceInput["learningCenterState"] extends infer T
+    ? T extends { agentEnvelopes: infer A }
+      ? A extends readonly (infer I)[]
+        ? I | null
+        : null
+      : null
+    : null;
   providerRoutingPatchSuggestions: DashboardAiGovernanceSummary["providerRoutingPatchSuggestions"];
   planEvidenceDebt: DashboardAiGovernancePlanEvidenceDebt | null;
   workspaceAssetRepairPack: DashboardAiGovernanceWorkspaceAssetRepairPack;
@@ -1170,6 +1312,101 @@ function buildActionQueue(input: {
       track: "run",
       mode: "manual-review",
       effort: "standard",
+      dismissible: true,
+    });
+  }
+
+  if (input.pendingLearningDraftApprovals > 0) {
+    actions.push({
+      id: "action-learning-draft-approvals",
+      severity: input.pendingLearningDraftApprovals > 1 ? "critical" : "warning",
+      title: `审批 ${input.pendingLearningDraftApprovals} 个学习计划草稿`,
+      body: "确认目标、风险和记忆沉淀后，再允许计划进入执行阶段。",
+      href: buildLearningCenterHref({
+        learningView: "governance",
+        learningDraftId: input.firstLearningDraftApprovalAction?.draftId ?? null,
+        learningGovernanceActionId:
+          input.firstLearningDraftApprovalAction?.id ?? null,
+      }),
+      track: "approval",
+      mode: "manual-review",
+      effort: "standard",
+      dismissible: true,
+    });
+  }
+
+  if (input.pendingLearningRiskReviews > 0) {
+    actions.push({
+      id: "action-learning-risk-reviews",
+      severity: "critical",
+      title: `复核 ${input.pendingLearningRiskReviews} 个学习风险治理动作`,
+      body: "这些高风险项会直接影响计划执行，优先确认缓解措施是否充分。",
+      href: buildLearningCenterHref({
+        learningView: "governance",
+        learningDraftId: input.firstLearningRiskReviewAction?.draftId ?? null,
+        learningGovernanceActionId:
+          input.firstLearningRiskReviewAction?.id ?? null,
+      }),
+      track: "approval",
+      mode: "manual-review",
+      effort: "standard",
+      dismissible: true,
+    });
+  }
+
+  if (input.pendingLearningMemoryReviews > 0) {
+    actions.push({
+      id: "action-learning-memory-reviews",
+      severity: "info",
+      title: `整理 ${input.pendingLearningMemoryReviews} 个记忆沉淀治理动作`,
+      body: "优先确认哪些记忆资产应保留到下一轮计划，避免沉淀后无人复查。",
+      href: buildLearningCenterHref({
+        learningView: "governance",
+        learningDraftId: input.firstLearningMemoryReviewAction?.draftId ?? null,
+        learningGovernanceActionId:
+          input.firstLearningMemoryReviewAction?.id ?? null,
+      }),
+      track: "asset",
+      mode: "guided-ai",
+      effort: "quick",
+      dismissible: true,
+    });
+  }
+
+  if (input.pendingLearningAutomationReviews > 0) {
+    actions.push({
+      id: "action-learning-automation-reviews",
+      severity: "warning",
+      title: `处理 ${input.pendingLearningAutomationReviews} 个学习自动化建议`,
+      body: "批准后会写入 automation rules；如不适合当前节奏，可先忽略或撤销。",
+      href: buildLearningCenterHref({
+        learningView: "governance",
+        learningDraftId:
+          input.firstLearningAutomationReviewAction?.draftId ?? null,
+        learningGovernanceActionId:
+          input.firstLearningAutomationReviewAction?.id ?? null,
+      }),
+      track: "approval",
+      mode: "direct-fix",
+      effort: "quick",
+      dismissible: true,
+    });
+  }
+
+  if (input.failedLearningAgentEnvelopeCount > 0) {
+    actions.push({
+      id: "action-learning-agent-failures",
+      severity: "warning",
+      title: `检查 ${input.failedLearningAgentEnvelopeCount} 个失败 Agent Envelope`,
+      body: "直接定位学习闭环里失败的 Agent 执行记录，复查输入、输出和校验问题。",
+      href: buildLearningCenterHref({
+        learningView: "agents",
+        learningAgentEnvelopeId:
+          input.firstFailedLearningAgentEnvelope?.id ?? null,
+      }),
+      track: "run",
+      mode: "manual-review",
+      effort: "quick",
       dismissible: true,
     });
   }
@@ -1257,10 +1494,122 @@ function buildActionQueue(input: {
     .slice(0, 6);
 }
 
+function summarizeLearningGovernanceState(
+  state?: DashboardAiGovernanceInput["learningCenterState"]
+) {
+  const pendingActions =
+    state?.governanceActions.filter(action => action.status === "pending") ?? [];
+  const firstDraftApproval =
+    pendingActions.find(action => action.type === "approve-draft") ?? null;
+  const firstRiskReview =
+    pendingActions.find(action => action.type === "review-risk") ?? null;
+  const firstMemoryReview =
+    pendingActions.find(action => action.type === "review-memory") ?? null;
+  const firstAutomationReview =
+    pendingActions.find(action => action.type === "review-automation") ?? null;
+  return {
+    pendingActions,
+    pendingLearningDraftApprovals: pendingActions.filter(
+      action => action.type === "approve-draft"
+    ).length,
+    pendingLearningRiskReviews: pendingActions.filter(
+      action => action.type === "review-risk"
+    ).length,
+    pendingLearningMemoryReviews: pendingActions.filter(
+      action => action.type === "review-memory"
+    ).length,
+    pendingLearningAutomationReviews: pendingActions.filter(
+      action => action.type === "review-automation"
+    ).length,
+    firstDraftApproval,
+    firstRiskReview,
+    firstMemoryReview,
+    firstAutomationReview,
+  };
+}
+
+function summarizeLearningObservabilityState(
+  state?: DashboardAiGovernanceInput["learningCenterState"]
+) {
+  const auditLog = state?.auditLog ?? [];
+  const agentEnvelopes = state?.agentEnvelopes ?? [];
+  const receipts = state?.receipts ?? [];
+  const failedAgentEnvelopes = agentEnvelopes.filter(
+    envelope => envelope.status === "failed"
+  );
+  return {
+    latestAuditEvent: auditLog[0] ?? null,
+    latestReceipt: receipts[0] ?? null,
+    auditEventCount: auditLog.length,
+    receiptCount: receipts.length,
+    failedAgentEnvelopeCount: failedAgentEnvelopes.length,
+    firstFailedAgentEnvelope: failedAgentEnvelopes[0] ?? null,
+  };
+}
+
+function buildLearningObservabilitySummary(
+  state?: DashboardAiGovernanceInput["learningCenterState"]
+): DashboardAiGovernanceLearningObservabilitySummary {
+  const raw = summarizeLearningObservabilityState(state);
+  return {
+    auditEventCount: raw.auditEventCount,
+    receiptCount: raw.receiptCount,
+    failedAgentEnvelopeCount: raw.failedAgentEnvelopeCount,
+    latestAuditEvent: raw.latestAuditEvent
+      ? {
+          id: raw.latestAuditEvent.id,
+          type: raw.latestAuditEvent.type,
+          summary: raw.latestAuditEvent.summary,
+          href: buildLearningCenterHref({
+            learningView: "audit",
+            learningAuditEventId: raw.latestAuditEvent.id,
+          }),
+          createdAt: raw.latestAuditEvent.createdAt,
+        }
+      : null,
+    latestReceipt: raw.latestReceipt
+      ? {
+          key: raw.latestReceipt.idempotencyKey,
+          action: raw.latestReceipt.action,
+          resourceType: raw.latestReceipt.resourceType,
+          resourceId: raw.latestReceipt.resourceId,
+          href: buildLearningCenterHref({
+            learningView: "receipts",
+            learningReceiptKey: raw.latestReceipt.idempotencyKey,
+          }),
+          createdAt: raw.latestReceipt.createdAt,
+        }
+      : null,
+    firstFailedAgentEnvelope: raw.firstFailedAgentEnvelope
+      ? {
+          id: raw.firstFailedAgentEnvelope.id,
+          agentId: raw.firstFailedAgentEnvelope.agent.id,
+          role: raw.firstFailedAgentEnvelope.agent.role,
+          action: raw.firstFailedAgentEnvelope.action,
+          errorMessage: raw.firstFailedAgentEnvelope.error?.message ?? null,
+          href: buildLearningCenterHref({
+            learningView: "agents",
+            learningAgentEnvelopeId: raw.firstFailedAgentEnvelope.id,
+          }),
+          completedAt: raw.firstFailedAgentEnvelope.log.completedAt,
+        }
+      : null,
+  };
+}
+
 export function buildDashboardAiGovernanceSummary(
   input: DashboardAiGovernanceInput
 ): DashboardAiGovernanceSummary {
   const now = input.now ?? new Date();
+  const learningGovernance = summarizeLearningGovernanceState(
+    input.learningCenterState
+  );
+  const learningObservabilitySummary = buildLearningObservabilitySummary(
+    input.learningCenterState
+  );
+  const learningObservability = summarizeLearningObservabilityState(
+    input.learningCenterState
+  );
   const runInsights = buildAiRunLogInsights(input.runs, {
     now,
     staleMs: input.stalePreviewMs ?? undefined,
@@ -1367,13 +1716,18 @@ export function buildDashboardAiGovernanceSummary(
   const hasAnyGovernanceData =
     runInsights.totalCount > 0 ||
     workspaceInventory.total > 0 ||
-    (planEvidenceDebt?.total ?? 0) > 0;
+    (planEvidenceDebt?.total ?? 0) > 0 ||
+    learningGovernance.pendingActions.length > 0;
 
   const penalty =
     Math.min(30, runInsights.failedCount * 10) +
     Math.min(24, runInsights.stalePreviewCount * 8) +
     Math.min(30, approvalRisks.high * 15) +
     Math.min(18, approvalRisks.medium * 6) +
+    Math.min(16, learningGovernance.pendingLearningDraftApprovals * 8) +
+    Math.min(20, learningGovernance.pendingLearningRiskReviews * 10) +
+    Math.min(8, learningGovernance.pendingLearningMemoryReviews * 4) +
+    Math.min(12, learningGovernance.pendingLearningAutomationReviews * 6) +
     Math.min(15, workspaceInventory.duplicateTitleGroups.length * 5) +
     Math.min(15, workspaceInventory.staleMemoryCards.length * 5) +
     Math.min(9, workspaceInventory.untaggedMemoryCards.length * 3) +
@@ -1386,6 +1740,12 @@ export function buildDashboardAiGovernanceSummary(
     staleApprovals: runInsights.stalePreviewCount,
     highRiskApprovals: approvalRisks.high,
     mediumRiskApprovals: approvalRisks.medium,
+    failedLearningAgentEnvelopes:
+      learningObservability.failedAgentEnvelopeCount,
+    latestLearningAuditEventId:
+      learningObservability.latestAuditEvent?.id ?? null,
+    latestLearningReceiptKey:
+      learningObservability.latestReceipt?.idempotencyKey ?? null,
     providerRoutingAssignedCount,
     providerRoutingTotalCount,
     duplicateAssetGroups: workspaceInventory.duplicateTitleGroups.length,
@@ -1394,22 +1754,139 @@ export function buildDashboardAiGovernanceSummary(
     planEvidenceDebt,
     hasAnyGovernanceData,
   });
-  const issueQueue = buildIssueQueue({
-    runInsights,
-    approvalRisks,
-    providerHealth,
-    duplicateAssetGroups: workspaceInventory.duplicateTitleGroups,
-    staleMemoryCards: workspaceInventory.staleMemoryCards,
-    planEvidenceDebt,
-  });
+  const issueQueue = [
+    ...buildIssueQueue({
+      runInsights,
+      approvalRisks,
+      providerHealth,
+      duplicateAssetGroups: workspaceInventory.duplicateTitleGroups,
+      staleMemoryCards: workspaceInventory.staleMemoryCards,
+      planEvidenceDebt,
+    }),
+    ...(learningGovernance.pendingLearningDraftApprovals > 0
+      ? [
+          {
+            id: "issue-learning-draft-approvals",
+            severity:
+              learningGovernance.pendingLearningDraftApprovals > 1
+                ? ("warning" as const)
+                : ("info" as const),
+            title: `有 ${learningGovernance.pendingLearningDraftApprovals} 个学习计划草稿待审批`,
+            body: "学习计划闭环已经生成草稿，但还未完成人工确认。",
+            href: buildLearningCenterHref({
+              learningView: "governance",
+              learningDraftId: learningGovernance.firstDraftApproval?.draftId ?? null,
+              learningGovernanceActionId:
+                learningGovernance.firstDraftApproval?.id ?? null,
+            }),
+            source: "approval" as const,
+          },
+        ]
+      : []),
+    ...(learningGovernance.pendingLearningRiskReviews > 0
+      ? [
+          {
+            id: "issue-learning-risk-reviews",
+            severity: "critical" as const,
+            title: `有 ${learningGovernance.pendingLearningRiskReviews} 个高风险治理动作待复核`,
+            body: "这些风险动作若长期积压，会影响学习计划的安全执行。",
+            href: buildLearningCenterHref({
+              learningView: "governance",
+              learningDraftId: learningGovernance.firstRiskReview?.draftId ?? null,
+              learningGovernanceActionId:
+                learningGovernance.firstRiskReview?.id ?? null,
+            }),
+            source: "approval" as const,
+          },
+        ]
+      : []),
+    ...(learningGovernance.pendingLearningMemoryReviews > 0
+      ? [
+          {
+            id: "issue-learning-memory-reviews",
+            severity: "info" as const,
+            title: `有 ${learningGovernance.pendingLearningMemoryReviews} 个记忆沉淀动作待整理`,
+            body: "建议把高价值记忆资产尽快确认，避免下一轮计划缺少可复用上下文。",
+            href: buildLearningCenterHref({
+              learningView: "governance",
+              learningDraftId:
+                learningGovernance.firstMemoryReview?.draftId ?? null,
+              learningGovernanceActionId:
+                learningGovernance.firstMemoryReview?.id ?? null,
+            }),
+            source: "memory" as const,
+          },
+        ]
+      : []),
+    ...(learningGovernance.pendingLearningAutomationReviews > 0
+      ? [
+          {
+            id: "issue-learning-automation-reviews",
+            severity: "warning" as const,
+            title: `有 ${learningGovernance.pendingLearningAutomationReviews} 个学习自动化建议待处理`,
+            body: "自动化建议若不及时处理，长期闭环节奏就不会真正生效。",
+            href: buildLearningCenterHref({
+              learningView: "governance",
+              learningDraftId:
+                learningGovernance.firstAutomationReview?.draftId ?? null,
+              learningGovernanceActionId:
+                learningGovernance.firstAutomationReview?.id ?? null,
+            }),
+            source: "approval" as const,
+          },
+        ]
+      : []),
+  ];
   const actionQueue = buildActionQueue({
     highRiskApprovals: approvalRisks.high,
     mediumRiskApprovals: approvalRisks.medium,
     failedRuns: runInsights.failedCount,
+    pendingLearningDraftApprovals:
+      learningGovernance.pendingLearningDraftApprovals,
+    pendingLearningRiskReviews:
+      learningGovernance.pendingLearningRiskReviews,
+    pendingLearningMemoryReviews:
+      learningGovernance.pendingLearningMemoryReviews,
+    pendingLearningAutomationReviews:
+      learningGovernance.pendingLearningAutomationReviews,
+    firstLearningDraftApprovalAction: learningGovernance.firstDraftApproval,
+    firstLearningRiskReviewAction: learningGovernance.firstRiskReview,
+    firstLearningMemoryReviewAction: learningGovernance.firstMemoryReview,
+    firstLearningAutomationReviewAction:
+      learningGovernance.firstAutomationReview,
+    failedLearningAgentEnvelopeCount:
+      learningObservability.failedAgentEnvelopeCount,
+    firstFailedLearningAgentEnvelope:
+      learningObservability.firstFailedAgentEnvelope,
     providerRoutingPatchSuggestions,
     planEvidenceDebt,
     workspaceAssetRepairPack,
   });
+
+  if (learningGovernance.pendingActions.length > 0) {
+    recommendations.unshift({
+      id: "learning-governance-pending",
+      severity:
+        learningGovernance.pendingLearningRiskReviews > 0 ? "critical" : "warning",
+      title: `处理 ${learningGovernance.pendingActions.length} 项学习治理动作`,
+      body: "到审批中心统一处理学习计划草稿、风险复核、记忆沉淀和自动化建议。",
+      href: buildLearningCenterHref({
+        learningView: "governance",
+        learningDraftId:
+          learningGovernance.firstDraftApproval?.draftId ??
+          learningGovernance.firstRiskReview?.draftId ??
+          learningGovernance.firstMemoryReview?.draftId ??
+          learningGovernance.firstAutomationReview?.draftId ??
+          null,
+        learningGovernanceActionId:
+          learningGovernance.firstRiskReview?.id ??
+          learningGovernance.firstDraftApproval?.id ??
+          learningGovernance.firstMemoryReview?.id ??
+          learningGovernance.firstAutomationReview?.id ??
+          null,
+      }),
+    });
+  }
 
   return {
     generatedAt: formatGeneratedAt(input.generatedAt),
@@ -1434,6 +1911,7 @@ export function buildDashboardAiGovernanceSummary(
     providerHealth,
     providerHealthBaseline,
     workspaceAssetRepairPack,
+    learningObservability: learningObservabilitySummary,
     providerRoutingAssignedCount,
     providerRoutingTotalCount,
     providerRoutingChecklist,
@@ -1444,6 +1922,7 @@ export function buildDashboardAiGovernanceSummary(
     criticalIssueCount:
       runInsights.failedCount +
       approvalRisks.high +
+      learningGovernance.pendingLearningRiskReviews +
       (planEvidenceDebt?.debtLevel === "critical" ? 1 : 0),
     recommendations,
   };

@@ -1,4 +1,4 @@
-import type { AiRunRecord } from "@shared/ai";
+import type { AiRunRecord, LearningCenterState } from "@shared/ai";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -6,6 +6,7 @@ import { AiEmptyStatePanel } from "@/components/ai/AiEmptyStatePanel";
 import { AiSectionPanel } from "@/components/ai/AiSectionPanel";
 import { buildAiApprovalState } from "@/lib/aiApprovals";
 import { formatFeatureLabel, formatRunTime } from "@/lib/aiDisplay";
+import { trpc } from "@/lib/trpc";
 import { BellRing, Bot, ExternalLink } from "lucide-react";
 import { Link } from "wouter";
 
@@ -21,7 +22,39 @@ export function AiApprovalCenterCard({
   onRequestNotifications,
 }: AiApprovalCenterCardProps) {
   const state = buildAiApprovalState(runs);
+  const learningCenterQuery = trpc.ai.getLearningCenter.useQuery(undefined, {
+    refetchOnWindowFocus: false,
+  });
+  const learningState = learningCenterQuery.data ?? null;
   const primaryPendingRun = state.recentPendingPreviewRuns[0] ?? null;
+  const pendingLearningGovernanceActions =
+    learningState?.governanceActions.filter(action => action.status === "pending") ??
+    [];
+  const learningGovernanceTypeCounts = pendingLearningGovernanceActions.reduce(
+    (map, action) => {
+      map.set(action.type, (map.get(action.type) ?? 0) + 1);
+      return map;
+    },
+    new Map<string, number>()
+  );
+  const primaryGovernanceHref = "/ai?section=ai-approval-inbox";
+
+  function renderGovernanceSummaryLine(
+    action: LearningCenterState["governanceActions"][number]
+  ) {
+    switch (action.resourceType) {
+      case "draft":
+        return "学习计划草稿待审批";
+      case "risk":
+        return "风险复核待处理";
+      case "memory":
+        return "记忆资产复核待处理";
+      case "automation":
+        return "自动化推荐待处理";
+      default:
+        return "治理动作待处理";
+    }
+  }
 
   return (
     <Card className="glass-card border-0">
@@ -65,31 +98,67 @@ export function AiApprovalCenterCard({
           <AiSectionPanel
             title={
               <span className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                审批分布
+                学习治理动作
               </span>
             }
             className="rounded-xl border border-border/60 bg-background/40 p-4"
           >
-            <div className="flex flex-wrap gap-2">
-              {state.featureBreakdown.length === 0 ? (
+            <p className="mt-2 text-2xl font-semibold">
+              {pendingLearningGovernanceActions.length}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {pendingLearningGovernanceActions.length === 0 ? (
                 <span className="text-sm text-muted-foreground">
-                  当前没有待审批项
+                  当前没有待处理的学习治理动作
                 </span>
               ) : (
-                state.featureBreakdown.map(item => (
-                  <Badge key={item.feature} variant="outline">
-                    {item.label} {item.count}
-                  </Badge>
-                ))
+                Array.from(learningGovernanceTypeCounts.entries()).map(
+                  ([type, count]) => (
+                    <Badge key={type} variant="outline">
+                      {type} {count}
+                    </Badge>
+                  )
+                )
               )}
             </div>
           </AiSectionPanel>
         </div>
 
-        {state.recentPendingPreviewRuns.length === 0 ? (
+        {pendingLearningGovernanceActions.length > 0 ? (
+          <div className="space-y-3">
+            {pendingLearningGovernanceActions.slice(0, 4).map(action => (
+              <AiSectionPanel
+                key={action.id}
+                title={
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    <span>{action.title}</span>
+                    <Badge variant="outline">{action.type}</Badge>
+                  </span>
+                }
+                description={renderGovernanceSummaryLine(action)}
+                actions={
+                  <Button asChild size="sm">
+                    <Link href={primaryGovernanceHref}>
+                      <ExternalLink />
+                      打开治理
+                    </Link>
+                  </Button>
+                }
+                className="rounded-xl border border-border/60 bg-background/40 p-4"
+              >
+                <p className="text-sm text-muted-foreground line-clamp-2">
+                  {action.summary}
+                </p>
+              </AiSectionPanel>
+            ))}
+          </div>
+        ) : null}
+
+        {state.recentPendingPreviewRuns.length === 0 &&
+        pendingLearningGovernanceActions.length === 0 ? (
           <AiEmptyStatePanel>
             当前没有待审批 AI
-            草稿。自动化或文件工作流生成新草稿后，会在这里集中出现。
+            草稿，也没有学习治理动作。自动化或文件工作流生成新草稿后，会在这里集中出现。
           </AiEmptyStatePanel>
         ) : (
           <div className="space-y-3">
@@ -97,10 +166,10 @@ export function AiApprovalCenterCard({
               <AiSectionPanel
                 key={run.id}
                 title={
-                  <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex flex-wrap items-center gap-2">
                     <span>{formatFeatureLabel(run.feature)}</span>
                     <Badge variant="outline">{run.operations.length} 条操作</Badge>
-                  </div>
+                  </span>
                 }
                 description={`最近更新于 ${formatRunTime(run.updatedAt)}`}
                 actions={
@@ -127,7 +196,9 @@ export function AiApprovalCenterCard({
               href={
                 primaryPendingRun
                   ? `/ai?runId=${encodeURIComponent(primaryPendingRun.id)}`
-                  : "/ai"
+                  : pendingLearningGovernanceActions.length > 0
+                    ? primaryGovernanceHref
+                    : "/ai"
               }
             >
               <Bot />

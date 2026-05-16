@@ -16,13 +16,43 @@ import {
   aiConfigProfilesStateSchema,
   aiConfigTestInputSchema,
   aiProviderConfigImportModeSchema,
-  mapAiRunFeatureToRouteScope,
   aiConfigMutationInputSchema,
   aiConfigInputSchema,
   aiConfigSchema,
   aiPreviewSchema,
   aiRunLogSchema,
   aiRunRecordSchema,
+  jsonObjectSchema,
+  learningAgentDefinitionSchema,
+  learningAgentEnvelopeSchema,
+  learningAutomationRecommendationApplyInputSchema,
+  learningAutomationRecommendationApplyResultSchema,
+  learningAutomationRecommendationUndoInputSchema,
+  learningAutomationRecommendationUndoResultSchema,
+  learningGovernanceActionResolutionInputSchema,
+  learningGovernanceActionResolutionResultSchema,
+  learningCenterStateSchema,
+  learningGovernanceActionSchema,
+  learningMemoryAgentInputSchema,
+  learningMemoryAgentOutputSchema,
+  learningPlanActivationResultSchema,
+  learningPlanActivationInputSchema,
+  learningPlanApprovalInputSchema,
+  learningPlanApprovalResultSchema,
+  learningPlanDraftSchema,
+  learningPlanGenerationInputSchema,
+  learningPlanGenerationResultSchema,
+  learningPlanReplayInputSchema,
+  learningPlanReplayResultSchema,
+  learningPlanSnapshotSchema,
+  learningPlanUndoInputSchema,
+  learningPlanUndoResultSchema,
+  learningPlannerInputSchema,
+  learningPlannerOutputSchema,
+  learningRiskAgentInputSchema,
+  learningRiskAgentOutputSchema,
+  learningRiskSchema,
+  mapAiRunFeatureToRouteScope,
   type AiAppliedOperation,
   type AiConfig,
   type AiConfigInput,
@@ -38,12 +68,43 @@ import {
   type AiProviderProfile,
   type AiProviderRouteScope,
   type AiRunRecord,
+  type JsonObject,
+  type LearningAgentDefinition,
+  type LearningAgentEnvelope,
+  type LearningAutomationRecommendationApplyInput,
+  type LearningAutomationRecommendationApplyResult,
+  type LearningAutomationRecommendationUndoInput,
+  type LearningAutomationRecommendationUndoResult,
+  type LearningGovernanceActionResolutionInput,
+  type LearningGovernanceActionResolutionResult,
+  type LearningAuditEvent,
+  type LearningCenterState,
+  type LearningGovernanceAction,
+  type LearningMemoryAgentOutput,
+  type LearningMutationReceipt,
+  type LearningPlanDraft,
+  type LearningPlanGenerationInput,
+  type LearningPlanSnapshot,
+  type LearningPlannerInput,
+  type LearningPlannerOutput,
+  type LearningRisk,
+  type LearningRiskAgentOutput,
 } from "../shared/ai";
 import {
   aiMemoryCardSchema,
   aiMemoryCardsSchema,
+  learningMemoryAssetSchema,
   type AiMemoryCard,
+  type LearningMemoryAsset,
 } from "../shared/aiMemory";
+import {
+  automationRuleDraftSchema,
+  learningAutomationRecommendationSchema,
+  automationRuleSchema,
+  automationRulesSchema,
+  type LearningAutomationRecommendation,
+  type AutomationRule,
+} from "../shared/automation";
 import { systemAiHealthSchema, type SystemAiHealth } from "../shared/system";
 import {
   DEFAULT_AI_CONFIG,
@@ -82,11 +143,94 @@ const AI_CONFIG_PROFILES_SETTING_KEY = "ai-config-profiles-v2";
 const AI_RUN_LOG_SETTING_KEY = "ai-run-log-v1";
 const AI_FILE_CACHE_SETTING_KEY = "ai-file-cache-v1";
 const AI_ASSISTANT_ASSETS_KEY = "ai-assistant-assets-v1";
+const AI_LEARNING_CENTER_SETTING_KEY = "ai-learning-center-v1";
+const AUTOMATION_RULES_KEY = "automation-rules-v1";
 const MAX_STORED_RUNS = 15;
 const MAX_STORED_FILE_CACHE_ENTRIES = 4;
 const MAX_STORED_FILE_CACHE_TEXT = 10000;
 const CUSTOM_RECORD_META_START = "[[YURRITIME_CUSTOM_RECORD_META]]";
 const CUSTOM_RECORD_META_END = "[[/YURRITIME_CUSTOM_RECORD_META]]";
+
+const LEARNING_DRAFT_STATE_TRANSITIONS = {
+  draft: ["validated", "rejected"],
+  validated: ["approved", "rejected"],
+  approved: ["executed", "rejected"],
+  executed: ["undone"],
+  replayed: ["approved", "rejected"],
+  rejected: [],
+  undone: [],
+} as const;
+
+const LEARNING_AGENT_DEFINITIONS = {
+  planner: learningAgentDefinitionSchema.parse({
+    id: "learning-planner",
+    role: "planner",
+    responsibility:
+      "根据结构化学习上下文生成可审批的学习计划草稿与复盘摘要。",
+    inputSchema: "learningPlannerInputV1",
+    outputSchema: "learningPlannerOutputV1",
+    errorSchema: "learningAgentErrorV1",
+    validationRuleIds: [
+      "plan-window-valid",
+      "step-dates-in-window",
+      "step-dependencies-resolved",
+    ],
+    logFields: [
+      "traceId",
+      "workflowId",
+      "idempotencyKey",
+      "routeScope",
+      "startedAt",
+      "completedAt",
+      "durationMs",
+      "provider",
+    ],
+  }),
+  riskAssessor: learningAgentDefinitionSchema.parse({
+    id: "learning-risk-assessor",
+    role: "risk-assessor",
+    responsibility:
+      "对学习计划草稿进行风险识别，输出结构化风险、触发信号与缓解措施。",
+    inputSchema: "learningRiskAgentInputV1",
+    outputSchema: "learningRiskAgentOutputV1",
+    errorSchema: "learningAgentErrorV1",
+    validationRuleIds: ["risk-step-links-valid", "risk-mitigation-present"],
+    logFields: [
+      "traceId",
+      "workflowId",
+      "idempotencyKey",
+      "routeScope",
+      "startedAt",
+      "completedAt",
+      "durationMs",
+      "provider",
+    ],
+  }),
+  memoryCurator: learningAgentDefinitionSchema.parse({
+    id: "learning-memory-curator",
+    role: "memory-curator",
+    responsibility:
+      "从复盘与计划中沉淀可复用的记忆资产，供后续计划与治理复用。",
+    inputSchema: "learningMemoryAgentInputV1",
+    outputSchema: "learningMemoryAgentOutputV1",
+    errorSchema: "learningAgentErrorV1",
+    validationRuleIds: [
+      "memory-step-links-valid",
+      "memory-summary-present",
+      "memory-action-explainable",
+    ],
+    logFields: [
+      "traceId",
+      "workflowId",
+      "idempotencyKey",
+      "routeScope",
+      "startedAt",
+      "completedAt",
+      "durationMs",
+      "provider",
+    ],
+  }),
+} as const;
 
 const aiFileCacheEntrySchema = z.object({
   fileId: z.number().int().positive(),
@@ -987,6 +1131,884 @@ function buildDataContextText(data: unknown) {
   return chunkText(JSON.stringify(data, null, 2), 16000);
 }
 
+function toLearningJsonObject(value: unknown) {
+  return jsonObjectSchema.parse(JSON.parse(JSON.stringify(value)));
+}
+
+function createLearningId(prefix: string) {
+  return `${prefix}_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
+}
+
+function addDaysToDateString(dateKey: string, days: number) {
+  const parsed = new Date(`${dateKey}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) return dateKey;
+  parsed.setUTCDate(parsed.getUTCDate() + days);
+  return parsed.toISOString().slice(0, 10);
+}
+
+function buildLearningWindow(horizon: LearningPlanGenerationInput["horizon"]) {
+  const startDate = getTodayDateString();
+  return {
+    startDate,
+    endDate:
+      horizon === "day"
+        ? startDate
+        : horizon === "week"
+          ? addDaysToDateString(startDate, 6)
+          : addDaysToDateString(startDate, 29),
+    timezone: "Etc/UTC",
+  };
+}
+
+function createLearningAutomationRuleId(recommendationId: string) {
+  return `learning_${recommendationId}`.slice(0, 64);
+}
+
+function createLearningAutomationSeedRule(input: {
+  label: string;
+  feature: AutomationRule["feature"];
+  scheduleType: "daily" | "weekly";
+  time: string;
+  weekday?: number | null;
+  reviewPeriod?: "week" | "month";
+  planHorizon?: "day" | "week";
+  planGoal?: string;
+  workflowPeriod?: "week" | "month";
+  workflowHorizon?: "day" | "week";
+  workflowObjective?: string;
+}) {
+  const now = new Date().toISOString();
+  return automationRuleSchema.parse({
+    id: `rule_${randomUUID().replace(/-/g, "").slice(0, 12)}`,
+    label: input.label,
+    enabled: true,
+    feature: input.feature,
+    scheduleType: input.scheduleType,
+    time: input.time,
+    weekday: input.weekday ?? null,
+    conditionType: "none",
+    conditionThreshold: 1,
+    conditionWindow: "today",
+    conditionTag: "",
+    reviewPeriod: input.reviewPeriod ?? "week",
+    focus: "",
+    planHorizon: input.planHorizon ?? "week",
+    planGoal: input.planGoal ?? "",
+    workflowPeriod: input.workflowPeriod ?? "week",
+    workflowHorizon: input.workflowHorizon ?? "week",
+    workflowObjective: input.workflowObjective ?? "",
+    createdAt: now,
+    updatedAt: now,
+    lastTriggeredAt: null,
+    lastCompletedAt: null,
+  });
+}
+
+function getLearningStarterAutomationRules() {
+  return automationRulesSchema.parse([
+    createLearningAutomationSeedRule({
+      feature: "alerts",
+      label: "每日 AI Alerts",
+      scheduleType: "daily",
+      time: "21:00",
+    }),
+    createLearningAutomationSeedRule({
+      feature: "review",
+      label: "周日周复盘",
+      scheduleType: "weekly",
+      time: "20:30",
+      weekday: 0,
+      reviewPeriod: "week",
+    }),
+    createLearningAutomationSeedRule({
+      feature: "planning",
+      label: "周日周规划",
+      scheduleType: "weekly",
+      time: "20:45",
+      weekday: 0,
+      planHorizon: "week",
+      planGoal: "根据最近状态，为下一周生成可执行的计划草稿",
+    }),
+    createLearningAutomationSeedRule({
+      feature: "workflow",
+      label: "周日晚恢复计划",
+      scheduleType: "weekly",
+      time: "21:00",
+      weekday: 0,
+      workflowPeriod: "week",
+      workflowHorizon: "week",
+      workflowObjective: "根据最近状态，自动生成下一周的恢复型计划",
+    }),
+  ]);
+}
+
+async function getLearningAutomationRules(userId: number) {
+  const raw = await db.getUserSetting(userId, AUTOMATION_RULES_KEY);
+  return parseJsonSetting(raw, getLearningStarterAutomationRules(), automationRulesSchema);
+}
+
+async function saveLearningAutomationRules(userId: number, rules: AutomationRule[]) {
+  const parsedRules = automationRulesSchema.parse(rules);
+  await db.setUserSetting(userId, AUTOMATION_RULES_KEY, JSON.stringify(parsedRules));
+  return parsedRules;
+}
+
+function upsertLearningAutomationRule(
+  rules: AutomationRule[],
+  nextRule: AutomationRule
+) {
+  const existing = rules.find(rule => rule.id === nextRule.id);
+  const now = new Date().toISOString();
+  return automationRulesSchema.parse([
+    automationRuleSchema.parse({
+      ...nextRule,
+      createdAt: existing?.createdAt ?? nextRule.createdAt ?? now,
+      updatedAt: now,
+      lastTriggeredAt: existing?.lastTriggeredAt ?? nextRule.lastTriggeredAt ?? null,
+      lastCompletedAt:
+        existing?.lastCompletedAt ?? nextRule.lastCompletedAt ?? null,
+    }),
+    ...rules.filter(rule => rule.id !== nextRule.id),
+  ]);
+}
+
+function buildAutomationRuleFromRecommendation(
+  recommendation: LearningAutomationRecommendation
+) {
+  const now = new Date().toISOString();
+  return automationRuleSchema.parse({
+    id: createLearningAutomationRuleId(recommendation.id),
+    label: recommendation.ruleDraft.label,
+    enabled: true,
+    feature: recommendation.ruleDraft.feature,
+    aiOperationMode: recommendation.ruleDraft.aiOperationMode,
+    scheduleType: recommendation.ruleDraft.scheduleType,
+    time: recommendation.ruleDraft.time,
+    weekday: recommendation.ruleDraft.weekday,
+    conditionType: recommendation.ruleDraft.conditionType,
+    conditionThreshold: recommendation.ruleDraft.conditionThreshold,
+    conditionWindow: recommendation.ruleDraft.conditionWindow,
+    conditionTag: recommendation.ruleDraft.conditionTag,
+    reviewPeriod: recommendation.ruleDraft.reviewPeriod,
+    focus: recommendation.ruleDraft.focus,
+    planHorizon: recommendation.ruleDraft.planHorizon,
+    planGoal: recommendation.ruleDraft.planGoal,
+    workflowPeriod: recommendation.ruleDraft.workflowPeriod,
+    workflowHorizon: recommendation.ruleDraft.workflowHorizon,
+    workflowObjective: recommendation.ruleDraft.workflowObjective,
+    createdAt: now,
+    updatedAt: now,
+    lastTriggeredAt: null,
+    lastCompletedAt: null,
+  });
+}
+
+function prependLearningItems<T extends { id: string }>(
+  current: T[],
+  next: T | T[],
+  max: number
+) {
+  const items = Array.isArray(next) ? next : [next];
+  const seen = new Set(items.map(item => item.id));
+  return [...items, ...current.filter(item => !seen.has(item.id))].slice(0, max);
+}
+
+function replaceLearningItem<T extends { id: string }>(current: T[], next: T) {
+  return current.map(item => (item.id === next.id ? next : item));
+}
+
+function createLearningValidationIssue(
+  path: Array<string | number>,
+  message: string
+) {
+  return {
+    path,
+    severity: "error" as const,
+    message,
+  };
+}
+
+function assertLearningDraftTransition(
+  from: LearningPlanDraft["state"],
+  to: LearningPlanDraft["state"]
+) {
+  const allowed = (LEARNING_DRAFT_STATE_TRANSITIONS[from] ??
+    []) as ReadonlyArray<LearningPlanDraft["state"]>;
+  if (!allowed.includes(to)) {
+    throw new Error(`Invalid learning draft state transition: ${from} -> ${to}`);
+  }
+}
+
+function buildLearningAgentError(error: unknown, code = "learning-agent-failed") {
+  return {
+    code,
+    message: error instanceof Error ? error.message : String(error),
+    retryable: false,
+    details: null,
+  };
+}
+
+function buildLearningAuditActor(role: LearningAgentDefinition["role"]) {
+  switch (role) {
+    case "planner":
+      return "planner" as const;
+    case "memory-curator":
+      return "memory-curator" as const;
+    case "risk-assessor":
+      return "risk-assessor" as const;
+    case "governance-coordinator":
+      return "governance-coordinator" as const;
+  }
+}
+
+function buildLearningPlanValidationIssues(output: LearningPlannerOutput) {
+  const issues: Array<ReturnType<typeof createLearningValidationIssue>> = [];
+  const { plan } = output;
+  if (plan.window.endDate.localeCompare(plan.window.startDate) < 0) {
+    issues.push(
+      createLearningValidationIssue(
+        ["plan", "window", "endDate"],
+        "Plan end date must be on or after start date"
+      )
+    );
+  }
+
+  const stepIds = new Set(plan.steps.map(step => step.id));
+  plan.steps.forEach((step, index) => {
+    if (step.plannedDate.localeCompare(plan.window.startDate) < 0) {
+      issues.push(
+        createLearningValidationIssue(
+          ["plan", "steps", index, "plannedDate"],
+          "Plan step date must not be earlier than plan start date"
+        )
+      );
+    }
+    if (step.plannedDate.localeCompare(plan.window.endDate) > 0) {
+      issues.push(
+        createLearningValidationIssue(
+          ["plan", "steps", index, "plannedDate"],
+          "Plan step date must not be later than plan end date"
+        )
+      );
+    }
+    step.dependencies.forEach((dependencyId, dependencyIndex) => {
+      if (!stepIds.has(dependencyId)) {
+        issues.push(
+          createLearningValidationIssue(
+            ["plan", "steps", index, "dependencies", dependencyIndex],
+            "Plan dependency must reference an existing step id"
+          )
+        );
+      }
+      if (dependencyId === step.id) {
+        issues.push(
+          createLearningValidationIssue(
+            ["plan", "steps", index, "dependencies", dependencyIndex],
+            "Plan dependency must not reference the current step"
+          )
+        );
+      }
+    });
+  });
+
+  return issues;
+}
+
+function buildLearningRiskValidationIssues(
+  output: LearningRiskAgentOutput,
+  plan: LearningPlannerOutput["plan"]
+) {
+  const stepIds = new Set(plan.steps.map(step => step.id));
+  const issues: Array<ReturnType<typeof createLearningValidationIssue>> = [];
+  output.risks.forEach((risk, index) => {
+    risk.relatedStepIds.forEach((stepId, stepIndex) => {
+      if (!stepIds.has(stepId)) {
+        issues.push(
+          createLearningValidationIssue(
+            ["risks", index, "relatedStepIds", stepIndex],
+            "Risk related step id must exist in the generated plan"
+          )
+        );
+      }
+    });
+  });
+  return issues;
+}
+
+function buildLearningMemoryValidationIssues(
+  output: LearningMemoryAgentOutput,
+  plan: LearningPlannerOutput["plan"]
+) {
+  const stepIds = new Set(plan.steps.map(step => step.id));
+  const issues: Array<ReturnType<typeof createLearningValidationIssue>> = [];
+  output.memoryAssets.forEach((asset, index) => {
+    asset.relatedStepIds.forEach((stepId, stepIndex) => {
+      if (!stepIds.has(stepId)) {
+        issues.push(
+          createLearningValidationIssue(
+            ["memoryAssets", index, "relatedStepIds", stepIndex],
+            "Memory asset related step id must exist in the generated plan"
+          )
+        );
+      }
+    });
+  });
+  return issues;
+}
+
+type StructuredLearningAgentSuccess<TOutput extends JsonObject> = {
+  ok: true;
+  output: TOutput;
+  envelope: LearningAgentEnvelope;
+};
+
+type StructuredLearningAgentFailure = {
+  ok: false;
+  error: Error;
+  envelope: LearningAgentEnvelope;
+};
+
+type StructuredLearningAgentResult<TOutput extends JsonObject> =
+  | StructuredLearningAgentSuccess<TOutput>
+  | StructuredLearningAgentFailure;
+
+async function executeStructuredLearningAgent<TInput extends JsonObject, TOutput extends JsonObject>(
+  userId: number,
+  input: {
+    traceId: string;
+    workflowId: string;
+    idempotencyKey: string;
+    routeScope: AiProviderRouteScope;
+    definition: LearningAgentDefinition;
+    action: LearningAgentEnvelope["action"];
+    payload: TInput;
+    outputSchema: z.ZodType<TOutput>;
+    buildMessages: (
+      profile: AiProviderProfile
+    ) => Array<{ role: "system" | "user" | "assistant"; content: string }>;
+    validateOutput?: (output: TOutput) => Array<{
+      path: Array<string | number>;
+      severity: "error";
+      message: string;
+    }>;
+  }
+): Promise<StructuredLearningAgentResult<TOutput>> {
+  const startedAt = new Date().toISOString();
+
+  try {
+    const { provider, responseText } = await executeAiChatWithFallback(
+      userId,
+      input.routeScope,
+      profile => input.buildMessages(profile)
+    );
+    const parsedOutput = input.outputSchema.parse(
+      JSON.parse(extractJsonPayload(responseText))
+    );
+    const validationIssues = input.validateOutput?.(parsedOutput) ?? [];
+    if (validationIssues.length > 0) {
+      const completedAt = new Date().toISOString();
+      return {
+        ok: false,
+        error: new Error("Structured agent output failed validation"),
+        envelope: learningAgentEnvelopeSchema.parse({
+          id: createLearningId("agent"),
+          traceId: input.traceId,
+          workflowId: input.workflowId,
+          agent: input.definition,
+          action: input.action,
+          status: "failed",
+          inputSchema: input.definition.inputSchema,
+          inputPayload: input.payload,
+          outputSchema: input.definition.outputSchema,
+          outputPayload: toLearningJsonObject(parsedOutput),
+          validation: {
+            passed: false,
+            issues: validationIssues,
+          },
+          error: buildLearningAgentError(
+            new Error("Structured agent output failed validation"),
+            "learning-agent-validation-failed"
+          ),
+          log: {
+            idempotencyKey: input.idempotencyKey,
+            routeScope: input.routeScope,
+            startedAt,
+            completedAt,
+            durationMs:
+              new Date(completedAt).getTime() - new Date(startedAt).getTime(),
+            provider,
+          },
+          createdAt: startedAt,
+        }),
+      };
+    }
+
+    const completedAt = new Date().toISOString();
+    return {
+      ok: true,
+      output: parsedOutput,
+      envelope: learningAgentEnvelopeSchema.parse({
+        id: createLearningId("agent"),
+        traceId: input.traceId,
+        workflowId: input.workflowId,
+        agent: input.definition,
+        action: input.action,
+        status: "completed",
+        inputSchema: input.definition.inputSchema,
+        inputPayload: input.payload,
+        outputSchema: input.definition.outputSchema,
+        outputPayload: toLearningJsonObject(parsedOutput),
+        validation: {
+          passed: true,
+          issues: [],
+        },
+        error: null,
+        log: {
+          idempotencyKey: input.idempotencyKey,
+          routeScope: input.routeScope,
+          startedAt,
+          completedAt,
+          durationMs:
+            new Date(completedAt).getTime() - new Date(startedAt).getTime(),
+          provider,
+        },
+        createdAt: startedAt,
+      }),
+    };
+  } catch (error) {
+    const completedAt = new Date().toISOString();
+    const provider = await getPrimaryProviderSnapshotForUser(userId);
+    return {
+      ok: false,
+      error: error instanceof Error ? error : new Error(String(error)),
+      envelope: learningAgentEnvelopeSchema.parse({
+        id: createLearningId("agent"),
+        traceId: input.traceId,
+        workflowId: input.workflowId,
+        agent: input.definition,
+        action: input.action,
+        status: "failed",
+        inputSchema: input.definition.inputSchema,
+        inputPayload: input.payload,
+        outputSchema: null,
+        outputPayload: null,
+        validation: {
+          passed: false,
+          issues: [
+            createLearningValidationIssue(
+              [],
+              error instanceof Error ? error.message : String(error)
+            ),
+          ],
+        },
+        error: buildLearningAgentError(error),
+        log: {
+          idempotencyKey: input.idempotencyKey,
+          routeScope: input.routeScope,
+          startedAt,
+          completedAt,
+          durationMs:
+            new Date(completedAt).getTime() - new Date(startedAt).getTime(),
+          provider,
+        },
+        createdAt: startedAt,
+      }),
+    };
+  }
+}
+
+async function getStoredLearningCenterState(userId: number) {
+  const raw = await db.getUserSetting(userId, AI_LEARNING_CENTER_SETTING_KEY);
+  return parseJsonSetting(raw, learningCenterStateSchema.parse({}), learningCenterStateSchema);
+}
+
+async function setStoredLearningCenterState(
+  userId: number,
+  state: LearningCenterState
+) {
+  const normalized = learningCenterStateSchema.parse(state);
+  await db.setUserSetting(
+    userId,
+    AI_LEARNING_CENTER_SETTING_KEY,
+    JSON.stringify(normalized)
+  );
+  return normalized;
+}
+
+function getLearningReceipt(
+  state: LearningCenterState,
+  action: LearningMutationReceipt["action"],
+  idempotencyKey: string
+) {
+  return (
+    state.receipts.find(
+      receipt =>
+        receipt.action === action && receipt.idempotencyKey === idempotencyKey
+    ) ?? null
+  );
+}
+
+function appendLearningReceipt(
+  state: LearningCenterState,
+  action: LearningMutationReceipt["action"],
+  idempotencyKey: string,
+  resourceType: LearningMutationReceipt["resourceType"],
+  resourceId: string,
+  responseSnapshot: JsonObject
+) {
+  return learningCenterStateSchema.parse({
+    ...state,
+    receipts: [
+      {
+        idempotencyKey,
+        action,
+        resourceType,
+        resourceId,
+        responseSnapshot,
+        createdAt: new Date().toISOString(),
+      },
+      ...state.receipts.filter(
+        receipt =>
+          !(
+            receipt.action === action &&
+            receipt.idempotencyKey === idempotencyKey
+          )
+      ),
+    ].slice(0, 64),
+  });
+}
+
+function createLearningAuditEvent(input: {
+  type: LearningAuditEvent["type"];
+  actor: LearningAuditEvent["actor"];
+  entityType: LearningAuditEvent["entityType"];
+  entityId: string;
+  idempotencyKey?: string | null;
+  summary: string;
+  snapshot?: JsonObject | null;
+}) {
+  return {
+    id: createLearningId("audit"),
+    type: input.type,
+    actor: input.actor,
+    entityType: input.entityType,
+    entityId: input.entityId,
+    idempotencyKey: input.idempotencyKey ?? null,
+    summary: input.summary,
+    snapshot: input.snapshot ?? null,
+    createdAt: new Date().toISOString(),
+    undoneAt: null,
+  };
+}
+
+function buildActiveLearningPlanSummary(state: LearningCenterState) {
+  if (!state.activePlanId) return null;
+  const plan = state.plans.find(item => item.id === state.activePlanId);
+  if (!plan) return null;
+  return {
+    id: plan.id,
+    title: plan.title,
+    summary: plan.summary,
+    horizon: plan.horizon,
+  };
+}
+
+function buildLearningOpenRiskSummary(state: LearningCenterState) {
+  return state.risks
+    .filter(risk => risk.status !== "closed")
+    .slice(0, 12)
+    .map(risk => ({
+      id: risk.id,
+      title: risk.title,
+      severity: risk.severity,
+      summary: risk.summary,
+    }));
+}
+
+function buildLearningMemorySummary(state: LearningCenterState) {
+  return state.memoryAssets
+    .filter(asset => asset.status !== "archived")
+    .slice(0, 12)
+    .map(asset => ({
+      id: asset.id,
+      title: asset.title,
+      kind: asset.kind,
+      summary: asset.summary,
+      tags: asset.tags,
+    }));
+}
+
+function buildLearningAutomationRecommendations(input: {
+  draftId: string;
+  draft: LearningPlanDraft;
+  risks: LearningRisk[];
+  memoryAssets: LearningMemoryAsset[];
+}) {
+  const now = new Date().toISOString();
+  const recommendations: LearningAutomationRecommendation[] = [];
+
+  recommendations.push(
+    learningAutomationRecommendationSchema.parse({
+      id: createLearningId("auto"),
+      draftId: input.draftId,
+      planId: null,
+      kind: "plan-review",
+      status: "draft",
+      title: `每周闭环规划：${input.draft.title}`,
+      reason: "为学习计划建立固定复盘与下一轮计划生成的节奏。",
+      sourceAgentId: LEARNING_AGENT_DEFINITIONS.planner.id,
+      governanceActionId: null,
+      ruleDraft: automationRuleDraftSchema.parse({
+        label: `${input.draft.title} 周规划`,
+        feature: "planning",
+        aiOperationMode: "learning-plan",
+        scheduleType: "weekly",
+        time: "20:45",
+        weekday: 0,
+        planHorizon: input.draft.horizon === "day" ? "day" : "week",
+        planGoal: input.draft.objective,
+      }),
+      createdAt: now,
+      updatedAt: now,
+      appliedRuleId: null,
+      appliedAt: null,
+      undoneAt: null,
+    })
+  );
+
+  if (input.memoryAssets.length > 0) {
+    recommendations.push(
+      learningAutomationRecommendationSchema.parse({
+        id: createLearningId("auto"),
+        draftId: input.draftId,
+        planId: null,
+        kind: "memory-review",
+        status: "draft",
+        title: "每周记忆资产复审",
+        reason: "将本轮沉淀的记忆资产定期回收进下一轮学习计划。",
+        sourceAgentId: LEARNING_AGENT_DEFINITIONS.memoryCurator.id,
+        governanceActionId: null,
+        ruleDraft: automationRuleDraftSchema.parse({
+          label: "学习记忆资产复审",
+          feature: "review",
+          scheduleType: "weekly",
+          time: "20:15",
+          weekday: 0,
+          reviewPeriod: "week",
+          focus: input.memoryAssets
+            .slice(0, 3)
+            .map(asset => asset.title)
+            .join(" / "),
+        }),
+        createdAt: now,
+        updatedAt: now,
+        appliedRuleId: null,
+        appliedAt: null,
+        undoneAt: null,
+      })
+    );
+  }
+
+  if (
+    input.risks.some(risk => risk.severity === "high" || risk.severity === "critical")
+  ) {
+    recommendations.push(
+      learningAutomationRecommendationSchema.parse({
+        id: createLearningId("auto"),
+        draftId: input.draftId,
+        planId: null,
+        kind: "risk-guardrail",
+        status: "draft",
+        title: "高风险学习守护提醒",
+        reason: "针对高风险节点增加每日提醒，防止计划偏离后无人跟进。",
+        sourceAgentId: LEARNING_AGENT_DEFINITIONS.riskAssessor.id,
+        governanceActionId: null,
+        ruleDraft: automationRuleDraftSchema.parse({
+          label: "高风险学习守护提醒",
+          feature: "alerts",
+          scheduleType: "daily",
+          time: "20:30",
+        }),
+        createdAt: now,
+        updatedAt: now,
+        appliedRuleId: null,
+        appliedAt: null,
+        undoneAt: null,
+      })
+    );
+  }
+
+  return recommendations;
+}
+
+function buildLearningGovernanceBundle(input: {
+  draft: LearningPlanDraft;
+  risks: LearningRisk[];
+  memoryAssets: LearningMemoryAsset[];
+  automationRecommendations: LearningAutomationRecommendation[];
+}) {
+  const now = new Date().toISOString();
+  const actions: LearningGovernanceAction[] = [];
+
+  actions.push(
+    learningGovernanceActionSchema.parse({
+      id: createLearningId("gov"),
+      type: "approve-draft",
+      status: "pending",
+      resourceType: "draft",
+      resourceId: input.draft.id,
+      draftId: input.draft.id,
+      planId: null,
+      title: "审批学习计划草稿",
+      summary: "草稿已通过结构化校验，等待用户审批后进入执行阶段。",
+      requiresApproval: true,
+      createdAt: now,
+      updatedAt: now,
+      approvedAt: null,
+      executedAt: null,
+      undoneAt: null,
+    })
+  );
+
+  actions.push(
+    learningGovernanceActionSchema.parse({
+      id: createLearningId("gov"),
+      type: "activate-plan",
+      status: "pending",
+      resourceType: "draft",
+      resourceId: input.draft.id,
+      draftId: input.draft.id,
+      planId: null,
+      title: "执行学习计划",
+      summary: "审批通过后，将计划激活为当前生效版本，并保留可回滚快照。",
+      requiresApproval: false,
+      createdAt: now,
+      updatedAt: now,
+      approvedAt: null,
+      executedAt: null,
+      undoneAt: null,
+    })
+  );
+
+  if (input.memoryAssets.length > 0) {
+    actions.push(
+      learningGovernanceActionSchema.parse({
+        id: createLearningId("gov"),
+        type: "review-memory",
+        status: "pending",
+        resourceType: "draft",
+        resourceId: input.draft.id,
+        draftId: input.draft.id,
+        planId: null,
+        title: "检查本轮记忆资产沉淀",
+        summary: "确认沉淀的记忆资产足够具体，可被下一轮计划和自动化复用。",
+        requiresApproval: false,
+        createdAt: now,
+        updatedAt: now,
+        approvedAt: null,
+        executedAt: null,
+        undoneAt: null,
+      })
+    );
+  }
+
+  const updatedRisks = input.risks.map(risk => {
+    if (risk.severity !== "high" && risk.severity !== "critical") {
+      return risk;
+    }
+    const action = learningGovernanceActionSchema.parse({
+      id: createLearningId("gov"),
+      type: "review-risk",
+      status: "pending",
+      resourceType: "risk",
+      resourceId: risk.id,
+      draftId: input.draft.id,
+      planId: null,
+      title: `高风险复核：${risk.title}`,
+      summary: risk.mitigation,
+      requiresApproval: false,
+      createdAt: now,
+      updatedAt: now,
+      approvedAt: null,
+      executedAt: null,
+      undoneAt: null,
+    });
+    actions.push(action);
+    return learningRiskSchema.parse({
+      ...risk,
+      governanceActionId: action.id,
+      updatedAt: now,
+    });
+  });
+
+  const updatedRecommendations = input.automationRecommendations.map(
+    recommendation => {
+      const action = learningGovernanceActionSchema.parse({
+        id: createLearningId("gov"),
+        type: "review-automation",
+        status: "pending",
+        resourceType: "automation",
+        resourceId: recommendation.id,
+        draftId: input.draft.id,
+        planId: null,
+        title: `审查自动化建议：${recommendation.title}`,
+        summary: recommendation.reason,
+        requiresApproval: false,
+        createdAt: now,
+        updatedAt: now,
+        approvedAt: null,
+        executedAt: null,
+        undoneAt: null,
+      });
+      actions.push(action);
+      return learningAutomationRecommendationSchema.parse({
+        ...recommendation,
+        governanceActionId: action.id,
+        updatedAt: now,
+      });
+    }
+  );
+
+  return {
+    actions,
+    risks: updatedRisks,
+    automationRecommendations: updatedRecommendations,
+  };
+}
+
+async function persistLearningAgentFailure(
+  userId: number,
+  state: LearningCenterState,
+  envelopes: LearningAgentEnvelope[]
+) {
+  const failureEvents = envelopes
+    .filter(envelope => envelope.status === "failed")
+    .map(envelope =>
+      createLearningAuditEvent({
+        type: "agent-failed",
+        actor: buildLearningAuditActor(envelope.agent.role),
+        entityType: "agent-envelope",
+        entityId: envelope.id,
+        idempotencyKey: envelope.log.idempotencyKey,
+        summary: `${envelope.agent.id} 执行失败：${envelope.error?.message ?? "未知错误"}`,
+        snapshot: toLearningJsonObject({
+          traceId: envelope.traceId,
+          workflowId: envelope.workflowId,
+          routeScope: envelope.log.routeScope,
+        }),
+      })
+    );
+
+  await setStoredLearningCenterState(
+    userId,
+    learningCenterStateSchema.parse({
+      ...state,
+      agentEnvelopes: prependLearningItems(state.agentEnvelopes, envelopes, 240),
+      auditLog: prependLearningItems(state.auditLog, failureEvents, 240),
+    })
+  );
+}
+
 async function createCompletedRun(
   userId: number,
   feature: AiRunFeature,
@@ -1260,6 +2282,159 @@ function buildWorkflowPlanningPrompt(
     "用户数据上下文：",
     dataContextText,
   ].join("\n");
+}
+
+function buildLearningPlannerPrompt(
+  input: LearningPlannerInput,
+  config: AiConfig
+) {
+  return [
+    "你是 YurriTime 的学习计划规划 Agent。",
+    "只能输出合法 JSON，不要输出 Markdown，不要写解释。",
+    "目标：基于结构化上下文，生成可审批的学习计划草稿与复盘摘要。",
+    `计划目标：${input.objective}`,
+    `计划跨度：${input.horizon}`,
+    `复盘窗口：${input.reviewWindow}`,
+    `目标时间窗：${JSON.stringify(buildLearningWindow(input.horizon))}`,
+    "输出格式必须是：",
+    JSON.stringify(
+      {
+        review: {
+          summary: "一句话复盘",
+          wins: ["可复用的正向信号"],
+          gaps: ["需要修正的缺口"],
+          signals: [{ metric: "pomodoro", detail: "本周专注时长下降" }],
+        },
+        plan: {
+          title: "学习计划标题",
+          objective: input.objective,
+          summary: "计划摘要",
+          horizon: input.horizon,
+          reviewWindow: input.reviewWindow,
+          window: buildLearningWindow(input.horizon),
+          assumptions: ["关键假设"],
+          successMetrics: [
+            {
+              id: "focus-minutes",
+              label: "专注时长",
+              target: ">= 600",
+              unit: "minutes",
+              source: "pomodoro",
+              notes: "",
+            },
+          ],
+          steps: [
+            {
+              id: "step-1",
+              title: "执行步骤",
+              objective: "步骤目标",
+              mode: "study",
+              plannedDate: buildLearningWindow(input.horizon).startDate,
+              plannedMinutes: 90,
+              successSignal: "完成可验证产出",
+              dependencies: [],
+              evidenceRecordTypes: ["custom-record"],
+              notes: "",
+            },
+          ],
+        },
+      },
+      null,
+      2
+    ),
+    "约束：",
+    "- 所有 step 的 plannedDate 必须落在 window.startDate 与 window.endDate 之间。",
+    "- dependencies 只能引用已有 step.id。",
+    "- plan.summary、review.summary 必须可解释，不允许空洞套话。",
+    config.systemPrompt.trim()
+      ? `额外系统要求：${config.systemPrompt.trim()}`
+      : "",
+    "结构化上下文：",
+    buildDataContextText(input),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function buildLearningRiskPrompt(
+  input: z.infer<typeof learningRiskAgentInputSchema>,
+  config: AiConfig
+) {
+  return [
+    "你是 YurriTime 的学习计划风险 Agent。",
+    "只能输出合法 JSON，不要输出 Markdown，不要写解释。",
+    "目标：识别会破坏计划执行或闭环复盘的关键风险。",
+    "输出格式必须是：",
+    JSON.stringify(
+      {
+        risks: [
+          {
+            title: "风险标题",
+            severity: "high",
+            summary: "风险简述",
+            triggerSignal: "如何观察到风险出现",
+            mitigation: "如何减轻风险",
+            ownerRole: "risk-assessor",
+            relatedStepIds: ["step-1"],
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    "约束：",
+    "- relatedStepIds 只能引用计划中的 step.id。",
+    "- mitigation 必须是可执行动作，不要写空话。",
+    config.systemPrompt.trim()
+      ? `额外系统要求：${config.systemPrompt.trim()}`
+      : "",
+    "结构化上下文：",
+    buildDataContextText(input),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function buildLearningMemoryPrompt(
+  input: z.infer<typeof learningMemoryAgentInputSchema>,
+  config: AiConfig
+) {
+  return [
+    "你是 YurriTime 的记忆沉淀 Agent。",
+    "只能输出合法 JSON，不要输出 Markdown，不要写解释。",
+    "目标：从复盘和计划中提炼下轮仍然值得复用的记忆资产。",
+    "输出格式必须是：",
+    JSON.stringify(
+      {
+        memoryAssets: [
+          {
+            title: "记忆资产标题",
+            kind: "insight",
+            status: "accepted",
+            summary: "一句话摘要",
+            detail: "可复用的完整说明",
+            tags: ["focus"],
+            evidence: [{ label: "signal", detail: "最近一周夜间效率下降" }],
+            confidence: 80,
+            suggestedAction: "下轮计划优先安排上午深度工作",
+            relatedStepIds: ["step-1"],
+          },
+        ],
+      },
+      null,
+      2
+    ),
+    "约束：",
+    "- relatedStepIds 只能引用计划中的 step.id。",
+    "- summary/detail 必须能被用户解释和复用。",
+    config.systemPrompt.trim()
+      ? `额外系统要求：${config.systemPrompt.trim()}`
+      : "",
+    "结构化上下文：",
+    buildDataContextText(input),
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function isTextLikeFile(file: { filename: string; mimeType: string | null }) {
@@ -3184,6 +4359,1167 @@ export async function runAiWorkflow(
     await createFailedRun(userId, "workflow", provider, inputText, error);
     throw error;
   }
+}
+
+export async function getLearningCenterState(userId: number) {
+  return getStoredLearningCenterState(userId);
+}
+
+export async function generateLearningPlanDraft(
+  userId: number,
+  input: LearningPlanGenerationInput
+) {
+  const parsedInput = learningPlanGenerationInputSchema.parse(input);
+  const state = await getStoredLearningCenterState(userId);
+  const existingReceipt = getLearningReceipt(
+    state,
+    "generate-draft",
+    parsedInput.idempotencyKey
+  );
+  if (existingReceipt) {
+    return learningPlanGenerationResultSchema.parse(
+      existingReceipt.responseSnapshot
+    );
+  }
+
+  const traceId = createLearningId("trace");
+  const workflowId = createLearningId("workflow");
+  const dataContext = await buildUserDataContext(userId);
+  const plannerInput = learningPlannerInputSchema.parse({
+    objective: parsedInput.objective,
+    horizon: parsedInput.horizon,
+    reviewWindow: parsedInput.reviewWindow,
+    dataContext: toLearningJsonObject(dataContext),
+    activePlan: buildActiveLearningPlanSummary(state),
+    openRisks: buildLearningOpenRiskSummary(state),
+    memoryAssets: buildLearningMemorySummary(state),
+  });
+
+  const plannerResult = await executeStructuredLearningAgent(
+    userId,
+    {
+      traceId,
+      workflowId,
+      idempotencyKey: parsedInput.idempotencyKey,
+      routeScope: "planning",
+      definition: LEARNING_AGENT_DEFINITIONS.planner,
+      action: "generate-plan",
+      payload: toLearningJsonObject(plannerInput),
+      outputSchema: learningPlannerOutputSchema,
+      buildMessages: profile => [
+        {
+          role: "system",
+          content: buildLearningPlannerPrompt(plannerInput, profile),
+        },
+        {
+          role: "user",
+          content: parsedInput.objective,
+        },
+      ],
+      validateOutput: buildLearningPlanValidationIssues,
+    }
+  );
+  if (!plannerResult.ok) {
+    await persistLearningAgentFailure(userId, state, [plannerResult.envelope]);
+    throw plannerResult.error;
+  }
+
+  const riskInput = learningRiskAgentInputSchema.parse({
+    review: plannerResult.output.review,
+    plan: plannerResult.output.plan,
+    dataContext: toLearningJsonObject(dataContext),
+    openRisks: buildLearningOpenRiskSummary(state),
+  });
+  const riskResult = await executeStructuredLearningAgent(userId, {
+    traceId,
+    workflowId,
+    idempotencyKey: parsedInput.idempotencyKey,
+    routeScope: "alerts",
+    definition: LEARNING_AGENT_DEFINITIONS.riskAssessor,
+    action: "assess-risk",
+    payload: toLearningJsonObject(riskInput),
+    outputSchema: learningRiskAgentOutputSchema,
+    buildMessages: profile => [
+      {
+        role: "system",
+        content: buildLearningRiskPrompt(riskInput, profile),
+      },
+      {
+        role: "user",
+        content: plannerResult.output.plan.title,
+      },
+    ],
+    validateOutput: output =>
+      buildLearningRiskValidationIssues(output, plannerResult.output.plan),
+  });
+  if (!riskResult.ok) {
+    await persistLearningAgentFailure(userId, state, [
+      plannerResult.envelope,
+      riskResult.envelope,
+    ]);
+    throw riskResult.error;
+  }
+
+  const memoryInput = learningMemoryAgentInputSchema.parse({
+    review: plannerResult.output.review,
+    plan: plannerResult.output.plan,
+    dataContext: toLearningJsonObject(dataContext),
+    existingMemoryAssets: buildLearningMemorySummary(state),
+  });
+  const memoryResult = await executeStructuredLearningAgent(userId, {
+    traceId,
+    workflowId,
+    idempotencyKey: parsedInput.idempotencyKey,
+    routeScope: "memory",
+    definition: LEARNING_AGENT_DEFINITIONS.memoryCurator,
+    action: "curate-memory",
+    payload: toLearningJsonObject(memoryInput),
+    outputSchema: learningMemoryAgentOutputSchema,
+    buildMessages: profile => [
+      {
+        role: "system",
+        content: buildLearningMemoryPrompt(memoryInput, profile),
+      },
+      {
+        role: "user",
+        content: plannerResult.output.plan.title,
+      },
+    ],
+    validateOutput: output =>
+      buildLearningMemoryValidationIssues(output, plannerResult.output.plan),
+  });
+  if (!memoryResult.ok) {
+    await persistLearningAgentFailure(userId, state, [
+      plannerResult.envelope,
+      riskResult.envelope,
+      memoryResult.envelope,
+    ]);
+    throw memoryResult.error;
+  }
+
+  const now = new Date().toISOString();
+  const draftId = createLearningId("draft");
+  const risks = riskResult.output.risks.map(risk =>
+    learningRiskSchema.parse({
+      ...risk,
+      id: createLearningId("risk"),
+      draftId,
+      planId: null,
+      status: "open",
+      governanceActionId: null,
+      createdAt: now,
+      updatedAt: now,
+      closedAt: null,
+    })
+  );
+  const memoryAssets = memoryResult.output.memoryAssets.map(asset =>
+    learningMemoryAssetSchema.parse({
+      ...asset,
+      id: createLearningId("memory"),
+      sourceDraftId: draftId,
+      sourcePlanId: null,
+      sourceAgentId: LEARNING_AGENT_DEFINITIONS.memoryCurator.id,
+      createdAt: now,
+      updatedAt: now,
+      lastAppliedAt: null,
+    })
+  );
+
+  let draft = learningPlanDraftSchema.parse({
+    ...plannerResult.output.plan,
+    id: draftId,
+    state: "validated",
+    revision: 1,
+    idempotencyKey: parsedInput.idempotencyKey,
+    source: "ai",
+    sourceDraftId: null,
+    review: plannerResult.output.review,
+    riskIds: risks.map(risk => risk.id),
+    memoryAssetIds: memoryAssets.map(asset => asset.id),
+    automationRecommendationIds: [],
+    governanceActionIds: [],
+    agentEnvelopeIds: [
+      plannerResult.envelope.id,
+      riskResult.envelope.id,
+      memoryResult.envelope.id,
+    ],
+    approvedAt: null,
+    executedAt: null,
+    rejectedAt: null,
+    undoneAt: null,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const automationRecommendations = buildLearningAutomationRecommendations({
+    draftId,
+    draft,
+    risks,
+    memoryAssets,
+  });
+  const governanceBundle = buildLearningGovernanceBundle({
+    draft,
+    risks,
+    memoryAssets,
+    automationRecommendations,
+  });
+
+  draft = learningPlanDraftSchema.parse({
+    ...draft,
+    riskIds: governanceBundle.risks.map(risk => risk.id),
+    automationRecommendationIds: governanceBundle.automationRecommendations.map(
+      recommendation => recommendation.id
+    ),
+    governanceActionIds: governanceBundle.actions.map(action => action.id),
+    updatedAt: now,
+  });
+
+  const result = learningPlanGenerationResultSchema.parse({
+    draft,
+    risks: governanceBundle.risks,
+    memoryAssets,
+    automationRecommendations: governanceBundle.automationRecommendations,
+    governanceActions: governanceBundle.actions,
+    agentEnvelopes: [
+      plannerResult.envelope,
+      riskResult.envelope,
+      memoryResult.envelope,
+    ],
+  });
+
+  let nextState = learningCenterStateSchema.parse({
+    ...state,
+    latestDraftId: draft.id,
+    drafts: prependLearningItems(state.drafts, draft, 16),
+    risks: prependLearningItems(state.risks, governanceBundle.risks, 96),
+    memoryAssets: prependLearningItems(state.memoryAssets, memoryAssets, 96),
+    automationRecommendations: prependLearningItems(
+      state.automationRecommendations,
+      governanceBundle.automationRecommendations,
+      48
+    ),
+    governanceActions: prependLearningItems(
+      state.governanceActions,
+      governanceBundle.actions,
+      96
+    ),
+    agentEnvelopes: prependLearningItems(
+      state.agentEnvelopes,
+      [plannerResult.envelope, riskResult.envelope, memoryResult.envelope],
+      240
+    ),
+    auditLog: prependLearningItems(
+      state.auditLog,
+      [
+        createLearningAuditEvent({
+          type: "draft-created",
+          actor: "system",
+          entityType: "draft",
+          entityId: draft.id,
+          idempotencyKey: parsedInput.idempotencyKey,
+          summary: `已生成学习计划草稿：${draft.title}`,
+          snapshot: toLearningJsonObject({
+            horizon: draft.horizon,
+            reviewWindow: draft.reviewWindow,
+            stepCount: draft.steps.length,
+          }),
+        }),
+        createLearningAuditEvent({
+          type: "draft-validated",
+          actor: "system",
+          entityType: "draft",
+          entityId: draft.id,
+          idempotencyKey: parsedInput.idempotencyKey,
+          summary: "学习计划草稿已通过结构化 schema 与状态机校验。",
+          snapshot: toLearningJsonObject({
+            riskCount: governanceBundle.risks.length,
+            memoryAssetCount: memoryAssets.length,
+            automationRecommendationCount:
+              governanceBundle.automationRecommendations.length,
+          }),
+        }),
+        createLearningAuditEvent({
+          type: "governance-updated",
+          actor: "system",
+          entityType: "draft",
+          entityId: draft.id,
+          idempotencyKey: parsedInput.idempotencyKey,
+          summary: "已生成学习计划治理动作与自动化建议。",
+          snapshot: toLearningJsonObject({
+            governanceActionIds: governanceBundle.actions.map(action => action.id),
+          }),
+        }),
+      ],
+      240
+    ),
+  });
+
+  nextState = appendLearningReceipt(
+    nextState,
+    "generate-draft",
+    parsedInput.idempotencyKey,
+    "draft",
+    draft.id,
+    toLearningJsonObject(result)
+  );
+
+  await setStoredLearningCenterState(userId, nextState);
+  return result;
+}
+
+export async function approveLearningPlanDraft(
+  userId: number,
+  input: { draftId: string; idempotencyKey: string }
+) {
+  const parsedInput = learningPlanApprovalInputSchema.parse(input);
+  const state = await getStoredLearningCenterState(userId);
+  const existingReceipt = getLearningReceipt(
+    state,
+    "approve-draft",
+    parsedInput.idempotencyKey
+  );
+  if (existingReceipt) {
+    return learningPlanApprovalResultSchema.parse(existingReceipt.responseSnapshot);
+  }
+
+  const draft = state.drafts.find(item => item.id === parsedInput.draftId);
+  if (!draft) {
+    throw new Error("Learning draft not found");
+  }
+  if (draft.state !== "validated" && draft.state !== "replayed") {
+    throw new Error("Only validated or replayed learning drafts can be approved");
+  }
+
+  assertLearningDraftTransition(draft.state, "approved");
+  const now = new Date().toISOString();
+  const nextDraft = learningPlanDraftSchema.parse({
+    ...draft,
+    state: "approved",
+    approvedAt: now,
+    updatedAt: now,
+  });
+
+  const governanceAction = state.governanceActions.find(
+    action =>
+      action.draftId === draft.id && action.type === "approve-draft"
+  );
+  if (!governanceAction) {
+    throw new Error("Approval governance action not found");
+  }
+  const nextGovernanceAction = learningGovernanceActionSchema.parse({
+    ...governanceAction,
+    status: "approved",
+    approvedAt: now,
+    updatedAt: now,
+  });
+
+  const result = learningPlanApprovalResultSchema.parse({
+    draft: nextDraft,
+    governanceAction: nextGovernanceAction,
+  });
+
+  let nextState = learningCenterStateSchema.parse({
+    ...state,
+    drafts: replaceLearningItem(state.drafts, nextDraft),
+    governanceActions: replaceLearningItem(
+      state.governanceActions,
+      nextGovernanceAction
+    ),
+    auditLog: prependLearningItems(
+      state.auditLog,
+      createLearningAuditEvent({
+        type: "draft-approved",
+        actor: "user",
+        entityType: "draft",
+        entityId: draft.id,
+        idempotencyKey: parsedInput.idempotencyKey,
+        summary: `已审批学习计划草稿：${draft.title}`,
+        snapshot: toLearningJsonObject({
+          governanceActionId: nextGovernanceAction.id,
+        }),
+      }),
+      240
+    ),
+  });
+  nextState = appendLearningReceipt(
+    nextState,
+    "approve-draft",
+    parsedInput.idempotencyKey,
+    "draft",
+    draft.id,
+    toLearningJsonObject(result)
+  );
+
+  await setStoredLearningCenterState(userId, nextState);
+  return result;
+}
+
+export async function activateLearningPlanDraft(
+  userId: number,
+  input: { draftId: string; idempotencyKey: string }
+) {
+  const parsedInput = learningPlanActivationInputSchema.parse(input);
+  const state = await getStoredLearningCenterState(userId);
+  const existingReceipt = getLearningReceipt(
+    state,
+    "activate-draft",
+    parsedInput.idempotencyKey
+  );
+  if (existingReceipt) {
+    return learningPlanActivationResultSchema.parse(
+      existingReceipt.responseSnapshot
+    );
+  }
+
+  const draft = state.drafts.find(item => item.id === parsedInput.draftId);
+  if (!draft) {
+    throw new Error("Learning draft not found");
+  }
+  if (draft.state !== "approved") {
+    throw new Error("Only approved learning drafts can be activated");
+  }
+
+  assertLearningDraftTransition(draft.state, "executed");
+  const now = new Date().toISOString();
+  const previousPlan = state.activePlanId
+    ? state.plans.find(plan => plan.id === state.activePlanId) ?? null
+    : null;
+  const nextPlan = learningPlanSnapshotSchema.parse({
+    ...draft,
+    id: createLearningId("plan"),
+    sourceDraftId: draft.id,
+    version:
+      state.plans
+        .filter(plan => plan.sourceDraftId === draft.id)
+        .reduce((max, plan) => Math.max(max, plan.version), 0) + 1,
+    status: "active",
+    previousPlanId: previousPlan?.id ?? null,
+    supersededByPlanId: null,
+    activatedAt: now,
+    archivedAt: null,
+    rolledBackAt: null,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const nextDraft = learningPlanDraftSchema.parse({
+    ...draft,
+    state: "executed",
+    executedAt: now,
+    updatedAt: now,
+  });
+
+  const activationAction = state.governanceActions.find(
+    action => action.draftId === draft.id && action.type === "activate-plan"
+  );
+  if (!activationAction) {
+    throw new Error("Activation governance action not found");
+  }
+  const nextActivationAction = learningGovernanceActionSchema.parse({
+    ...activationAction,
+    status: "executed",
+    planId: nextPlan.id,
+    executedAt: now,
+    updatedAt: now,
+  });
+
+  const nextPlans = previousPlan
+    ? prependLearningItems(
+        replaceLearningItem(
+          state.plans,
+          learningPlanSnapshotSchema.parse({
+            ...previousPlan,
+            status: "superseded",
+            supersededByPlanId: nextPlan.id,
+            updatedAt: now,
+          })
+        ),
+        nextPlan,
+        16
+      )
+    : prependLearningItems(state.plans, nextPlan, 16);
+
+  const nextRisks = state.risks.map(risk =>
+    risk.draftId === draft.id
+      ? learningRiskSchema.parse({
+          ...risk,
+          planId: nextPlan.id,
+          updatedAt: now,
+        })
+      : risk
+  );
+
+  const nextMemoryAssets = state.memoryAssets.map(asset =>
+    asset.sourceDraftId === draft.id
+      ? learningMemoryAssetSchema.parse({
+          ...asset,
+          sourcePlanId: nextPlan.id,
+          updatedAt: now,
+        })
+      : asset
+  );
+
+  const nextRecommendations = state.automationRecommendations.map(
+    recommendation =>
+      recommendation.draftId === draft.id
+        ? learningAutomationRecommendationSchema.parse({
+            ...recommendation,
+            planId: nextPlan.id,
+            updatedAt: now,
+          })
+        : recommendation
+  );
+
+  const result = learningPlanActivationResultSchema.parse({
+    draft: nextDraft,
+    plan: nextPlan,
+    previousPlanId: previousPlan?.id ?? null,
+    governanceAction: nextActivationAction,
+  });
+
+  let nextState = learningCenterStateSchema.parse({
+    ...state,
+    activePlanId: nextPlan.id,
+    drafts: replaceLearningItem(state.drafts, nextDraft),
+    plans: nextPlans,
+    risks: nextRisks,
+    memoryAssets: nextMemoryAssets,
+    automationRecommendations: nextRecommendations,
+    governanceActions: replaceLearningItem(
+      state.governanceActions,
+      nextActivationAction
+    ),
+    auditLog: prependLearningItems(
+      state.auditLog,
+      createLearningAuditEvent({
+        type: "plan-activated",
+        actor: "user",
+        entityType: "plan",
+        entityId: nextPlan.id,
+        idempotencyKey: parsedInput.idempotencyKey,
+        summary: `已激活学习计划：${nextPlan.title}`,
+        snapshot: toLearningJsonObject({
+          draftId: draft.id,
+          previousPlanId: previousPlan?.id ?? null,
+        }),
+      }),
+      240
+    ),
+  });
+  nextState = appendLearningReceipt(
+    nextState,
+    "activate-draft",
+    parsedInput.idempotencyKey,
+    "plan",
+    nextPlan.id,
+    toLearningJsonObject(result)
+  );
+
+  await setStoredLearningCenterState(userId, nextState);
+  return result;
+}
+
+export async function applyLearningAutomationRecommendation(
+  userId: number,
+  input: LearningAutomationRecommendationApplyInput
+) {
+  const parsedInput = learningAutomationRecommendationApplyInputSchema.parse(input);
+
+  return db.withAutomationUserLock(userId, async () => {
+    const state = await getStoredLearningCenterState(userId);
+    const existingReceipt = getLearningReceipt(
+      state,
+      "apply-automation-recommendation",
+      parsedInput.idempotencyKey
+    );
+    if (existingReceipt) {
+      return learningAutomationRecommendationApplyResultSchema.parse(
+        existingReceipt.responseSnapshot
+      );
+    }
+
+    const recommendation = state.automationRecommendations.find(
+      item => item.id === parsedInput.recommendationId
+    );
+    if (!recommendation) {
+      throw new Error("Learning automation recommendation not found");
+    }
+    if (!recommendation.planId) {
+      throw new Error("Activate the learning plan before applying its automation recommendation");
+    }
+
+    const governanceAction = state.governanceActions.find(
+      action => action.id === recommendation.governanceActionId
+    );
+    if (!governanceAction || governanceAction.type !== "review-automation") {
+      throw new Error("Learning automation governance action not found");
+    }
+
+    if (recommendation.status === "applied" && recommendation.appliedRuleId) {
+      return learningAutomationRecommendationApplyResultSchema.parse({
+        recommendation,
+        governanceAction,
+        automationRuleId: recommendation.appliedRuleId,
+      });
+    }
+
+    const nextRule = buildAutomationRuleFromRecommendation(recommendation);
+    const rules = await getLearningAutomationRules(userId);
+    await saveLearningAutomationRules(
+      userId,
+      upsertLearningAutomationRule(rules, nextRule)
+    );
+
+    const now = new Date().toISOString();
+    const nextRecommendation = learningAutomationRecommendationSchema.parse({
+      ...recommendation,
+      status: "applied",
+      updatedAt: now,
+      appliedRuleId: nextRule.id,
+      appliedAt: now,
+      undoneAt: null,
+    });
+    const nextGovernanceAction = learningGovernanceActionSchema.parse({
+      ...governanceAction,
+      status: "executed",
+      updatedAt: now,
+      approvedAt: governanceAction.approvedAt ?? now,
+      executedAt: now,
+      undoneAt: null,
+    });
+
+    const result = learningAutomationRecommendationApplyResultSchema.parse({
+      recommendation: nextRecommendation,
+      governanceAction: nextGovernanceAction,
+      automationRuleId: nextRule.id,
+    });
+
+    let nextState = learningCenterStateSchema.parse({
+      ...state,
+      automationRecommendations: replaceLearningItem(
+        state.automationRecommendations,
+        nextRecommendation
+      ),
+      governanceActions: replaceLearningItem(
+        state.governanceActions,
+        nextGovernanceAction
+      ),
+      auditLog: prependLearningItems(
+        state.auditLog,
+        createLearningAuditEvent({
+          type: "governance-updated",
+          actor: "user",
+          entityType: "automation",
+          entityId: recommendation.id,
+          idempotencyKey: parsedInput.idempotencyKey,
+          summary: `已应用自动化推荐：${recommendation.title}`,
+          snapshot: toLearningJsonObject({
+            ruleId: nextRule.id,
+            governanceActionId: nextGovernanceAction.id,
+          }),
+        }),
+        240
+      ),
+    });
+    nextState = appendLearningReceipt(
+      nextState,
+      "apply-automation-recommendation",
+      parsedInput.idempotencyKey,
+      "automation",
+      recommendation.id,
+      toLearningJsonObject(result)
+    );
+
+    await setStoredLearningCenterState(userId, nextState);
+    return result;
+  });
+}
+
+export async function undoLearningAutomationRecommendation(
+  userId: number,
+  input: LearningAutomationRecommendationUndoInput
+) {
+  const parsedInput = learningAutomationRecommendationUndoInputSchema.parse(input);
+
+  return db.withAutomationUserLock(userId, async () => {
+    const state = await getStoredLearningCenterState(userId);
+    const existingReceipt = getLearningReceipt(
+      state,
+      "undo-automation-recommendation",
+      parsedInput.idempotencyKey
+    );
+    if (existingReceipt) {
+      return learningAutomationRecommendationUndoResultSchema.parse(
+        existingReceipt.responseSnapshot
+      );
+    }
+
+    const recommendation = state.automationRecommendations.find(
+      item => item.id === parsedInput.recommendationId
+    );
+    if (!recommendation) {
+      throw new Error("Learning automation recommendation not found");
+    }
+    if (!recommendation.appliedRuleId) {
+      throw new Error("Learning automation recommendation has no applied rule to undo");
+    }
+
+    const governanceAction = state.governanceActions.find(
+      action => action.id === recommendation.governanceActionId
+    );
+    if (!governanceAction || governanceAction.type !== "review-automation") {
+      throw new Error("Learning automation governance action not found");
+    }
+
+    const rules = await getLearningAutomationRules(userId);
+    await saveLearningAutomationRules(
+      userId,
+      rules.filter(rule => rule.id !== recommendation.appliedRuleId)
+    );
+
+    const now = new Date().toISOString();
+    const removedRuleId = recommendation.appliedRuleId;
+    const nextRecommendation = learningAutomationRecommendationSchema.parse({
+      ...recommendation,
+      status: "approved",
+      updatedAt: now,
+      appliedRuleId: null,
+      appliedAt: null,
+      undoneAt: now,
+    });
+    const nextGovernanceAction = learningGovernanceActionSchema.parse({
+      ...governanceAction,
+      status: "undone",
+      updatedAt: now,
+      undoneAt: now,
+    });
+
+    const result = learningAutomationRecommendationUndoResultSchema.parse({
+      recommendation: nextRecommendation,
+      governanceAction: nextGovernanceAction,
+      removedRuleId,
+    });
+
+    let nextState = learningCenterStateSchema.parse({
+      ...state,
+      automationRecommendations: replaceLearningItem(
+        state.automationRecommendations,
+        nextRecommendation
+      ),
+      governanceActions: replaceLearningItem(
+        state.governanceActions,
+        nextGovernanceAction
+      ),
+      auditLog: prependLearningItems(
+        state.auditLog,
+        createLearningAuditEvent({
+          type: "governance-updated",
+          actor: "user",
+          entityType: "automation",
+          entityId: recommendation.id,
+          idempotencyKey: parsedInput.idempotencyKey,
+          summary: `已撤销自动化推荐：${recommendation.title}`,
+          snapshot: toLearningJsonObject({
+            removedRuleId,
+            governanceActionId: nextGovernanceAction.id,
+          }),
+        }),
+        240
+      ),
+    });
+    nextState = appendLearningReceipt(
+      nextState,
+      "undo-automation-recommendation",
+      parsedInput.idempotencyKey,
+      "automation",
+      recommendation.id,
+      toLearningJsonObject(result)
+    );
+
+    await setStoredLearningCenterState(userId, nextState);
+    return result;
+  });
+}
+
+export async function resolveLearningGovernanceAction(
+  userId: number,
+  input: LearningGovernanceActionResolutionInput
+) {
+  const parsedInput = learningGovernanceActionResolutionInputSchema.parse(input);
+  const state = await getStoredLearningCenterState(userId);
+  const existingReceipt = getLearningReceipt(
+    state,
+    "resolve-governance-action",
+    parsedInput.idempotencyKey
+  );
+  if (existingReceipt) {
+    return learningGovernanceActionResolutionResultSchema.parse(
+      existingReceipt.responseSnapshot
+    );
+  }
+
+  const governanceAction = state.governanceActions.find(
+    action => action.id === parsedInput.actionId
+  );
+  if (!governanceAction) {
+    throw new Error("Learning governance action not found");
+  }
+  if (
+    governanceAction.type !== "review-risk" &&
+    governanceAction.type !== "review-memory" &&
+    governanceAction.type !== "review-automation"
+  ) {
+    throw new Error("This governance action must be resolved by its dedicated workflow");
+  }
+  if (governanceAction.status !== "pending") {
+    throw new Error("Only pending governance actions can be resolved");
+  }
+
+  const now = new Date().toISOString();
+  const nextGovernanceAction = learningGovernanceActionSchema.parse({
+    ...governanceAction,
+    status: parsedInput.outcome,
+    updatedAt: now,
+    approvedAt:
+      parsedInput.outcome === "approved"
+        ? governanceAction.approvedAt ?? now
+        : null,
+  });
+
+  const nextRecommendations =
+    governanceAction.resourceType === "automation"
+      ? state.automationRecommendations.map(recommendation =>
+          recommendation.id === governanceAction.resourceId &&
+          recommendation.status !== "applied"
+            ? learningAutomationRecommendationSchema.parse({
+                ...recommendation,
+                status:
+                  parsedInput.outcome === "dismissed"
+                    ? "dismissed"
+                    : recommendation.status === "dismissed"
+                      ? "draft"
+                      : recommendation.status,
+                updatedAt: now,
+              })
+            : recommendation
+        )
+      : state.automationRecommendations;
+
+  const result = learningGovernanceActionResolutionResultSchema.parse({
+    governanceAction: nextGovernanceAction,
+  });
+
+  let nextState = learningCenterStateSchema.parse({
+    ...state,
+    automationRecommendations: nextRecommendations,
+    governanceActions: replaceLearningItem(
+      state.governanceActions,
+      nextGovernanceAction
+    ),
+    auditLog: prependLearningItems(
+      state.auditLog,
+      createLearningAuditEvent({
+        type: "governance-updated",
+        actor: "user",
+        entityType: governanceAction.resourceType,
+        entityId: governanceAction.resourceId,
+        idempotencyKey: parsedInput.idempotencyKey,
+        summary: `已${parsedInput.outcome === "approved" ? "批准" : "忽略"}治理动作：${governanceAction.title}`,
+        snapshot: toLearningJsonObject({
+          governanceActionId: governanceAction.id,
+          outcome: parsedInput.outcome,
+          actionType: governanceAction.type,
+        }),
+      }),
+      240
+    ),
+  });
+  nextState = appendLearningReceipt(
+    nextState,
+    "resolve-governance-action",
+    parsedInput.idempotencyKey,
+    "governance-action",
+    governanceAction.id,
+    toLearningJsonObject(result)
+  );
+
+  await setStoredLearningCenterState(userId, nextState);
+  return result;
+}
+
+export async function replayLearningPlanDraft(
+  userId: number,
+  input: { draftId: string; idempotencyKey: string }
+) {
+  const parsedInput = learningPlanReplayInputSchema.parse(input);
+  const state = await getStoredLearningCenterState(userId);
+  const existingReceipt = getLearningReceipt(
+    state,
+    "replay-draft",
+    parsedInput.idempotencyKey
+  );
+  if (existingReceipt) {
+    return learningPlanReplayResultSchema.parse(existingReceipt.responseSnapshot);
+  }
+
+  const sourceDraft = state.drafts.find(item => item.id === parsedInput.draftId);
+  if (!sourceDraft) {
+    throw new Error("Learning draft not found");
+  }
+
+  const now = new Date().toISOString();
+  const replayDraftId = createLearningId("draft");
+  const clonedRisks = state.risks
+    .filter(risk => risk.draftId === sourceDraft.id)
+    .map(risk =>
+      learningRiskSchema.parse({
+        ...risk,
+        id: createLearningId("risk"),
+        draftId: replayDraftId,
+        planId: null,
+        status: "open",
+        governanceActionId: null,
+        createdAt: now,
+        updatedAt: now,
+        closedAt: null,
+      })
+    );
+  const clonedMemoryAssets = state.memoryAssets
+    .filter(asset => asset.sourceDraftId === sourceDraft.id)
+    .map(asset =>
+      learningMemoryAssetSchema.parse({
+        ...asset,
+        id: createLearningId("memory"),
+        sourceDraftId: replayDraftId,
+        sourcePlanId: null,
+        createdAt: now,
+        updatedAt: now,
+        lastAppliedAt: null,
+      })
+    );
+
+  let replayDraft = learningPlanDraftSchema.parse({
+    ...sourceDraft,
+    id: replayDraftId,
+    state: "replayed",
+    revision: sourceDraft.revision + 1,
+    idempotencyKey: parsedInput.idempotencyKey,
+    source: "replay",
+    sourceDraftId: sourceDraft.id,
+    riskIds: clonedRisks.map(risk => risk.id),
+    memoryAssetIds: clonedMemoryAssets.map(asset => asset.id),
+    automationRecommendationIds: [],
+    governanceActionIds: [],
+    agentEnvelopeIds: [],
+    approvedAt: null,
+    executedAt: null,
+    rejectedAt: null,
+    undoneAt: null,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const clonedRecommendations = state.automationRecommendations
+    .filter(recommendation => recommendation.draftId === sourceDraft.id)
+    .map(recommendation =>
+      learningAutomationRecommendationSchema.parse({
+        ...recommendation,
+        id: createLearningId("auto"),
+        draftId: replayDraftId,
+        planId: null,
+        status: "draft",
+        governanceActionId: null,
+        createdAt: now,
+        updatedAt: now,
+        appliedRuleId: null,
+        appliedAt: null,
+        undoneAt: null,
+      })
+    );
+
+  const governanceBundle = buildLearningGovernanceBundle({
+    draft: replayDraft,
+    risks: clonedRisks,
+    memoryAssets: clonedMemoryAssets,
+    automationRecommendations: clonedRecommendations,
+  });
+
+  replayDraft = learningPlanDraftSchema.parse({
+    ...replayDraft,
+    automationRecommendationIds: governanceBundle.automationRecommendations.map(
+      recommendation => recommendation.id
+    ),
+    governanceActionIds: governanceBundle.actions.map(action => action.id),
+    updatedAt: now,
+  });
+
+  const result = learningPlanReplayResultSchema.parse({
+    sourceDraftId: sourceDraft.id,
+    draft: replayDraft,
+    governanceActions: governanceBundle.actions,
+  });
+
+  let nextState = learningCenterStateSchema.parse({
+    ...state,
+    latestDraftId: replayDraft.id,
+    drafts: prependLearningItems(state.drafts, replayDraft, 16),
+    risks: prependLearningItems(state.risks, governanceBundle.risks, 96),
+    memoryAssets: prependLearningItems(
+      state.memoryAssets,
+      clonedMemoryAssets,
+      96
+    ),
+    automationRecommendations: prependLearningItems(
+      state.automationRecommendations,
+      governanceBundle.automationRecommendations,
+      48
+    ),
+    governanceActions: prependLearningItems(
+      state.governanceActions,
+      governanceBundle.actions,
+      96
+    ),
+    auditLog: prependLearningItems(
+      state.auditLog,
+      createLearningAuditEvent({
+        type: "draft-replayed",
+        actor: "user",
+        entityType: "draft",
+        entityId: replayDraft.id,
+        idempotencyKey: parsedInput.idempotencyKey,
+        summary: `已回放学习计划草稿：${sourceDraft.title}`,
+        snapshot: toLearningJsonObject({
+          sourceDraftId: sourceDraft.id,
+        }),
+      }),
+      240
+    ),
+  });
+  nextState = appendLearningReceipt(
+    nextState,
+    "replay-draft",
+    parsedInput.idempotencyKey,
+    "draft",
+    replayDraft.id,
+    toLearningJsonObject(result)
+  );
+
+  await setStoredLearningCenterState(userId, nextState);
+  return result;
+}
+
+export async function undoLearningPlanActivation(
+  userId: number,
+  input: { planId: string; idempotencyKey: string }
+) {
+  const parsedInput = learningPlanUndoInputSchema.parse(input);
+  const state = await getStoredLearningCenterState(userId);
+  const existingReceipt = getLearningReceipt(
+    state,
+    "undo-plan",
+    parsedInput.idempotencyKey
+  );
+  if (existingReceipt) {
+    return learningPlanUndoResultSchema.parse(existingReceipt.responseSnapshot);
+  }
+
+  const plan = state.plans.find(item => item.id === parsedInput.planId);
+  if (!plan) {
+    throw new Error("Learning plan not found");
+  }
+  if (plan.status !== "active") {
+    throw new Error("Only active learning plans can be undone");
+  }
+
+  const now = new Date().toISOString();
+  const restoredPlan = plan.previousPlanId
+    ? state.plans.find(item => item.id === plan.previousPlanId) ?? null
+    : null;
+
+  const nextPlan = learningPlanSnapshotSchema.parse({
+    ...plan,
+    status: "rolled_back",
+    rolledBackAt: now,
+    updatedAt: now,
+  });
+
+  const nextPlans = state.plans.map(item => {
+    if (item.id === plan.id) {
+      return nextPlan;
+    }
+    if (restoredPlan && item.id === restoredPlan.id) {
+      return learningPlanSnapshotSchema.parse({
+        ...item,
+        status: "active",
+        supersededByPlanId: null,
+        updatedAt: now,
+      });
+    }
+    return item;
+  });
+
+  const sourceDraft = state.drafts.find(draft => draft.id === plan.sourceDraftId);
+  const nextDrafts = sourceDraft
+    ? replaceLearningItem(
+        state.drafts,
+        learningPlanDraftSchema.parse({
+          ...sourceDraft,
+          state: "undone",
+          undoneAt: now,
+          updatedAt: now,
+        })
+      )
+    : state.drafts;
+
+  const nextGovernanceActions = state.governanceActions.map(action =>
+    action.draftId === plan.sourceDraftId && action.type === "activate-plan"
+      ? learningGovernanceActionSchema.parse({
+          ...action,
+          status: "undone",
+          undoneAt: now,
+          updatedAt: now,
+        })
+      : action
+  );
+
+  const result = learningPlanUndoResultSchema.parse({
+    plan: nextPlan,
+    restoredPlanId: restoredPlan?.id ?? null,
+  });
+
+  let nextState = learningCenterStateSchema.parse({
+    ...state,
+    activePlanId: restoredPlan?.id ?? null,
+    drafts: nextDrafts,
+    plans: nextPlans,
+    governanceActions: nextGovernanceActions,
+    auditLog: prependLearningItems(
+      state.auditLog,
+      createLearningAuditEvent({
+        type: "plan-undone",
+        actor: "user",
+        entityType: "plan",
+        entityId: plan.id,
+        idempotencyKey: parsedInput.idempotencyKey,
+        summary: `已回滚学习计划：${plan.title}`,
+        snapshot: toLearningJsonObject({
+          restoredPlanId: restoredPlan?.id ?? null,
+        }),
+      }),
+      240
+    ),
+  });
+  nextState = appendLearningReceipt(
+    nextState,
+    "undo-plan",
+    parsedInput.idempotencyKey,
+    "plan",
+    plan.id,
+    toLearningJsonObject(result)
+  );
+
+  await setStoredLearningCenterState(userId, nextState);
+  return result;
 }
 
 function parseReviewPeriodTag(inputText: string) {

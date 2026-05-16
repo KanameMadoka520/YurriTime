@@ -209,6 +209,212 @@ describe("automation", () => {
     expect(runs[0]?.feature).toBe("review");
   }, 30000);
 
+  it("can generate a structured learning-plan draft through automation scheduling", async () => {
+    const ai = await aiPromise;
+    const automation = await automationPromise;
+    const localDb = await localDbPromise;
+
+    const today = "2026-04-14";
+    const weekEnd = "2026-04-20";
+    let callIndex = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        callIndex += 1;
+
+        if (callIndex === 1) {
+          return new Response(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    content: JSON.stringify({
+                      review: {
+                        summary: "最近一周节奏基本稳定，但高强度任务偏晚。",
+                        wins: ["有持续记录"],
+                        gaps: ["白天高质量专注不足"],
+                        signals: [
+                          {
+                            metric: "pomodoro",
+                            detail: "晚间专注中断较多",
+                          },
+                        ],
+                      },
+                      plan: {
+                        title: "自动化生成的学习计划",
+                        objective: "为下一周自动生成可执行计划",
+                        summary: "将高强度任务前移到上午，并保留复盘槽位。",
+                        horizon: "week",
+                        reviewWindow: "week",
+                        window: {
+                          startDate: today,
+                          endDate: weekEnd,
+                          timezone: "Etc/UTC",
+                        },
+                        assumptions: ["上午可以稳定安排 90 分钟训练"],
+                        successMetrics: [
+                          {
+                            id: "focus-minutes",
+                            label: "专注时长",
+                            target: ">= 600",
+                            unit: "minutes",
+                            source: "pomodoro",
+                            notes: "",
+                          },
+                        ],
+                        steps: [
+                          {
+                            id: "step-1",
+                            title: "上午算法训练",
+                            objective: "把高强度任务前移到上午",
+                            mode: "practice",
+                            plannedDate: today,
+                            plannedMinutes: 90,
+                            successSignal: "完成 2 题并记录错因",
+                            dependencies: [],
+                            evidenceRecordTypes: ["problem", "custom-record"],
+                            notes: "",
+                          },
+                        ],
+                      },
+                    }),
+                  },
+                },
+              ],
+            }),
+            {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            }
+          );
+        }
+
+        if (callIndex === 2) {
+          return new Response(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    content: JSON.stringify({
+                      risks: [
+                        {
+                          title: "上午训练被打断",
+                          severity: "medium",
+                          summary: "临时事务会挤占上午时间。",
+                          triggerSignal: "连续两天上午未完成训练",
+                          mitigation: "预留午后补位时段。",
+                          ownerRole: "risk-assessor",
+                          relatedStepIds: ["step-1"],
+                        },
+                      ],
+                    }),
+                  },
+                },
+              ],
+            }),
+            {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            }
+          );
+        }
+
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    memoryAssets: [
+                      {
+                        title: "上午深度工作优先",
+                        kind: "insight",
+                        status: "accepted",
+                        summary: "上午更适合高强度任务。",
+                        detail: "自动化生成计划时继续优先保留上午训练块。",
+                        tags: ["focus"],
+                        evidence: [
+                          {
+                            label: "signal",
+                            detail: "晚间专注中断较多",
+                          },
+                        ],
+                        confidence: 78,
+                        suggestedAction: "下轮计划继续优先上午安排训练。",
+                        relatedStepIds: ["step-1"],
+                      },
+                    ],
+                  }),
+                },
+              },
+            ],
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          }
+        );
+      })
+    );
+
+    const { user } = await localDb.registerLocalAuthUser({
+      username: "automation_learning_plan",
+      name: "Automation Learning Plan",
+      password: "secret123",
+    });
+
+    await ai.saveAiConfig(user.id, {
+      enabled: true,
+      providerLabel: "LM Studio",
+      baseUrl: "http://127.0.0.1:1234/v1",
+      model: "local-model",
+      temperature: 0.2,
+    });
+
+    await automation.saveAutomationRules(user.id, [
+      {
+        id: "rule_learning_plan_weekly",
+        label: "自动学习计划闭环",
+        enabled: true,
+        feature: "planning",
+        aiOperationMode: "learning-plan",
+        scheduleType: "daily",
+        time: "21:00",
+        weekday: null,
+        conditionType: "none",
+        conditionThreshold: 1,
+        conditionWindow: "today",
+        conditionTag: "",
+        reviewPeriod: "week",
+        focus: "",
+        planHorizon: "week",
+        planGoal: "为下一周自动生成可执行计划",
+        workflowPeriod: "week",
+        workflowHorizon: "week",
+        workflowObjective: "",
+        createdAt: "2026-04-14T20:00:00.000Z",
+        updatedAt: "2026-04-14T20:00:00.000Z",
+        lastTriggeredAt: null,
+        lastCompletedAt: null,
+      },
+    ]);
+
+    await automation.processAutomationForUser(
+      user.id,
+      new Date("2026-04-14T21:05:00.000Z")
+    );
+
+    const jobs = await automation.listAutomationJobs(user.id);
+    expect(jobs[0]?.status).toBe("completed");
+    expect(jobs[0]?.runId).toBeNull();
+    expect(jobs[0]?.resultSummary).toContain("学习计划草稿已生成");
+
+    const learningCenter = await ai.getLearningCenterState(user.id);
+    expect(learningCenter.latestDraftId).toBeTruthy();
+    expect(learningCenter.drafts[0]?.title).toBe("自动化生成的学习计划");
+    expect(learningCenter.drafts[0]?.state).toBe("validated");
+  }, 45000);
+
   it("serializes manual runs behind an in-flight scheduled tick so both histories are preserved", async () => {
     const ai = await aiPromise;
     const automation = await automationPromise;

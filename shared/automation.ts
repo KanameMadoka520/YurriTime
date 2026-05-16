@@ -23,6 +23,14 @@ export const automationFeatureSchema = z.enum([
 ]);
 export type AutomationFeature = z.infer<typeof automationFeatureSchema>;
 
+export const automationAiOperationModeSchema = z.enum([
+  "legacy",
+  "learning-plan",
+]);
+export type AutomationAiOperationMode = z.infer<
+  typeof automationAiOperationModeSchema
+>;
+
 export const automationScheduleTypeSchema = z.enum(["daily", "weekly"]);
 export type AutomationScheduleType = z.infer<
   typeof automationScheduleTypeSchema
@@ -104,6 +112,7 @@ export const automationRuleSchema = z.object({
   id: z.string().min(1).max(64),
   label: z.string().trim().min(1).max(128),
   enabled: z.boolean().default(true),
+  aiOperationMode: automationAiOperationModeSchema.optional(),
   sourceKind: z.enum(["project"]).optional(),
   sourceRecordId: z.number().int().positive().optional(),
   sourceRuleKind: z.enum(["planning", "workflow"]).optional(),
@@ -209,6 +218,75 @@ export const automationRulesInputSchema = z
       seenIds.add(rule.id);
     });
   });
+
+export const automationRuleDraftSchema = z.object({
+  label: z.string().trim().min(1).max(128),
+  feature: automationFeatureSchema,
+  aiOperationMode: automationAiOperationModeSchema.optional(),
+  scheduleType: automationScheduleTypeSchema.default("weekly"),
+  time: z.string().regex(/^\d{2}:\d{2}$/),
+  weekday: z.number().int().min(0).max(6).nullable().default(null),
+  conditionType: automationConditionTypeSchema.default("none"),
+  conditionThreshold: z.number().min(0).max(999).default(1),
+  conditionWindow: automationConditionWindowSchema.default("today"),
+  conditionTag: z.string().trim().max(32).default(""),
+  reviewPeriod: z.enum(["week", "month"]).default("week"),
+  focus: z.string().trim().max(500).default(""),
+  planHorizon: z.enum(["day", "week"]).default("week"),
+  planGoal: z.string().trim().max(2000).default(""),
+  workflowPeriod: z.enum(["week", "month"]).default("week"),
+  workflowHorizon: z.enum(["day", "week"]).default("week"),
+  workflowObjective: z.string().trim().max(2000).default(""),
+});
+export type AutomationRuleDraft = z.infer<typeof automationRuleDraftSchema>;
+
+export const learningAutomationRecommendationKindSchema = z.enum([
+  "plan-review",
+  "memory-review",
+  "risk-guardrail",
+]);
+export type LearningAutomationRecommendationKind = z.infer<
+  typeof learningAutomationRecommendationKindSchema
+>;
+
+export const learningAutomationRecommendationStatusSchema = z.enum([
+  "draft",
+  "approved",
+  "dismissed",
+  "applied",
+]);
+export type LearningAutomationRecommendationStatus = z.infer<
+  typeof learningAutomationRecommendationStatusSchema
+>;
+
+export const learningAutomationRecommendationSchema = z.object({
+  id: z.string().min(1).max(64),
+  draftId: z.string().min(1).max(64),
+  planId: z.string().min(1).max(64).nullable().default(null),
+  kind: learningAutomationRecommendationKindSchema,
+  status: learningAutomationRecommendationStatusSchema.default("draft"),
+  title: z.string().trim().min(1).max(160),
+  reason: z.string().trim().min(1).max(500),
+  sourceAgentId: z.string().min(1).max(64).nullable().default(null),
+  governanceActionId: z.string().min(1).max(64).nullable().default(null),
+  ruleDraft: automationRuleDraftSchema,
+  createdAt: z.string().min(1).max(64),
+  updatedAt: z.string().min(1).max(64),
+  appliedRuleId: z.string().min(1).max(64).nullable().default(null),
+  appliedAt: z.string().min(1).max(64).nullable().default(null),
+  undoneAt: z.string().min(1).max(64).nullable().default(null),
+});
+export type LearningAutomationRecommendation = z.infer<
+  typeof learningAutomationRecommendationSchema
+>;
+
+export const learningAutomationRecommendationsSchema = z
+  .array(learningAutomationRecommendationSchema)
+  .max(48)
+  .default([]);
+export type LearningAutomationRecommendations = z.infer<
+  typeof learningAutomationRecommendationsSchema
+>;
 
 export const automationJobRecordSchema = z.object({
   id: z.string().min(1).max(64),

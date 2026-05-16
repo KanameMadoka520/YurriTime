@@ -20,6 +20,14 @@ import {
   aiProviderConfigImportModeSchema,
   aiConfigTestInputSchema,
   aiPreviewSchema,
+  learningAutomationRecommendationApplyInputSchema,
+  learningAutomationRecommendationUndoInputSchema,
+  learningGovernanceActionResolutionInputSchema,
+  learningPlanActivationInputSchema,
+  learningPlanApprovalInputSchema,
+  learningPlanGenerationInputSchema,
+  learningPlanReplayInputSchema,
+  learningPlanUndoInputSchema,
 } from "../shared/ai";
 import { automationRulesInputSchema } from "../shared/automation";
 
@@ -439,6 +447,49 @@ export const appRouter = router({
         })
       )
       .mutation(({ ctx, input }) => ai.runAiWorkflow(ctx.user.id, input)),
+    getLearningCenter: protectedProcedure.query(({ ctx }) =>
+      ai.getLearningCenterState(ctx.user.id)
+    ),
+    generateLearningPlanDraft: protectedProcedure
+      .input(learningPlanGenerationInputSchema)
+      .mutation(({ ctx, input }) =>
+        ai.generateLearningPlanDraft(ctx.user.id, input)
+      ),
+    approveLearningPlanDraft: protectedProcedure
+      .input(learningPlanApprovalInputSchema)
+      .mutation(({ ctx, input }) =>
+        ai.approveLearningPlanDraft(ctx.user.id, input)
+      ),
+    activateLearningPlanDraft: protectedProcedure
+      .input(learningPlanActivationInputSchema)
+      .mutation(({ ctx, input }) =>
+        ai.activateLearningPlanDraft(ctx.user.id, input)
+      ),
+    replayLearningPlanDraft: protectedProcedure
+      .input(learningPlanReplayInputSchema)
+      .mutation(({ ctx, input }) =>
+        ai.replayLearningPlanDraft(ctx.user.id, input)
+      ),
+    undoLearningPlanActivation: protectedProcedure
+      .input(learningPlanUndoInputSchema)
+      .mutation(({ ctx, input }) =>
+        ai.undoLearningPlanActivation(ctx.user.id, input)
+      ),
+    applyLearningAutomationRecommendation: protectedProcedure
+      .input(learningAutomationRecommendationApplyInputSchema)
+      .mutation(({ ctx, input }) =>
+        ai.applyLearningAutomationRecommendation(ctx.user.id, input)
+      ),
+    undoLearningAutomationRecommendation: protectedProcedure
+      .input(learningAutomationRecommendationUndoInputSchema)
+      .mutation(({ ctx, input }) =>
+        ai.undoLearningAutomationRecommendation(ctx.user.id, input)
+      ),
+    resolveLearningGovernanceAction: protectedProcedure
+      .input(learningGovernanceActionResolutionInputSchema)
+      .mutation(({ ctx, input }) =>
+        ai.resolveLearningGovernanceAction(ctx.user.id, input)
+      ),
     confirmRun: protectedProcedure
       .input(
         z.object({

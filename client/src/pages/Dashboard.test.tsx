@@ -155,6 +155,9 @@ vi.mock("@/lib/trpc", () => ({
       listRuns: {
         useQuery: () => ({ data: mocks.aiRuns }),
       },
+      getLearningCenter: {
+        useQuery: () => ({ data: null }),
+      },
       getConfig: {
         useQuery: () => ({ data: mocks.aiConfigState }),
       },

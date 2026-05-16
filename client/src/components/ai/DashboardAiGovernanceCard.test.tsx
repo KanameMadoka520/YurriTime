@@ -182,6 +182,35 @@ const summary: DashboardAiGovernanceSummary = {
     inventoryReviewHref:
       "/ai?action=inbox-preview&autoRun=1&draftText=AI%20%E5%B7%A5%E4%BD%9C%E5%8C%BA%E8%B5%84%E4%BA%A7",
   },
+  learningObservability: {
+    auditEventCount: 3,
+    receiptCount: 2,
+    failedAgentEnvelopeCount: 1,
+    latestAuditEvent: {
+      id: "audit_1",
+      type: "draft-created",
+      summary: "已生成学习计划草稿",
+      href: "/ai?section=ai-learning-plan-center&learningView=audit&learningAuditEventId=audit_1",
+      createdAt: "2026-05-04T08:00:01.000Z",
+    },
+    latestReceipt: {
+      key: "learning-generate-1",
+      action: "generate-draft",
+      resourceType: "draft",
+      resourceId: "draft_1",
+      href: "/ai?section=ai-learning-plan-center&learningView=receipts&learningReceiptKey=learning-generate-1",
+      createdAt: "2026-05-04T08:00:01.000Z",
+    },
+    firstFailedAgentEnvelope: {
+      id: "agent_1",
+      agentId: "learning-risk-assessor",
+      role: "risk-assessor",
+      action: "assess-risk",
+      errorMessage: "validation failed",
+      href: "/ai?section=ai-learning-plan-center&learningView=agents&learningAgentEnvelopeId=agent_1",
+      completedAt: "2026-05-04T08:00:01.000Z",
+    },
+  },
   providerRoutingAssignedCount: 6,
   providerRoutingTotalCount: 9,
   providerRoutingChecklist: [
@@ -579,6 +608,28 @@ describe("DashboardAiGovernanceCard", () => {
     expect(actionQueueSummary.textContent).toContain("AI 协助");
     expect(actionQueueSummary.textContent).toContain("5 分钟行动");
     expect(actionQueueSummary.textContent).toContain("1");
+    const observability = screen.getByTestId(
+      "dashboard-ai-governance-observability"
+    );
+    expect(observability.textContent).toContain("学习闭环观测");
+    expect(observability.textContent).toContain("最近审计");
+    expect(observability.textContent).toContain("失败 Agent");
+    expect(observability.textContent).toContain("最近回执");
+    expect(
+      within(observability)
+        .getByRole("link", { name: /draft-created/ })
+        .getAttribute("href")
+    ).toContain("learningAuditEventId=audit_1");
+    expect(
+      within(observability)
+        .getByRole("link", { name: /learning-risk-assessor/ })
+        .getAttribute("href")
+    ).toContain("learningAgentEnvelopeId=agent_1");
+    expect(
+      within(observability)
+        .getByRole("link", { name: /generate-draft/ })
+        .getAttribute("href")
+    ).toContain("learningReceiptKey=learning-generate-1");
     const dismissedActions = screen.getByTestId(
       "dashboard-ai-governance-dismissed-actions"
     );

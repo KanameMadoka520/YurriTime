@@ -447,6 +447,192 @@ describe("dashboardAiGovernance", () => {
     });
   });
 
+  it("folds pending learning governance actions into dashboard governance queues", () => {
+    const summary = buildDashboardAiGovernanceSummary({
+      runs: [],
+      workspaceAssets: getDefaultAiWorkspaceAssets(),
+      learningCenterState: {
+        drafts: [],
+        risks: [],
+        memoryAssets: [],
+        automationRecommendations: [],
+        governanceActions: [
+          {
+            id: "gov_draft",
+            type: "approve-draft",
+            status: "pending",
+            resourceType: "draft",
+            resourceId: "draft_1",
+            draftId: "draft_1",
+            planId: null,
+            title: "审批学习计划草稿",
+            summary: "草稿已通过结构化校验。",
+            requiresApproval: true,
+            createdAt: "2026-05-04T08:00:00.000Z",
+            updatedAt: "2026-05-04T08:00:00.000Z",
+            approvedAt: null,
+            executedAt: null,
+            undoneAt: null,
+          },
+          {
+            id: "gov_risk",
+            type: "review-risk",
+            status: "pending",
+            resourceType: "risk",
+            resourceId: "risk_1",
+            draftId: "draft_1",
+            planId: null,
+            title: "高风险复核",
+            summary: "确认风险缓解措施。",
+            requiresApproval: false,
+            createdAt: "2026-05-04T08:00:00.000Z",
+            updatedAt: "2026-05-04T08:00:00.000Z",
+            approvedAt: null,
+            executedAt: null,
+            undoneAt: null,
+          },
+          {
+            id: "gov_automation",
+            type: "review-automation",
+            status: "pending",
+            resourceType: "automation",
+            resourceId: "rec_1",
+            draftId: "draft_1",
+            planId: "plan_1",
+            title: "审查自动化建议",
+            summary: "确认是否写入 automation rules。",
+            requiresApproval: false,
+            createdAt: "2026-05-04T08:00:00.000Z",
+            updatedAt: "2026-05-04T08:00:00.000Z",
+            approvedAt: null,
+            executedAt: null,
+            undoneAt: null,
+          },
+        ],
+        agentEnvelopes: [
+          {
+            id: "agent_failed_1",
+            traceId: "trace_1",
+            workflowId: "workflow_1",
+            agent: {
+              id: "learning-risk-assessor",
+              role: "risk-assessor",
+              responsibility: "风险识别",
+              inputSchema: "learningRiskAgentInputV1",
+              outputSchema: "learningRiskAgentOutputV1",
+              errorSchema: "learningAgentErrorV1",
+              validationRuleIds: [],
+              logFields: [],
+            },
+            action: "assess-risk",
+            status: "failed",
+            inputSchema: "learningRiskAgentInputV1",
+            inputPayload: {},
+            outputSchema: null,
+            outputPayload: null,
+            validation: {
+              passed: false,
+              issues: [],
+            },
+            error: {
+              code: "learning-agent-failed",
+              message: "validation failed",
+              retryable: false,
+              details: null,
+            },
+            log: {
+              idempotencyKey: "learning-generate-1",
+              routeScope: "alerts",
+              startedAt: "2026-05-04T08:00:00.000Z",
+              completedAt: "2026-05-04T08:00:01.000Z",
+              durationMs: 1000,
+              provider: null,
+            },
+            createdAt: "2026-05-04T08:00:00.000Z",
+          },
+        ],
+        auditLog: [
+          {
+            id: "audit_1",
+            type: "draft-created",
+            actor: "system",
+            entityType: "draft",
+            entityId: "draft_1",
+            idempotencyKey: "learning-generate-1",
+            summary: "已生成学习计划草稿",
+            snapshot: { stepCount: 1 },
+            createdAt: "2026-05-04T08:00:01.000Z",
+            undoneAt: null,
+          },
+        ],
+        receipts: [
+          {
+            idempotencyKey: "learning-generate-1",
+            action: "generate-draft",
+            resourceType: "draft",
+            resourceId: "draft_1",
+            responseSnapshot: { draft: { id: "draft_1" } },
+            createdAt: "2026-05-04T08:00:01.000Z",
+          },
+        ],
+      },
+      generatedAt: "2026-05-04T08:00:00.000Z",
+      now: "2026-05-04T08:00:00.000Z",
+    });
+
+    expect(summary.actionQueue.map(item => item.id)).toEqual(
+      expect.arrayContaining([
+        "action-learning-draft-approvals",
+        "action-learning-risk-reviews",
+        "action-learning-automation-reviews",
+      ])
+    );
+    expect(
+      summary.actionQueue.find(
+        item => item.id === "action-learning-risk-reviews"
+      )?.href
+    ).toContain("section=ai-learning-plan-center");
+    expect(
+      summary.actionQueue.find(
+        item => item.id === "action-learning-risk-reviews"
+      )?.href
+    ).toContain("learningGovernanceActionId=gov_risk");
+    expect(summary.actionQueue.map(item => item.id)).toEqual(
+      expect.arrayContaining(["action-learning-agent-failures"])
+    );
+    expect(
+      summary.actionQueue.find(
+        item => item.id === "action-learning-agent-failures"
+      )?.href
+    ).toContain("learningAgentEnvelopeId=agent_failed_1");
+    expect(summary.issueQueue.map(item => item.id)).toEqual(
+      expect.arrayContaining([
+        "issue-learning-draft-approvals",
+        "issue-learning-risk-reviews",
+        "issue-learning-automation-reviews",
+      ])
+    );
+    expect(summary.recommendations.map(item => item.id)).toContain(
+      "learning-governance-pending"
+    );
+    expect(summary.recommendations.map(item => item.id)).toEqual(
+      expect.arrayContaining([
+        "failed-learning-agent-envelopes",
+        "latest-learning-audit",
+        "latest-learning-receipt",
+      ])
+    );
+    expect(
+      summary.recommendations.find(item => item.id === "latest-learning-audit")
+        ?.href
+    ).toContain("learningAuditEventId=audit_1");
+    expect(
+      summary.recommendations.find(item => item.id === "latest-learning-receipt")
+        ?.href
+    ).toContain("learningReceiptKey=learning-generate-1");
+    expect(summary.criticalIssueCount).toBe(1);
+  });
+
   it("formats exports and builds an approval-first AI governance href", () => {
     const summary = buildDashboardAiGovernanceSummary({
       runs: [

@@ -1519,6 +1519,81 @@ export function DashboardAiGovernanceCard({
           </div>
         </div>
 
+        {(summary.learningObservability.auditEventCount > 0 ||
+          summary.learningObservability.receiptCount > 0 ||
+          summary.learningObservability.failedAgentEnvelopeCount > 0) ? (
+          <div
+            className="rounded-xl border border-border/60 bg-background/35 p-4"
+            data-testid="dashboard-ai-governance-observability"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">学习闭环观测</p>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  直接跳到最近的审计事件、失败 Agent Envelope 和幂等回执，快速定位闭环异常或确认最新写入。
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="outline">
+                  审计 {summary.learningObservability.auditEventCount}
+                </Badge>
+                <Badge variant="outline">
+                  Envelope {summary.learningObservability.failedAgentEnvelopeCount}
+                </Badge>
+                <Badge variant="outline">
+                  回执 {summary.learningObservability.receiptCount}
+                </Badge>
+              </div>
+            </div>
+            <div className="mt-3 grid gap-2 md:grid-cols-3">
+              {summary.learningObservability.latestAuditEvent ? (
+                <a
+                  href={summary.learningObservability.latestAuditEvent.href}
+                  className="rounded-lg border border-border/60 bg-background/45 p-3 transition hover:bg-background/60"
+                >
+                  <p className="text-xs text-muted-foreground">最近审计</p>
+                  <p className="mt-1 text-sm font-medium">
+                    {summary.learningObservability.latestAuditEvent.type}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {summary.learningObservability.latestAuditEvent.summary}
+                  </p>
+                </a>
+              ) : null}
+              {summary.learningObservability.firstFailedAgentEnvelope ? (
+                <a
+                  href={summary.learningObservability.firstFailedAgentEnvelope.href}
+                  className="rounded-lg border border-border/60 bg-background/45 p-3 transition hover:bg-background/60"
+                >
+                  <p className="text-xs text-muted-foreground">失败 Agent</p>
+                  <p className="mt-1 text-sm font-medium">
+                    {summary.learningObservability.firstFailedAgentEnvelope.agentId}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {summary.learningObservability.firstFailedAgentEnvelope.errorMessage ??
+                      "需要复核 Agent 输出"}
+                  </p>
+                </a>
+              ) : null}
+              {summary.learningObservability.latestReceipt ? (
+                <a
+                  href={summary.learningObservability.latestReceipt.href}
+                  className="rounded-lg border border-border/60 bg-background/45 p-3 transition hover:bg-background/60"
+                >
+                  <p className="text-xs text-muted-foreground">最近回执</p>
+                  <p className="mt-1 text-sm font-medium">
+                    {summary.learningObservability.latestReceipt.action}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {summary.learningObservability.latestReceipt.resourceType} /{" "}
+                    {summary.learningObservability.latestReceipt.resourceId}
+                  </p>
+                </a>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+
         {summary.issueQueue.length > 0 ? (
           <div
             className="rounded-xl border border-border/60 bg-background/35 p-4"

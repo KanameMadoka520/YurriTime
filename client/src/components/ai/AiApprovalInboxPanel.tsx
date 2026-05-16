@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import type { AiRunRecord } from "@shared/ai";
+import type {
+  AiRunRecord,
+  LearningCenterState,
+  LearningGovernanceAction,
+} from "@shared/ai";
 import {
   AiExportPanel,
   buildAiExportPanelActions,
@@ -42,25 +46,56 @@ import {
 type AiApprovalInboxPanelProps = {
   runs: AiRunRecord[];
   activeRunId: string | null;
+  learningState: LearningCenterState | null;
   isBatchConfirming: boolean;
   isBatchSavingRecords: boolean;
   isBatchSavingRecipes: boolean;
+  isApprovingLearningDraft: boolean;
+  isActivatingLearningDraft: boolean;
+  isResolvingLearningGovernanceAction: boolean;
+  isApplyingLearningAutomationRecommendation: boolean;
+  isUndoingLearningAutomationRecommendation: boolean;
   onOpenRun: (runId: string) => void;
+  onOpenLearningCenter: () => void;
   onConfirmRuns: (runIds: string[]) => Promise<unknown>;
   onSaveRunsAsRecords: (runIds: string[]) => Promise<unknown>;
   onSaveRunsAsRecipes: (runIds: string[]) => Promise<unknown>;
+  onApproveLearningDraft: (draftId: string) => Promise<unknown>;
+  onActivateLearningDraft: (draftId: string) => Promise<unknown>;
+  onResolveLearningGovernanceAction: (
+    actionId: string,
+    outcome: "approved" | "dismissed"
+  ) => Promise<unknown>;
+  onApplyLearningAutomationRecommendation: (
+    recommendationId: string
+  ) => Promise<unknown>;
+  onUndoLearningAutomationRecommendation: (
+    recommendationId: string
+  ) => Promise<unknown>;
 };
 
 export function AiApprovalInboxPanel({
   runs,
   activeRunId,
+  learningState,
   isBatchConfirming,
   isBatchSavingRecords,
   isBatchSavingRecipes,
+  isApprovingLearningDraft,
+  isActivatingLearningDraft,
+  isResolvingLearningGovernanceAction,
+  isApplyingLearningAutomationRecommendation,
+  isUndoingLearningAutomationRecommendation,
   onOpenRun,
+  onOpenLearningCenter,
   onConfirmRuns,
   onSaveRunsAsRecords,
   onSaveRunsAsRecipes,
+  onApproveLearningDraft,
+  onActivateLearningDraft,
+  onResolveLearningGovernanceAction,
+  onApplyLearningAutomationRecommendation,
+  onUndoLearningAutomationRecommendation,
 }: AiApprovalInboxPanelProps) {
   const state = buildAiApprovalState(runs);
   const [selectedRunIds, setSelectedRunIds] = useState<string[]>([]);
@@ -204,6 +239,172 @@ export function AiApprovalInboxPanel({
     csvFilename: "yurritime-ai-approval-queue.csv",
   });
 
+  const pendingLearningGovernanceActions = useMemo(
+    () =>
+      (learningState?.governanceActions ?? []).filter(
+        action => action.status === "pending"
+      ),
+    [learningState]
+  );
+
+  const learningDraftById = useMemo(
+    () =>
+      new Map((learningState?.drafts ?? []).map(draft => [draft.id, draft])),
+    [learningState]
+  );
+  const learningRecommendationById = useMemo(
+    () =>
+      new Map(
+        (learningState?.automationRecommendations ?? []).map(
+          recommendation => [recommendation.id, recommendation]
+        )
+      ),
+    [learningState]
+  );
+  const learningRiskById = useMemo(
+    () => new Map((learningState?.risks ?? []).map(risk => [risk.id, risk])),
+    [learningState]
+  );
+  const learningMemoryById = useMemo(
+    () =>
+      new Map(
+        (learningState?.memoryAssets ?? []).map(asset => [asset.id, asset])
+      ),
+    [learningState]
+  );
+
+  function renderLearningGovernanceActions(
+    action: LearningGovernanceAction
+  ) {
+    const draft = action.draftId ? learningDraftById.get(action.draftId) : null;
+    const recommendation =
+      action.resourceType === "automation"
+        ? learningRecommendationById.get(action.resourceId) ?? null
+        : null;
+    const risk =
+      action.resourceType === "risk"
+        ? learningRiskById.get(action.resourceId) ?? null
+        : null;
+    const memoryAsset =
+      action.resourceType === "memory"
+        ? learningMemoryById.get(action.resourceId) ?? null
+        : null;
+
+    switch (action.type) {
+      case "approve-draft":
+        return (
+          <Button
+            size="sm"
+            onClick={() => draft && void onApproveLearningDraft(draft.id)}
+            disabled={!draft || isApprovingLearningDraft}
+          >
+            <CheckCheck />
+            {isApprovingLearningDraft ? "审批中..." : "审批草稿"}
+          </Button>
+        );
+      case "activate-plan":
+        return (
+          <Button
+            size="sm"
+            onClick={() => draft && void onActivateLearningDraft(draft.id)}
+            disabled={!draft || isActivatingLearningDraft}
+          >
+            <CheckCheck />
+            {isActivatingLearningDraft ? "执行中..." : "执行计划"}
+          </Button>
+        );
+      case "review-automation":
+        return (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void onResolveLearningGovernanceAction(action.id, "approved")
+              }
+              disabled={isResolvingLearningGovernanceAction}
+            >
+              <CheckCheck />
+              标记已审查
+            </Button>
+            <Button
+              size="sm"
+              onClick={() =>
+                recommendation &&
+                void onApplyLearningAutomationRecommendation(recommendation.id)
+              }
+              disabled={
+                !recommendation ||
+                isApplyingLearningAutomationRecommendation ||
+                recommendation.status === "applied"
+              }
+            >
+              <Save />
+              {isApplyingLearningAutomationRecommendation
+                ? "应用中..."
+                : "应用自动化"}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                recommendation &&
+                recommendation.status === "applied" &&
+                void onUndoLearningAutomationRecommendation(recommendation.id)
+              }
+              disabled={
+                !recommendation ||
+                recommendation.status !== "applied" ||
+                isUndoingLearningAutomationRecommendation
+              }
+            >
+              <Save />
+              {isUndoingLearningAutomationRecommendation
+                ? "撤销中..."
+                : "撤销自动化"}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                void onResolveLearningGovernanceAction(action.id, "dismissed")
+              }
+              disabled={isResolvingLearningGovernanceAction}
+            >
+              忽略
+            </Button>
+          </>
+        );
+      case "review-risk":
+      case "review-memory":
+        return (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void onResolveLearningGovernanceAction(action.id, "approved")
+              }
+              disabled={isResolvingLearningGovernanceAction}
+            >
+              <CheckCheck />
+              标记已审查
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                void onResolveLearningGovernanceAction(action.id, "dismissed")
+              }
+              disabled={isResolvingLearningGovernanceAction}
+            >
+              忽略
+            </Button>
+          </>
+        );
+    }
+  }
+
   return (
     <Card className="glass-card border-0">
       <CardHeader className="pb-2">
@@ -271,6 +472,85 @@ export function AiApprovalInboxPanel({
         </div>
       </CardHeader>
       <CardContent className="space-y-4 pb-5">
+        {pendingLearningGovernanceActions.length > 0 ? (
+          <AiSectionPanel
+            title={`学习治理动作 ${pendingLearningGovernanceActions.length} 项`}
+            description="这些动作来自新的学习计划闭环：草稿审批、计划执行、风险/记忆复核，以及自动化推荐的应用与撤销。"
+            className="rounded-xl border border-border/60 bg-background/30 p-4"
+            actions={
+              <Button variant="outline" onClick={onOpenLearningCenter}>
+                <ExternalLink />
+                打开学习计划中心
+              </Button>
+            }
+          >
+            <div className="mt-3 space-y-3">
+              {pendingLearningGovernanceActions.map(action => {
+                const draft = action.draftId
+                  ? learningDraftById.get(action.draftId) ?? null
+                  : null;
+                const recommendation =
+                  action.resourceType === "automation"
+                    ? learningRecommendationById.get(action.resourceId) ?? null
+                    : null;
+                const risk =
+                  action.resourceType === "risk"
+                    ? learningRiskById.get(action.resourceId) ?? null
+                    : null;
+                const memoryAsset =
+                  action.resourceType === "memory"
+                    ? learningMemoryById.get(action.resourceId) ?? null
+                    : null;
+
+                return (
+                  <div
+                    key={action.id}
+                    className="rounded-xl border border-border/60 bg-background/40 p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-medium">{action.title}</p>
+                          <Badge variant="outline">{action.type}</Badge>
+                          <Badge variant="outline">{action.resourceType}</Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {action.summary}
+                        </p>
+                        {draft ? (
+                          <p className="text-xs text-muted-foreground">
+                            草稿：{draft.title} · 状态 {draft.state}
+                          </p>
+                        ) : null}
+                        {recommendation ? (
+                          <p className="text-xs text-muted-foreground">
+                            推荐：{recommendation.title} · 状态{" "}
+                            {recommendation.status}
+                          </p>
+                        ) : null}
+                        {risk ? (
+                          <p className="text-xs text-muted-foreground">
+                            风险：{risk.title} · {risk.severity}
+                          </p>
+                        ) : null}
+                        {memoryAsset ? (
+                          <p className="text-xs text-muted-foreground">
+                            记忆资产：{memoryAsset.title}
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        {renderLearningGovernanceActions(action)}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </AiSectionPanel>
+        ) : null}
+
         <AiSectionPanel
           title={`已选 ${selectedRunIds.length} 份草稿`}
           description={
@@ -346,7 +626,9 @@ export function AiApprovalInboxPanel({
         {filteredRuns.length === 0 ? (
           <AiEmptyStatePanel>
             {state.pendingPreviewRuns.length === 0
-              ? "当前没有待审批草稿。自动化和 AI 运行生成新 preview 后，会自动出现在这里。"
+              ? pendingLearningGovernanceActions.length === 0
+                ? "当前没有待审批草稿或学习治理动作。自动化和 AI 运行生成新 preview 或治理动作后，会自动出现在这里。"
+                : "当前没有待审批草稿，只有学习治理动作待处理。"
               : "当前筛选条件下没有待审批草稿。"}
           </AiEmptyStatePanel>
         ) : (

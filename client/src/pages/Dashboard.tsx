@@ -426,6 +426,13 @@ export default function Dashboard() {
       retry: false,
       refetchOnWindowFocus: false,
     }).data ?? null;
+  const learningCenterState =
+    trpc.ai.getLearningCenter.useQuery(undefined, {
+      enabled: Boolean(user),
+      retry: false,
+      refetchOnWindowFocus: false,
+      refetchInterval: 60_000,
+    }).data ?? null;
   const files =
     trpc.file.list.useQuery(undefined, {
       enabled: Boolean(user),
@@ -934,6 +941,7 @@ export default function Dashboard() {
       buildDashboardAiGovernanceSummary({
         runs: aiRuns,
         workspaceAssets: aiWorkspaceAssets,
+        learningCenterState,
         providerRoutingPreferences: aiConfigState?.routingPreferences ?? null,
         providerRoutingProfiles: aiConfigState?.profiles ?? [],
         planEvidenceGapQueue: aiPlanEvidenceGapQueue,
@@ -944,6 +952,7 @@ export default function Dashboard() {
       aiConfigState?.profiles,
       aiPlanEvidenceGapQueue,
       aiRuns,
+      learningCenterState,
       aiWorkspaceAssets,
       customRecords,
     ]

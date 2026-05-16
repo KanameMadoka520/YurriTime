@@ -160,6 +160,10 @@ vi.mock("@/components/ai/AiReviewPlanningPanels", () => ({
   }) => <div data-testid="review-panels" data-review-period={props.reviewPeriod}>review-panels</div>,
 }));
 
+vi.mock("@/components/ai/AiLearningPlanCenter", () => ({
+  AiLearningPlanCenter: () => <div>learning-plan-center</div>,
+}));
+
 vi.mock("@/components/ai/AiWorkspacePanel", () => ({
   AiWorkspacePanel: () => <div>workspace-panel</div>,
 }));
@@ -194,6 +198,7 @@ vi.mock("@/lib/trpc", () => ({
       ai: {
         listRuns: { invalidate: vi.fn() },
         getConfig: { invalidate: vi.fn() },
+        getLearningCenter: { invalidate: vi.fn() },
       },
       automation: {
         listRules: { invalidate: vi.fn() },
@@ -250,19 +255,34 @@ vi.mock("@/lib/trpc", () => ({
       list: {
         useQuery: () => mocks.createQuery([]),
       },
+      upload: { useMutation: () => mocks.createMutation() },
     },
     ai: {
       listRuns: {
         useQuery: () => mocks.createQuery(mocks.aiRuns),
       },
+      getLearningCenter: { useQuery: () => mocks.createQuery(null) },
       getConfig: { useQuery: () => mocks.createQuery() },
       setConfig: { useMutation: () => mocks.createMutation() },
+      exportConfigPackage: { useMutation: () => mocks.createMutation() },
+      importConfigPackage: { useMutation: () => mocks.createMutation() },
       testConnection: { useMutation: () => mocks.createMutation() },
       previewInbox: { useMutation: () => mocks.createMutation() },
       previewFileRecords: { useMutation: () => mocks.createMutation() },
       runFileWorkflow: { useMutation: () => mocks.createMutation() },
       generatePlan: { useMutation: () => mocks.createMutation() },
       runWorkflow: { useMutation: () => mocks.createMutation() },
+      approveLearningPlanDraft: { useMutation: () => mocks.createMutation() },
+      activateLearningPlanDraft: { useMutation: () => mocks.createMutation() },
+      resolveLearningGovernanceAction: {
+        useMutation: () => mocks.createMutation(),
+      },
+      applyLearningAutomationRecommendation: {
+        useMutation: () => mocks.createMutation(),
+      },
+      undoLearningAutomationRecommendation: {
+        useMutation: () => mocks.createMutation(),
+      },
       saveRunAsRecord: { useMutation: () => mocks.createMutation() },
       saveRunsAsRecordsBatch: { useMutation: () => mocks.createMutation() },
       confirmRun: { useMutation: () => mocks.createMutation() },

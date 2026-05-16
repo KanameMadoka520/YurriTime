@@ -1,0 +1,1267 @@
+import { useMemo, useState } from "react";
+import {
+  AiExportPanel,
+  buildAiExportPanelActions,
+} from "@/components/ai/AiExportPanel";
+import {
+  buildAiExportInteractions,
+  copyAiTextToClipboard,
+} from "@/components/ai/aiExportInteractions";
+import { trpc } from "@/lib/trpc";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "sonner";
+import {
+  Bot,
+  FileClock,
+  GraduationCap,
+  History,
+  RefreshCcw,
+  ScrollText,
+  ShieldCheck,
+  Zap,
+} from "lucide-react";
+import type { LearningCenterState } from "@shared/ai";
+
+type AiLearningPlanCenterProps = {
+  onJumpToApprovals: () => void;
+  onJumpToAutomation: () => void;
+  routeSeed?: {
+    key: string;
+    view?: "drafts" | "governance" | "audit" | "agents" | "receipts";
+    draftId?: string;
+    governanceActionId?: string;
+    auditEventId?: string;
+    agentEnvelopeId?: string;
+    receiptKey?: string;
+  } | null;
+};
+
+function createIdempotencyKey(prefix: string) {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}`;
+}
+
+function getStatusTone(state: string) {
+  switch (state) {
+    case "approved":
+    case "active":
+    case "executed":
+      return "default" as const;
+    case "validated":
+    case "replayed":
+      return "secondary" as const;
+    case "rolled_back":
+    case "undone":
+    case "rejected":
+      return "destructive" as const;
+    default:
+      return "outline" as const;
+  }
+}
+
+function getLatestDraft(state?: LearningCenterState | null) {
+  if (!state?.latestDraftId) return null;
+  return state.drafts.find(draft => draft.id === state.latestDraftId) ?? null;
+}
+
+function getActivePlan(state?: LearningCenterState | null) {
+  if (!state?.activePlanId) return null;
+  return state.plans.find(plan => plan.id === state.activePlanId) ?? null;
+}
+
+function formatUtcTimestamp(value: string | null | undefined) {
+  if (!value) return "未知时间";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  const iso = parsed.toISOString();
+  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+}
+
+function summarizeSnapshot(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "";
+  const keys = Object.keys(value as Record<string, unknown>).slice(0, 4);
+  return keys.join(" / ");
+}
+
+function csvEscape(value: unknown) {
+  const text = String(value ?? "");
+  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function csvLine(values: readonly unknown[]) {
+  return values.map(csvEscape).join(",");
+}
+
+function formatPrettyJson(value: unknown) {
+  return JSON.stringify(value, null, 2);
+}
+
+export function AiLearningPlanCenter({
+  onJumpToApprovals,
+  onJumpToAutomation,
+  routeSeed = null,
+}: AiLearningPlanCenterProps) {
+  const utils = trpc.useUtils();
+  const stateQuery = trpc.ai.getLearningCenter.useQuery(undefined, {
+    refetchOnWindowFocus: false,
+  });
+  const [objective, setObjective] = useState(
+    "根据最近状态，生成下一周可执行、可复盘、可回滚的学习计划"
+  );
+  const [horizon, setHorizon] = useState<"day" | "week" | "month">("week");
+  const [reviewWindow, setReviewWindow] = useState<"week" | "month">("week");
+  const [auditEventFilter, setAuditEventFilter] = useState<string>("all");
+  const [agentStatusFilter, setAgentStatusFilter] = useState<string>("all");
+  const [receiptActionFilter, setReceiptActionFilter] = useState<string>("all");
+  const [observabilitySearch, setObservabilitySearch] = useState("");
+
+  const learningState = stateQuery.data ?? null;
+  const latestDraft = useMemo(
+    () => getLatestDraft(learningState),
+    [learningState]
+  );
+  const activePlan = useMemo(
+    () => getActivePlan(learningState),
+    [learningState]
+  );
+  const pendingGovernanceActions = useMemo(
+    () =>
+      (learningState?.governanceActions ?? []).filter(
+        action => action.status === "pending"
+      ),
+    [learningState]
+  );
+
+  const invalidateLearningCenter = async () => {
+    await utils.ai.getLearningCenter.invalidate();
+  };
+
+  const generateMutation = trpc.ai.generateLearningPlanDraft.useMutation({
+    onSuccess: async () => {
+      await invalidateLearningCenter();
+      toast.success("学习计划草稿已生成");
+    },
+    onError: error => {
+      toast.error(error.message || "学习计划草稿生成失败");
+    },
+  });
+
+  const approveMutation = trpc.ai.approveLearningPlanDraft.useMutation({
+    onSuccess: async () => {
+      await invalidateLearningCenter();
+      toast.success("学习计划草稿已审批");
+    },
+    onError: error => {
+      toast.error(error.message || "审批失败");
+    },
+  });
+
+  const activateMutation = trpc.ai.activateLearningPlanDraft.useMutation({
+    onSuccess: async () => {
+      await invalidateLearningCenter();
+      toast.success("学习计划已激活");
+    },
+    onError: error => {
+      toast.error(error.message || "激活失败");
+    },
+  });
+
+  const replayMutation = trpc.ai.replayLearningPlanDraft.useMutation({
+    onSuccess: async () => {
+      await invalidateLearningCenter();
+      toast.success("学习计划草稿已回放");
+    },
+    onError: error => {
+      toast.error(error.message || "回放失败");
+    },
+  });
+
+  const undoMutation = trpc.ai.undoLearningPlanActivation.useMutation({
+    onSuccess: async () => {
+      await invalidateLearningCenter();
+      toast.success("当前学习计划已回滚");
+    },
+    onError: error => {
+      toast.error(error.message || "回滚失败");
+    },
+  });
+
+  const applyAutomationRecommendationMutation =
+    trpc.ai.applyLearningAutomationRecommendation.useMutation({
+      onSuccess: async () => {
+        await invalidateLearningCenter();
+        await utils.automation.listRules.invalidate();
+        toast.success("自动化推荐已应用");
+      },
+      onError: error => {
+        toast.error(error.message || "自动化推荐应用失败");
+      },
+    });
+
+  const undoAutomationRecommendationMutation =
+    trpc.ai.undoLearningAutomationRecommendation.useMutation({
+      onSuccess: async () => {
+        await invalidateLearningCenter();
+        await utils.automation.listRules.invalidate();
+        toast.success("自动化推荐已撤销");
+      },
+      onError: error => {
+        toast.error(error.message || "自动化推荐撤销失败");
+      },
+    });
+
+  const latestDraftRisks = useMemo(
+    () =>
+      latestDraft
+        ? (learningState?.risks ?? []).filter(
+            risk => latestDraft.riskIds.includes(risk.id) && risk.status !== "closed"
+          )
+        : [],
+    [latestDraft, learningState]
+  );
+
+  const latestDraftMemoryAssets = useMemo(
+    () =>
+      latestDraft
+        ? (learningState?.memoryAssets ?? []).filter(asset =>
+            latestDraft.memoryAssetIds.includes(asset.id)
+          )
+        : [],
+    [latestDraft, learningState]
+  );
+
+  const latestDraftRecommendations = useMemo(
+    () =>
+      latestDraft
+        ? (learningState?.automationRecommendations ?? []).filter(
+            recommendation =>
+              latestDraft.automationRecommendationIds.includes(recommendation.id)
+          )
+        : [],
+    [latestDraft, learningState]
+  );
+
+  const governanceActionById = useMemo(
+    () =>
+      new Map(
+        (learningState?.governanceActions ?? []).map(action => [action.id, action])
+      ),
+    [learningState]
+  );
+  const selectedDraft = useMemo(() => {
+    if (!routeSeed?.draftId) return null;
+    return (
+      learningState?.drafts.find(draft => draft.id === routeSeed.draftId) ?? null
+    );
+  }, [learningState, routeSeed?.draftId]);
+  const selectedGovernanceAction = useMemo(() => {
+    if (!routeSeed?.governanceActionId) return null;
+    return (
+      learningState?.governanceActions.find(
+        action => action.id === routeSeed.governanceActionId
+      ) ?? null
+    );
+  }, [learningState, routeSeed?.governanceActionId]);
+  const selectedAuditEvent = useMemo(() => {
+    if (!routeSeed?.auditEventId) return null;
+    return (
+      learningState?.auditLog.find(event => event.id === routeSeed.auditEventId) ??
+      null
+    );
+  }, [learningState, routeSeed?.auditEventId]);
+  const selectedAgentEnvelope = useMemo(() => {
+    if (!routeSeed?.agentEnvelopeId) return null;
+    return (
+      learningState?.agentEnvelopes.find(
+        envelope => envelope.id === routeSeed.agentEnvelopeId
+      ) ?? null
+    );
+  }, [learningState, routeSeed?.agentEnvelopeId]);
+  const selectedReceipt = useMemo(() => {
+    if (!routeSeed?.receiptKey) return null;
+    return (
+      learningState?.receipts.find(
+        receipt => receipt.idempotencyKey === routeSeed.receiptKey
+      ) ?? null
+    );
+  }, [learningState, routeSeed?.receiptKey]);
+  const recentAuditEvents = useMemo(
+    () => (learningState?.auditLog ?? []).slice(0, 6),
+    [learningState]
+  );
+  const recentAgentEnvelopes = useMemo(
+    () => (learningState?.agentEnvelopes ?? []).slice(0, 6),
+    [learningState]
+  );
+  const recentReceipts = useMemo(
+    () => (learningState?.receipts ?? []).slice(0, 6),
+    [learningState]
+  );
+  const filteredAuditEvents = useMemo(() => {
+    const search = observabilitySearch.trim().toLowerCase();
+    return recentAuditEvents.filter(event => {
+      if (auditEventFilter !== "all" && event.type !== auditEventFilter) {
+        return false;
+      }
+      if (!search) return true;
+      return (
+        event.summary.toLowerCase().includes(search) ||
+        event.entityId.toLowerCase().includes(search) ||
+        event.entityType.toLowerCase().includes(search)
+      );
+    });
+  }, [auditEventFilter, observabilitySearch, recentAuditEvents]);
+  const filteredAgentEnvelopes = useMemo(() => {
+    const search = observabilitySearch.trim().toLowerCase();
+    return recentAgentEnvelopes.filter(envelope => {
+      if (agentStatusFilter !== "all" && envelope.status !== agentStatusFilter) {
+        return false;
+      }
+      if (!search) return true;
+      return (
+        envelope.agent.id.toLowerCase().includes(search) ||
+        envelope.agent.role.toLowerCase().includes(search) ||
+        envelope.action.toLowerCase().includes(search)
+      );
+    });
+  }, [agentStatusFilter, observabilitySearch, recentAgentEnvelopes]);
+  const filteredReceipts = useMemo(() => {
+    const search = observabilitySearch.trim().toLowerCase();
+    return recentReceipts.filter(receipt => {
+      if (receiptActionFilter !== "all" && receipt.action !== receiptActionFilter) {
+        return false;
+      }
+      if (!search) return true;
+      return (
+        receipt.idempotencyKey.toLowerCase().includes(search) ||
+        receipt.resourceId.toLowerCase().includes(search) ||
+        receipt.action.toLowerCase().includes(search)
+      );
+    });
+  }, [observabilitySearch, receiptActionFilter, recentReceipts]);
+  const observabilityMarkdown = useMemo(() => {
+    const lines = [
+      "# YurriTime 学习闭环可解释资产",
+      "",
+      `- 审计日志：${filteredAuditEvents.length}`,
+      `- Agent Envelope：${filteredAgentEnvelopes.length}`,
+      `- 幂等回执：${filteredReceipts.length}`,
+      "",
+      "## 审计日志",
+      ...filteredAuditEvents.map(
+        event =>
+          `- [${event.type}] ${event.summary} · ${event.entityType}/${event.entityId} · ${formatUtcTimestamp(event.createdAt)}`
+      ),
+      "",
+      "## Agent Envelope",
+      ...filteredAgentEnvelopes.map(
+        envelope =>
+          `- [${envelope.status}] ${envelope.agent.id} / ${envelope.action} / ${envelope.log.routeScope} / ${envelope.log.durationMs}ms`
+      ),
+      "",
+      "## 幂等回执",
+      ...filteredReceipts.map(
+        receipt =>
+          `- [${receipt.action}] ${receipt.idempotencyKey} · ${receipt.resourceType}/${receipt.resourceId}`
+      ),
+    ];
+    return lines.join("\n");
+  }, [filteredAgentEnvelopes, filteredAuditEvents, filteredReceipts]);
+  const observabilityCsv = useMemo(() => {
+    return [
+      csvLine(["category", "id", "kind", "summary", "timestamp"]),
+      ...filteredAuditEvents.map(event =>
+        csvLine([
+          "audit",
+          event.id,
+          event.type,
+          event.summary,
+          event.createdAt,
+        ])
+      ),
+      ...filteredAgentEnvelopes.map(envelope =>
+        csvLine([
+          "agent",
+          envelope.id,
+          `${envelope.agent.role}/${envelope.action}/${envelope.status}`,
+          envelope.agent.id,
+          envelope.log.completedAt,
+        ])
+      ),
+      ...filteredReceipts.map(receipt =>
+        csvLine([
+          "receipt",
+          receipt.idempotencyKey,
+          receipt.action,
+          `${receipt.resourceType}/${receipt.resourceId}`,
+          receipt.createdAt,
+        ])
+      ),
+    ].join("\n");
+  }, [filteredAgentEnvelopes, filteredAuditEvents, filteredReceipts]);
+  const observabilityJson = useMemo(
+    () =>
+      JSON.stringify(
+        {
+          routeSeed,
+          auditLog: filteredAuditEvents,
+          agentEnvelopes: filteredAgentEnvelopes,
+          receipts: filteredReceipts,
+        },
+        null,
+        2
+      ),
+    [filteredAgentEnvelopes, filteredAuditEvents, filteredReceipts, routeSeed]
+  );
+  const observabilityExportInteractions = useMemo(
+    () =>
+      buildAiExportInteractions({
+        label: "学习闭环可解释资产",
+        markdown: observabilityMarkdown,
+        markdownFilename: "yurritime-learning-observability.md",
+        csv: observabilityCsv,
+        csvFilename: "yurritime-learning-observability.csv",
+        json: observabilityJson,
+        jsonFilename: "yurritime-learning-observability.json",
+      }),
+    [observabilityCsv, observabilityJson, observabilityMarkdown]
+  );
+
+  const handleCopyObservabilityJson = async (
+    label: string,
+    value: unknown
+  ) => {
+    try {
+      await copyAiTextToClipboard(formatPrettyJson(value));
+      toast.success(`已复制${label} JSON`);
+    } catch {
+      toast.error(`复制${label} JSON 失败`);
+    }
+  };
+
+  const handleGenerate = () => {
+    const trimmedObjective = objective.trim();
+    if (!trimmedObjective) {
+      toast.error("请先输入学习计划目标");
+      return;
+    }
+
+    generateMutation.mutate({
+      objective: trimmedObjective,
+      horizon,
+      reviewWindow,
+      idempotencyKey: createIdempotencyKey("learning-generate"),
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      {routeSeed ? (
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <ScrollText size={18} className="text-rose-500" />
+              路由焦点
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 pb-5">
+            <div className="flex flex-wrap gap-2">
+              {routeSeed.view ? (
+                <Badge variant="outline">{routeSeed.view}</Badge>
+              ) : null}
+              {selectedDraft ? (
+                <Badge variant="outline">draft {selectedDraft.id}</Badge>
+              ) : null}
+              {selectedGovernanceAction ? (
+                <Badge variant="outline">
+                  action {selectedGovernanceAction.type}
+                </Badge>
+              ) : null}
+              {selectedAuditEvent ? (
+                <Badge variant="outline">audit {selectedAuditEvent.type}</Badge>
+              ) : null}
+              {selectedAgentEnvelope ? (
+                <Badge variant="outline">
+                  envelope {selectedAgentEnvelope.agent.role}
+                </Badge>
+              ) : null}
+              {selectedReceipt ? (
+                <Badge variant="outline">receipt</Badge>
+              ) : null}
+            </div>
+            {selectedDraft ? (
+              <div className="rounded-xl border border-border/60 bg-background/40 p-3">
+                <p className="text-sm font-medium">{selectedDraft.title}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  草稿状态：{selectedDraft.state} · {selectedDraft.summary}
+                </p>
+              </div>
+            ) : null}
+            {selectedGovernanceAction ? (
+              <div className="rounded-xl border border-border/60 bg-background/40 p-3">
+                <p className="text-sm font-medium">
+                  {selectedGovernanceAction.title}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {selectedGovernanceAction.type} · {selectedGovernanceAction.status} ·{" "}
+                  {selectedGovernanceAction.summary}
+                </p>
+              </div>
+            ) : null}
+            {selectedAuditEvent ? (
+              <div className="rounded-xl border border-border/60 bg-background/40 p-3">
+                <p className="text-sm font-medium">{selectedAuditEvent.summary}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {selectedAuditEvent.type} · {selectedAuditEvent.entityType} ·{" "}
+                  {formatUtcTimestamp(selectedAuditEvent.createdAt)}
+                </p>
+              </div>
+            ) : null}
+            {selectedAgentEnvelope ? (
+              <div className="rounded-xl border border-border/60 bg-background/40 p-3">
+                <p className="text-sm font-medium">
+                  {selectedAgentEnvelope.agent.id}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {selectedAgentEnvelope.action} · {selectedAgentEnvelope.status} ·{" "}
+                  {selectedAgentEnvelope.log.routeScope}
+                </p>
+              </div>
+            ) : null}
+            {selectedReceipt ? (
+              <div className="rounded-xl border border-border/60 bg-background/40 p-3">
+                <p className="text-sm font-medium">
+                  {selectedReceipt.idempotencyKey}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {selectedReceipt.action} · {selectedReceipt.resourceType} ·{" "}
+                  {selectedReceipt.resourceId}
+                </p>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <Card className="glass-card border-0">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <GraduationCap size={18} className="text-rose-500" />
+            学习计划中心
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4 pb-5">
+          <p className="text-sm text-muted-foreground">
+            先生成结构化草稿，再走校验、审批、执行与回滚链路。所有 Agent 输出都只以 JSON
+            schema 进入后端。
+          </p>
+
+          <div className="grid gap-4 xl:grid-cols-[180px_180px_1fr]">
+            <div className="space-y-2">
+              <Label>计划跨度</Label>
+              <Select
+                value={horizon}
+                onValueChange={value =>
+                  setHorizon(value as "day" | "week" | "month")
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="day">下一天</SelectItem>
+                  <SelectItem value="week">下一周</SelectItem>
+                  <SelectItem value="month">下一月</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>复盘窗口</Label>
+              <Select
+                value={reviewWindow}
+                onValueChange={value => setReviewWindow(value as "week" | "month")}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="week">最近一周</SelectItem>
+                  <SelectItem value="month">最近一月</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>学习目标</Label>
+              <Textarea
+                value={objective}
+                onChange={event => setObjective(event.target.value)}
+                rows={4}
+                placeholder="例如：根据最近状态，为下一周生成可执行、可解释、可回滚的恢复型学习计划"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <Button
+              onClick={handleGenerate}
+              disabled={generateMutation.isPending || stateQuery.isFetching}
+            >
+              <Zap />
+              {generateMutation.isPending ? "生成中..." : "生成学习计划草稿"}
+            </Button>
+            <Button type="button" variant="outline" onClick={onJumpToApprovals}>
+              <ShieldCheck />
+              打开审批中心
+            </Button>
+            <Button type="button" variant="outline" onClick={onJumpToAutomation}>
+              <History />
+              打开自动化治理
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 xl:grid-cols-4">
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold">当前激活计划</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 pb-5">
+            <Badge variant={activePlan ? "default" : "outline"}>
+              {activePlan ? "active" : "none"}
+            </Badge>
+            <p className="text-sm font-medium">
+              {activePlan?.title ?? "暂无激活中的学习计划"}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {activePlan?.summary ?? "先审批并执行一份草稿，后续才能进入闭环治理。"}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold">待治理动作</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 pb-5">
+            <Badge variant={pendingGovernanceActions.length ? "secondary" : "outline"}>
+              {pendingGovernanceActions.length}
+            </Badge>
+            <p className="text-sm font-medium">治理队列</p>
+            <p className="text-xs text-muted-foreground">
+              {pendingGovernanceActions.length > 0
+                ? "有待审批或待复核的治理动作。"
+                : "当前没有积压的治理动作。"}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold">风险清单</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 pb-5">
+            <Badge variant={latestDraftRisks.length ? "secondary" : "outline"}>
+              {latestDraftRisks.length}
+            </Badge>
+            <p className="text-sm font-medium">最新草稿风险</p>
+            <p className="text-xs text-muted-foreground">
+              高风险条目会自动推送到治理队列，执行前可先人工复核。
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold">记忆与推荐</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 pb-5">
+            <Badge variant="outline">
+              {latestDraftMemoryAssets.length} / {latestDraftRecommendations.length}
+            </Badge>
+            <p className="text-sm font-medium">记忆资产 / 自动化建议</p>
+            <p className="text-xs text-muted-foreground">
+              计划生成后会同步沉淀记忆资产，并给出自动化闭环建议。
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className="glass-card border-0">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <RefreshCcw size={18} className="text-rose-500" />
+            最新草稿与治理
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4 pb-5">
+          {latestDraft ? (
+            <>
+              <div className="flex flex-wrap items-center gap-3">
+                <Badge variant={getStatusTone(latestDraft.state)}>
+                  {latestDraft.state}
+                </Badge>
+                <p className="text-sm font-medium">{latestDraft.title}</p>
+              </div>
+
+              <div className="rounded-2xl border border-border/70 bg-background/40 p-4 space-y-3">
+                <p className="text-sm text-muted-foreground">{latestDraft.summary}</p>
+                <p className="text-xs text-muted-foreground">
+                  复盘摘要：{latestDraft.review.summary}
+                </p>
+                <div className="grid gap-3 xl:grid-cols-3">
+                  <div>
+                    <p className="text-xs font-medium text-foreground/80">步骤</p>
+                    <div className="mt-2 space-y-2">
+                      {latestDraft.steps.slice(0, 3).map(step => (
+                        <div
+                          key={step.id}
+                          className="rounded-xl border border-border/60 bg-background/30 px-3 py-2"
+                        >
+                          <p className="text-sm font-medium">{step.title}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {step.plannedDate} · {step.plannedMinutes} 分钟
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-medium text-foreground/80">风险</p>
+                    <div className="mt-2 space-y-2">
+                      {latestDraftRisks.slice(0, 3).map(risk => (
+                        <div
+                          key={risk.id}
+                          className="rounded-xl border border-border/60 bg-background/30 px-3 py-2"
+                        >
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline">{risk.severity}</Badge>
+                            <p className="text-sm font-medium">{risk.title}</p>
+                          </div>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {risk.mitigation}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-medium text-foreground/80">记忆资产</p>
+                    <div className="mt-2 space-y-2">
+                      {latestDraftMemoryAssets.slice(0, 3).map(asset => (
+                        <div
+                          key={asset.id}
+                          className="rounded-xl border border-border/60 bg-background/30 px-3 py-2"
+                        >
+                          <p className="text-sm font-medium">{asset.title}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {asset.summary}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    approveMutation.mutate({
+                      draftId: latestDraft.id,
+                      idempotencyKey: createIdempotencyKey("learning-approve"),
+                    })
+                  }
+                  disabled={
+                    approveMutation.isPending ||
+                    !["validated", "replayed"].includes(latestDraft.state)
+                  }
+                >
+                  <ShieldCheck />
+                  审批草稿
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    activateMutation.mutate({
+                      draftId: latestDraft.id,
+                      idempotencyKey: createIdempotencyKey("learning-activate"),
+                    })
+                  }
+                  disabled={
+                    activateMutation.isPending || latestDraft.state !== "approved"
+                  }
+                >
+                  <Zap />
+                  执行计划
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    replayMutation.mutate({
+                      draftId: latestDraft.id,
+                      idempotencyKey: createIdempotencyKey("learning-replay"),
+                    })
+                  }
+                  disabled={replayMutation.isPending}
+                >
+                  <RefreshCcw />
+                  回放草稿
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    activePlan &&
+                    undoMutation.mutate({
+                      planId: activePlan.id,
+                      idempotencyKey: createIdempotencyKey("learning-undo"),
+                    })
+                  }
+                  disabled={undoMutation.isPending || !activePlan}
+                >
+                  <History />
+                  回滚当前计划
+                </Button>
+              </div>
+
+              <div className="space-y-3">
+                <p className="text-xs font-medium text-foreground/80">
+                  自动化推荐
+                </p>
+                {latestDraftRecommendations.length > 0 ? (
+                  latestDraftRecommendations.map(recommendation => {
+                    const governanceAction =
+                      recommendation.governanceActionId
+                        ? governanceActionById.get(recommendation.governanceActionId)
+                        : null;
+                    return (
+                      <div
+                        key={recommendation.id}
+                        className="rounded-2xl border border-border/70 bg-background/40 p-4 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="outline">{recommendation.kind}</Badge>
+                          <Badge variant={getStatusTone(recommendation.status)}>
+                            {recommendation.status}
+                          </Badge>
+                          <p className="text-sm font-medium">
+                            {recommendation.title}
+                          </p>
+                        </div>
+                        <p className="text-sm text-muted-foreground">
+                          {recommendation.reason}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          将创建规则：{recommendation.ruleDraft.label} ·{" "}
+                          {recommendation.ruleDraft.scheduleType === "daily"
+                            ? "每日"
+                            : "每周"}{" "}
+                          {recommendation.ruleDraft.time}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          治理状态：{governanceAction?.status ?? "pending"}
+                        </p>
+                        <div className="flex flex-wrap gap-3">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() =>
+                              applyAutomationRecommendationMutation.mutate({
+                                recommendationId: recommendation.id,
+                                idempotencyKey: createIdempotencyKey(
+                                  "learning-apply-automation"
+                                ),
+                              })
+                            }
+                            disabled={
+                              applyAutomationRecommendationMutation.isPending ||
+                              !recommendation.planId ||
+                              recommendation.status === "applied"
+                            }
+                          >
+                            <Zap />
+                            应用到自动化
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() =>
+                              undoAutomationRecommendationMutation.mutate({
+                                recommendationId: recommendation.id,
+                                idempotencyKey: createIdempotencyKey(
+                                  "learning-undo-automation"
+                                ),
+                              })
+                            }
+                            disabled={
+                              undoAutomationRecommendationMutation.isPending ||
+                              recommendation.status !== "applied"
+                            }
+                          >
+                            <History />
+                            撤销自动化
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="rounded-2xl border border-border/70 bg-background/40 px-4 py-4 text-sm text-muted-foreground">
+                    当前草稿还没有自动化推荐。
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <div className="rounded-2xl border border-border/70 bg-background/40 px-4 py-6 text-sm text-muted-foreground">
+              还没有生成学习计划草稿。先输入目标并生成第一份结构化草稿。
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <AiExportPanel
+          testId="learning-observability-export"
+          title="学习闭环导出"
+          description="导出最近的审计日志、Agent Envelope 与幂等回执，便于复盘、排障或交给外部审查。"
+          meta={`筛选结果：审计 ${filteredAuditEvents.length} · Envelope ${filteredAgentEnvelopes.length} · 回执 ${filteredReceipts.length}`}
+          actions={buildAiExportPanelActions({
+            interactions: observabilityExportInteractions,
+            copyLabel: "复制观测摘要",
+            markdownLabel: "下载 Markdown",
+            csvLabel: "导出 CSV",
+            jsonLabel: "导出 JSON",
+          })}
+          className="rounded-xl border border-border/60 bg-background/35 p-4 xl:col-span-3"
+        >
+          <div className="grid gap-4 xl:grid-cols-[1fr_180px_180px_180px]">
+            <div className="space-y-2">
+              <Label>搜索观测资产</Label>
+              <Input
+                value={observabilitySearch}
+                onChange={event => setObservabilitySearch(event.target.value)}
+                placeholder="搜索 summary / agent / receipt key"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>审计过滤</Label>
+              <Select
+                value={auditEventFilter}
+                onValueChange={setAuditEventFilter}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部事件</SelectItem>
+                  {Array.from(new Set(recentAuditEvents.map(item => item.type))).map(
+                    type => (
+                      <SelectItem key={type} value={type}>
+                        {type}
+                      </SelectItem>
+                    )
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Envelope 过滤</Label>
+              <Select
+                value={agentStatusFilter}
+                onValueChange={setAgentStatusFilter}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部状态</SelectItem>
+                  {Array.from(
+                    new Set(recentAgentEnvelopes.map(item => item.status))
+                  ).map(status => (
+                    <SelectItem key={status} value={status}>
+                      {status}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>回执过滤</Label>
+              <Select
+                value={receiptActionFilter}
+                onValueChange={setReceiptActionFilter}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部动作</SelectItem>
+                  {Array.from(new Set(recentReceipts.map(item => item.action))).map(
+                    action => (
+                      <SelectItem key={action} value={action}>
+                        {action}
+                      </SelectItem>
+                    )
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </AiExportPanel>
+
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <ScrollText size={18} className="text-rose-500" />
+              审计日志
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 pb-5">
+            {filteredAuditEvents.length > 0 ? (
+              filteredAuditEvents.map(event => (
+                <div
+                  key={event.id}
+                  className="rounded-xl border border-border/60 bg-background/40 p-3"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">{event.type}</Badge>
+                    <Badge variant="outline">{event.actor}</Badge>
+                  </div>
+                  <p className="mt-2 text-sm font-medium">{event.summary}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {event.entityType} · {event.entityId} ·{" "}
+                    {formatUtcTimestamp(event.createdAt)}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        void handleCopyObservabilityJson(
+                          "审计事件",
+                          event
+                        )
+                      }
+                    >
+                      复制 JSON
+                    </Button>
+                  </div>
+                  <Accordion type="multiple" className="mt-3">
+                    <AccordionItem value={`audit-${event.id}`}>
+                      <AccordionTrigger className="py-2 text-xs hover:no-underline">
+                        查看 payload
+                      </AccordionTrigger>
+                      <AccordionContent>
+                        <pre className="overflow-x-auto rounded-lg border border-border/60 bg-background/30 p-3 text-[11px] leading-5 text-muted-foreground">
+                          {formatPrettyJson(event)}
+                        </pre>
+                      </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
+                </div>
+              ))
+            ) : (
+              <div className="rounded-xl border border-border/60 bg-background/40 p-4 text-sm text-muted-foreground">
+                当前筛选条件下没有可展示的审计日志。
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <Bot size={18} className="text-rose-500" />
+              Agent Envelope
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 pb-5">
+            {filteredAgentEnvelopes.length > 0 ? (
+              filteredAgentEnvelopes.map(envelope => (
+                <div
+                  key={envelope.id}
+                  className="rounded-xl border border-border/60 bg-background/40 p-3"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={getStatusTone(envelope.status)}>
+                      {envelope.status}
+                    </Badge>
+                    <Badge variant="outline">{envelope.agent.role}</Badge>
+                    <Badge variant="outline">{envelope.action}</Badge>
+                  </div>
+                  <p className="mt-2 text-sm font-medium">
+                    {envelope.agent.id}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    schema: {envelope.inputSchema}
+                    {envelope.outputSchema ? ` -> ${envelope.outputSchema}` : ""}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {envelope.log.routeScope} · {envelope.log.durationMs}ms ·{" "}
+                    {formatUtcTimestamp(envelope.log.completedAt)}
+                  </p>
+                  {envelope.validation.issues.length > 0 ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      校验问题：{envelope.validation.issues[0]?.message}
+                    </p>
+                  ) : null}
+                  {envelope.error ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      错误：{envelope.error.message}
+                    </p>
+                  ) : null}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        void handleCopyObservabilityJson(
+                          "Agent Envelope",
+                          envelope
+                        )
+                      }
+                    >
+                      复制 JSON
+                    </Button>
+                  </div>
+                  <Accordion type="multiple" className="mt-3">
+                    <AccordionItem value={`agent-${envelope.id}`}>
+                      <AccordionTrigger className="py-2 text-xs hover:no-underline">
+                        查看 input / output payload
+                      </AccordionTrigger>
+                      <AccordionContent className="space-y-3">
+                        <div className="space-y-1">
+                          <p className="text-xs font-medium text-foreground/80">
+                            Input Payload
+                          </p>
+                          <pre className="overflow-x-auto rounded-lg border border-border/60 bg-background/30 p-3 text-[11px] leading-5 text-muted-foreground">
+                            {formatPrettyJson(envelope.inputPayload)}
+                          </pre>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-xs font-medium text-foreground/80">
+                            Output Payload
+                          </p>
+                          <pre className="overflow-x-auto rounded-lg border border-border/60 bg-background/30 p-3 text-[11px] leading-5 text-muted-foreground">
+                            {formatPrettyJson(envelope.outputPayload)}
+                          </pre>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-xs font-medium text-foreground/80">
+                            Validation
+                          </p>
+                          <pre className="overflow-x-auto rounded-lg border border-border/60 bg-background/30 p-3 text-[11px] leading-5 text-muted-foreground">
+                            {formatPrettyJson(envelope.validation)}
+                          </pre>
+                        </div>
+                      </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
+                </div>
+              ))
+            ) : (
+              <div className="rounded-xl border border-border/60 bg-background/40 p-4 text-sm text-muted-foreground">
+                当前筛选条件下没有 Agent Envelope 记录。
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <FileClock size={18} className="text-rose-500" />
+              幂等回执
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 pb-5">
+            {filteredReceipts.length > 0 ? (
+              filteredReceipts.map(receipt => (
+                <div
+                  key={`${receipt.action}:${receipt.idempotencyKey}`}
+                  className="rounded-xl border border-border/60 bg-background/40 p-3"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline">{receipt.action}</Badge>
+                    <Badge variant="outline">{receipt.resourceType}</Badge>
+                  </div>
+                  <p className="mt-2 text-sm font-medium">
+                    {receipt.idempotencyKey}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {receipt.resourceId} · {formatUtcTimestamp(receipt.createdAt)}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    snapshot keys: {summarizeSnapshot(receipt.responseSnapshot) || "none"}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        void handleCopyObservabilityJson("幂等回执", receipt)
+                      }
+                    >
+                      复制 JSON
+                    </Button>
+                  </div>
+                  <Accordion type="multiple" className="mt-3">
+                    <AccordionItem
+                      value={`receipt-${receipt.idempotencyKey}`}
+                    >
+                      <AccordionTrigger className="py-2 text-xs hover:no-underline">
+                        查看 response snapshot
+                      </AccordionTrigger>
+                      <AccordionContent>
+                        <pre className="overflow-x-auto rounded-lg border border-border/60 bg-background/30 p-3 text-[11px] leading-5 text-muted-foreground">
+                          {formatPrettyJson(receipt.responseSnapshot)}
+                        </pre>
+                      </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
+                </div>
+              ))
+            ) : (
+              <div className="rounded-xl border border-border/60 bg-background/40 p-4 text-sm text-muted-foreground">
+                当前筛选条件下没有幂等回执记录。
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
