@@ -201,9 +201,15 @@ vi.mock("@/components/ai/AiReviewPlanningPanels", () => ({
 }));
 
 vi.mock("@/components/ai/AiLearningPlanCenter", () => ({
-  AiLearningPlanCenter: (props: { routeSeed?: unknown }) => (
+  AiLearningPlanCenter: (props: {
+    routeSeed?: unknown;
+    onClearRouteSeed?: () => void;
+  }) => (
     <div data-testid="learning-plan-center">
       <div data-route-seed={JSON.stringify(props.routeSeed ?? null)} />
+      <button type="button" onClick={() => props.onClearRouteSeed?.()}>
+        clear-learning-route-seed
+      </button>
       learning-plan-center
     </div>
   ),
@@ -780,6 +786,9 @@ describe("AIAssistant route hydration", () => {
     await waitFor(() => {
       expect(mocks.scrolledElementIds).toContain("ai-learning-plan-center");
     });
+
+    fireEvent.click(screen.getByRole("button", { name: "clear-learning-route-seed" }));
+    expect(mocks.setLocation).toHaveBeenCalledWith("/ai", { replace: true });
   });
 
   it("switches from a project automation deep link to the run log and updates the active run", async () => {

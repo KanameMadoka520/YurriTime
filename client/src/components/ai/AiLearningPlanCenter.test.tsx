@@ -1,6 +1,6 @@
 import * as React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LearningCenterState } from "@shared/ai";
 import { AiLearningPlanCenter } from "./AiLearningPlanCenter";
 
@@ -15,6 +15,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock("sonner", () => ({
   toast: mocks.toast,
 }));
+
+beforeEach(() => {
+  window.localStorage.clear();
+  mocks.toast.success.mockReset();
+  mocks.toast.error.mockReset();
+});
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
@@ -300,6 +306,7 @@ describe("AiLearningPlanCenter", () => {
   it("allows clearing a focused route state", () => {
     mocks.learningCenterState = createLearningState();
     const onClearRouteSeed = vi.fn();
+    const removeItemSpy = vi.spyOn(Storage.prototype, "removeItem");
 
     render(
       <AiLearningPlanCenter
@@ -318,6 +325,7 @@ describe("AiLearningPlanCenter", () => {
     fireEvent.click(screen.getByRole("button", { name: "清除焦点" }));
 
     expect(onClearRouteSeed).toHaveBeenCalledTimes(1);
+    expect(removeItemSpy).toHaveBeenCalled();
   });
 
   it("copies a single observability item as JSON", async () => {
@@ -429,5 +437,39 @@ describe("AiLearningPlanCenter", () => {
         "搜索 summary / agent / receipt key"
       ) as HTMLInputElement).value
     ).toBe("");
+  });
+
+  it("restores a persisted observability route seed when no URL seed is present", async () => {
+    mocks.learningCenterState = createLearningState();
+    window.localStorage.setItem(
+      "yurritime-learning-observability-v1",
+      JSON.stringify({
+        key: "persisted-seed",
+        sectionId: "ai-learning-plan-center",
+        learningView: "receipts",
+        learningDraftId: "draft_1",
+        learningReceiptKey: "learning-generate-1",
+        learningObservabilitySearch: "draft",
+        learningReceiptActionFilter: "generate-draft",
+      })
+    );
+
+    render(
+      <AiLearningPlanCenter
+        onJumpToApprovals={vi.fn()}
+        onJumpToAutomation={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("路由焦点")).toBeTruthy();
+    });
+    expect(screen.getByText("receipt")).toBeTruthy();
+    expect(screen.getAllByText("learning-generate-1").length).toBeGreaterThan(0);
+    expect(
+      (screen.getByPlaceholderText(
+        "搜索 summary / agent / receipt key"
+      ) as HTMLInputElement).value
+    ).toBe("draft");
   });
 });

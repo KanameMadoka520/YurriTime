@@ -60,6 +60,9 @@ type AiLearningPlanCenterProps = {
   } | null;
 };
 
+const LEARNING_OBSERVABILITY_LOCAL_STATE_KEY =
+  "yurritime-learning-observability-v1";
+
 function createIdempotencyKey(prefix: string) {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return `${prefix}-${crypto.randomUUID()}`;
@@ -122,6 +125,55 @@ function formatPrettyJson(value: unknown) {
   return JSON.stringify(value, null, 2);
 }
 
+function parsePersistedObservabilityRouteSeed(
+  raw: unknown
+): AiLearningPlanCenterProps["routeSeed"] {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const value = raw as Record<string, unknown>;
+  const stringValue = (input: unknown) =>
+    typeof input === "string" && input.trim().length > 0 ? input.trim() : undefined;
+
+  return {
+    key:
+      stringValue(value.key) ??
+      `persisted-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    view:
+      (stringValue(value.view) ??
+        stringValue(value.learningView)) as
+        | "drafts"
+        | "governance"
+        | "audit"
+        | "agents"
+        | "receipts"
+        | undefined,
+    draftId: stringValue(value.draftId) ?? stringValue(value.learningDraftId),
+    governanceActionId:
+      stringValue(value.governanceActionId) ??
+      stringValue(value.learningGovernanceActionId),
+    auditEventId:
+      stringValue(value.auditEventId) ??
+      stringValue(value.learningAuditEventId),
+    agentEnvelopeId:
+      stringValue(value.agentEnvelopeId) ??
+      stringValue(value.learningAgentEnvelopeId),
+    receiptKey:
+      stringValue(value.receiptKey) ??
+      stringValue(value.learningReceiptKey),
+    observabilitySearch:
+      stringValue(value.observabilitySearch) ??
+      stringValue(value.learningObservabilitySearch),
+    auditEventFilter:
+      stringValue(value.auditEventFilter) ??
+      stringValue(value.learningAuditEventFilter),
+    agentStatusFilter:
+      stringValue(value.agentStatusFilter) ??
+      stringValue(value.learningAgentStatusFilter),
+    receiptActionFilter:
+      stringValue(value.receiptActionFilter) ??
+      stringValue(value.learningReceiptActionFilter),
+  };
+}
+
 export function AiLearningPlanCenter({
   onJumpToApprovals,
   onJumpToAutomation,
@@ -141,34 +193,53 @@ export function AiLearningPlanCenter({
   const [agentStatusFilter, setAgentStatusFilter] = useState<string>("all");
   const [receiptActionFilter, setReceiptActionFilter] = useState<string>("all");
   const [observabilitySearch, setObservabilitySearch] = useState("");
+  const [persistedRouteSeed, setPersistedRouteSeed] = useState<
+    AiLearningPlanCenterProps["routeSeed"]
+  >(null);
   const [openAuditItems, setOpenAuditItems] = useState<string[]>([]);
   const [openAgentItems, setOpenAgentItems] = useState<string[]>([]);
   const [openReceiptItems, setOpenReceiptItems] = useState<string[]>([]);
+  const effectiveRouteSeed = routeSeed ?? persistedRouteSeed;
 
   useEffect(() => {
-    if (!routeSeed) return;
-    if (routeSeed.observabilitySearch !== undefined) {
-      setObservabilitySearch(routeSeed.observabilitySearch);
+    if (typeof window === "undefined" || routeSeed) return;
+    try {
+      const raw = window.localStorage.getItem(
+        LEARNING_OBSERVABILITY_LOCAL_STATE_KEY
+      );
+      if (!raw) return;
+      const parsed = parsePersistedObservabilityRouteSeed(JSON.parse(raw));
+      if (!parsed) return;
+      setPersistedRouteSeed(parsed);
+    } catch {
+      // Ignore malformed persisted observability state.
     }
-    if (routeSeed.auditEventFilter !== undefined) {
-      setAuditEventFilter(routeSeed.auditEventFilter);
+  }, [routeSeed]);
+
+  useEffect(() => {
+    if (!effectiveRouteSeed) return;
+    if (effectiveRouteSeed.observabilitySearch !== undefined) {
+      setObservabilitySearch(effectiveRouteSeed.observabilitySearch);
     }
-    if (routeSeed.agentStatusFilter !== undefined) {
-      setAgentStatusFilter(routeSeed.agentStatusFilter);
+    if (effectiveRouteSeed.auditEventFilter !== undefined) {
+      setAuditEventFilter(effectiveRouteSeed.auditEventFilter);
     }
-    if (routeSeed.receiptActionFilter !== undefined) {
-      setReceiptActionFilter(routeSeed.receiptActionFilter);
+    if (effectiveRouteSeed.agentStatusFilter !== undefined) {
+      setAgentStatusFilter(effectiveRouteSeed.agentStatusFilter);
     }
-    if (routeSeed.auditEventId) {
-      setOpenAuditItems([`audit-${routeSeed.auditEventId}`]);
+    if (effectiveRouteSeed.receiptActionFilter !== undefined) {
+      setReceiptActionFilter(effectiveRouteSeed.receiptActionFilter);
     }
-    if (routeSeed.agentEnvelopeId) {
-      setOpenAgentItems([`agent-${routeSeed.agentEnvelopeId}`]);
+    if (effectiveRouteSeed.auditEventId) {
+      setOpenAuditItems([`audit-${effectiveRouteSeed.auditEventId}`]);
     }
-    if (routeSeed.receiptKey) {
-      setOpenReceiptItems([`receipt-${routeSeed.receiptKey}`]);
+    if (effectiveRouteSeed.agentEnvelopeId) {
+      setOpenAgentItems([`agent-${effectiveRouteSeed.agentEnvelopeId}`]);
     }
-  }, [routeSeed?.key]);
+    if (effectiveRouteSeed.receiptKey) {
+      setOpenReceiptItems([`receipt-${effectiveRouteSeed.receiptKey}`]);
+    }
+  }, [effectiveRouteSeed?.key]);
 
   const learningState = stateQuery.data ?? null;
   const latestDraft = useMemo(
@@ -304,42 +375,45 @@ export function AiLearningPlanCenter({
     [learningState]
   );
   const selectedDraft = useMemo(() => {
-    if (!routeSeed?.draftId) return null;
+    if (!effectiveRouteSeed?.draftId) return null;
     return (
-      learningState?.drafts.find(draft => draft.id === routeSeed.draftId) ?? null
-    );
-  }, [learningState, routeSeed?.draftId]);
-  const selectedGovernanceAction = useMemo(() => {
-    if (!routeSeed?.governanceActionId) return null;
-    return (
-      learningState?.governanceActions.find(
-        action => action.id === routeSeed.governanceActionId
-      ) ?? null
-    );
-  }, [learningState, routeSeed?.governanceActionId]);
-  const selectedAuditEvent = useMemo(() => {
-    if (!routeSeed?.auditEventId) return null;
-    return (
-      learningState?.auditLog.find(event => event.id === routeSeed.auditEventId) ??
+      learningState?.drafts.find(draft => draft.id === effectiveRouteSeed.draftId) ??
       null
     );
-  }, [learningState, routeSeed?.auditEventId]);
+  }, [effectiveRouteSeed?.draftId, learningState]);
+  const selectedGovernanceAction = useMemo(() => {
+    if (!effectiveRouteSeed?.governanceActionId) return null;
+    return (
+      learningState?.governanceActions.find(
+        action => action.id === effectiveRouteSeed.governanceActionId
+      ) ?? null
+    );
+  }, [effectiveRouteSeed?.governanceActionId, learningState]);
+  const selectedAuditEvent = useMemo(() => {
+    if (!effectiveRouteSeed?.auditEventId) return null;
+    return (
+      learningState?.auditLog.find(
+        event => event.id === effectiveRouteSeed.auditEventId
+      ) ??
+      null
+    );
+  }, [effectiveRouteSeed?.auditEventId, learningState]);
   const selectedAgentEnvelope = useMemo(() => {
-    if (!routeSeed?.agentEnvelopeId) return null;
+    if (!effectiveRouteSeed?.agentEnvelopeId) return null;
     return (
       learningState?.agentEnvelopes.find(
-        envelope => envelope.id === routeSeed.agentEnvelopeId
+        envelope => envelope.id === effectiveRouteSeed.agentEnvelopeId
       ) ?? null
     );
-  }, [learningState, routeSeed?.agentEnvelopeId]);
+  }, [effectiveRouteSeed?.agentEnvelopeId, learningState]);
   const selectedReceipt = useMemo(() => {
-    if (!routeSeed?.receiptKey) return null;
+    if (!effectiveRouteSeed?.receiptKey) return null;
     return (
       learningState?.receipts.find(
-        receipt => receipt.idempotencyKey === routeSeed.receiptKey
+        receipt => receipt.idempotencyKey === effectiveRouteSeed.receiptKey
       ) ?? null
     );
-  }, [learningState, routeSeed?.receiptKey]);
+  }, [effectiveRouteSeed?.receiptKey, learningState]);
   const recentAuditEvents = useMemo(
     () => (learningState?.auditLog ?? []).slice(0, 6),
     [learningState]
@@ -459,6 +533,7 @@ export function AiLearningPlanCenter({
       JSON.stringify(
         {
           routeSeed,
+          effectiveRouteSeed,
           auditLog: filteredAuditEvents,
           agentEnvelopes: filteredAgentEnvelopes,
           receipts: filteredReceipts,
@@ -466,7 +541,13 @@ export function AiLearningPlanCenter({
         null,
         2
       ),
-    [filteredAgentEnvelopes, filteredAuditEvents, filteredReceipts, routeSeed]
+    [
+      effectiveRouteSeed,
+      filteredAgentEnvelopes,
+      filteredAuditEvents,
+      filteredReceipts,
+      routeSeed,
+    ]
   );
   const observabilityExportInteractions = useMemo(
     () =>
@@ -484,12 +565,13 @@ export function AiLearningPlanCenter({
   const currentObservabilityRouteState = useMemo(
     () => ({
       sectionId: "ai-learning-plan-center" as const,
-      learningView: routeSeed?.view ?? "audit",
-      learningDraftId: routeSeed?.draftId ?? null,
-      learningGovernanceActionId: routeSeed?.governanceActionId ?? null,
-      learningAuditEventId: routeSeed?.auditEventId ?? null,
-      learningAgentEnvelopeId: routeSeed?.agentEnvelopeId ?? null,
-      learningReceiptKey: routeSeed?.receiptKey ?? null,
+      learningView: effectiveRouteSeed?.view ?? "audit",
+      learningDraftId: effectiveRouteSeed?.draftId ?? null,
+      learningGovernanceActionId:
+        effectiveRouteSeed?.governanceActionId ?? null,
+      learningAuditEventId: effectiveRouteSeed?.auditEventId ?? null,
+      learningAgentEnvelopeId: effectiveRouteSeed?.agentEnvelopeId ?? null,
+      learningReceiptKey: effectiveRouteSeed?.receiptKey ?? null,
       learningObservabilitySearch: observabilitySearch || null,
       learningAuditEventFilter:
         auditEventFilter !== "all" ? auditEventFilter : null,
@@ -501,16 +583,30 @@ export function AiLearningPlanCenter({
     [
       agentStatusFilter,
       auditEventFilter,
+      effectiveRouteSeed?.agentEnvelopeId,
+      effectiveRouteSeed?.auditEventId,
+      effectiveRouteSeed?.draftId,
+      effectiveRouteSeed?.governanceActionId,
+      effectiveRouteSeed?.receiptKey,
+      effectiveRouteSeed?.view,
       observabilitySearch,
       receiptActionFilter,
-      routeSeed?.agentEnvelopeId,
-      routeSeed?.auditEventId,
-      routeSeed?.draftId,
-      routeSeed?.governanceActionId,
-      routeSeed?.receiptKey,
-      routeSeed?.view,
     ]
   );
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
+        JSON.stringify({
+          key: `persisted-${Date.now()}`,
+          ...currentObservabilityRouteState,
+        })
+      );
+    } catch {
+      // Ignore local persistence failures.
+    }
+  }, [currentObservabilityRouteState]);
   const observabilityShareHref = useMemo(() => {
     const href = buildAiAssistantHref(currentObservabilityRouteState);
     if (typeof window === "undefined") return href;
@@ -570,6 +666,16 @@ export function AiLearningPlanCenter({
     setAgentStatusFilter("all");
     setReceiptActionFilter("all");
   };
+  const handleClearFocus = () => {
+    setPersistedRouteSeed(null);
+    setOpenAuditItems([]);
+    setOpenAgentItems([]);
+    setOpenReceiptItems([]);
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY);
+    }
+    onClearRouteSeed?.();
+  };
 
   const handleGenerate = () => {
     const trimmedObjective = objective.trim();
@@ -588,7 +694,7 @@ export function AiLearningPlanCenter({
 
   return (
     <div className="space-y-6">
-      {routeSeed ? (
+      {effectiveRouteSeed ? (
         <Card className="glass-card border-0">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
@@ -598,8 +704,8 @@ export function AiLearningPlanCenter({
           </CardHeader>
           <CardContent className="space-y-4 pb-5">
             <div className="flex flex-wrap gap-2">
-              {routeSeed.view ? (
-                <Badge variant="outline">{routeSeed.view}</Badge>
+              {effectiveRouteSeed.view ? (
+                <Badge variant="outline">{effectiveRouteSeed.view}</Badge>
               ) : null}
               {selectedDraft ? (
                 <Badge variant="outline">draft {selectedDraft.id}</Badge>
@@ -621,13 +727,13 @@ export function AiLearningPlanCenter({
                 <Badge variant="outline">receipt</Badge>
               ) : null}
             </div>
-            {onClearRouteSeed ? (
+            {onClearRouteSeed || persistedRouteSeed ? (
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={onClearRouteSeed}
+                  onClick={handleClearFocus}
                 >
                   清除焦点
                 </Button>
@@ -1192,7 +1298,7 @@ export function AiLearningPlanCenter({
                 <div
                   key={event.id}
                   className={`rounded-xl border p-3 ${
-                    routeSeed?.auditEventId === event.id
+                    effectiveRouteSeed?.auditEventId === event.id
                       ? "border-sky-400 bg-sky-50/60 dark:border-sky-900/50 dark:bg-sky-950/10"
                       : "border-border/60 bg-background/40"
                   }`}
@@ -1274,7 +1380,7 @@ export function AiLearningPlanCenter({
                 <div
                   key={envelope.id}
                   className={`rounded-xl border p-3 ${
-                    routeSeed?.agentEnvelopeId === envelope.id
+                    effectiveRouteSeed?.agentEnvelopeId === envelope.id
                       ? "border-sky-400 bg-sky-50/60 dark:border-sky-900/50 dark:bg-sky-950/10"
                       : "border-border/60 bg-background/40"
                   }`}
@@ -1396,7 +1502,7 @@ export function AiLearningPlanCenter({
                 <div
                   key={`${receipt.action}:${receipt.idempotencyKey}`}
                   className={`rounded-xl border p-3 ${
-                    routeSeed?.receiptKey === receipt.idempotencyKey
+                    effectiveRouteSeed?.receiptKey === receipt.idempotencyKey
                       ? "border-sky-400 bg-sky-50/60 dark:border-sky-900/50 dark:bg-sky-950/10"
                       : "border-border/60 bg-background/40"
                   }`}
