@@ -118,6 +118,13 @@ import {
   type AiAssistantRouteIntent,
 } from "@/lib/aiAssistantRoute";
 import {
+  buildLearningObservabilityHref,
+  clearPersistedLearningObservabilityRouteSeed,
+  formatLearningObservabilityRouteSeedLabel,
+  readPersistedLearningObservabilityRouteSeed,
+  type LearningObservabilityRouteSeed,
+} from "@/lib/learningObservabilityRouteState";
+import {
   buildAiPlaybookActions,
   listRecommendedAiPlaybookActions,
   pickLatestAiActionFile,
@@ -325,20 +332,6 @@ type AiAutomationRouteSeed = {
   jobStatusScope?: "all" | "pending" | "running" | "completed" | "failed";
   jobSourceScope?: "all" | "project" | "other";
   searchQuery?: string;
-};
-
-type AiLearningPlanRouteSeed = {
-  key: string;
-  view?: "drafts" | "governance" | "audit" | "agents" | "receipts";
-  draftId?: string;
-  governanceActionId?: string;
-  auditEventId?: string;
-  agentEnvelopeId?: string;
-  receiptKey?: string;
-  observabilitySearch?: string;
-  auditEventFilter?: string;
-  agentStatusFilter?: string;
-  receiptActionFilter?: string;
 };
 
 type AiRouteProtectedDraftFields = Partial<
@@ -827,7 +820,11 @@ export default function AIAssistant() {
   const [automationRouteSeed, setAutomationRouteSeed] =
     useState<AiAutomationRouteSeed | null>(null);
   const [learningPlanRouteSeed, setLearningPlanRouteSeed] =
-    useState<AiLearningPlanRouteSeed | null>(null);
+    useState<LearningObservabilityRouteSeed | null>(null);
+  const [
+    persistedLearningPlanRouteSeed,
+    setPersistedLearningPlanRouteSeed,
+  ] = useState<LearningObservabilityRouteSeed | null>(null);
   const [hasHydratedDrafts, setHasHydratedDrafts] = useState(false);
   const [aiPlaybookFavoriteIds, setAiPlaybookFavoriteIds] = useState<string[]>(
     []
@@ -871,6 +868,13 @@ export default function AIAssistant() {
     useState(false);
   const [hasHydratedImportHistory, setHasHydratedImportHistory] =
     useState(false);
+
+  useEffect(() => {
+    setPersistedLearningPlanRouteSeed(
+      readPersistedLearningObservabilityRouteSeed()
+    );
+  }, []);
+
   const routeIntent = useMemo(
     () => parseAiAssistantRoute(routeSearch),
     [routeSearch]
@@ -5215,6 +5219,46 @@ export default function AIAssistant() {
           id="ai-learning-plan-center"
           ref={registerScrollTarget("ai-learning-plan-center")}
         >
+          {!learningPlanRouteSeed && persistedLearningPlanRouteSeed ? (
+            <div
+              className="mb-4 rounded-xl border border-sky-500/20 bg-sky-500/10 p-4"
+              data-testid="learning-plan-resume-banner"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium">继续上次学习闭环诊断</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    已保存焦点：
+                    {formatLearningObservabilityRouteSeedLabel(
+                      persistedLearningPlanRouteSeed
+                    )}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild size="sm" variant="outline">
+                    <a
+                      href={buildLearningObservabilityHref(
+                        persistedLearningPlanRouteSeed
+                      )}
+                    >
+                      继续查看
+                    </a>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      clearPersistedLearningObservabilityRouteSeed();
+                      setPersistedLearningPlanRouteSeed(null);
+                    }}
+                  >
+                    清除已保存诊断
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : null}
           <Suspense
             fallback={
               <SectionStackFallback
@@ -5231,10 +5275,12 @@ export default function AIAssistant() {
               onJumpToApprovals={() => scrollToSection("ai-approval-inbox")}
               onJumpToAutomation={() => scrollToSection("ai-automation-panel")}
               onClearRouteSeed={() => {
+                clearPersistedLearningObservabilityRouteSeed();
                 setLearningPlanRouteSeed(null);
+                setPersistedLearningPlanRouteSeed(null);
                 setLocation("/ai", { replace: true });
               }}
-              routeSeed={learningPlanRouteSeed}
+              routeSeed={learningPlanRouteSeed ?? persistedLearningPlanRouteSeed}
             />
           </Suspense>
         </div>

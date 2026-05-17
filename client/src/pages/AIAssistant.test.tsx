@@ -11,6 +11,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { AI_PLAYBOOK_FAVORITES_KEY } from "@/lib/aiPlaybookFavorites";
 import { AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_KEY } from "@/lib/aiRecommendationFeedbacks";
 import { AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY } from "@/lib/aiRecommendationDismissals";
+import { LEARNING_OBSERVABILITY_LOCAL_STATE_KEY } from "@/lib/learningObservabilityRouteState";
 import {
   AI_RUN_LOG_PRESETS_KEY,
   serializeAiRunLogPresets,
@@ -400,6 +401,7 @@ async function advancePastRouteAutoRunDelay() {
 describe("AIAssistant route hydration", () => {
   beforeEach(() => {
     window.history.replaceState({}, "", "/ai");
+    window.localStorage.clear();
     mocks.aiAutomationPanel.mockClear();
     mocks.setLocation.mockClear();
     mocks.scrollIntoView.mockReset();
@@ -789,6 +791,59 @@ describe("AIAssistant route hydration", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "clear-learning-route-seed" }));
     expect(mocks.setLocation).toHaveBeenCalledWith("/ai", { replace: true });
+  });
+
+  it("restores a persisted learning observability route on /ai and allows clearing it", async () => {
+    window.localStorage.setItem(
+      LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
+      JSON.stringify({
+        key: "persisted-learning-seed",
+        learningView: "receipts",
+        learningReceiptKey: "learning-generate-1",
+        learningObservabilitySearch: "draft",
+      })
+    );
+
+    render(<AIAssistant />);
+
+    const banner = await screen.findByTestId("learning-plan-resume-banner");
+    expect(banner.textContent).toContain("继续上次学习闭环诊断");
+    expect(banner.textContent).toContain("回执 learning-generate-1 · receipts");
+    const resumeHref = new URL(
+      String(
+        within(banner).getByRole("link", { name: "继续查看" }).getAttribute(
+          "href"
+        ) ?? ""
+      ),
+      "https://example.test"
+    );
+    expect(resumeHref.pathname).toBe("/ai");
+    expect(resumeHref.searchParams.get("section")).toBe("ai-learning-plan-center");
+    expect(resumeHref.searchParams.get("learningView")).toBe("receipts");
+    expect(resumeHref.searchParams.get("learningReceiptKey")).toBe(
+      "learning-generate-1"
+    );
+
+    const routeSeedPayload = screen
+      .getByTestId("learning-plan-center")
+      .querySelector("[data-route-seed]")
+      ?.getAttribute("data-route-seed");
+    expect(JSON.parse(routeSeedPayload ?? "null")).toMatchObject({
+      view: "receipts",
+      receiptKey: "learning-generate-1",
+      observabilitySearch: "draft",
+    });
+
+    fireEvent.click(
+      within(banner).getByRole("button", { name: "清除已保存诊断" })
+    );
+
+    await waitFor(() => {
+      expect(
+        window.localStorage.getItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY)
+      ).toBeNull();
+    });
+    expect(screen.queryByTestId("learning-plan-resume-banner")).toBeNull();
   });
 
   it("switches from a project automation deep link to the run log and updates the active run", async () => {
