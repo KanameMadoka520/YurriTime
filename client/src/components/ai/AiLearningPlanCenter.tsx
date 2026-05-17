@@ -7,8 +7,14 @@ import {
   buildAiExportInteractions,
   copyAiTextToClipboard,
 } from "@/components/ai/aiExportInteractions";
-import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { trpc } from "@/lib/trpc";
+import {
+  buildLearningObservabilityHref,
+  clearPersistedLearningObservabilityRouteSeed,
+  readPersistedLearningObservabilityRouteSeed,
+  type LearningObservabilityRouteSeed,
+  writePersistedLearningObservabilityRouteSeed,
+} from "@/lib/learningObservabilityRouteState";
 import {
   Accordion,
   AccordionContent,
@@ -45,23 +51,8 @@ type AiLearningPlanCenterProps = {
   onJumpToApprovals: () => void;
   onJumpToAutomation: () => void;
   onClearRouteSeed?: () => void;
-  routeSeed?: {
-    key: string;
-    view?: "drafts" | "governance" | "audit" | "agents" | "receipts";
-    draftId?: string;
-    governanceActionId?: string;
-    auditEventId?: string;
-    agentEnvelopeId?: string;
-    receiptKey?: string;
-    observabilitySearch?: string;
-    auditEventFilter?: string;
-    agentStatusFilter?: string;
-    receiptActionFilter?: string;
-  } | null;
+  routeSeed?: LearningObservabilityRouteSeed | null;
 };
-
-const LEARNING_OBSERVABILITY_LOCAL_STATE_KEY =
-  "yurritime-learning-observability-v1";
 
 function createIdempotencyKey(prefix: string) {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -125,54 +116,6 @@ function formatPrettyJson(value: unknown) {
   return JSON.stringify(value, null, 2);
 }
 
-function parsePersistedObservabilityRouteSeed(
-  raw: unknown
-): AiLearningPlanCenterProps["routeSeed"] {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const value = raw as Record<string, unknown>;
-  const stringValue = (input: unknown) =>
-    typeof input === "string" && input.trim().length > 0 ? input.trim() : undefined;
-
-  return {
-    key:
-      stringValue(value.key) ??
-      `persisted-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    view:
-      (stringValue(value.view) ??
-        stringValue(value.learningView)) as
-        | "drafts"
-        | "governance"
-        | "audit"
-        | "agents"
-        | "receipts"
-        | undefined,
-    draftId: stringValue(value.draftId) ?? stringValue(value.learningDraftId),
-    governanceActionId:
-      stringValue(value.governanceActionId) ??
-      stringValue(value.learningGovernanceActionId),
-    auditEventId:
-      stringValue(value.auditEventId) ??
-      stringValue(value.learningAuditEventId),
-    agentEnvelopeId:
-      stringValue(value.agentEnvelopeId) ??
-      stringValue(value.learningAgentEnvelopeId),
-    receiptKey:
-      stringValue(value.receiptKey) ??
-      stringValue(value.learningReceiptKey),
-    observabilitySearch:
-      stringValue(value.observabilitySearch) ??
-      stringValue(value.learningObservabilitySearch),
-    auditEventFilter:
-      stringValue(value.auditEventFilter) ??
-      stringValue(value.learningAuditEventFilter),
-    agentStatusFilter:
-      stringValue(value.agentStatusFilter) ??
-      stringValue(value.learningAgentStatusFilter),
-    receiptActionFilter:
-      stringValue(value.receiptActionFilter) ??
-      stringValue(value.learningReceiptActionFilter),
-  };
-}
 
 export function AiLearningPlanCenter({
   onJumpToApprovals,
@@ -204,11 +147,7 @@ export function AiLearningPlanCenter({
   useEffect(() => {
     if (typeof window === "undefined" || routeSeed) return;
     try {
-      const raw = window.localStorage.getItem(
-        LEARNING_OBSERVABILITY_LOCAL_STATE_KEY
-      );
-      if (!raw) return;
-      const parsed = parsePersistedObservabilityRouteSeed(JSON.parse(raw));
+      const parsed = readPersistedLearningObservabilityRouteSeed();
       if (!parsed) return;
       setPersistedRouteSeed(parsed);
     } catch {
@@ -564,21 +503,20 @@ export function AiLearningPlanCenter({
   );
   const currentObservabilityRouteState = useMemo(
     () => ({
-      sectionId: "ai-learning-plan-center" as const,
-      learningView: effectiveRouteSeed?.view ?? "audit",
-      learningDraftId: effectiveRouteSeed?.draftId ?? null,
-      learningGovernanceActionId:
-        effectiveRouteSeed?.governanceActionId ?? null,
-      learningAuditEventId: effectiveRouteSeed?.auditEventId ?? null,
-      learningAgentEnvelopeId: effectiveRouteSeed?.agentEnvelopeId ?? null,
-      learningReceiptKey: effectiveRouteSeed?.receiptKey ?? null,
-      learningObservabilitySearch: observabilitySearch || null,
-      learningAuditEventFilter:
-        auditEventFilter !== "all" ? auditEventFilter : null,
-      learningAgentStatusFilter:
-        agentStatusFilter !== "all" ? agentStatusFilter : null,
-      learningReceiptActionFilter:
-        receiptActionFilter !== "all" ? receiptActionFilter : null,
+      key: `observability-${Date.now()}`,
+      view: effectiveRouteSeed?.view ?? "audit",
+      draftId: effectiveRouteSeed?.draftId,
+      governanceActionId: effectiveRouteSeed?.governanceActionId,
+      auditEventId: effectiveRouteSeed?.auditEventId,
+      agentEnvelopeId: effectiveRouteSeed?.agentEnvelopeId,
+      receiptKey: effectiveRouteSeed?.receiptKey,
+      observabilitySearch: observabilitySearch || undefined,
+      auditEventFilter:
+        auditEventFilter !== "all" ? auditEventFilter : undefined,
+      agentStatusFilter:
+        agentStatusFilter !== "all" ? agentStatusFilter : undefined,
+      receiptActionFilter:
+        receiptActionFilter !== "all" ? receiptActionFilter : undefined,
     }),
     [
       agentStatusFilter,
@@ -596,19 +534,16 @@ export function AiLearningPlanCenter({
   useEffect(() => {
     if (typeof window === "undefined") return;
     try {
-      window.localStorage.setItem(
-        LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
-        JSON.stringify({
-          key: `persisted-${Date.now()}`,
-          ...currentObservabilityRouteState,
-        })
-      );
+      writePersistedLearningObservabilityRouteSeed({
+        ...currentObservabilityRouteState,
+        key: `persisted-${Date.now()}`,
+      });
     } catch {
       // Ignore local persistence failures.
     }
   }, [currentObservabilityRouteState]);
   const observabilityShareHref = useMemo(() => {
-    const href = buildAiAssistantHref(currentObservabilityRouteState);
+    const href = buildLearningObservabilityHref(currentObservabilityRouteState);
     if (typeof window === "undefined") return href;
     return `${window.location.origin}${href}`;
   }, [currentObservabilityRouteState]);
@@ -644,12 +579,12 @@ export function AiLearningPlanCenter({
     }>
   ) => {
     try {
-      const href = buildAiAssistantHref({
+      const href = buildLearningObservabilityHref({
         ...currentObservabilityRouteState,
-        learningView: input.learningView ?? currentObservabilityRouteState.learningView,
-        learningAuditEventId: input.learningAuditEventId ?? null,
-        learningAgentEnvelopeId: input.learningAgentEnvelopeId ?? null,
-        learningReceiptKey: input.learningReceiptKey ?? null,
+        view: input.learningView ?? currentObservabilityRouteState.view,
+        auditEventId: input.learningAuditEventId ?? undefined,
+        agentEnvelopeId: input.learningAgentEnvelopeId ?? undefined,
+        receiptKey: input.learningReceiptKey ?? undefined,
       });
       const absoluteHref =
         typeof window === "undefined" ? href : `${window.location.origin}${href}`;
@@ -671,9 +606,7 @@ export function AiLearningPlanCenter({
     setOpenAuditItems([]);
     setOpenAgentItems([]);
     setOpenReceiptItems([]);
-    if (typeof window !== "undefined") {
-      window.localStorage.removeItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY);
-    }
+    clearPersistedLearningObservabilityRouteSeed();
     onClearRouteSeed?.();
   };
 

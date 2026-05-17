@@ -1,0 +1,141 @@
+import { buildAiAssistantHref } from "./aiAssistantRoute";
+
+export const LEARNING_OBSERVABILITY_LOCAL_STATE_KEY =
+  "yurritime-learning-observability-v1";
+
+export type LearningObservabilityRouteSeed = {
+  key: string;
+  view?: "drafts" | "governance" | "audit" | "agents" | "receipts";
+  draftId?: string;
+  governanceActionId?: string;
+  auditEventId?: string;
+  agentEnvelopeId?: string;
+  receiptKey?: string;
+  observabilitySearch?: string;
+  auditEventFilter?: string;
+  agentStatusFilter?: string;
+  receiptActionFilter?: string;
+};
+
+function toNonEmptyString(input: unknown) {
+  return typeof input === "string" && input.trim().length > 0
+    ? input.trim()
+    : undefined;
+}
+
+export function parsePersistedLearningObservabilityRouteSeed(
+  raw: unknown
+): LearningObservabilityRouteSeed | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const value = raw as Record<string, unknown>;
+
+  return {
+    key:
+      toNonEmptyString(value.key) ??
+      `persisted-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    view:
+      (toNonEmptyString(value.view) ??
+        toNonEmptyString(value.learningView)) as
+        | "drafts"
+        | "governance"
+        | "audit"
+        | "agents"
+        | "receipts"
+        | undefined,
+    draftId:
+      toNonEmptyString(value.draftId) ?? toNonEmptyString(value.learningDraftId),
+    governanceActionId:
+      toNonEmptyString(value.governanceActionId) ??
+      toNonEmptyString(value.learningGovernanceActionId),
+    auditEventId:
+      toNonEmptyString(value.auditEventId) ??
+      toNonEmptyString(value.learningAuditEventId),
+    agentEnvelopeId:
+      toNonEmptyString(value.agentEnvelopeId) ??
+      toNonEmptyString(value.learningAgentEnvelopeId),
+    receiptKey:
+      toNonEmptyString(value.receiptKey) ??
+      toNonEmptyString(value.learningReceiptKey),
+    observabilitySearch:
+      toNonEmptyString(value.observabilitySearch) ??
+      toNonEmptyString(value.learningObservabilitySearch),
+    auditEventFilter:
+      toNonEmptyString(value.auditEventFilter) ??
+      toNonEmptyString(value.learningAuditEventFilter),
+    agentStatusFilter:
+      toNonEmptyString(value.agentStatusFilter) ??
+      toNonEmptyString(value.learningAgentStatusFilter),
+    receiptActionFilter:
+      toNonEmptyString(value.receiptActionFilter) ??
+      toNonEmptyString(value.learningReceiptActionFilter),
+  };
+}
+
+export function readPersistedLearningObservabilityRouteSeed() {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY);
+    if (!raw) return null;
+    return parsePersistedLearningObservabilityRouteSeed(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+export function writePersistedLearningObservabilityRouteSeed(
+  seed: LearningObservabilityRouteSeed
+) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
+      JSON.stringify(seed)
+    );
+  } catch {
+    // Ignore local persistence failures.
+  }
+}
+
+export function clearPersistedLearningObservabilityRouteSeed() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY);
+  } catch {
+    // Ignore local persistence failures.
+  }
+}
+
+export function buildLearningObservabilityHref(
+  seed: LearningObservabilityRouteSeed
+) {
+  return buildAiAssistantHref({
+    sectionId: "ai-learning-plan-center",
+    learningView: seed.view ?? null,
+    learningDraftId: seed.draftId ?? null,
+    learningGovernanceActionId: seed.governanceActionId ?? null,
+    learningAuditEventId: seed.auditEventId ?? null,
+    learningAgentEnvelopeId: seed.agentEnvelopeId ?? null,
+    learningReceiptKey: seed.receiptKey ?? null,
+    learningObservabilitySearch: seed.observabilitySearch ?? null,
+    learningAuditEventFilter: seed.auditEventFilter ?? null,
+    learningAgentStatusFilter: seed.agentStatusFilter ?? null,
+    learningReceiptActionFilter: seed.receiptActionFilter ?? null,
+  });
+}
+
+export function formatLearningObservabilityRouteSeedLabel(
+  seed: LearningObservabilityRouteSeed
+) {
+  const focusLabel =
+    seed.auditEventId
+      ? `审计 ${seed.auditEventId}`
+      : seed.agentEnvelopeId
+        ? `Envelope ${seed.agentEnvelopeId}`
+        : seed.receiptKey
+          ? `回执 ${seed.receiptKey}`
+          : seed.draftId
+            ? `草稿 ${seed.draftId}`
+            : "学习闭环观测";
+  const viewLabel = seed.view ? ` · ${seed.view}` : "";
+  return `${focusLabel}${viewLabel}`;
+}

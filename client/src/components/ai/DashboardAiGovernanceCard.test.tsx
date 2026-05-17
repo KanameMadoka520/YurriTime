@@ -6,10 +6,11 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DashboardAiGovernanceCard } from "./DashboardAiGovernanceCard";
 import type { DashboardAiGovernanceSummary } from "@/lib/dashboardAiGovernance";
 import { buildDashboardAiGovernanceActionDismissalSignature } from "@/lib/dashboardAiGovernanceActionDismissals";
+import { LEARNING_OBSERVABILITY_LOCAL_STATE_KEY } from "@/lib/learningObservabilityRouteState";
 
 const mocks = vi.hoisted(() => ({
   toast: {
@@ -21,6 +22,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock("sonner", () => ({
   toast: mocks.toast,
 }));
+
+beforeEach(() => {
+  window.localStorage.clear();
+  mocks.toast.success.mockReset();
+  mocks.toast.error.mockReset();
+});
 
 const summary: DashboardAiGovernanceSummary = {
   generatedAt: "2026-05-04T08:00:00.000Z",
@@ -1037,5 +1044,54 @@ describe("DashboardAiGovernanceCard", () => {
       "learningAuditEventId=audit_1"
     );
     expect(mocks.toast.success).toHaveBeenCalled();
+  });
+
+  it("restores a persisted learning observability route and allows clearing it", async () => {
+    window.localStorage.setItem(
+      LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
+      JSON.stringify({
+        key: "persisted-observability",
+        learningView: "agents",
+        learningAgentEnvelopeId: "agent_1",
+        learningObservabilitySearch: "planner",
+      })
+    );
+
+    render(<DashboardAiGovernanceCard summary={summary} />);
+
+    const resume = await screen.findByTestId(
+      "dashboard-ai-governance-observability-resume"
+    );
+    expect(resume.textContent).toContain("继续上次诊断");
+    expect(resume.textContent).toContain("Envelope agent_1 · agents");
+    const href = new URL(
+      String(
+        within(resume).getByRole("link", { name: "继续查看" }).getAttribute(
+          "href"
+        ) ?? ""
+      ),
+      "https://example.test"
+    );
+    expect(href.pathname).toBe("/ai");
+    expect(href.searchParams.get("section")).toBe("ai-learning-plan-center");
+    expect(href.searchParams.get("learningView")).toBe("agents");
+    expect(href.searchParams.get("learningAgentEnvelopeId")).toBe("agent_1");
+    expect(href.searchParams.get("learningObservabilitySearch")).toBe("planner");
+
+    fireEvent.click(
+      within(resume).getByRole("button", { name: "清除已保存诊断" })
+    );
+
+    await waitFor(() => {
+      expect(
+        window.localStorage.getItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY)
+      ).toBeNull();
+    });
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已清除保存的学习闭环诊断"
+    );
+    expect(
+      screen.queryByTestId("dashboard-ai-governance-observability-resume")
+    ).toBeNull();
   });
 });

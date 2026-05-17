@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertTriangle,
   BellRing,
@@ -30,6 +30,13 @@ import {
   buildDashboardAiGovernanceActionSearchHref,
 } from "@/lib/dashboardAiGovernanceActionSearch";
 import { buildAiRunLogHref } from "@/lib/aiRunLogRoute";
+import {
+  buildLearningObservabilityHref,
+  clearPersistedLearningObservabilityRouteSeed,
+  formatLearningObservabilityRouteSeedLabel,
+  readPersistedLearningObservabilityRouteSeed,
+  type LearningObservabilityRouteSeed,
+} from "@/lib/learningObservabilityRouteState";
 import {
   buildAiRunLogPresetCleanupResult,
   buildAiRunLogPresetMaintenancePreview,
@@ -218,6 +225,8 @@ export function DashboardAiGovernanceCard({
   const [routingPatchAppliedCount, setRoutingPatchAppliedCount] = useState<
     number | null
   >(null);
+  const [persistedObservabilitySeed, setPersistedObservabilitySeed] =
+    useState<LearningObservabilityRouteSeed | null>(null);
   const exportActionState = {
     visibleActions: summary.actionQueue,
     dismissedActions: dismissedGovernanceActions.map(item => item.action),
@@ -275,6 +284,15 @@ export function DashboardAiGovernanceCard({
     buildDashboardAiGovernanceActionSearchHref("dismissed");
   const completedGovernanceActionSearchHref =
     buildDashboardAiGovernanceActionSearchHref("completed");
+  const hasLearningObservability =
+    summary.learningObservability.auditEventCount > 0 ||
+    summary.learningObservability.receiptCount > 0 ||
+    summary.learningObservability.failedAgentEnvelopeCount > 0 ||
+    persistedObservabilitySeed !== null;
+
+  useEffect(() => {
+    setPersistedObservabilitySeed(readPersistedLearningObservabilityRouteSeed());
+  }, []);
 
   const handleCopyLearningObservabilityHref = async (
     label: string,
@@ -288,6 +306,12 @@ export function DashboardAiGovernanceCard({
     } catch {
       toast.error(`复制${label}深链失败`);
     }
+  };
+
+  const handleClearPersistedObservabilitySeed = () => {
+    clearPersistedLearningObservabilityRouteSeed();
+    setPersistedObservabilitySeed(null);
+    toast.success("已清除保存的学习闭环诊断");
   };
 
   const handleCleanupStaleRunLogPresets = async () => {
@@ -1534,9 +1558,7 @@ export function DashboardAiGovernanceCard({
           </div>
         </div>
 
-        {(summary.learningObservability.auditEventCount > 0 ||
-          summary.learningObservability.receiptCount > 0 ||
-          summary.learningObservability.failedAgentEnvelopeCount > 0) ? (
+        {hasLearningObservability ? (
           <div
             className="rounded-xl border border-border/60 bg-background/35 p-4"
             data-testid="dashboard-ai-governance-observability"
@@ -1560,6 +1582,44 @@ export function DashboardAiGovernanceCard({
                 </Badge>
               </div>
             </div>
+            {persistedObservabilitySeed ? (
+              <div
+                className="mt-3 rounded-lg border border-sky-500/20 bg-sky-500/10 p-3"
+                data-testid="dashboard-ai-governance-observability-resume"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs text-muted-foreground">
+                      继续上次诊断
+                    </p>
+                    <p className="mt-1 text-sm font-medium">
+                      {formatLearningObservabilityRouteSeedLabel(
+                        persistedObservabilitySeed
+                      )}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild size="sm" variant="outline">
+                      <a
+                        href={buildLearningObservabilityHref(
+                          persistedObservabilitySeed
+                        )}
+                      >
+                        继续查看
+                      </a>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={handleClearPersistedObservabilitySeed}
+                    >
+                      清除已保存诊断
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
             <div className="mt-3 grid gap-2 md:grid-cols-3">
               {summary.learningObservability.latestAuditEvent ? (
                 <div className="rounded-lg border border-border/60 bg-background/45 p-3 transition hover:bg-background/60">
