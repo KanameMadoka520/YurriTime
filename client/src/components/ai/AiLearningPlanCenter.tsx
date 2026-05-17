@@ -467,9 +467,9 @@ export function AiLearningPlanCenter({
       }),
     [observabilityCsv, observabilityJson, observabilityMarkdown]
   );
-  const observabilityShareHref = useMemo(() => {
-    const href = buildAiAssistantHref({
-      sectionId: "ai-learning-plan-center",
+  const currentObservabilityRouteState = useMemo(
+    () => ({
+      sectionId: "ai-learning-plan-center" as const,
       learningView: routeSeed?.view ?? "audit",
       learningDraftId: routeSeed?.draftId ?? null,
       learningGovernanceActionId: routeSeed?.governanceActionId ?? null,
@@ -483,21 +483,25 @@ export function AiLearningPlanCenter({
         agentStatusFilter !== "all" ? agentStatusFilter : null,
       learningReceiptActionFilter:
         receiptActionFilter !== "all" ? receiptActionFilter : null,
-    });
+    }),
+    [
+      agentStatusFilter,
+      auditEventFilter,
+      observabilitySearch,
+      receiptActionFilter,
+      routeSeed?.agentEnvelopeId,
+      routeSeed?.auditEventId,
+      routeSeed?.draftId,
+      routeSeed?.governanceActionId,
+      routeSeed?.receiptKey,
+      routeSeed?.view,
+    ]
+  );
+  const observabilityShareHref = useMemo(() => {
+    const href = buildAiAssistantHref(currentObservabilityRouteState);
     if (typeof window === "undefined") return href;
     return `${window.location.origin}${href}`;
-  }, [
-    agentStatusFilter,
-    auditEventFilter,
-    observabilitySearch,
-    receiptActionFilter,
-    routeSeed?.agentEnvelopeId,
-    routeSeed?.auditEventId,
-    routeSeed?.draftId,
-    routeSeed?.governanceActionId,
-    routeSeed?.receiptKey,
-    routeSeed?.view,
-  ]);
+  }, [currentObservabilityRouteState]);
 
   const handleCopyObservabilityJson = async (
     label: string,
@@ -518,6 +522,39 @@ export function AiLearningPlanCenter({
     } catch {
       toast.error("复制学习闭环筛选深链失败");
     }
+  };
+
+  const handleCopyFocusedObservabilityLink = async (
+    label: string,
+    input: Partial<{
+      learningView: "drafts" | "governance" | "audit" | "agents" | "receipts";
+      learningAuditEventId: string | null;
+      learningAgentEnvelopeId: string | null;
+      learningReceiptKey: string | null;
+    }>
+  ) => {
+    try {
+      const href = buildAiAssistantHref({
+        ...currentObservabilityRouteState,
+        learningView: input.learningView ?? currentObservabilityRouteState.learningView,
+        learningAuditEventId: input.learningAuditEventId ?? null,
+        learningAgentEnvelopeId: input.learningAgentEnvelopeId ?? null,
+        learningReceiptKey: input.learningReceiptKey ?? null,
+      });
+      const absoluteHref =
+        typeof window === "undefined" ? href : `${window.location.origin}${href}`;
+      await copyAiTextToClipboard(absoluteHref);
+      toast.success(`已复制${label}深链`);
+    } catch {
+      toast.error(`复制${label}深链失败`);
+    }
+  };
+
+  const handleResetObservabilityFilters = () => {
+    setObservabilitySearch("");
+    setAuditEventFilter("all");
+    setAgentStatusFilter("all");
+    setReceiptActionFilter("all");
   };
 
   const handleGenerate = () => {
@@ -1025,6 +1062,12 @@ export function AiLearningPlanCenter({
             extraActions: [
               {
                 kind: "button",
+                label: "重置筛选",
+                variant: "outline",
+                onClick: handleResetObservabilityFilters,
+              },
+              {
+                kind: "button",
                 label: "复制筛选深链",
                 variant: "outline",
                 onClick: () => {
@@ -1147,6 +1190,19 @@ export function AiLearningPlanCenter({
                     >
                       复制 JSON
                     </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        void handleCopyFocusedObservabilityLink("审计事件", {
+                          learningView: "audit",
+                          learningAuditEventId: event.id,
+                        });
+                      }}
+                    >
+                      复制深链
+                    </Button>
                   </div>
                   <Accordion type="multiple" className="mt-3">
                     <AccordionItem value={`audit-${event.id}`}>
@@ -1225,6 +1281,19 @@ export function AiLearningPlanCenter({
                       }
                     >
                       复制 JSON
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        void handleCopyFocusedObservabilityLink("Agent Envelope", {
+                          learningView: "agents",
+                          learningAgentEnvelopeId: envelope.id,
+                        });
+                      }}
+                    >
+                      复制深链
                     </Button>
                   </div>
                   <Accordion type="multiple" className="mt-3">
@@ -1307,6 +1376,19 @@ export function AiLearningPlanCenter({
                       }
                     >
                       复制 JSON
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        void handleCopyFocusedObservabilityLink("幂等回执", {
+                          learningView: "receipts",
+                          learningReceiptKey: receipt.idempotencyKey,
+                        });
+                      }}
+                    >
+                      复制深链
                     </Button>
                   </div>
                   <Accordion type="multiple" className="mt-3">

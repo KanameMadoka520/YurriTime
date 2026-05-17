@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AiCalloutPanel } from "@/components/ai/AiCalloutPanel";
+import { copyAiTextToClipboard } from "@/components/ai/aiExportInteractions";
 import { buildAiExportInteractions } from "@/components/ai/aiExportInteractions";
 import {
   AiExportPanel,
@@ -274,6 +275,20 @@ export function DashboardAiGovernanceCard({
     buildDashboardAiGovernanceActionSearchHref("dismissed");
   const completedGovernanceActionSearchHref =
     buildDashboardAiGovernanceActionSearchHref("completed");
+
+  const handleCopyLearningObservabilityHref = async (
+    label: string,
+    href: string
+  ) => {
+    try {
+      const absoluteHref =
+        typeof window === "undefined" ? href : `${window.location.origin}${href}`;
+      await copyAiTextToClipboard(absoluteHref);
+      toast.success(`已复制${label}深链`);
+    } catch {
+      toast.error(`复制${label}深链失败`);
+    }
+  };
 
   const handleCleanupStaleRunLogPresets = async () => {
     if (!onCleanupStaleRunLogPresets) return;
@@ -1547,48 +1562,93 @@ export function DashboardAiGovernanceCard({
             </div>
             <div className="mt-3 grid gap-2 md:grid-cols-3">
               {summary.learningObservability.latestAuditEvent ? (
-                <a
-                  href={summary.learningObservability.latestAuditEvent.href}
-                  className="rounded-lg border border-border/60 bg-background/45 p-3 transition hover:bg-background/60"
-                >
+                <div className="rounded-lg border border-border/60 bg-background/45 p-3 transition hover:bg-background/60">
                   <p className="text-xs text-muted-foreground">最近审计</p>
-                  <p className="mt-1 text-sm font-medium">
+                  <a
+                    href={summary.learningObservability.latestAuditEvent.href}
+                    className="mt-1 block text-sm font-medium"
+                  >
                     {summary.learningObservability.latestAuditEvent.type}
-                  </p>
+                  </a>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
                     {summary.learningObservability.latestAuditEvent.summary}
                   </p>
-                </a>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        void handleCopyLearningObservabilityHref(
+                          "最近审计",
+                          summary.learningObservability.latestAuditEvent!.href
+                        );
+                      }}
+                    >
+                      复制深链
+                    </Button>
+                  </div>
+                </div>
               ) : null}
               {summary.learningObservability.firstFailedAgentEnvelope ? (
-                <a
-                  href={summary.learningObservability.firstFailedAgentEnvelope.href}
-                  className="rounded-lg border border-border/60 bg-background/45 p-3 transition hover:bg-background/60"
-                >
+                <div className="rounded-lg border border-border/60 bg-background/45 p-3 transition hover:bg-background/60">
                   <p className="text-xs text-muted-foreground">失败 Agent</p>
-                  <p className="mt-1 text-sm font-medium">
+                  <a
+                    href={summary.learningObservability.firstFailedAgentEnvelope.href}
+                    className="mt-1 block text-sm font-medium"
+                  >
                     {summary.learningObservability.firstFailedAgentEnvelope.agentId}
-                  </p>
+                  </a>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
                     {summary.learningObservability.firstFailedAgentEnvelope.errorMessage ??
                       "需要复核 Agent 输出"}
                   </p>
-                </a>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        void handleCopyLearningObservabilityHref(
+                          "失败 Agent",
+                          summary.learningObservability.firstFailedAgentEnvelope!.href
+                        );
+                      }}
+                    >
+                      复制深链
+                    </Button>
+                  </div>
+                </div>
               ) : null}
               {summary.learningObservability.latestReceipt ? (
-                <a
-                  href={summary.learningObservability.latestReceipt.href}
-                  className="rounded-lg border border-border/60 bg-background/45 p-3 transition hover:bg-background/60"
-                >
+                <div className="rounded-lg border border-border/60 bg-background/45 p-3 transition hover:bg-background/60">
                   <p className="text-xs text-muted-foreground">最近回执</p>
-                  <p className="mt-1 text-sm font-medium">
+                  <a
+                    href={summary.learningObservability.latestReceipt.href}
+                    className="mt-1 block text-sm font-medium"
+                  >
                     {summary.learningObservability.latestReceipt.action}
-                  </p>
+                  </a>
                   <p className="mt-1 text-xs leading-5 text-muted-foreground">
                     {summary.learningObservability.latestReceipt.resourceType} /{" "}
                     {summary.learningObservability.latestReceipt.resourceId}
                   </p>
-                </a>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        void handleCopyLearningObservabilityHref(
+                          "最近回执",
+                          summary.learningObservability.latestReceipt!.href
+                        );
+                      }}
+                    >
+                      复制深链
+                    </Button>
+                  </div>
+                </div>
               ) : null}
             </div>
           </div>

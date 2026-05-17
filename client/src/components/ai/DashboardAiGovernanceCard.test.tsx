@@ -11,11 +11,15 @@ import { DashboardAiGovernanceCard } from "./DashboardAiGovernanceCard";
 import type { DashboardAiGovernanceSummary } from "@/lib/dashboardAiGovernance";
 import { buildDashboardAiGovernanceActionDismissalSignature } from "@/lib/dashboardAiGovernanceActionDismissals";
 
-vi.mock("sonner", () => ({
+const mocks = vi.hoisted(() => ({
   toast: {
     success: vi.fn(),
     error: vi.fn(),
   },
+}));
+
+vi.mock("sonner", () => ({
+  toast: mocks.toast,
 }));
 
 const summary: DashboardAiGovernanceSummary = {
@@ -1004,5 +1008,34 @@ describe("DashboardAiGovernanceCard", () => {
     expect(
       within(result).getByRole("link", { name: "打开保留预设" })
     ).toBeTruthy();
+  });
+
+  it("copies a learning observability deep link from the dashboard card", async () => {
+    const writeText = vi.fn(async (_value: string) => undefined);
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { origin: "https://example.test" },
+    });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(<DashboardAiGovernanceCard summary={summary} />);
+
+    const observability = screen.getByTestId(
+      "dashboard-ai-governance-observability"
+    );
+    fireEvent.click(
+      within(observability).getAllByRole("button", { name: "复制深链" })[0]!
+    );
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    expect(String(writeText.mock.calls[0]?.[0] ?? "")).toContain(
+      "learningAuditEventId=audit_1"
+    );
+    expect(mocks.toast.success).toHaveBeenCalled();
   });
 });

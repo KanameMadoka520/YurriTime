@@ -361,4 +361,48 @@ describe("AiLearningPlanCenter", () => {
     expect(copiedLink).toContain("learningAgentStatusFilter=completed");
     expect(copiedLink).toContain("learningReceiptActionFilter=generate-draft");
   });
+
+  it("copies a focused observability deep link with current filters and can reset filters", async () => {
+    mocks.learningCenterState = createLearningState();
+    const writeText = vi.fn(async (_value: string) => undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(
+      <AiLearningPlanCenter
+        onJumpToApprovals={vi.fn()}
+        onJumpToAutomation={vi.fn()}
+        routeSeed={{
+          key: "route_filters_2",
+          view: "audit",
+          draftId: "draft_1",
+          auditEventId: "audit_1",
+          observabilitySearch: "draft",
+          auditEventFilter: "draft-created",
+          agentStatusFilter: "completed",
+          receiptActionFilter: "generate-draft",
+        }}
+      />
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: "复制深链" })[0]!);
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const copiedLink = String(writeText.mock.calls[0]?.[0] ?? "");
+    expect(copiedLink).toContain("learningView=audit");
+    expect(copiedLink).toContain("learningAuditEventId=audit_1");
+    expect(copiedLink).toContain("learningObservabilitySearch=draft");
+    expect(copiedLink).toContain("learningAuditEventFilter=draft-created");
+
+    fireEvent.click(screen.getByRole("button", { name: "重置筛选" }));
+    expect(
+      (screen.getByPlaceholderText(
+        "搜索 summary / agent / receipt key"
+      ) as HTMLInputElement).value
+    ).toBe("");
+  });
 });
