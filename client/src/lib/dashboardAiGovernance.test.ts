@@ -630,6 +630,12 @@ describe("dashboardAiGovernance", () => {
       summary.recommendations.find(item => item.id === "latest-learning-receipt")
         ?.href
     ).toContain("learningReceiptKey=learning-generate-1");
+    expect(summary.learningObservability.latestAuditEvent?.href).toContain(
+      "learningAuditEventId=audit_1"
+    );
+    expect(
+      summary.learningObservability.firstFailedAgentEnvelope?.href
+    ).toContain("learningAgentEnvelopeId=agent_failed_1");
     expect(summary.criticalIssueCount).toBe(1);
   });
 
@@ -796,6 +802,9 @@ describe("dashboardAiGovernance", () => {
     expect(markdown).toContain("Provider 健康");
     expect(markdown).toContain("Provider 基线对比");
     expect(markdown).toContain("Provider 路由诊断");
+    expect(markdown).toContain("学习审计事件：0");
+    expect(markdown).toContain("学习失败 Agent：0");
+    expect(markdown).toContain("学习幂等回执：0");
     expect(markdown).toContain("AI 资产修复包");
     expect(markdown).toContain("治理行动队列");
     expect(markdown).toContain("执行摘要");
@@ -820,6 +829,9 @@ describe("dashboardAiGovernance", () => {
       `actionQueueQuickCount,${actionQueueSummary.quickCount}`
     );
     expect(csv).toContain("providerCount,1");
+    expect(csv).toContain("learningAuditEventCount,0");
+    expect(csv).toContain("learningFailedAgentEnvelopeCount,0");
+    expect(csv).toContain("learningReceiptCount,0");
     expect(csv).toContain("workspaceAssetRepairInventoryReviewHref");
     expect(csv).toContain("providerRoutingDiagnosticCount");
     expect(csv).toContain("planEvidenceDebtQuickWinHref");

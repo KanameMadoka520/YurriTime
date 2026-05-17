@@ -5230,6 +5230,10 @@ export default function AIAssistant() {
             <AiLearningPlanCenter
               onJumpToApprovals={() => scrollToSection("ai-approval-inbox")}
               onJumpToAutomation={() => scrollToSection("ai-automation-panel")}
+              onClearRouteSeed={() => {
+                setLearningPlanRouteSeed(null);
+                setLocation("/ai", { replace: true });
+              }}
               routeSeed={learningPlanRouteSeed}
             />
           </Suspense>

@@ -293,6 +293,31 @@ describe("AiLearningPlanCenter", () => {
     expect(screen.getByText("audit draft-created")).toBeTruthy();
     expect(screen.getByText("receipt")).toBeTruthy();
     expect(screen.getAllByText("learning-generate-1").length).toBeGreaterThan(0);
+    expect(screen.getByText(/"stepCount": 1/)).toBeTruthy();
+    expect(screen.getByText(/"draft": \{/)).toBeTruthy();
+  });
+
+  it("allows clearing a focused route state", () => {
+    mocks.learningCenterState = createLearningState();
+    const onClearRouteSeed = vi.fn();
+
+    render(
+      <AiLearningPlanCenter
+        onJumpToApprovals={vi.fn()}
+        onJumpToAutomation={vi.fn()}
+        onClearRouteSeed={onClearRouteSeed}
+        routeSeed={{
+          key: "route_1",
+          view: "audit",
+          draftId: "draft_1",
+          auditEventId: "audit_1",
+        }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "清除焦点" }));
+
+    expect(onClearRouteSeed).toHaveBeenCalledTimes(1);
   });
 
   it("copies a single observability item as JSON", async () => {

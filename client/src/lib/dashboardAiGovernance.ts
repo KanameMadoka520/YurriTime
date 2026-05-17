@@ -1980,6 +1980,9 @@ export function formatDashboardAiGovernanceMarkdown(
     `- 已暂隐行动：${dismissedActions.length}`,
     `- 已处理行动：${completedActions.length}`,
     `- Provider 数：${summary.providerHealth.length}`,
+    `- 学习审计事件：${summary.learningObservability.auditEventCount}`,
+    `- 学习失败 Agent：${summary.learningObservability.failedAgentEnvelopeCount}`,
+    `- 学习幂等回执：${summary.learningObservability.receiptCount}`,
     `- 资产修复包建议：${summary.workspaceAssetRepairPack.recommendations.length}`,
     `- 路由覆盖：${summary.providerRoutingAssignedCount}/${summary.providerRoutingTotalCount}`,
     `- 路由缺口/异常：${summary.providerRoutingDiagnostics.length}`,
@@ -2174,6 +2177,34 @@ export function formatDashboardAiGovernanceMarkdown(
     }
   }
 
+  if (
+    summary.learningObservability.auditEventCount > 0 ||
+    summary.learningObservability.failedAgentEnvelopeCount > 0 ||
+    summary.learningObservability.receiptCount > 0
+  ) {
+    lines.push("", "## 学习闭环观测");
+    lines.push(
+      `- 审计事件：${summary.learningObservability.auditEventCount}`,
+      `- 失败 Agent：${summary.learningObservability.failedAgentEnvelopeCount}`,
+      `- 幂等回执：${summary.learningObservability.receiptCount}`
+    );
+    if (summary.learningObservability.latestAuditEvent) {
+      lines.push(
+        `- 最近审计：${summary.learningObservability.latestAuditEvent.type} · ${summary.learningObservability.latestAuditEvent.summary}`
+      );
+    }
+    if (summary.learningObservability.firstFailedAgentEnvelope) {
+      lines.push(
+        `- 失败 Agent：${summary.learningObservability.firstFailedAgentEnvelope.agentId} · ${summary.learningObservability.firstFailedAgentEnvelope.errorMessage ?? "需要复核"}`
+      );
+    }
+    if (summary.learningObservability.latestReceipt) {
+      lines.push(
+        `- 最近回执：${summary.learningObservability.latestReceipt.action} · ${summary.learningObservability.latestReceipt.resourceType}/${summary.learningObservability.latestReceipt.resourceId}`
+      );
+    }
+  }
+
   return lines.join("\n");
 }
 
@@ -2254,6 +2285,18 @@ export function formatDashboardAiGovernanceCsv(
     csvLine(["actionQueueStandardCount", visibleSummary.standardCount]),
     csvLine(["actionQueueDeepCount", visibleSummary.deepCount]),
     csvLine(["providerCount", summary.providerHealth.length]),
+    csvLine([
+      "learningAuditEventCount",
+      summary.learningObservability.auditEventCount,
+    ]),
+    csvLine([
+      "learningFailedAgentEnvelopeCount",
+      summary.learningObservability.failedAgentEnvelopeCount,
+    ]),
+    csvLine([
+      "learningReceiptCount",
+      summary.learningObservability.receiptCount,
+    ]),
     csvLine(["providerRoutingAssignedCount", summary.providerRoutingAssignedCount]),
     csvLine(["providerRoutingTotalCount", summary.providerRoutingTotalCount]),
     csvLine([
@@ -2292,6 +2335,37 @@ export function formatDashboardAiGovernanceCsv(
     ...summary.recommendations.map(item =>
       csvLine([`recommendation:${item.id}`, item.severity, item.title])
     ),
+    ...(summary.learningObservability.latestAuditEvent
+      ? [
+          csvLine([
+            "learningObservability:latestAuditEvent",
+            summary.learningObservability.latestAuditEvent.type,
+            summary.learningObservability.latestAuditEvent.summary,
+            summary.learningObservability.latestAuditEvent.href,
+          ]),
+        ]
+      : []),
+    ...(summary.learningObservability.firstFailedAgentEnvelope
+      ? [
+          csvLine([
+            "learningObservability:firstFailedAgentEnvelope",
+            summary.learningObservability.firstFailedAgentEnvelope.agentId,
+            summary.learningObservability.firstFailedAgentEnvelope.errorMessage ??
+              "",
+            summary.learningObservability.firstFailedAgentEnvelope.href,
+          ]),
+        ]
+      : []),
+    ...(summary.learningObservability.latestReceipt
+      ? [
+          csvLine([
+            "learningObservability:latestReceipt",
+            summary.learningObservability.latestReceipt.action,
+            `${summary.learningObservability.latestReceipt.resourceType}/${summary.learningObservability.latestReceipt.resourceId}`,
+            summary.learningObservability.latestReceipt.href,
+          ]),
+        ]
+      : []),
     ...summary.issueQueue.map(item =>
       csvLine([`issue:${item.id}`, item.severity, item.title])
     ),
@@ -2457,6 +2531,16 @@ export function buildDashboardAiGovernanceReviewHref(
           )
           .join("\n")
       : "暂无 Provider 运行数据。",
+    "学习闭环观测：",
+    summary.learningObservability.latestAuditEvent
+      ? `最近审计：${summary.learningObservability.latestAuditEvent.type} - ${summary.learningObservability.latestAuditEvent.summary}`
+      : "最近审计：暂无。",
+    summary.learningObservability.firstFailedAgentEnvelope
+      ? `失败 Agent：${summary.learningObservability.firstFailedAgentEnvelope.agentId} - ${summary.learningObservability.firstFailedAgentEnvelope.errorMessage ?? "需要复核"}`
+      : "失败 Agent：暂无。",
+    summary.learningObservability.latestReceipt
+      ? `最近回执：${summary.learningObservability.latestReceipt.action} - ${summary.learningObservability.latestReceipt.resourceType}/${summary.learningObservability.latestReceipt.resourceId}`
+      : "最近回执：暂无。",
     "Provider 基线对比：",
     summary.providerHealthBaseline?.baselineRecord
       ? [

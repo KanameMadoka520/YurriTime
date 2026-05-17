@@ -44,6 +44,7 @@ import type { LearningCenterState } from "@shared/ai";
 type AiLearningPlanCenterProps = {
   onJumpToApprovals: () => void;
   onJumpToAutomation: () => void;
+  onClearRouteSeed?: () => void;
   routeSeed?: {
     key: string;
     view?: "drafts" | "governance" | "audit" | "agents" | "receipts";
@@ -124,6 +125,7 @@ function formatPrettyJson(value: unknown) {
 export function AiLearningPlanCenter({
   onJumpToApprovals,
   onJumpToAutomation,
+  onClearRouteSeed,
   routeSeed = null,
 }: AiLearningPlanCenterProps) {
   const utils = trpc.useUtils();
@@ -139,6 +141,9 @@ export function AiLearningPlanCenter({
   const [agentStatusFilter, setAgentStatusFilter] = useState<string>("all");
   const [receiptActionFilter, setReceiptActionFilter] = useState<string>("all");
   const [observabilitySearch, setObservabilitySearch] = useState("");
+  const [openAuditItems, setOpenAuditItems] = useState<string[]>([]);
+  const [openAgentItems, setOpenAgentItems] = useState<string[]>([]);
+  const [openReceiptItems, setOpenReceiptItems] = useState<string[]>([]);
 
   useEffect(() => {
     if (!routeSeed) return;
@@ -153,6 +158,15 @@ export function AiLearningPlanCenter({
     }
     if (routeSeed.receiptActionFilter !== undefined) {
       setReceiptActionFilter(routeSeed.receiptActionFilter);
+    }
+    if (routeSeed.auditEventId) {
+      setOpenAuditItems([`audit-${routeSeed.auditEventId}`]);
+    }
+    if (routeSeed.agentEnvelopeId) {
+      setOpenAgentItems([`agent-${routeSeed.agentEnvelopeId}`]);
+    }
+    if (routeSeed.receiptKey) {
+      setOpenReceiptItems([`receipt-${routeSeed.receiptKey}`]);
     }
   }, [routeSeed?.key]);
 
@@ -607,6 +621,18 @@ export function AiLearningPlanCenter({
                 <Badge variant="outline">receipt</Badge>
               ) : null}
             </div>
+            {onClearRouteSeed ? (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={onClearRouteSeed}
+                >
+                  清除焦点
+                </Button>
+              </div>
+            ) : null}
             {selectedDraft ? (
               <div className="rounded-xl border border-border/60 bg-background/40 p-3">
                 <p className="text-sm font-medium">{selectedDraft.title}</p>
@@ -1165,7 +1191,11 @@ export function AiLearningPlanCenter({
               filteredAuditEvents.map(event => (
                 <div
                   key={event.id}
-                  className="rounded-xl border border-border/60 bg-background/40 p-3"
+                  className={`rounded-xl border p-3 ${
+                    routeSeed?.auditEventId === event.id
+                      ? "border-sky-400 bg-sky-50/60 dark:border-sky-900/50 dark:bg-sky-950/10"
+                      : "border-border/60 bg-background/40"
+                  }`}
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">{event.type}</Badge>
@@ -1204,7 +1234,12 @@ export function AiLearningPlanCenter({
                       复制深链
                     </Button>
                   </div>
-                  <Accordion type="multiple" className="mt-3">
+                  <Accordion
+                    type="multiple"
+                    value={openAuditItems}
+                    onValueChange={setOpenAuditItems}
+                    className="mt-3"
+                  >
                     <AccordionItem value={`audit-${event.id}`}>
                       <AccordionTrigger className="py-2 text-xs hover:no-underline">
                         查看 payload
@@ -1238,7 +1273,11 @@ export function AiLearningPlanCenter({
               filteredAgentEnvelopes.map(envelope => (
                 <div
                   key={envelope.id}
-                  className="rounded-xl border border-border/60 bg-background/40 p-3"
+                  className={`rounded-xl border p-3 ${
+                    routeSeed?.agentEnvelopeId === envelope.id
+                      ? "border-sky-400 bg-sky-50/60 dark:border-sky-900/50 dark:bg-sky-950/10"
+                      : "border-border/60 bg-background/40"
+                  }`}
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={getStatusTone(envelope.status)}>
@@ -1296,7 +1335,12 @@ export function AiLearningPlanCenter({
                       复制深链
                     </Button>
                   </div>
-                  <Accordion type="multiple" className="mt-3">
+                  <Accordion
+                    type="multiple"
+                    value={openAgentItems}
+                    onValueChange={setOpenAgentItems}
+                    className="mt-3"
+                  >
                     <AccordionItem value={`agent-${envelope.id}`}>
                       <AccordionTrigger className="py-2 text-xs hover:no-underline">
                         查看 input / output payload
@@ -1351,7 +1395,11 @@ export function AiLearningPlanCenter({
               filteredReceipts.map(receipt => (
                 <div
                   key={`${receipt.action}:${receipt.idempotencyKey}`}
-                  className="rounded-xl border border-border/60 bg-background/40 p-3"
+                  className={`rounded-xl border p-3 ${
+                    routeSeed?.receiptKey === receipt.idempotencyKey
+                      ? "border-sky-400 bg-sky-50/60 dark:border-sky-900/50 dark:bg-sky-950/10"
+                      : "border-border/60 bg-background/40"
+                  }`}
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">{receipt.action}</Badge>
@@ -1391,7 +1439,12 @@ export function AiLearningPlanCenter({
                       复制深链
                     </Button>
                   </div>
-                  <Accordion type="multiple" className="mt-3">
+                  <Accordion
+                    type="multiple"
+                    value={openReceiptItems}
+                    onValueChange={setOpenReceiptItems}
+                    className="mt-3"
+                  >
                     <AccordionItem
                       value={`receipt-${receipt.idempotencyKey}`}
                     >
