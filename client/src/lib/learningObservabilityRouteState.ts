@@ -152,6 +152,8 @@ export function formatLearningObservabilityRouteSeedLabel(
   const focusLabel =
     seed.auditEventId
       ? `审计 ${seed.auditEventId}`
+      : seed.governanceActionId
+        ? `治理动作 ${seed.governanceActionId}`
       : seed.agentEnvelopeId
         ? `Envelope ${seed.agentEnvelopeId}`
         : seed.receiptKey

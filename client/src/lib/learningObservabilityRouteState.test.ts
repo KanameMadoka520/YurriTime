@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
+  formatLearningObservabilityRouteSeedLabel,
   hasMeaningfulLearningObservabilityRouteSeed,
   readPersistedLearningObservabilityRouteSeed,
   writePersistedLearningObservabilityRouteSeed,
@@ -71,5 +72,16 @@ describe("learningObservabilityRouteState", () => {
     expect(
       window.localStorage.getItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY)
     ).toContain("learning-generate-1");
+  });
+
+  it("formats governance action labels for persisted resume entrypoints", () => {
+    expect(
+      formatLearningObservabilityRouteSeedLabel({
+        key: "gov",
+        view: "governance",
+        governanceActionId: "gov_1",
+        draftId: "draft_1",
+      })
+    ).toBe("治理动作 gov_1 · governance");
   });
 });

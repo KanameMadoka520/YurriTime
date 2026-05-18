@@ -113,7 +113,7 @@ function createLearningState(): LearningCenterState {
         riskIds: ["risk_1"],
         memoryAssetIds: ["memory_1"],
         automationRecommendationIds: [],
-        governanceActionIds: [],
+        governanceActionIds: ["gov_1"],
         agentEnvelopeIds: ["agent_1"],
         approvedAt: "2026-05-01T09:10:00.000Z",
         executedAt: null,
@@ -192,7 +192,25 @@ function createLearningState(): LearningCenterState {
       },
     ],
     automationRecommendations: [],
-    governanceActions: [],
+    governanceActions: [
+      {
+        id: "gov_1",
+        type: "review-risk",
+        status: "pending",
+        resourceType: "risk",
+        resourceId: "risk_1",
+        draftId: "draft_1",
+        planId: "plan_1",
+        title: "复核晚间补救风险",
+        summary: "确认是否需要为午后补位追加治理动作。",
+        requiresApproval: true,
+        createdAt: "2026-05-01T09:00:30.000Z",
+        updatedAt: "2026-05-01T09:00:30.000Z",
+        approvedAt: null,
+        executedAt: null,
+        undoneAt: null,
+      },
+    ],
     agentEnvelopes: [
       {
         id: "agent_1",
@@ -441,6 +459,45 @@ describe("AiLearningPlanCenter", () => {
         "搜索 summary / agent / receipt key"
       ) as HTMLInputElement).value
     ).toBe("");
+  });
+
+  it("copies draft and governance deep links from the learning center", async () => {
+    mocks.learningCenterState = createLearningState();
+    const writeText = vi.fn(async (_value: string) => undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(
+      <AiLearningPlanCenter
+        onJumpToApprovals={vi.fn()}
+        onJumpToAutomation={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "复制草稿深链" }));
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const draftLink = String(writeText.mock.calls[0]?.[0] ?? "");
+    expect(draftLink).toContain("learningView=drafts");
+    expect(draftLink).toContain("learningDraftId=draft_1");
+    expect(draftLink).not.toContain("learningAuditEventId=");
+    expect(draftLink).not.toContain("learningReceiptKey=");
+
+    fireEvent.click(screen.getByRole("button", { name: "复制治理深链" }));
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(2);
+    });
+    const governanceLink = String(writeText.mock.calls[1]?.[0] ?? "");
+    expect(governanceLink).toContain("learningView=governance");
+    expect(governanceLink).toContain("learningDraftId=draft_1");
+    expect(governanceLink).toContain("learningGovernanceActionId=gov_1");
+    expect(governanceLink).not.toContain("learningAgentEnvelopeId=");
+    expect(governanceLink).not.toContain("learningReceiptKey=");
   });
 
   it("restores a persisted observability route seed when no URL seed is present", async () => {

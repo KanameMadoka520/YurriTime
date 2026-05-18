@@ -308,6 +308,15 @@ export function AiLearningPlanCenter({
         : [],
     [latestDraft, learningState]
   );
+  const latestDraftGovernanceActions = useMemo(
+    () =>
+      latestDraft
+        ? (learningState?.governanceActions ?? []).filter(action =>
+            latestDraft.governanceActionIds.includes(action.id)
+          )
+        : [],
+    [latestDraft, learningState]
+  );
 
   const governanceActionById = useMemo(
     () =>
@@ -576,6 +585,8 @@ export function AiLearningPlanCenter({
     label: string,
     input: Partial<{
       learningView: "drafts" | "governance" | "audit" | "agents" | "receipts";
+      learningDraftId: string | null;
+      learningGovernanceActionId: string | null;
       learningAuditEventId: string | null;
       learningAgentEnvelopeId: string | null;
       learningReceiptKey: string | null;
@@ -585,6 +596,14 @@ export function AiLearningPlanCenter({
       const href = buildLearningObservabilityHref({
         ...currentObservabilityRouteState,
         view: input.learningView ?? currentObservabilityRouteState.view,
+        draftId:
+          input.learningDraftId === undefined
+            ? currentObservabilityRouteState.draftId
+            : input.learningDraftId ?? undefined,
+        governanceActionId:
+          input.learningGovernanceActionId === undefined
+            ? currentObservabilityRouteState.governanceActionId
+            : input.learningGovernanceActionId ?? undefined,
         auditEventId: input.learningAuditEventId ?? undefined,
         agentEnvelopeId: input.learningAgentEnvelopeId ?? undefined,
         receiptKey: input.learningReceiptKey ?? undefined,
@@ -958,6 +977,23 @@ export function AiLearningPlanCenter({
                 <Button
                   type="button"
                   variant="outline"
+                  onClick={() => {
+                    void handleCopyFocusedObservabilityLink("学习计划草稿", {
+                      learningView: "drafts",
+                      learningDraftId: latestDraft.id,
+                      learningGovernanceActionId: null,
+                      learningAuditEventId: null,
+                      learningAgentEnvelopeId: null,
+                      learningReceiptKey: null,
+                    });
+                  }}
+                >
+                  <ScrollText />
+                  复制草稿深链
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
                   onClick={() =>
                     approveMutation.mutate({
                       draftId: latestDraft.id,
@@ -1017,6 +1053,68 @@ export function AiLearningPlanCenter({
                   <History />
                   回滚当前计划
                 </Button>
+              </div>
+
+              <div className="space-y-3">
+                <p className="text-xs font-medium text-foreground/80">
+                  治理动作队列
+                </p>
+                {latestDraftGovernanceActions.length > 0 ? (
+                  latestDraftGovernanceActions.map(action => (
+                    <div
+                      key={action.id}
+                      className="rounded-2xl border border-border/70 bg-background/40 p-4 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="outline">{action.type}</Badge>
+                        <Badge variant={getStatusTone(action.status)}>
+                          {action.status}
+                        </Badge>
+                        <Badge variant="outline">{action.resourceType}</Badge>
+                        <p className="text-sm font-medium">{action.title}</p>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {action.summary}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        资源：{action.resourceType} / {action.resourceId} · 需要审批：
+                        {action.requiresApproval ? "是" : "否"}
+                      </p>
+                      <div className="flex flex-wrap gap-3">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() =>
+                            void handleCopyObservabilityJson("治理动作", action)
+                          }
+                        >
+                          复制 JSON
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            void handleCopyFocusedObservabilityLink("治理动作", {
+                              learningView: "governance",
+                              learningDraftId: action.draftId,
+                              learningGovernanceActionId: action.id,
+                              learningAuditEventId: null,
+                              learningAgentEnvelopeId: null,
+                              learningReceiptKey: null,
+                            });
+                          }}
+                        >
+                          <ScrollText />
+                          复制治理深链
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <div className="rounded-2xl border border-border/70 bg-background/40 px-4 py-4 text-sm text-muted-foreground">
+                    当前草稿还没有待复核的治理动作。
+                  </div>
+                )}
               </div>
 
               <div className="space-y-3">
@@ -1269,7 +1367,10 @@ export function AiLearningPlanCenter({
                       onClick={() => {
                         void handleCopyFocusedObservabilityLink("审计事件", {
                           learningView: "audit",
+                          learningGovernanceActionId: null,
                           learningAuditEventId: event.id,
+                          learningAgentEnvelopeId: null,
+                          learningReceiptKey: null,
                         });
                       }}
                     >
@@ -1370,7 +1471,10 @@ export function AiLearningPlanCenter({
                       onClick={() => {
                         void handleCopyFocusedObservabilityLink("Agent Envelope", {
                           learningView: "agents",
+                          learningGovernanceActionId: null,
+                          learningAuditEventId: null,
                           learningAgentEnvelopeId: envelope.id,
+                          learningReceiptKey: null,
                         });
                       }}
                     >
@@ -1474,6 +1578,9 @@ export function AiLearningPlanCenter({
                       onClick={() => {
                         void handleCopyFocusedObservabilityLink("幂等回执", {
                           learningView: "receipts",
+                          learningGovernanceActionId: null,
+                          learningAuditEventId: null,
+                          learningAgentEnvelopeId: null,
                           learningReceiptKey: receipt.idempotencyKey,
                         });
                       }}
