@@ -285,9 +285,11 @@ export function DashboardAiGovernanceCard({
   const completedGovernanceActionSearchHref =
     buildDashboardAiGovernanceActionSearchHref("completed");
   const hasLearningObservability =
+    summary.learningObservability.draftCount > 0 ||
     summary.learningObservability.auditEventCount > 0 ||
     summary.learningObservability.receiptCount > 0 ||
     summary.learningObservability.failedAgentEnvelopeCount > 0 ||
+    summary.learningObservability.pendingGovernanceActionCount > 0 ||
     persistedObservabilitySeed !== null;
 
   useEffect(() => {
@@ -1567,10 +1569,13 @@ export function DashboardAiGovernanceCard({
               <div>
                 <p className="text-sm font-medium">学习闭环观测</p>
                 <p className="text-xs leading-5 text-muted-foreground">
-                  直接跳到最近的审计事件、失败 Agent Envelope 和幂等回执，快速定位闭环异常或确认最新写入。
+                  直接跳到最近草稿、待治理动作、审计事件、失败 Agent Envelope 和幂等回执，快速定位闭环异常或确认最新写入。
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                <Badge variant="outline">
+                  草稿 {summary.learningObservability.draftCount}
+                </Badge>
                 <Badge variant="outline">
                   审计 {summary.learningObservability.auditEventCount}
                 </Badge>
@@ -1579,6 +1584,9 @@ export function DashboardAiGovernanceCard({
                 </Badge>
                 <Badge variant="outline">
                   回执 {summary.learningObservability.receiptCount}
+                </Badge>
+                <Badge variant="outline">
+                  治理 {summary.learningObservability.pendingGovernanceActionCount}
                 </Badge>
               </div>
             </div>
@@ -1620,7 +1628,37 @@ export function DashboardAiGovernanceCard({
                 </div>
               </div>
             ) : null}
-            <div className="mt-3 grid gap-2 md:grid-cols-3">
+            <div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-5">
+              {summary.learningObservability.latestDraft ? (
+                <div className="rounded-lg border border-border/60 bg-background/45 p-3 transition hover:bg-background/60">
+                  <p className="text-xs text-muted-foreground">最近草稿</p>
+                  <a
+                    href={summary.learningObservability.latestDraft.href}
+                    className="mt-1 block text-sm font-medium"
+                  >
+                    {summary.learningObservability.latestDraft.title}
+                  </a>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {summary.learningObservability.latestDraft.state} ·{" "}
+                    {summary.learningObservability.latestDraft.summary}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        void handleCopyLearningObservabilityHref(
+                          "最近草稿",
+                          summary.learningObservability.latestDraft!.href
+                        );
+                      }}
+                    >
+                      复制深链
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
               {summary.learningObservability.latestAuditEvent ? (
                 <div className="rounded-lg border border-border/60 bg-background/45 p-3 transition hover:bg-background/60">
                   <p className="text-xs text-muted-foreground">最近审计</p>
@@ -1702,6 +1740,50 @@ export function DashboardAiGovernanceCard({
                         void handleCopyLearningObservabilityHref(
                           "最近回执",
                           summary.learningObservability.latestReceipt!.href
+                        );
+                      }}
+                    >
+                      复制深链
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+              {summary.learningObservability.firstPendingGovernanceAction ? (
+                <div className="rounded-lg border border-border/60 bg-background/45 p-3 transition hover:bg-background/60">
+                  <p className="text-xs text-muted-foreground">待治理动作</p>
+                  <a
+                    href={
+                      summary.learningObservability.firstPendingGovernanceAction
+                        .href
+                    }
+                    className="mt-1 block text-sm font-medium"
+                  >
+                    {
+                      summary.learningObservability.firstPendingGovernanceAction
+                        .title
+                    }
+                  </a>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {
+                      summary.learningObservability.firstPendingGovernanceAction
+                        .status
+                    }{" "}
+                    ·{" "}
+                    {
+                      summary.learningObservability.firstPendingGovernanceAction
+                        .summary
+                    }
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        void handleCopyLearningObservabilityHref(
+                          "待治理动作",
+                          summary.learningObservability
+                            .firstPendingGovernanceAction!.href
                         );
                       }}
                     >

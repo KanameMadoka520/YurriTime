@@ -346,9 +346,19 @@ export type DashboardAiGovernanceWorkspaceAssetRepairPack = {
 };
 
 export type DashboardAiGovernanceLearningObservabilitySummary = {
+  draftCount: number;
   auditEventCount: number;
   receiptCount: number;
   failedAgentEnvelopeCount: number;
+  pendingGovernanceActionCount: number;
+  latestDraft: {
+    id: string;
+    title: string;
+    state: string;
+    summary: string;
+    href: string;
+    updatedAt: string;
+  } | null;
   latestAuditEvent: {
     id: string;
     type: string;
@@ -363,6 +373,16 @@ export type DashboardAiGovernanceLearningObservabilitySummary = {
     resourceId: string;
     href: string;
     createdAt: string;
+  } | null;
+  firstPendingGovernanceAction: {
+    id: string;
+    type: string;
+    status: string;
+    title: string;
+    summary: string;
+    requiresApproval: boolean;
+    href: string;
+    updatedAt: string;
   } | null;
   firstFailedAgentEnvelope: {
     id: string;
@@ -447,6 +467,7 @@ type DashboardAiGovernanceInput = {
   workspaceAssets: AiWorkspaceAssets;
   learningCenterState?: Pick<
     LearningCenterState,
+    | "latestDraftId"
     | "drafts"
     | "risks"
     | "memoryAssets"
@@ -1531,17 +1552,29 @@ function summarizeLearningGovernanceState(
 function summarizeLearningObservabilityState(
   state?: DashboardAiGovernanceInput["learningCenterState"]
 ) {
+  const drafts = state?.drafts ?? [];
   const auditLog = state?.auditLog ?? [];
+  const governanceActions = state?.governanceActions ?? [];
   const agentEnvelopes = state?.agentEnvelopes ?? [];
   const receipts = state?.receipts ?? [];
+  const latestDraft = state?.latestDraftId
+    ? drafts.find(draft => draft.id === state.latestDraftId) ?? drafts[0] ?? null
+    : drafts[0] ?? null;
+  const pendingGovernanceActions = governanceActions.filter(
+    action => action.status === "pending"
+  );
   const failedAgentEnvelopes = agentEnvelopes.filter(
     envelope => envelope.status === "failed"
   );
   return {
+    latestDraft,
     latestAuditEvent: auditLog[0] ?? null,
     latestReceipt: receipts[0] ?? null,
+    draftCount: drafts.length,
     auditEventCount: auditLog.length,
     receiptCount: receipts.length,
+    pendingGovernanceActionCount: pendingGovernanceActions.length,
+    firstPendingGovernanceAction: pendingGovernanceActions[0] ?? null,
     failedAgentEnvelopeCount: failedAgentEnvelopes.length,
     firstFailedAgentEnvelope: failedAgentEnvelopes[0] ?? null,
   };
@@ -1552,9 +1585,24 @@ function buildLearningObservabilitySummary(
 ): DashboardAiGovernanceLearningObservabilitySummary {
   const raw = summarizeLearningObservabilityState(state);
   return {
+    draftCount: raw.draftCount,
     auditEventCount: raw.auditEventCount,
     receiptCount: raw.receiptCount,
     failedAgentEnvelopeCount: raw.failedAgentEnvelopeCount,
+    pendingGovernanceActionCount: raw.pendingGovernanceActionCount,
+    latestDraft: raw.latestDraft
+      ? {
+          id: raw.latestDraft.id,
+          title: raw.latestDraft.title,
+          state: raw.latestDraft.state,
+          summary: raw.latestDraft.summary,
+          href: buildLearningCenterHref({
+            learningView: "drafts",
+            learningDraftId: raw.latestDraft.id,
+          }),
+          updatedAt: raw.latestDraft.updatedAt,
+        }
+      : null,
     latestAuditEvent: raw.latestAuditEvent
       ? {
           id: raw.latestAuditEvent.id,
@@ -1578,6 +1626,22 @@ function buildLearningObservabilitySummary(
             learningReceiptKey: raw.latestReceipt.idempotencyKey,
           }),
           createdAt: raw.latestReceipt.createdAt,
+        }
+      : null,
+    firstPendingGovernanceAction: raw.firstPendingGovernanceAction
+      ? {
+          id: raw.firstPendingGovernanceAction.id,
+          type: raw.firstPendingGovernanceAction.type,
+          status: raw.firstPendingGovernanceAction.status,
+          title: raw.firstPendingGovernanceAction.title,
+          summary: raw.firstPendingGovernanceAction.summary,
+          requiresApproval: raw.firstPendingGovernanceAction.requiresApproval,
+          href: buildLearningCenterHref({
+            learningView: "governance",
+            learningDraftId: raw.firstPendingGovernanceAction.draftId,
+            learningGovernanceActionId: raw.firstPendingGovernanceAction.id,
+          }),
+          updatedAt: raw.firstPendingGovernanceAction.updatedAt,
         }
       : null,
     firstFailedAgentEnvelope: raw.firstFailedAgentEnvelope
@@ -2178,16 +2242,25 @@ export function formatDashboardAiGovernanceMarkdown(
   }
 
   if (
+    summary.learningObservability.draftCount > 0 ||
     summary.learningObservability.auditEventCount > 0 ||
     summary.learningObservability.failedAgentEnvelopeCount > 0 ||
-    summary.learningObservability.receiptCount > 0
+    summary.learningObservability.receiptCount > 0 ||
+    summary.learningObservability.pendingGovernanceActionCount > 0
   ) {
     lines.push("", "## 学习闭环观测");
     lines.push(
+      `- 学习草稿：${summary.learningObservability.draftCount}`,
       `- 审计事件：${summary.learningObservability.auditEventCount}`,
       `- 失败 Agent：${summary.learningObservability.failedAgentEnvelopeCount}`,
-      `- 幂等回执：${summary.learningObservability.receiptCount}`
+      `- 幂等回执：${summary.learningObservability.receiptCount}`,
+      `- 待治理动作：${summary.learningObservability.pendingGovernanceActionCount}`
     );
+    if (summary.learningObservability.latestDraft) {
+      lines.push(
+        `- 最近草稿：${summary.learningObservability.latestDraft.title} · ${summary.learningObservability.latestDraft.state}`
+      );
+    }
     if (summary.learningObservability.latestAuditEvent) {
       lines.push(
         `- 最近审计：${summary.learningObservability.latestAuditEvent.type} · ${summary.learningObservability.latestAuditEvent.summary}`
@@ -2201,6 +2274,11 @@ export function formatDashboardAiGovernanceMarkdown(
     if (summary.learningObservability.latestReceipt) {
       lines.push(
         `- 最近回执：${summary.learningObservability.latestReceipt.action} · ${summary.learningObservability.latestReceipt.resourceType}/${summary.learningObservability.latestReceipt.resourceId}`
+      );
+    }
+    if (summary.learningObservability.firstPendingGovernanceAction) {
+      lines.push(
+        `- 待治理动作：${summary.learningObservability.firstPendingGovernanceAction.title} · ${summary.learningObservability.firstPendingGovernanceAction.status}`
       );
     }
   }
@@ -2345,6 +2423,16 @@ export function formatDashboardAiGovernanceCsv(
           ]),
         ]
       : []),
+    ...(summary.learningObservability.latestDraft
+      ? [
+          csvLine([
+            "learningObservability:latestDraft",
+            summary.learningObservability.latestDraft.title,
+            summary.learningObservability.latestDraft.state,
+            summary.learningObservability.latestDraft.href,
+          ]),
+        ]
+      : []),
     ...(summary.learningObservability.firstFailedAgentEnvelope
       ? [
           csvLine([
@@ -2363,6 +2451,16 @@ export function formatDashboardAiGovernanceCsv(
             summary.learningObservability.latestReceipt.action,
             `${summary.learningObservability.latestReceipt.resourceType}/${summary.learningObservability.latestReceipt.resourceId}`,
             summary.learningObservability.latestReceipt.href,
+          ]),
+        ]
+      : []),
+    ...(summary.learningObservability.firstPendingGovernanceAction
+      ? [
+          csvLine([
+            "learningObservability:firstPendingGovernanceAction",
+            summary.learningObservability.firstPendingGovernanceAction.title,
+            summary.learningObservability.firstPendingGovernanceAction.status,
+            summary.learningObservability.firstPendingGovernanceAction.href,
           ]),
         ]
       : []),
@@ -2532,6 +2630,9 @@ export function buildDashboardAiGovernanceReviewHref(
           .join("\n")
       : "暂无 Provider 运行数据。",
     "学习闭环观测：",
+    summary.learningObservability.latestDraft
+      ? `最近草稿：${summary.learningObservability.latestDraft.title} - ${summary.learningObservability.latestDraft.state}`
+      : "最近草稿：暂无。",
     summary.learningObservability.latestAuditEvent
       ? `最近审计：${summary.learningObservability.latestAuditEvent.type} - ${summary.learningObservability.latestAuditEvent.summary}`
       : "最近审计：暂无。",
@@ -2541,6 +2642,9 @@ export function buildDashboardAiGovernanceReviewHref(
     summary.learningObservability.latestReceipt
       ? `最近回执：${summary.learningObservability.latestReceipt.action} - ${summary.learningObservability.latestReceipt.resourceType}/${summary.learningObservability.latestReceipt.resourceId}`
       : "最近回执：暂无。",
+    summary.learningObservability.firstPendingGovernanceAction
+      ? `待治理动作：${summary.learningObservability.firstPendingGovernanceAction.title} - ${summary.learningObservability.firstPendingGovernanceAction.status}`
+      : "待治理动作：暂无。",
     "Provider 基线对比：",
     summary.providerHealthBaseline?.baselineRecord
       ? [

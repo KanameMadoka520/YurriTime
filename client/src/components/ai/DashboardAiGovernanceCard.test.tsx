@@ -194,9 +194,19 @@ const summary: DashboardAiGovernanceSummary = {
       "/ai?action=inbox-preview&autoRun=1&draftText=AI%20%E5%B7%A5%E4%BD%9C%E5%8C%BA%E8%B5%84%E4%BA%A7",
   },
   learningObservability: {
+    draftCount: 1,
     auditEventCount: 3,
     receiptCount: 2,
     failedAgentEnvelopeCount: 1,
+    pendingGovernanceActionCount: 1,
+    latestDraft: {
+      id: "draft_1",
+      title: "恢复型学习计划",
+      state: "approved",
+      summary: "先恢复睡眠，再重建上午深度工作。",
+      href: "/ai?section=ai-learning-plan-center&learningView=drafts&learningDraftId=draft_1",
+      updatedAt: "2026-05-04T08:00:01.000Z",
+    },
     latestAuditEvent: {
       id: "audit_1",
       type: "draft-created",
@@ -220,6 +230,16 @@ const summary: DashboardAiGovernanceSummary = {
       errorMessage: "validation failed",
       href: "/ai?section=ai-learning-plan-center&learningView=agents&learningAgentEnvelopeId=agent_1",
       completedAt: "2026-05-04T08:00:01.000Z",
+    },
+    firstPendingGovernanceAction: {
+      id: "gov_1",
+      type: "review-risk",
+      status: "pending",
+      title: "复核晚间补救风险",
+      summary: "确认是否需要调整补位策略。",
+      requiresApproval: true,
+      href: "/ai?section=ai-learning-plan-center&learningView=governance&learningDraftId=draft_1&learningGovernanceActionId=gov_1",
+      updatedAt: "2026-05-04T08:00:01.000Z",
     },
   },
   providerRoutingAssignedCount: 6,
@@ -623,9 +643,16 @@ describe("DashboardAiGovernanceCard", () => {
       "dashboard-ai-governance-observability"
     );
     expect(observability.textContent).toContain("学习闭环观测");
+    expect(observability.textContent).toContain("最近草稿");
     expect(observability.textContent).toContain("最近审计");
     expect(observability.textContent).toContain("失败 Agent");
     expect(observability.textContent).toContain("最近回执");
+    expect(observability.textContent).toContain("待治理动作");
+    expect(
+      within(observability)
+        .getByRole("link", { name: /恢复型学习计划/ })
+        .getAttribute("href")
+    ).toContain("learningDraftId=draft_1");
     expect(
       within(observability)
         .getByRole("link", { name: /draft-created/ })
@@ -641,6 +668,11 @@ describe("DashboardAiGovernanceCard", () => {
         .getByRole("link", { name: /generate-draft/ })
         .getAttribute("href")
     ).toContain("learningReceiptKey=learning-generate-1");
+    expect(
+      within(observability)
+        .getByRole("link", { name: /复核晚间补救风险/ })
+        .getAttribute("href")
+    ).toContain("learningGovernanceActionId=gov_1");
     const dismissedActions = screen.getByTestId(
       "dashboard-ai-governance-dismissed-actions"
     );
@@ -1033,8 +1065,12 @@ describe("DashboardAiGovernanceCard", () => {
     const observability = screen.getByTestId(
       "dashboard-ai-governance-observability"
     );
+    const auditCard =
+      within(observability).getByRole("link", { name: /draft-created/ })
+        .parentElement;
+    expect(auditCard).toBeTruthy();
     fireEvent.click(
-      within(observability).getAllByRole("button", { name: "复制深链" })[0]!
+      within(auditCard as HTMLElement).getByRole("button", { name: "复制深链" })
     );
 
     await waitFor(() => {

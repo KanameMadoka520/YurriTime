@@ -452,7 +452,60 @@ describe("dashboardAiGovernance", () => {
       runs: [],
       workspaceAssets: getDefaultAiWorkspaceAssets(),
       learningCenterState: {
-        drafts: [],
+        latestDraftId: "draft_1",
+        drafts: [
+          {
+            id: "draft_1",
+            title: "恢复型学习计划",
+            objective: "稳定节奏",
+            summary: "先恢复睡眠，再重建上午深度工作。",
+            horizon: "week",
+            reviewWindow: "week",
+            window: {
+              startDate: "2026-05-04",
+              endDate: "2026-05-10",
+              timezone: "Etc/UTC",
+            },
+            assumptions: [],
+            successMetrics: [],
+            steps: [
+              {
+                id: "step_1",
+                title: "上午算法训练",
+                objective: "恢复上午深度工作",
+                mode: "practice",
+                plannedDate: "2026-05-05",
+                plannedMinutes: 90,
+                successSignal: "完成 2 题",
+                dependencies: [],
+                evidenceRecordTypes: ["problem"],
+                notes: "",
+              },
+            ],
+            state: "approved",
+            revision: 1,
+            idempotencyKey: "learning-generate-1",
+            source: "ai",
+            sourceDraftId: null,
+            review: {
+              summary: "夜间效率波动偏大。",
+              wins: [],
+              gaps: [],
+              signals: [],
+            },
+            riskIds: [],
+            memoryAssetIds: [],
+            automationRecommendationIds: [],
+            governanceActionIds: ["gov_draft", "gov_risk", "gov_automation"],
+            agentEnvelopeIds: ["agent_failed_1"],
+            approvedAt: "2026-05-04T08:00:00.000Z",
+            executedAt: null,
+            rejectedAt: null,
+            undoneAt: null,
+            createdAt: "2026-05-04T08:00:00.000Z",
+            updatedAt: "2026-05-04T08:00:01.000Z",
+          },
+        ],
         risks: [],
         memoryAssets: [],
         automationRecommendations: [],
@@ -630,9 +683,18 @@ describe("dashboardAiGovernance", () => {
       summary.recommendations.find(item => item.id === "latest-learning-receipt")
         ?.href
     ).toContain("learningReceiptKey=learning-generate-1");
+    expect(summary.learningObservability.latestDraft?.href).toContain(
+      "learningView=drafts"
+    );
+    expect(summary.learningObservability.latestDraft?.href).toContain(
+      "learningDraftId=draft_1"
+    );
     expect(summary.learningObservability.latestAuditEvent?.href).toContain(
       "learningAuditEventId=audit_1"
     );
+    expect(
+      summary.learningObservability.firstPendingGovernanceAction?.href
+    ).toContain("learningGovernanceActionId=gov_draft");
     expect(
       summary.learningObservability.firstFailedAgentEnvelope?.href
     ).toContain("learningAgentEnvelopeId=agent_failed_1");
