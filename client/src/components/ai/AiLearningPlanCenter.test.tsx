@@ -1,5 +1,11 @@
 import * as React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LearningCenterState } from "@shared/ai";
 import { LEARNING_OBSERVABILITY_LOCAL_STATE_KEY } from "@/lib/learningObservabilityRouteState";
@@ -290,10 +296,13 @@ describe("AiLearningPlanCenter", () => {
     expect(
       screen.getByText("已生成学习计划草稿：恢复型学习计划")
     ).toBeTruthy();
+    expect(screen.getByText("草稿快照")).toBeTruthy();
+    expect(screen.getByText("治理动作")).toBeTruthy();
     expect(screen.getByText("Agent Envelope")).toBeTruthy();
     expect(screen.getByText("learning-planner")).toBeTruthy();
     expect(screen.getByText("幂等回执")).toBeTruthy();
     expect(screen.getByText("learning-generate-1")).toBeTruthy();
+    expect(screen.getAllByText("复核晚间补救风险").length).toBeGreaterThan(0);
   });
 
   it("surfaces a focused route target when deep-linked from governance views", () => {
@@ -442,7 +451,12 @@ describe("AiLearningPlanCenter", () => {
       />
     );
 
-    fireEvent.click(screen.getAllByRole("button", { name: "复制深链" })[0]!);
+    fireEvent.click(
+      within(screen.getByTestId("learning-observability-audit")).getByRole(
+        "button",
+        { name: "复制深链" }
+      )
+    );
 
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledTimes(1);
@@ -498,6 +512,28 @@ describe("AiLearningPlanCenter", () => {
     expect(governanceLink).toContain("learningGovernanceActionId=gov_1");
     expect(governanceLink).not.toContain("learningAgentEnvelopeId=");
     expect(governanceLink).not.toContain("learningReceiptKey=");
+  });
+
+  it("renders draft and governance observability panels", () => {
+    mocks.learningCenterState = createLearningState();
+
+    render(
+      <AiLearningPlanCenter
+        onJumpToApprovals={vi.fn()}
+        onJumpToAutomation={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId("learning-observability-drafts")).toBeTruthy();
+    expect(
+      screen.getByTestId("learning-observability-governance")
+    ).toBeTruthy();
+    expect(
+      screen.getByTestId("learning-observability-drafts").textContent
+    ).toContain("恢复型学习计划");
+    expect(
+      screen.getByTestId("learning-observability-governance").textContent
+    ).toContain("复核晚间补救风险");
   });
 
   it("restores a persisted observability route seed when no URL seed is present", async () => {

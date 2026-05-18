@@ -140,6 +140,8 @@ export function AiLearningPlanCenter({
   const [persistedRouteSeed, setPersistedRouteSeed] = useState<
     AiLearningPlanCenterProps["routeSeed"]
   >(null);
+  const [openDraftItems, setOpenDraftItems] = useState<string[]>([]);
+  const [openGovernanceItems, setOpenGovernanceItems] = useState<string[]>([]);
   const [openAuditItems, setOpenAuditItems] = useState<string[]>([]);
   const [openAgentItems, setOpenAgentItems] = useState<string[]>([]);
   const [openReceiptItems, setOpenReceiptItems] = useState<string[]>([]);
@@ -171,6 +173,14 @@ export function AiLearningPlanCenter({
     }
     if (effectiveRouteSeed.receiptActionFilter !== undefined) {
       setReceiptActionFilter(effectiveRouteSeed.receiptActionFilter);
+    }
+    if (effectiveRouteSeed.draftId) {
+      setOpenDraftItems([`draft-${effectiveRouteSeed.draftId}`]);
+    }
+    if (effectiveRouteSeed.governanceActionId) {
+      setOpenGovernanceItems([
+        `governance-${effectiveRouteSeed.governanceActionId}`,
+      ]);
     }
     if (effectiveRouteSeed.auditEventId) {
       setOpenAuditItems([`audit-${effectiveRouteSeed.auditEventId}`]);
@@ -369,6 +379,14 @@ export function AiLearningPlanCenter({
     () => (learningState?.auditLog ?? []).slice(0, 6),
     [learningState]
   );
+  const recentDrafts = useMemo(
+    () => (learningState?.drafts ?? []).slice(0, 6),
+    [learningState]
+  );
+  const recentGovernanceActions = useMemo(
+    () => (learningState?.governanceActions ?? []).slice(0, 6),
+    [learningState]
+  );
   const recentAgentEnvelopes = useMemo(
     () => (learningState?.agentEnvelopes ?? []).slice(0, 6),
     [learningState]
@@ -405,6 +423,32 @@ export function AiLearningPlanCenter({
       );
     });
   }, [agentStatusFilter, observabilitySearch, recentAgentEnvelopes]);
+  const filteredDrafts = useMemo(() => {
+    const search = observabilitySearch.trim().toLowerCase();
+    return recentDrafts.filter(draft => {
+      if (!search) return true;
+      return (
+        draft.title.toLowerCase().includes(search) ||
+        draft.objective.toLowerCase().includes(search) ||
+        draft.summary.toLowerCase().includes(search) ||
+        draft.state.toLowerCase().includes(search)
+      );
+    });
+  }, [observabilitySearch, recentDrafts]);
+  const filteredGovernanceActions = useMemo(() => {
+    const search = observabilitySearch.trim().toLowerCase();
+    return recentGovernanceActions.filter(action => {
+      if (!search) return true;
+      return (
+        action.title.toLowerCase().includes(search) ||
+        action.summary.toLowerCase().includes(search) ||
+        action.type.toLowerCase().includes(search) ||
+        action.status.toLowerCase().includes(search) ||
+        action.resourceId.toLowerCase().includes(search) ||
+        action.resourceType.toLowerCase().includes(search)
+      );
+    });
+  }, [observabilitySearch, recentGovernanceActions]);
   const filteredReceipts = useMemo(() => {
     const search = observabilitySearch.trim().toLowerCase();
     return recentReceipts.filter(receipt => {
@@ -423,9 +467,23 @@ export function AiLearningPlanCenter({
     const lines = [
       "# YurriTime 学习闭环可解释资产",
       "",
+      `- 学习草稿：${filteredDrafts.length}`,
+      `- 治理动作：${filteredGovernanceActions.length}`,
       `- 审计日志：${filteredAuditEvents.length}`,
       `- Agent Envelope：${filteredAgentEnvelopes.length}`,
       `- 幂等回执：${filteredReceipts.length}`,
+      "",
+      "## 学习草稿",
+      ...filteredDrafts.map(
+        draft =>
+          `- [${draft.state}] ${draft.title} · rev ${draft.revision} · ${formatUtcTimestamp(draft.updatedAt)}`
+      ),
+      "",
+      "## 治理动作",
+      ...filteredGovernanceActions.map(
+        action =>
+          `- [${action.status}] ${action.title} · ${action.type} · ${action.resourceType}/${action.resourceId}`
+      ),
       "",
       "## 审计日志",
       ...filteredAuditEvents.map(
@@ -446,10 +504,34 @@ export function AiLearningPlanCenter({
       ),
     ];
     return lines.join("\n");
-  }, [filteredAgentEnvelopes, filteredAuditEvents, filteredReceipts]);
+  }, [
+    filteredAgentEnvelopes,
+    filteredAuditEvents,
+    filteredDrafts,
+    filteredGovernanceActions,
+    filteredReceipts,
+  ]);
   const observabilityCsv = useMemo(() => {
     return [
       csvLine(["category", "id", "kind", "summary", "timestamp"]),
+      ...filteredDrafts.map(draft =>
+        csvLine([
+          "draft",
+          draft.id,
+          draft.state,
+          draft.title,
+          draft.updatedAt,
+        ])
+      ),
+      ...filteredGovernanceActions.map(action =>
+        csvLine([
+          "governance",
+          action.id,
+          `${action.type}/${action.status}`,
+          `${action.title} · ${action.resourceType}/${action.resourceId}`,
+          action.updatedAt,
+        ])
+      ),
       ...filteredAuditEvents.map(event =>
         csvLine([
           "audit",
@@ -478,13 +560,21 @@ export function AiLearningPlanCenter({
         ])
       ),
     ].join("\n");
-  }, [filteredAgentEnvelopes, filteredAuditEvents, filteredReceipts]);
+  }, [
+    filteredAgentEnvelopes,
+    filteredAuditEvents,
+    filteredDrafts,
+    filteredGovernanceActions,
+    filteredReceipts,
+  ]);
   const observabilityJson = useMemo(
     () =>
       JSON.stringify(
         {
           routeSeed,
           effectiveRouteSeed,
+          drafts: filteredDrafts,
+          governanceActions: filteredGovernanceActions,
           auditLog: filteredAuditEvents,
           agentEnvelopes: filteredAgentEnvelopes,
           receipts: filteredReceipts,
@@ -496,6 +586,8 @@ export function AiLearningPlanCenter({
       effectiveRouteSeed,
       filteredAgentEnvelopes,
       filteredAuditEvents,
+      filteredDrafts,
+      filteredGovernanceActions,
       filteredReceipts,
       routeSeed,
     ]
@@ -625,6 +717,8 @@ export function AiLearningPlanCenter({
   };
   const handleClearFocus = () => {
     setPersistedRouteSeed(null);
+    setOpenDraftItems([]);
+    setOpenGovernanceItems([]);
     setOpenAuditItems([]);
     setOpenAgentItems([]);
     setOpenReceiptItems([]);
@@ -650,7 +744,10 @@ export function AiLearningPlanCenter({
   return (
     <div className="space-y-6">
       {hasFocusedRouteSeed ? (
-        <Card className="glass-card border-0">
+        <Card
+          className="glass-card border-0"
+          data-testid="learning-observability-agents"
+        >
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <ScrollText size={18} className="text-rose-500" />
@@ -829,7 +926,10 @@ export function AiLearningPlanCenter({
       </Card>
 
       <div className="grid gap-4 xl:grid-cols-4">
-        <Card className="glass-card border-0">
+        <Card
+          className="glass-card border-0"
+          data-testid="learning-observability-receipts"
+        >
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold">当前激活计划</CardTitle>
           </CardHeader>
@@ -1213,12 +1313,12 @@ export function AiLearningPlanCenter({
         </CardContent>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid gap-6 xl:grid-cols-5">
         <AiExportPanel
           testId="learning-observability-export"
           title="学习闭环导出"
-          description="导出最近的审计日志、Agent Envelope 与幂等回执，便于复盘、排障或交给外部审查。"
-          meta={`筛选结果：审计 ${filteredAuditEvents.length} · Envelope ${filteredAgentEnvelopes.length} · 回执 ${filteredReceipts.length}`}
+          description="导出最近的草稿、治理动作、审计日志、Agent Envelope 与幂等回执，便于复盘、排障或交给外部审查。"
+          meta={`筛选结果：草稿 ${filteredDrafts.length} · 治理 ${filteredGovernanceActions.length} · 审计 ${filteredAuditEvents.length} · Envelope ${filteredAgentEnvelopes.length} · 回执 ${filteredReceipts.length}`}
           actions={buildAiExportPanelActions({
             interactions: observabilityExportInteractions,
             copyLabel: "复制观测摘要",
@@ -1242,7 +1342,7 @@ export function AiLearningPlanCenter({
               },
             ],
           })}
-          className="rounded-xl border border-border/60 bg-background/35 p-4 xl:col-span-3"
+          className="rounded-xl border border-border/60 bg-background/35 p-4 xl:col-span-5"
         >
           <div className="grid gap-4 xl:grid-cols-[1fr_180px_180px_180px]">
             <div className="space-y-2">
@@ -1319,7 +1419,194 @@ export function AiLearningPlanCenter({
           </div>
         </AiExportPanel>
 
-        <Card className="glass-card border-0">
+        <Card
+          className="glass-card border-0"
+          data-testid="learning-observability-drafts"
+        >
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <GraduationCap size={18} className="text-rose-500" />
+              草稿快照
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 pb-5">
+            {filteredDrafts.length > 0 ? (
+              filteredDrafts.map(draft => (
+                <div
+                  key={draft.id}
+                  className={`rounded-xl border p-3 ${
+                    effectiveRouteSeed?.draftId === draft.id &&
+                    effectiveRouteSeed.view === "drafts"
+                      ? "border-sky-400 bg-sky-50/60 dark:border-sky-900/50 dark:bg-sky-950/10"
+                      : "border-border/60 bg-background/40"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={getStatusTone(draft.state)}>
+                      {draft.state}
+                    </Badge>
+                    <Badge variant="outline">rev {draft.revision}</Badge>
+                  </div>
+                  <p className="mt-2 text-sm font-medium">{draft.title}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {draft.summary}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {draft.horizon} · {draft.reviewWindow} ·{" "}
+                    {formatUtcTimestamp(draft.updatedAt)}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        void handleCopyObservabilityJson("学习草稿", draft)
+                      }
+                    >
+                      复制 JSON
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        void handleCopyFocusedObservabilityLink("学习草稿", {
+                          learningView: "drafts",
+                          learningDraftId: draft.id,
+                          learningGovernanceActionId: null,
+                          learningAuditEventId: null,
+                          learningAgentEnvelopeId: null,
+                          learningReceiptKey: null,
+                        });
+                      }}
+                    >
+                      复制深链
+                    </Button>
+                  </div>
+                  <Accordion
+                    type="multiple"
+                    value={openDraftItems}
+                    onValueChange={setOpenDraftItems}
+                    className="mt-3"
+                  >
+                    <AccordionItem value={`draft-${draft.id}`}>
+                      <AccordionTrigger className="py-2 text-xs hover:no-underline">
+                        查看草稿快照
+                      </AccordionTrigger>
+                      <AccordionContent>
+                        <pre className="overflow-x-auto rounded-lg border border-border/60 bg-background/30 p-3 text-[11px] leading-5 text-muted-foreground">
+                          {formatPrettyJson(draft)}
+                        </pre>
+                      </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
+                </div>
+              ))
+            ) : (
+              <div className="rounded-xl border border-border/60 bg-background/40 p-4 text-sm text-muted-foreground">
+                当前筛选条件下没有学习草稿快照。
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card
+          className="glass-card border-0"
+          data-testid="learning-observability-governance"
+        >
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <ShieldCheck size={18} className="text-rose-500" />
+              治理动作
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 pb-5">
+            {filteredGovernanceActions.length > 0 ? (
+              filteredGovernanceActions.map(action => (
+                <div
+                  key={action.id}
+                  className={`rounded-xl border p-3 ${
+                    effectiveRouteSeed?.governanceActionId === action.id
+                      ? "border-sky-400 bg-sky-50/60 dark:border-sky-900/50 dark:bg-sky-950/10"
+                      : "border-border/60 bg-background/40"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={getStatusTone(action.status)}>
+                      {action.status}
+                    </Badge>
+                    <Badge variant="outline">{action.type}</Badge>
+                    <Badge variant="outline">{action.resourceType}</Badge>
+                  </div>
+                  <p className="mt-2 text-sm font-medium">{action.title}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {action.summary}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {action.resourceType} / {action.resourceId} ·{" "}
+                    {formatUtcTimestamp(action.updatedAt)}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        void handleCopyObservabilityJson("治理动作", action)
+                      }
+                    >
+                      复制 JSON
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        void handleCopyFocusedObservabilityLink("治理动作", {
+                          learningView: "governance",
+                          learningDraftId: action.draftId,
+                          learningGovernanceActionId: action.id,
+                          learningAuditEventId: null,
+                          learningAgentEnvelopeId: null,
+                          learningReceiptKey: null,
+                        });
+                      }}
+                    >
+                      复制深链
+                    </Button>
+                  </div>
+                  <Accordion
+                    type="multiple"
+                    value={openGovernanceItems}
+                    onValueChange={setOpenGovernanceItems}
+                    className="mt-3"
+                  >
+                    <AccordionItem value={`governance-${action.id}`}>
+                      <AccordionTrigger className="py-2 text-xs hover:no-underline">
+                        查看治理动作
+                      </AccordionTrigger>
+                      <AccordionContent>
+                        <pre className="overflow-x-auto rounded-lg border border-border/60 bg-background/30 p-3 text-[11px] leading-5 text-muted-foreground">
+                          {formatPrettyJson(action)}
+                        </pre>
+                      </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
+                </div>
+              ))
+            ) : (
+              <div className="rounded-xl border border-border/60 bg-background/40 p-4 text-sm text-muted-foreground">
+                当前筛选条件下没有治理动作记录。
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card
+          className="glass-card border-0"
+          data-testid="learning-observability-audit"
+        >
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <ScrollText size={18} className="text-rose-500" />
