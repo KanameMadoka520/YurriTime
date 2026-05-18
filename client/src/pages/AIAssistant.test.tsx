@@ -793,6 +793,27 @@ describe("AIAssistant route hydration", () => {
     expect(mocks.setLocation).toHaveBeenCalledWith("/ai", { replace: true });
   });
 
+  it("scrolls to the learning center section without creating an empty focus seed", async () => {
+    window.history.replaceState({}, "", "/ai?section=ai-learning-plan-center");
+
+    render(<AIAssistant />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("learning-plan-center")).toBeTruthy();
+    });
+
+    const routeSeedPayload = screen
+      .getByTestId("learning-plan-center")
+      .querySelector("[data-route-seed]")
+      ?.getAttribute("data-route-seed");
+
+    expect(JSON.parse(routeSeedPayload ?? "null")).toBeNull();
+    await waitFor(() => {
+      expect(mocks.scrolledElementIds).toContain("ai-learning-plan-center");
+    });
+    expect(screen.queryByTestId("learning-plan-resume-banner")).toBeNull();
+  });
+
   it("restores a persisted learning observability route on /ai and allows clearing it", async () => {
     window.localStorage.setItem(
       LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
@@ -843,6 +864,29 @@ describe("AIAssistant route hydration", () => {
         window.localStorage.getItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY)
       ).toBeNull();
     });
+    expect(screen.queryByTestId("learning-plan-resume-banner")).toBeNull();
+  });
+
+  it("ignores blank persisted observability state on /ai", async () => {
+    window.localStorage.setItem(
+      LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
+      JSON.stringify({
+        key: "blank-default",
+        learningView: "audit",
+      })
+    );
+
+    render(<AIAssistant />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("learning-plan-center")).toBeTruthy();
+    });
+
+    const routeSeedPayload = screen
+      .getByTestId("learning-plan-center")
+      .querySelector("[data-route-seed]")
+      ?.getAttribute("data-route-seed");
+    expect(JSON.parse(routeSeedPayload ?? "null")).toBeNull();
     expect(screen.queryByTestId("learning-plan-resume-banner")).toBeNull();
   });
 

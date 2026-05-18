@@ -121,6 +121,7 @@ import {
   buildLearningObservabilityHref,
   clearPersistedLearningObservabilityRouteSeed,
   formatLearningObservabilityRouteSeedLabel,
+  hasMeaningfulLearningObservabilityRouteSeed,
   readPersistedLearningObservabilityRouteSeed,
   type LearningObservabilityRouteSeed,
 } from "@/lib/learningObservabilityRouteState";
@@ -1199,11 +1200,8 @@ export default function AIAssistant() {
         routeIntent.learningReceiptActionFilter
     );
 
-    if (
-      hasLearningRouteFilters ||
-      routeIntent.sectionId === "ai-learning-plan-center"
-    ) {
-      setLearningPlanRouteSeed({
+    if (hasLearningRouteFilters) {
+      const nextLearningRouteSeed: LearningObservabilityRouteSeed = {
         key: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         view: routeIntent.learningView ?? undefined,
         draftId: routeIntent.learningDraftId ?? undefined,
@@ -1218,7 +1216,12 @@ export default function AIAssistant() {
         agentStatusFilter: routeIntent.learningAgentStatusFilter || undefined,
         receiptActionFilter:
           routeIntent.learningReceiptActionFilter || undefined,
-      });
+      };
+      setLearningPlanRouteSeed(
+        hasMeaningfulLearningObservabilityRouteSeed(nextLearningRouteSeed)
+          ? nextLearningRouteSeed
+          : null
+      );
     } else if (hasRouteParams) {
       setLearningPlanRouteSeed(null);
     }

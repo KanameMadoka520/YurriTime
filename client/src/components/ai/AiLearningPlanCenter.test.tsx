@@ -2,6 +2,7 @@ import * as React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LearningCenterState } from "@shared/ai";
+import { LEARNING_OBSERVABILITY_LOCAL_STATE_KEY } from "@/lib/learningObservabilityRouteState";
 import { AiLearningPlanCenter } from "./AiLearningPlanCenter";
 
 const mocks = vi.hoisted(() => ({
@@ -303,10 +304,9 @@ describe("AiLearningPlanCenter", () => {
     expect(screen.getByText(/"draft": \{/)).toBeTruthy();
   });
 
-  it("allows clearing a focused route state", () => {
+  it("allows clearing a focused route state", async () => {
     mocks.learningCenterState = createLearningState();
     const onClearRouteSeed = vi.fn();
-    const removeItemSpy = vi.spyOn(Storage.prototype, "removeItem");
 
     render(
       <AiLearningPlanCenter
@@ -325,7 +325,11 @@ describe("AiLearningPlanCenter", () => {
     fireEvent.click(screen.getByRole("button", { name: "清除焦点" }));
 
     expect(onClearRouteSeed).toHaveBeenCalledTimes(1);
-    expect(removeItemSpy).toHaveBeenCalled();
+    await waitFor(() => {
+      expect(
+        window.localStorage.getItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY)
+      ).toBeNull();
+    });
   });
 
   it("copies a single observability item as JSON", async () => {
@@ -471,5 +475,23 @@ describe("AiLearningPlanCenter", () => {
         "搜索 summary / agent / receipt key"
       ) as HTMLInputElement).value
     ).toBe("draft");
+  });
+
+  it("does not persist a blank default observability seed on first load", async () => {
+    mocks.learningCenterState = createLearningState();
+
+    render(
+      <AiLearningPlanCenter
+        onJumpToApprovals={vi.fn()}
+        onJumpToAutomation={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(
+        window.localStorage.getItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY)
+      ).toBeNull();
+    });
+    expect(screen.queryByText("路由焦点")).toBeNull();
   });
 });

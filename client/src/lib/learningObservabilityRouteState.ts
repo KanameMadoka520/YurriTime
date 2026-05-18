@@ -17,6 +17,24 @@ export type LearningObservabilityRouteSeed = {
   receiptActionFilter?: string;
 };
 
+export function hasMeaningfulLearningObservabilityRouteSeed(
+  seed: LearningObservabilityRouteSeed | null | undefined
+): seed is LearningObservabilityRouteSeed {
+  if (!seed) return false;
+  return Boolean(
+    seed.draftId ||
+      seed.governanceActionId ||
+      seed.auditEventId ||
+      seed.agentEnvelopeId ||
+      seed.receiptKey ||
+      seed.observabilitySearch ||
+      seed.auditEventFilter ||
+      seed.agentStatusFilter ||
+      seed.receiptActionFilter ||
+      (seed.view && seed.view !== "audit")
+  );
+}
+
 function toNonEmptyString(input: unknown) {
   return typeof input === "string" && input.trim().length > 0
     ? input.trim()
@@ -76,7 +94,8 @@ export function readPersistedLearningObservabilityRouteSeed() {
   try {
     const raw = window.localStorage.getItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY);
     if (!raw) return null;
-    return parsePersistedLearningObservabilityRouteSeed(JSON.parse(raw));
+    const parsed = parsePersistedLearningObservabilityRouteSeed(JSON.parse(raw));
+    return hasMeaningfulLearningObservabilityRouteSeed(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -87,6 +106,10 @@ export function writePersistedLearningObservabilityRouteSeed(
 ) {
   if (typeof window === "undefined") return;
   try {
+    if (!hasMeaningfulLearningObservabilityRouteSeed(seed)) {
+      window.localStorage.removeItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY);
+      return;
+    }
     window.localStorage.setItem(
       LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
       JSON.stringify(seed)

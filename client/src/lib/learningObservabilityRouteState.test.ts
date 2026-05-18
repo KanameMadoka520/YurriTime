@@ -1,0 +1,75 @@
+// @vitest-environment jsdom
+
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
+  hasMeaningfulLearningObservabilityRouteSeed,
+  readPersistedLearningObservabilityRouteSeed,
+  writePersistedLearningObservabilityRouteSeed,
+} from "./learningObservabilityRouteState";
+
+describe("learningObservabilityRouteState", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("treats only focused or filtered observability states as meaningful", () => {
+    expect(
+      hasMeaningfulLearningObservabilityRouteSeed({
+        key: "blank-default",
+        view: "audit",
+      })
+    ).toBe(false);
+    expect(
+      hasMeaningfulLearningObservabilityRouteSeed({
+        key: "non-default-view",
+        view: "agents",
+      })
+    ).toBe(true);
+    expect(
+      hasMeaningfulLearningObservabilityRouteSeed({
+        key: "focused-receipt",
+        receiptKey: "learning-generate-1",
+      })
+    ).toBe(true);
+    expect(
+      hasMeaningfulLearningObservabilityRouteSeed({
+        key: "filtered-search",
+        observabilitySearch: "planner",
+      })
+    ).toBe(true);
+  });
+
+  it("ignores empty persisted observability state", () => {
+    window.localStorage.setItem(
+      LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
+      JSON.stringify({
+        key: "blank-default",
+        learningView: "audit",
+      })
+    );
+
+    expect(readPersistedLearningObservabilityRouteSeed()).toBeNull();
+  });
+
+  it("clears blank default state instead of persisting it", () => {
+    writePersistedLearningObservabilityRouteSeed({
+      key: "blank-default",
+      view: "audit",
+    });
+
+    expect(
+      window.localStorage.getItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY)
+    ).toBeNull();
+
+    writePersistedLearningObservabilityRouteSeed({
+      key: "focused-receipt",
+      view: "receipts",
+      receiptKey: "learning-generate-1",
+    });
+
+    expect(
+      window.localStorage.getItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY)
+    ).toContain("learning-generate-1");
+  });
+});

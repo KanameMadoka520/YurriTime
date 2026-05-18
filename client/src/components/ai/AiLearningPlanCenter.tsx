@@ -11,6 +11,7 @@ import { trpc } from "@/lib/trpc";
 import {
   buildLearningObservabilityHref,
   clearPersistedLearningObservabilityRouteSeed,
+  hasMeaningfulLearningObservabilityRouteSeed,
   readPersistedLearningObservabilityRouteSeed,
   type LearningObservabilityRouteSeed,
   writePersistedLearningObservabilityRouteSeed,
@@ -143,6 +144,8 @@ export function AiLearningPlanCenter({
   const [openAgentItems, setOpenAgentItems] = useState<string[]>([]);
   const [openReceiptItems, setOpenReceiptItems] = useState<string[]>([]);
   const effectiveRouteSeed = routeSeed ?? persistedRouteSeed;
+  const hasFocusedRouteSeed =
+    hasMeaningfulLearningObservabilityRouteSeed(effectiveRouteSeed);
 
   useEffect(() => {
     if (typeof window === "undefined" || routeSeed) return;
@@ -627,7 +630,7 @@ export function AiLearningPlanCenter({
 
   return (
     <div className="space-y-6">
-      {effectiveRouteSeed ? (
+      {hasFocusedRouteSeed ? (
         <Card className="glass-card border-0">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
@@ -637,7 +640,7 @@ export function AiLearningPlanCenter({
           </CardHeader>
           <CardContent className="space-y-4 pb-5">
             <div className="flex flex-wrap gap-2">
-              {effectiveRouteSeed.view ? (
+              {effectiveRouteSeed?.view ? (
                 <Badge variant="outline">{effectiveRouteSeed.view}</Badge>
               ) : null}
               {selectedDraft ? (
