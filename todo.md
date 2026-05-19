@@ -3,7 +3,7 @@
 - [x] Integrate S3 file storage functionality
 - [x] Create database schema for app data (contests, problems, schedules, pomodoro, sleep)
 - [x] Create tRPC routers for all data CRUD operations
-- [ ] Update frontend to use tRPC instead of localStorage
+- [x] Update frontend to use tRPC instead of localStorage for app data
 - [x] Add file upload/management UI
 - [ ] Run database migrations (pnpm db:push)
 - [x] Write vitest tests for new backend functionality
