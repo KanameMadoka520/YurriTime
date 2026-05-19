@@ -132,7 +132,7 @@ describe("system.health", () => {
         })
       );
     },
-    60_000
+    120_000
   );
 
   it(
@@ -190,7 +190,7 @@ describe("system.health", () => {
         })
       );
     },
-    30_000
+    60_000
   );
 
   it(

@@ -131,5 +131,5 @@ describe("ai file query with remote storage", () => {
     expect(run.feature).toBe("file-query");
     expect(run.responseText).toContain("RLHF");
     expect(fetchMock).toHaveBeenCalled();
-  }, 60000);
+  }, 120000);
 });

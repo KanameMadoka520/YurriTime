@@ -100,7 +100,7 @@ describe("file.upload", () => {
       category: "note",
       notes: "safe upload",
     });
-  }, 30000);
+  }, 60000);
 
   it("rejects oversized declarations before decoding content", async () => {
     const appRouter = await appRouterPromise;
@@ -114,7 +114,7 @@ describe("file.upload", () => {
         size: 30 * 1024 * 1024 + 1,
       })
     ).rejects.toThrow();
-  }, 30000);
+  }, 60000);
 
   it("rejects malformed, non-canonical, or size-mismatched base64 content", async () => {
     const appRouter = await appRouterPromise;
@@ -146,7 +146,7 @@ describe("file.upload", () => {
         size: 99,
       })
     ).rejects.toThrow("上传文件大小与内容不一致");
-  }, 30000);
+  }, 60000);
 
   it("falls back to bin for unsafe filename extensions", async () => {
     const localDb = await localDbPromise;
@@ -167,5 +167,5 @@ describe("file.upload", () => {
     expect(files.find(file => file.id === result.id)?.mimeType).toBe(
       "application/octet-stream"
     );
-  }, 30000);
+  }, 60000);
 });

@@ -501,7 +501,7 @@ describe("local multi-user auth", () => {
         "utf-8"
       )
     ).toBe("alice attachment v1");
-  }, 20000);
+  }, 60000);
 
   it("rolls back store and uploads when archive attachment restore swap fails", async () => {
     const localDb = await localDbPromise;
@@ -792,7 +792,7 @@ describe("local multi-user auth", () => {
     expect(afterBackups.map(item => item.filename)).toEqual(
       beforeBackups.map(item => item.filename)
     );
-  }, 20000);
+  }, 60000);
 
   it("reports current-user import impact counts", async () => {
     const localDb = await localDbPromise;

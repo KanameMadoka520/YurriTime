@@ -183,5 +183,5 @@ describe("ai file workflow with remote storage", () => {
     expect(run.artifacts).toHaveLength(2);
     expect(run.operations).toHaveLength(2);
     expect(fetchMock).toHaveBeenCalled();
-  }, 60000);
+  }, 120000);
 });

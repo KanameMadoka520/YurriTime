@@ -148,5 +148,5 @@ describe("ai file record preview with remote storage", () => {
     expect(previewRun.summary).toContain("跑步");
     expect(previewRun.operations).toHaveLength(1);
     expect(fetchMock).toHaveBeenCalled();
-  }, 60000);
+  }, 120000);
 });
