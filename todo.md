@@ -7,5 +7,5 @@
 - [x] Add file upload/management UI
 - [ ] Run database migrations (pnpm db:push)
 - [x] Write vitest tests for new backend functionality
-- [ ] Generate Chinese Windows build documentation
+- [x] Generate Chinese Windows build documentation
 - [ ] Copy updated source files to user's local YurriTime folder

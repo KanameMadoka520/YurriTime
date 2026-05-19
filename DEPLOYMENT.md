@@ -122,6 +122,10 @@ LOCAL_UPLOAD_DIR=./data/uploads
 3. 执行迁移。
 4. 构建并启动服务。
 
+如果你是在 Windows 环境下部署，建议先阅读：
+
+- [Windows 构建与部署指南（中文）](./WINDOWS_BUILD_ZH.md)
+
 ### 示例数据库初始化
 
 ```sql

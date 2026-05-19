@@ -165,6 +165,7 @@ YurriTime 采用单仓库结构：
 
 - `start.bat`
 - `start.ps1`
+- [Windows 构建与部署指南（中文）](./WINDOWS_BUILD_ZH.md)
 
 它们会：
 
