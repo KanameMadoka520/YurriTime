@@ -274,9 +274,16 @@ http://localhost:18899/
 | `AUTOMATION_TICK_MS` | 高级可选 | 自动调度扫描间隔，默认 `60000` 毫秒。 |
 | `LOCAL_SERVER_DATA_FILE` | 可选 | 自定义本地 JSON 数据文件路径。 |
 | `LOCAL_UPLOAD_DIR` | 可选 | 自定义本地上传附件目录。 |
-| `STORAGE_DRIVER` | 可选 | 强制文件存储驱动，允许 `local` 或 `forge`。 |
+| `STORAGE_DRIVER` | 可选 | 强制文件存储驱动，允许 `local`、`forge` 或 `s3`。 |
 | `BUILT_IN_FORGE_API_URL` | 高级可选 | Forge 存储代理地址。 |
 | `BUILT_IN_FORGE_API_KEY` | 高级可选 | Forge 存储代理密钥。 |
+| `S3_BUCKET` | S3 模式必需 | S3 Bucket 名称。 |
+| `S3_REGION` | S3 模式必需 | S3 区域。 |
+| `S3_ACCESS_KEY_ID` | S3 模式必需 | S3 Access Key。 |
+| `S3_SECRET_ACCESS_KEY` | S3 模式必需 | S3 Secret Key。 |
+| `S3_ENDPOINT` | S3 兼容存储可选 | 自定义 S3 兼容 Endpoint，例如 MinIO / R2。 |
+| `S3_PUBLIC_BASE_URL` | S3 模式可选 | 对外公开的对象访问基地址；配置后优先返回公开 URL。 |
+| `S3_FORCE_PATH_STYLE` | S3 模式可选 | 强制 path-style 访问，默认 `false`。 |
 | `OWNER_OPEN_ID` | 可选 | 指定管理员 OpenID。 |
 | `OAUTH_SERVER_URL` | OAuth 模式可选 | 后端 OAuth 服务地址。 |
 | `VITE_OAUTH_PORTAL_URL` | OAuth 模式可选 | 前端 OAuth 门户地址。 |
@@ -336,7 +343,7 @@ YurriTime/
 │  ├─ db.ts                数据访问抽象层
 │  ├─ localDb.ts           本地 JSON Store 与多用户认证
 │  ├─ routers.ts           tRPC 路由汇总
-│  └─ storage.ts           本地/Forge 文件存储
+│  └─ storage.ts           本地/Forge/S3 文件存储
 ├─ shared/                 前后端共享类型与常量
 ├─ drizzle/                Drizzle 相关配置
 ├─ scripts/mysql/          MySQL owner 演练脚本
