@@ -70,9 +70,12 @@ export function getDefaultDiscoveryRoots(projectRoot) {
   const roots = new Set();
   const projectParent = path.resolve(projectRoot, "..");
   const projectGrandparent = path.resolve(projectRoot, "..", "..");
+  const rootDir = path.parse(projectRoot).root;
 
   roots.add(projectParent);
-  roots.add(projectGrandparent);
+  if (projectGrandparent !== rootDir) {
+    roots.add(projectGrandparent);
+  }
 
   const homeDir =
     process.env.HOME ??

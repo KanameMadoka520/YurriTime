@@ -3,6 +3,13 @@ setlocal EnableExtensions
 
 cd /d "%~dp0\.."
 
+where node >nul 2>nul
+if errorlevel 1 (
+  echo [ERROR] node.exe not found.
+  echo Please install Node.js 20+ first: https://nodejs.org/
+  exit /b 1
+)
+
 where powershell >nul 2>nul
 if errorlevel 1 (
   echo [ERROR] powershell.exe not found.
@@ -12,6 +19,11 @@ if errorlevel 1 (
 
 if "%~1"=="" (
   powershell -ExecutionPolicy Bypass -File "%~dp0sync-local-yurritime.ps1"
+  exit /b %ERRORLEVEL%
+)
+
+if "%~1:~0,2%"=="--" (
+  node "%~dp0sync-local-yurritime.mjs" %*
   exit /b %ERRORLEVEL%
 )
 

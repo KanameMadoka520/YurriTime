@@ -12,6 +12,8 @@ if errorlevel 1 (
 
 if "%~1"=="" (
   node "%~dp0finalize-local-yurritime.mjs"
+) else if "%~1:~0,2%"=="--" (
+  node "%~dp0finalize-local-yurritime.mjs" %*
 ) else (
   set "TARGET_DIR=%~1"
   node "%~dp0finalize-local-yurritime.mjs" --target "%TARGET_DIR%" %2 %3 %4 %5 %6 %7 %8 %9
