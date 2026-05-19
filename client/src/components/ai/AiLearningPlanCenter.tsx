@@ -133,6 +133,9 @@ export function AiLearningPlanCenter({
   );
   const [horizon, setHorizon] = useState<"day" | "week" | "month">("week");
   const [reviewWindow, setReviewWindow] = useState<"week" | "month">("week");
+  const [draftStateFilter, setDraftStateFilter] = useState<string>("all");
+  const [governanceStatusFilter, setGovernanceStatusFilter] =
+    useState<string>("all");
   const [auditEventFilter, setAuditEventFilter] = useState<string>("all");
   const [agentStatusFilter, setAgentStatusFilter] = useState<string>("all");
   const [receiptActionFilter, setReceiptActionFilter] = useState<string>("all");
@@ -164,6 +167,12 @@ export function AiLearningPlanCenter({
     if (!effectiveRouteSeed) return;
     if (effectiveRouteSeed.observabilitySearch !== undefined) {
       setObservabilitySearch(effectiveRouteSeed.observabilitySearch);
+    }
+    if (effectiveRouteSeed.draftStateFilter !== undefined) {
+      setDraftStateFilter(effectiveRouteSeed.draftStateFilter);
+    }
+    if (effectiveRouteSeed.governanceStatusFilter !== undefined) {
+      setGovernanceStatusFilter(effectiveRouteSeed.governanceStatusFilter);
     }
     if (effectiveRouteSeed.auditEventFilter !== undefined) {
       setAuditEventFilter(effectiveRouteSeed.auditEventFilter);
@@ -426,6 +435,9 @@ export function AiLearningPlanCenter({
   const filteredDrafts = useMemo(() => {
     const search = observabilitySearch.trim().toLowerCase();
     return recentDrafts.filter(draft => {
+      if (draftStateFilter !== "all" && draft.state !== draftStateFilter) {
+        return false;
+      }
       if (!search) return true;
       return (
         draft.title.toLowerCase().includes(search) ||
@@ -434,10 +446,16 @@ export function AiLearningPlanCenter({
         draft.state.toLowerCase().includes(search)
       );
     });
-  }, [observabilitySearch, recentDrafts]);
+  }, [draftStateFilter, observabilitySearch, recentDrafts]);
   const filteredGovernanceActions = useMemo(() => {
     const search = observabilitySearch.trim().toLowerCase();
     return recentGovernanceActions.filter(action => {
+      if (
+        governanceStatusFilter !== "all" &&
+        action.status !== governanceStatusFilter
+      ) {
+        return false;
+      }
       if (!search) return true;
       return (
         action.title.toLowerCase().includes(search) ||
@@ -448,7 +466,7 @@ export function AiLearningPlanCenter({
         action.resourceType.toLowerCase().includes(search)
       );
     });
-  }, [observabilitySearch, recentGovernanceActions]);
+  }, [governanceStatusFilter, observabilitySearch, recentGovernanceActions]);
   const filteredReceipts = useMemo(() => {
     const search = observabilitySearch.trim().toLowerCase();
     return recentReceipts.filter(receipt => {
@@ -615,6 +633,12 @@ export function AiLearningPlanCenter({
       agentEnvelopeId: effectiveRouteSeed?.agentEnvelopeId,
       receiptKey: effectiveRouteSeed?.receiptKey,
       observabilitySearch: observabilitySearch || undefined,
+      draftStateFilter:
+        draftStateFilter !== "all" ? draftStateFilter : undefined,
+      governanceStatusFilter:
+        governanceStatusFilter !== "all"
+          ? governanceStatusFilter
+          : undefined,
       auditEventFilter:
         auditEventFilter !== "all" ? auditEventFilter : undefined,
       agentStatusFilter:
@@ -623,12 +647,14 @@ export function AiLearningPlanCenter({
         receiptActionFilter !== "all" ? receiptActionFilter : undefined,
     }),
     [
+      draftStateFilter,
       agentStatusFilter,
       auditEventFilter,
       effectiveRouteSeed?.agentEnvelopeId,
       effectiveRouteSeed?.auditEventId,
       effectiveRouteSeed?.draftId,
       effectiveRouteSeed?.governanceActionId,
+      governanceStatusFilter,
       effectiveRouteSeed?.receiptKey,
       effectiveRouteSeed?.view,
       observabilitySearch,
@@ -711,6 +737,8 @@ export function AiLearningPlanCenter({
 
   const handleResetObservabilityFilters = () => {
     setObservabilitySearch("");
+    setDraftStateFilter("all");
+    setGovernanceStatusFilter("all");
     setAuditEventFilter("all");
     setAgentStatusFilter("all");
     setReceiptActionFilter("all");
@@ -1344,7 +1372,7 @@ export function AiLearningPlanCenter({
           })}
           className="rounded-xl border border-border/60 bg-background/35 p-4 xl:col-span-5"
         >
-          <div className="grid gap-4 xl:grid-cols-[1fr_180px_180px_180px]">
+          <div className="grid gap-4 xl:grid-cols-[1fr_180px_180px_180px_180px_180px]">
             <div className="space-y-2">
               <Label>搜索观测资产</Label>
               <Input
@@ -1352,6 +1380,48 @@ export function AiLearningPlanCenter({
                 onChange={event => setObservabilitySearch(event.target.value)}
                 placeholder="搜索草稿 / 治理 / 审计 / agent / receipt"
               />
+            </div>
+            <div className="space-y-2">
+              <Label>草稿状态</Label>
+              <Select
+                value={draftStateFilter}
+                onValueChange={setDraftStateFilter}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部草稿</SelectItem>
+                  {Array.from(new Set(recentDrafts.map(item => item.state))).map(
+                    state => (
+                      <SelectItem key={state} value={state}>
+                        {state}
+                      </SelectItem>
+                    )
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>治理状态</Label>
+              <Select
+                value={governanceStatusFilter}
+                onValueChange={setGovernanceStatusFilter}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部动作</SelectItem>
+                  {Array.from(
+                    new Set(recentGovernanceActions.map(item => item.status))
+                  ).map(status => (
+                    <SelectItem key={status} value={status}>
+                      {status}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-2">
               <Label>审计过滤</Label>

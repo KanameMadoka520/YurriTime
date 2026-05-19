@@ -764,7 +764,7 @@ describe("AIAssistant route hydration", () => {
     window.history.replaceState(
       {},
       "",
-      "/ai?section=ai-learning-plan-center&learningView=governance&learningDraftId=draft_1&learningGovernanceActionId=gov_1&learningReceiptKey=learning-generate-1"
+      "/ai?section=ai-learning-plan-center&learningView=governance&learningDraftId=draft_1&learningGovernanceActionId=gov_1&learningReceiptKey=learning-generate-1&learningDraftStateFilter=approved&learningGovernanceStatusFilter=pending"
     );
 
     render(<AIAssistant />);
@@ -783,6 +783,8 @@ describe("AIAssistant route hydration", () => {
       draftId: "draft_1",
       governanceActionId: "gov_1",
       receiptKey: "learning-generate-1",
+      draftStateFilter: "approved",
+      governanceStatusFilter: "pending",
     });
     expect(mocks.setLocation).toHaveBeenCalledWith("/ai", { replace: true });
     await waitFor(() => {
@@ -822,6 +824,8 @@ describe("AIAssistant route hydration", () => {
         learningView: "receipts",
         learningReceiptKey: "learning-generate-1",
         learningObservabilitySearch: "draft",
+        learningDraftStateFilter: "approved",
+        learningGovernanceStatusFilter: "pending",
       })
     );
 
@@ -853,6 +857,8 @@ describe("AIAssistant route hydration", () => {
       view: "receipts",
       receiptKey: "learning-generate-1",
       observabilitySearch: "draft",
+      draftStateFilter: "approved",
+      governanceStatusFilter: "pending",
     });
 
     fireEvent.click(

@@ -12,6 +12,8 @@ export type LearningObservabilityRouteSeed = {
   agentEnvelopeId?: string;
   receiptKey?: string;
   observabilitySearch?: string;
+  draftStateFilter?: string;
+  governanceStatusFilter?: string;
   auditEventFilter?: string;
   agentStatusFilter?: string;
   receiptActionFilter?: string;
@@ -28,6 +30,8 @@ export function hasMeaningfulLearningObservabilityRouteSeed(
       seed.agentEnvelopeId ||
       seed.receiptKey ||
       seed.observabilitySearch ||
+      seed.draftStateFilter ||
+      seed.governanceStatusFilter ||
       seed.auditEventFilter ||
       seed.agentStatusFilter ||
       seed.receiptActionFilter ||
@@ -77,6 +81,12 @@ export function parsePersistedLearningObservabilityRouteSeed(
     observabilitySearch:
       toNonEmptyString(value.observabilitySearch) ??
       toNonEmptyString(value.learningObservabilitySearch),
+    draftStateFilter:
+      toNonEmptyString(value.draftStateFilter) ??
+      toNonEmptyString(value.learningDraftStateFilter),
+    governanceStatusFilter:
+      toNonEmptyString(value.governanceStatusFilter) ??
+      toNonEmptyString(value.learningGovernanceStatusFilter),
     auditEventFilter:
       toNonEmptyString(value.auditEventFilter) ??
       toNonEmptyString(value.learningAuditEventFilter),
@@ -140,6 +150,8 @@ export function buildLearningObservabilityHref(
     learningAgentEnvelopeId: seed.agentEnvelopeId ?? null,
     learningReceiptKey: seed.receiptKey ?? null,
     learningObservabilitySearch: seed.observabilitySearch ?? null,
+    learningDraftStateFilter: seed.draftStateFilter ?? null,
+    learningGovernanceStatusFilter: seed.governanceStatusFilter ?? null,
     learningAuditEventFilter: seed.auditEventFilter ?? null,
     learningAgentStatusFilter: seed.agentStatusFilter ?? null,
     learningReceiptActionFilter: seed.receiptActionFilter ?? null,

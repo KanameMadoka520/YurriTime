@@ -1192,12 +1192,14 @@ export default function AIAssistant() {
         routeIntent.learningDraftId ||
         routeIntent.learningGovernanceActionId ||
         routeIntent.learningAuditEventId ||
-        routeIntent.learningAgentEnvelopeId ||
-        routeIntent.learningReceiptKey ||
-        routeIntent.learningObservabilitySearch ||
-        routeIntent.learningAuditEventFilter ||
-        routeIntent.learningAgentStatusFilter ||
-        routeIntent.learningReceiptActionFilter
+      routeIntent.learningAgentEnvelopeId ||
+      routeIntent.learningReceiptKey ||
+      routeIntent.learningObservabilitySearch ||
+      routeIntent.learningDraftStateFilter ||
+      routeIntent.learningGovernanceStatusFilter ||
+      routeIntent.learningAuditEventFilter ||
+      routeIntent.learningAgentStatusFilter ||
+      routeIntent.learningReceiptActionFilter
     );
 
     if (hasLearningRouteFilters) {
@@ -1212,6 +1214,9 @@ export default function AIAssistant() {
         receiptKey: routeIntent.learningReceiptKey ?? undefined,
         observabilitySearch:
           routeIntent.learningObservabilitySearch || undefined,
+        draftStateFilter: routeIntent.learningDraftStateFilter || undefined,
+        governanceStatusFilter:
+          routeIntent.learningGovernanceStatusFilter || undefined,
         auditEventFilter: routeIntent.learningAuditEventFilter || undefined,
         agentStatusFilter: routeIntent.learningAgentStatusFilter || undefined,
         receiptActionFilter:

@@ -401,6 +401,8 @@ describe("AiLearningPlanCenter", () => {
           agentEnvelopeId: "agent_1",
           receiptKey: "learning-generate-1",
           observabilitySearch: "planner",
+          draftStateFilter: "approved",
+          governanceStatusFilter: "pending",
           auditEventFilter: "draft-created",
           agentStatusFilter: "completed",
           receiptActionFilter: "generate-draft",
@@ -421,6 +423,8 @@ describe("AiLearningPlanCenter", () => {
     expect(copiedLink).toContain("learningAgentEnvelopeId=agent_1");
     expect(copiedLink).toContain("learningReceiptKey=learning-generate-1");
     expect(copiedLink).toContain("learningObservabilitySearch=planner");
+    expect(copiedLink).toContain("learningDraftStateFilter=approved");
+    expect(copiedLink).toContain("learningGovernanceStatusFilter=pending");
     expect(copiedLink).toContain("learningAuditEventFilter=draft-created");
     expect(copiedLink).toContain("learningAgentStatusFilter=completed");
     expect(copiedLink).toContain("learningReceiptActionFilter=generate-draft");
@@ -447,6 +451,13 @@ describe("AiLearningPlanCenter", () => {
         target: { value: "planner" },
       }
     );
+    const observabilityExport = screen.getByTestId("learning-observability-export");
+    const observabilityComboboxes =
+      within(observabilityExport).getAllByRole("combobox");
+    fireEvent.click(observabilityComboboxes[0]!);
+    fireEvent.click(screen.getByRole("option", { name: "approved" }));
+    fireEvent.click(observabilityComboboxes[1]!);
+    fireEvent.click(screen.getByRole("option", { name: "pending" }));
     fireEvent.click(screen.getByRole("button", { name: "复制筛选深链" }));
 
     await waitFor(() => {
@@ -454,6 +465,8 @@ describe("AiLearningPlanCenter", () => {
     });
     const copiedLink = String(writeText.mock.calls[0]?.[0] ?? "");
     expect(copiedLink).toContain("learningObservabilitySearch=planner");
+    expect(copiedLink).toContain("learningDraftStateFilter=approved");
+    expect(copiedLink).toContain("learningGovernanceStatusFilter=pending");
     expect(copiedLink).not.toContain("learningView=");
   });
 
@@ -475,6 +488,8 @@ describe("AiLearningPlanCenter", () => {
           draftId: "draft_1",
           auditEventId: "audit_1",
           observabilitySearch: "draft",
+          draftStateFilter: "approved",
+          governanceStatusFilter: "pending",
           auditEventFilter: "draft-created",
           agentStatusFilter: "completed",
           receiptActionFilter: "generate-draft",
@@ -496,6 +511,8 @@ describe("AiLearningPlanCenter", () => {
     expect(copiedLink).toContain("learningView=audit");
     expect(copiedLink).toContain("learningAuditEventId=audit_1");
     expect(copiedLink).toContain("learningObservabilitySearch=draft");
+    expect(copiedLink).toContain("learningDraftStateFilter=approved");
+    expect(copiedLink).toContain("learningGovernanceStatusFilter=pending");
     expect(copiedLink).toContain("learningAuditEventFilter=draft-created");
 
     fireEvent.click(screen.getByRole("button", { name: "重置筛选" }));
@@ -578,6 +595,8 @@ describe("AiLearningPlanCenter", () => {
         learningDraftId: "draft_1",
         learningReceiptKey: "learning-generate-1",
         learningObservabilitySearch: "draft",
+        learningDraftStateFilter: "approved",
+        learningGovernanceStatusFilter: "pending",
         learningReceiptActionFilter: "generate-draft",
       })
     );

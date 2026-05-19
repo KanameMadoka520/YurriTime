@@ -39,6 +39,12 @@ describe("learningObservabilityRouteState", () => {
         observabilitySearch: "planner",
       })
     ).toBe(true);
+    expect(
+      hasMeaningfulLearningObservabilityRouteSeed({
+        key: "filtered-draft-state",
+        draftStateFilter: "approved",
+      })
+    ).toBe(true);
   });
 
   it("ignores empty persisted observability state", () => {

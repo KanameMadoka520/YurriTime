@@ -117,6 +117,8 @@ export type AiAssistantRouteIntent = {
   learningAgentEnvelopeId: string | null;
   learningReceiptKey: string | null;
   learningObservabilitySearch: string;
+  learningDraftStateFilter: string;
+  learningGovernanceStatusFilter: string;
   learningAuditEventFilter: string;
   learningAgentStatusFilter: string;
   learningReceiptActionFilter: string;
@@ -178,6 +180,8 @@ export type AiAssistantHrefInput = Partial<{
   learningAgentEnvelopeId: string | null;
   learningReceiptKey: string | null;
   learningObservabilitySearch: string | null;
+  learningDraftStateFilter: string | null;
+  learningGovernanceStatusFilter: string | null;
   learningAuditEventFilter: string | null;
   learningAgentStatusFilter: string | null;
   learningReceiptActionFilter: string | null;
@@ -378,6 +382,14 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
     params,
     "learningObservabilitySearch"
   );
+  const learningDraftStateFilter = parseTextParam(
+    params,
+    "learningDraftStateFilter"
+  );
+  const learningGovernanceStatusFilter = parseTextParam(
+    params,
+    "learningGovernanceStatusFilter"
+  );
   const learningAuditEventFilter = parseTextParam(
     params,
     "learningAuditEventFilter"
@@ -466,6 +478,8 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
     learningAgentEnvelopeId,
     learningReceiptKey,
     learningObservabilitySearch,
+    learningDraftStateFilter,
+    learningGovernanceStatusFilter,
     learningAuditEventFilter,
     learningAgentStatusFilter,
     learningReceiptActionFilter,
@@ -512,6 +526,8 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
         learningAgentEnvelopeId ||
         learningReceiptKey ||
         learningObservabilitySearch ||
+        learningDraftStateFilter ||
+        learningGovernanceStatusFilter ||
         learningAuditEventFilter ||
         learningAgentStatusFilter ||
         learningReceiptActionFilter ||
@@ -625,6 +641,16 @@ export function buildAiAssistantHref(input: AiAssistantHrefInput = {}) {
     params,
     "learningObservabilitySearch",
     input.learningObservabilitySearch
+  );
+  appendStringParam(
+    params,
+    "learningDraftStateFilter",
+    input.learningDraftStateFilter
+  );
+  appendStringParam(
+    params,
+    "learningGovernanceStatusFilter",
+    input.learningGovernanceStatusFilter
   );
   appendStringParam(
     params,

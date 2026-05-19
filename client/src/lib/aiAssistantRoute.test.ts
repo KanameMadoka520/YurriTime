@@ -172,13 +172,15 @@ describe("aiAssistantRoute", () => {
       learningAuditEventId: "audit_1",
       learningReceiptKey: "learning-generate-1",
       learningObservabilitySearch: "validation failed",
+      learningDraftStateFilter: "approved",
+      learningGovernanceStatusFilter: "pending",
       learningAuditEventFilter: "draft-created",
       learningAgentStatusFilter: "failed",
       learningReceiptActionFilter: "generate-draft",
     });
 
     expect(href).toBe(
-      "/ai?section=ai-learning-plan-center&learningView=governance&learningDraftId=draft_1&learningGovernanceActionId=gov_1&learningAuditEventId=audit_1&learningReceiptKey=learning-generate-1&learningObservabilitySearch=validation+failed&learningAuditEventFilter=draft-created&learningAgentStatusFilter=failed&learningReceiptActionFilter=generate-draft"
+      "/ai?section=ai-learning-plan-center&learningView=governance&learningDraftId=draft_1&learningGovernanceActionId=gov_1&learningAuditEventId=audit_1&learningReceiptKey=learning-generate-1&learningObservabilitySearch=validation+failed&learningDraftStateFilter=approved&learningGovernanceStatusFilter=pending&learningAuditEventFilter=draft-created&learningAgentStatusFilter=failed&learningReceiptActionFilter=generate-draft"
     );
     expect(parseAiAssistantRoute(getHrefSearch(href))).toMatchObject({
       sectionId: "ai-learning-plan-center",
@@ -188,6 +190,8 @@ describe("aiAssistantRoute", () => {
       learningAuditEventId: "audit_1",
       learningReceiptKey: "learning-generate-1",
       learningObservabilitySearch: "validation failed",
+      learningDraftStateFilter: "approved",
+      learningGovernanceStatusFilter: "pending",
       learningAuditEventFilter: "draft-created",
       learningAgentStatusFilter: "failed",
       learningReceiptActionFilter: "generate-draft",
