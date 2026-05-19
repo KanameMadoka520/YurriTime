@@ -193,6 +193,12 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 .\scripts\run-db-push.ps1
 ```
 
+同步当前仓库到另一份本地 YurriTime 目录时，可使用：
+
+```bat
+scripts\sync-local-yurritime.bat "D:\YurriTime"
+```
+
 ### 通用开发启动
 
 ```bash

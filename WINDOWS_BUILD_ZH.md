@@ -94,10 +94,20 @@ start.bat
 .\scripts\sync-local-yurritime.ps1 -TargetDir "D:\YurriTime"
 ```
 
+或直接使用批处理包装器：
+
+```bat
+scripts\sync-local-yurritime.bat "D:\YurriTime"
+```
+
 如果你明确希望目标目录和当前仓库完全镜像一致，可加：
 
 ```powershell
 .\scripts\sync-local-yurritime.ps1 -TargetDir "D:\YurriTime" -Mirror
+```
+
+```bat
+scripts\sync-local-yurritime.bat "D:\YurriTime" --mirror
 ```
 
 说明：
@@ -190,6 +200,12 @@ pnpm db:push
 
 ```powershell
 .\scripts\run-db-push.ps1
+```
+
+或：
+
+```bat
+scripts\run-db-push.bat
 ```
 
 说明：
