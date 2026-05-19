@@ -671,10 +671,15 @@ describe("dashboardAiGovernance", () => {
     expect(summary.recommendations.map(item => item.id)).toEqual(
       expect.arrayContaining([
         "failed-learning-agent-envelopes",
+        "latest-learning-draft",
         "latest-learning-audit",
         "latest-learning-receipt",
       ])
     );
+    expect(
+      summary.recommendations.find(item => item.id === "latest-learning-draft")
+        ?.href
+    ).toContain("learningDraftId=draft_1");
     expect(
       summary.recommendations.find(item => item.id === "latest-learning-audit")
         ?.href

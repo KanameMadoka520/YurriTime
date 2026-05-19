@@ -967,6 +967,8 @@ function buildRecommendations(input: {
   highRiskApprovals: number;
   mediumRiskApprovals: number;
   failedLearningAgentEnvelopes: number;
+  latestLearningDraftId: string | null;
+  latestLearningDraftTitle: string | null;
   latestLearningAuditEventId: string | null;
   latestLearningReceiptKey: string | null;
   providerRoutingAssignedCount: number;
@@ -1028,6 +1030,21 @@ function buildRecommendations(input: {
       body: "检查学习闭环中哪一步验证失败、哪个 Agent 输出不满足 schema。",
       href: buildLearningCenterHref({
         learningView: "agents",
+      }),
+    });
+  }
+
+  if (input.latestLearningDraftId) {
+    recommendations.push({
+      id: "latest-learning-draft",
+      severity: "info",
+      title: "查看最近学习计划草稿",
+      body: input.latestLearningDraftTitle
+        ? `直接打开最近草稿“${input.latestLearningDraftTitle}”，快速复核当前计划假设、步骤和治理动作。`
+        : "直接打开最近草稿，快速复核当前计划假设、步骤和治理动作。",
+      href: buildLearningCenterHref({
+        learningView: "drafts",
+        learningDraftId: input.latestLearningDraftId,
       }),
     });
   }
@@ -1806,6 +1823,8 @@ export function buildDashboardAiGovernanceSummary(
     mediumRiskApprovals: approvalRisks.medium,
     failedLearningAgentEnvelopes:
       learningObservability.failedAgentEnvelopeCount,
+    latestLearningDraftId: learningObservability.latestDraft?.id ?? null,
+    latestLearningDraftTitle: learningObservability.latestDraft?.title ?? null,
     latestLearningAuditEventId:
       learningObservability.latestAuditEvent?.id ?? null,
     latestLearningReceiptKey:

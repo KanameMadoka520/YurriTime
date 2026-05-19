@@ -470,7 +470,7 @@ describe("AiLearningPlanCenter", () => {
     fireEvent.click(screen.getByRole("button", { name: "重置筛选" }));
     expect(
       (screen.getByPlaceholderText(
-        "搜索 summary / agent / receipt key"
+        "搜索草稿 / 治理 / 审计 / agent / receipt"
       ) as HTMLInputElement).value
     ).toBe("");
   });
@@ -565,7 +565,7 @@ describe("AiLearningPlanCenter", () => {
     expect(screen.getAllByText("learning-generate-1").length).toBeGreaterThan(0);
     expect(
       (screen.getByPlaceholderText(
-        "搜索 summary / agent / receipt key"
+        "搜索草稿 / 治理 / 审计 / agent / receipt"
       ) as HTMLInputElement).value
     ).toBe("draft");
   });

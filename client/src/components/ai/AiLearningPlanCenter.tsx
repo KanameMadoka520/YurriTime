@@ -1350,7 +1350,7 @@ export function AiLearningPlanCenter({
               <Input
                 value={observabilitySearch}
                 onChange={event => setObservabilitySearch(event.target.value)}
-                placeholder="搜索 summary / agent / receipt key"
+                placeholder="搜索草稿 / 治理 / 审计 / agent / receipt"
               />
             </div>
             <div className="space-y-2">
