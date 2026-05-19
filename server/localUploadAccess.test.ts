@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   authenticatedUser: null as null | { id: number },
   userFileKeys: new Set<string>(),
+  uploadsRoot: { driver: "local" as const, localDir: "/tmp/uploads" },
+  remoteUrl: "https://signed.example.com/report.txt",
 }));
 
 vi.mock("./_core/context", () => ({
@@ -18,10 +20,19 @@ vi.mock("./db", () => ({
   ),
 }));
 
+vi.mock("./storage", () => ({
+  getUploadsPublicRoot: vi.fn(() => mocks.uploadsRoot),
+  storageGet: vi.fn(async (_fileKey: string) => ({
+    key: _fileKey,
+    url: mocks.remoteUrl,
+  })),
+}));
+
 type MiddlewareResult = {
   nextCalled: boolean;
   statusCode: number | null;
   ended: boolean;
+  redirectedTo: string | null;
 };
 
 async function runUploadAccessMiddleware(input: {
@@ -33,6 +44,7 @@ async function runUploadAccessMiddleware(input: {
   let nextCalled = false;
   let statusCode: number | null = null;
   let ended = false;
+  let redirectedTo: string | null = null;
   const req = {
     path: input.requestPath,
     headers: {},
@@ -46,6 +58,10 @@ async function runUploadAccessMiddleware(input: {
       ended = true;
       return this;
     },
+    redirect(_status: number, url: string) {
+      redirectedTo = url;
+      return this;
+    },
   } as Response;
   const next: NextFunction = () => {
     nextCalled = true;
@@ -53,7 +69,7 @@ async function runUploadAccessMiddleware(input: {
 
   await requireLocalUploadAccess(req, res, next);
 
-  return { nextCalled, statusCode, ended };
+  return { nextCalled, statusCode, ended, redirectedTo };
 }
 
 describe("local upload access", () => {
@@ -61,6 +77,8 @@ describe("local upload access", () => {
     vi.clearAllMocks();
     mocks.authenticatedUser = null;
     mocks.userFileKeys.clear();
+    mocks.uploadsRoot = { driver: "local", localDir: "/tmp/uploads" };
+    mocks.remoteUrl = "https://signed.example.com/report.txt";
   });
 
   it("requires a login before serving local uploads", async () => {
@@ -72,6 +90,7 @@ describe("local upload access", () => {
       nextCalled: false,
       statusCode: 401,
       ended: true,
+      redirectedTo: null,
     });
   });
 
@@ -87,6 +106,7 @@ describe("local upload access", () => {
       nextCalled: true,
       statusCode: null,
       ended: false,
+      redirectedTo: null,
     });
 
     await expect(
@@ -98,6 +118,7 @@ describe("local upload access", () => {
       nextCalled: false,
       statusCode: 403,
       ended: true,
+      redirectedTo: null,
     });
   });
 
@@ -111,6 +132,7 @@ describe("local upload access", () => {
       nextCalled: false,
       statusCode: 403,
       ended: true,
+      redirectedTo: null,
     });
 
     mocks.userFileKeys.add("2:2-files/report.txt");
@@ -123,6 +145,24 @@ describe("local upload access", () => {
       nextCalled: false,
       statusCode: 403,
       ended: true,
+      redirectedTo: null,
+    });
+  });
+
+  it("redirects authorized remote uploads through a signed download url", async () => {
+    mocks.uploadsRoot = { driver: "s3" };
+    mocks.userFileKeys.add("1:1-files/report.txt");
+
+    await expect(
+      runUploadAccessMiddleware({
+        requestPath: "/1-files/report.txt",
+        user: { id: 1 },
+      })
+    ).resolves.toEqual({
+      nextCalled: false,
+      statusCode: null,
+      ended: false,
+      redirectedTo: "https://signed.example.com/report.txt",
     });
   });
 

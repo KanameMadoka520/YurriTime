@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { PDFParse } from "pdf-parse";
 import { createWorker } from "tesseract.js";
@@ -136,7 +137,11 @@ import {
 } from "./aiProviderTransport";
 import { streamChatCompletion } from "./aiProviderStreaming";
 import * as db from "./db";
-import { getLocalUploadAbsolutePath, getUploadsPublicRoot } from "./storage";
+import {
+  getLocalUploadAbsolutePath,
+  getUploadsPublicRoot,
+  storageGet,
+} from "./storage";
 
 const AI_CONFIG_SETTING_KEY = "ai-config-v1";
 const AI_CONFIG_PROFILES_SETTING_KEY = "ai-config-profiles-v2";
@@ -2479,12 +2484,12 @@ function isImageFile(file: { filename: string; mimeType: string | null }) {
   return (file.mimeType ?? "").toLowerCase().startsWith("image/");
 }
 
-async function extractPdfText(absPath: string, fileSize: number) {
+async function extractPdfText(data: Buffer, fileSize: number) {
   if (fileSize > 8 * 1024 * 1024) {
     throw new Error("当前仅支持 8MB 以内的 PDF 文本提取");
   }
 
-  const parser = new PDFParse({ data: fs.readFileSync(absPath) });
+  const parser = new PDFParse({ data });
   try {
     const result = await parser.getText();
     const text = result.text?.trim() ?? "";
@@ -2497,52 +2502,88 @@ async function extractPdfText(absPath: string, fileSize: number) {
   }
 }
 
-async function extractImageText(absPath: string, fileSize: number) {
+async function withTempFileFromBuffer<T>(
+  buffer: Buffer,
+  filename: string,
+  callback: (absPath: string) => Promise<T>
+) {
+  const ext = path.extname(filename).replace(/[^.a-zA-Z0-9_-]/g, "") || ".bin";
+  const absPath = path.join(os.tmpdir(), `yurritime-ai-${randomUUID()}${ext}`);
+  fs.writeFileSync(absPath, buffer);
+  try {
+    return await callback(absPath);
+  } finally {
+    fs.rmSync(absPath, { force: true });
+  }
+}
+
+async function extractImageText(
+  data: Buffer,
+  fileSize: number,
+  filename: string
+) {
   if (fileSize > 8 * 1024 * 1024) {
     throw new Error("当前仅支持 8MB 以内的图片 OCR");
   }
 
-  const worker = await createWorker("eng+chi_sim");
-  try {
-    const result = await worker.recognize(absPath);
-    const text = result.data.text?.trim() ?? "";
-    if (!text) {
-      throw new Error("OCR 未识别到可用文本");
+  return withTempFileFromBuffer(data, filename, async absPath => {
+    const worker = await createWorker("eng+chi_sim");
+    try {
+      const result = await worker.recognize(absPath);
+      const text = result.data.text?.trim() ?? "";
+      if (!text) {
+        throw new Error("OCR 未识别到可用文本");
+      }
+      return text;
+    } finally {
+      await worker.terminate();
     }
-    return text;
-  } finally {
-    await worker.terminate();
-  }
+  });
 }
 
-async function readLocalTextFile(file: {
+async function readStoredFileBuffer(file: {
   fileKey: string;
   filename: string;
   mimeType: string | null;
   size: number;
 }) {
-  if (getUploadsPublicRoot().driver !== "local") {
-    throw new Error("文件智能当前仅支持本地存储驱动");
+  if (getUploadsPublicRoot().driver === "local") {
+    const absPath = getLocalUploadAbsolutePath(file.fileKey);
+    if (!fs.existsSync(absPath)) {
+      throw new Error("附件文件不存在");
+    }
+    return fs.readFileSync(absPath);
   }
 
-  const absPath = getLocalUploadAbsolutePath(file.fileKey);
-  if (!fs.existsSync(absPath)) {
-    throw new Error("附件文件不存在");
+  const { url } = await storageGet(file.fileKey);
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error("远端附件下载失败");
   }
+  return Buffer.from(await response.arrayBuffer());
+}
+
+async function readStoredTextFile(file: {
+  fileKey: string;
+  filename: string;
+  mimeType: string | null;
+  size: number;
+}) {
+  const data = await readStoredFileBuffer(file);
 
   if (isTextLikeFile(file)) {
     if (file.size > 256 * 1024) {
       throw new Error("当前仅支持 256KB 以内的文本类附件分析");
     }
-    return fs.readFileSync(absPath, "utf-8");
+    return data.toString("utf-8");
   }
 
   if (isPdfFile(file)) {
-    return extractPdfText(absPath, file.size);
+    return extractPdfText(data, file.size);
   }
 
   if (isImageFile(file)) {
-    return extractImageText(absPath, file.size);
+    return extractImageText(data, file.size, file.filename);
   }
 
   throw new Error("当前仅支持文本、PDF、图片 OCR 三类附件分析");
@@ -2894,7 +2935,7 @@ async function getExtractedFileText(
     return cachedText;
   }
 
-  const extractedText = await readLocalTextFile(file);
+  const extractedText = await readStoredTextFile(file);
   return cacheFileText(userId, file, extractedText);
 }
 

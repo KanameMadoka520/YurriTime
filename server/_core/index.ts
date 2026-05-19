@@ -10,7 +10,7 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { startAutomationScheduler } from "../automation";
 import { getUploadsPublicRoot } from "../storage";
-import { registerLocalUploadRoutes } from "./uploads";
+import { registerUploadRoutes } from "./uploads";
 import { serveStatic, setupVite } from "./vite";
 
 function isPortAvailable(port: number): Promise<boolean> {
@@ -42,9 +42,7 @@ async function startServer() {
 
   // Local storage (optional): serve uploaded files directly.
   const uploads = getUploadsPublicRoot();
-  if (uploads.driver === "local" && uploads.localDir) {
-    registerLocalUploadRoutes(app, uploads.localDir);
-  }
+  registerUploadRoutes(app, uploads.localDir);
 
   // Local dev login helper (optional)
   registerDevAuthRoutes(app);

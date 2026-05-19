@@ -166,12 +166,14 @@ function buildStorageItem(
     };
   }
 
-  if (storage.driver === "forge") {
+  if (storage.driver === "forge" || storage.driver === "s3") {
     return {
       id: "storage-health",
       title: "附件存储",
       description:
-        "当前为远端存储配置级探测；本地长期使用时建议确认附件下载、导出和恢复链路。",
+        storage.driver === "s3"
+          ? "当前为 S3 对象存储配置级探测；本地长期使用时建议确认附件下载、导出和恢复链路。"
+          : "当前为远端存储配置级探测；本地长期使用时建议确认附件下载、导出和恢复链路。",
       status: "warning",
       priority: "required",
     };

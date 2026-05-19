@@ -12,7 +12,7 @@ import { z } from "zod";
 import * as db from "./db";
 import * as ai from "./ai";
 import * as automation from "./automation";
-import { storageDelete, storagePut } from "./storage";
+import { rewriteStoredFileUrls, storageDelete, storagePut } from "./storage";
 import { nanoid } from "nanoid";
 import { ENV } from "./_core/env";
 import {
@@ -845,7 +845,9 @@ export const appRouter = router({
 
   // ===== File Storage Routes =====
   file: router({
-    list: protectedProcedure.query(({ ctx }) => db.getUserFiles(ctx.user.id)),
+    list: protectedProcedure.query(async ({ ctx }) =>
+      rewriteStoredFileUrls(await db.getUserFiles(ctx.user.id))
+    ),
     upload: protectedProcedure
       .input(
         z.object({

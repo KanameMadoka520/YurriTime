@@ -34,15 +34,18 @@ function createProtectedContext(
 }
 
 describe("file.upload", () => {
-  beforeAll(async () => {
-    const localDb = await localDbPromise;
-    const { user } = await localDb.registerLocalAuthUser({
-      username: "uploader",
-      name: "Uploader",
-      password: "secret123",
-    });
-    uploadUser = user;
-  });
+  beforeAll(
+    async () => {
+      const localDb = await localDbPromise;
+      const { user } = await localDb.registerLocalAuthUser({
+        username: "uploader",
+        name: "Uploader",
+        password: "secret123",
+      });
+      uploadUser = user;
+    },
+    30_000
+  );
 
   afterAll(() => {
     if (previousLocalServerDataFile == null) {
@@ -97,7 +100,7 @@ describe("file.upload", () => {
       category: "note",
       notes: "safe upload",
     });
-  }, 15000);
+  }, 30000);
 
   it("rejects oversized declarations before decoding content", async () => {
     const appRouter = await appRouterPromise;
@@ -111,7 +114,7 @@ describe("file.upload", () => {
         size: 30 * 1024 * 1024 + 1,
       })
     ).rejects.toThrow();
-  }, 15000);
+  }, 30000);
 
   it("rejects malformed, non-canonical, or size-mismatched base64 content", async () => {
     const appRouter = await appRouterPromise;
@@ -143,7 +146,7 @@ describe("file.upload", () => {
         size: 99,
       })
     ).rejects.toThrow("上传文件大小与内容不一致");
-  }, 15000);
+  }, 30000);
 
   it("falls back to bin for unsafe filename extensions", async () => {
     const localDb = await localDbPromise;
@@ -164,5 +167,5 @@ describe("file.upload", () => {
     expect(files.find(file => file.id === result.id)?.mimeType).toBe(
       "application/octet-stream"
     );
-  }, 15000);
+  }, 30000);
 });

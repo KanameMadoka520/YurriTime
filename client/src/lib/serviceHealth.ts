@@ -73,6 +73,10 @@ export function describeStorageHealth(storage: SystemStorageHealth | null) {
     return `存储：${formatServiceStatusLabel(storage.status)} · 已配置远端存储，当前只做配置级探测。`;
   }
 
+  if (storage.driver === "s3") {
+    return `存储：${formatServiceStatusLabel(storage.status)} · 已配置 S3 对象存储，当前只做配置级探测。`;
+  }
+
   return storage.writable
     ? `存储：${formatServiceStatusLabel(storage.status)} · 本地附件目录可读可写。`
     : `存储：${formatServiceStatusLabel(storage.status)} · 本地附件目录不可写。`;

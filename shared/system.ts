@@ -19,7 +19,7 @@ export type SystemDatabaseHealth = z.infer<typeof systemDatabaseHealthSchema>;
 
 export const systemStorageHealthSchema = z.object({
   status: systemServiceStatusSchema.default("unknown"),
-  driver: z.enum(["local", "forge"]).default("local"),
+  driver: z.enum(["local", "forge", "s3"]).default("local"),
   writable: z.boolean().nullable().default(null),
   probeMode: z.enum(["filesystem", "configuration-only"]).default("filesystem"),
   checkedAt: z.string().nullable().default(null),

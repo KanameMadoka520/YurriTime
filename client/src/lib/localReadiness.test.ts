@@ -167,6 +167,35 @@ describe("buildLocalReadinessReport", () => {
     expect(itemStatus(report, "storage-health")).toBe("action");
   });
 
+  it("treats s3 storage as a remote-storage warning instead of unknown", () => {
+    const remoteStorageServices: SystemServicesHealth = {
+      ...healthyServices,
+      storage: {
+        status: "unknown",
+        driver: "s3",
+        writable: null,
+        probeMode: "configuration-only",
+        checkedAt: "2026-04-25T00:00:00.000Z",
+      },
+    };
+
+    const report = buildLocalReadinessReport({
+      localServerMode: true,
+      isAdmin: true,
+      services: remoteStorageServices,
+      localAccess: healthyLocalAccess,
+      backupCount: 1,
+      attachmentCount: 1,
+      attachmentBytes: 1024,
+    });
+
+    expect(report.summary.status).toBe("warning");
+    expect(itemStatus(report, "storage-health")).toBe("warning");
+    expect(
+      report.items.find(item => item.id === "storage-health")?.description
+    ).toContain("S3 对象存储");
+  });
+
   it("warns about LAN and PWA limitations without blocking core local use", () => {
     const plainLanAccess: SystemLocalAccessInfo = {
       ...healthyLocalAccess,

@@ -8,6 +8,7 @@ import express, {
 import type { User } from "../../drizzle/schema";
 import * as db from "../db";
 import { authenticateIncomingRequest } from "./context";
+import { getUploadsPublicRoot, storageGet } from "../storage";
 
 function decodeUploadRequestPath(requestPath: string): string | null {
   const rawPath = requestPath.split("?")[0]?.replace(/^\/+/, "") ?? "";
@@ -82,13 +83,34 @@ export async function requireLocalUploadAccess(
     return;
   }
 
+  const uploads = getUploadsPublicRoot();
+  if (uploads.driver !== "local") {
+    const uploadKey = getLocalUploadKeyFromRequestPath(req.path);
+    if (!uploadKey) {
+      res.status(404).end();
+      return;
+    }
+
+    try {
+      const { url } = await storageGet(uploadKey);
+      res.redirect(302, url);
+    } catch {
+      res.status(404).end();
+    }
+    return;
+  }
+
   next();
 }
 
-export function registerLocalUploadRoutes(app: Express, localDir: string) {
+export function registerUploadRoutes(app: Express, localDir?: string) {
   app.use("/uploads", requireLocalUploadAccess);
-  app.use(
-    "/uploads",
-    express.static(localDir, { dotfiles: "deny", fallthrough: false })
-  );
+  if (localDir) {
+    app.use(
+      "/uploads",
+      express.static(localDir, { dotfiles: "deny", fallthrough: false })
+    );
+  }
 }
+
+export const registerLocalUploadRoutes = registerUploadRoutes;

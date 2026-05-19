@@ -1,11 +1,11 @@
 
-- [ ] Upgrade to full-stack with database, server, and user management
-- [ ] Integrate S3 file storage functionality
-- [ ] Create database schema for app data (contests, problems, schedules, pomodoro, sleep)
-- [ ] Create tRPC routers for all data CRUD operations
+- [x] Upgrade to full-stack with database, server, and user management
+- [x] Integrate S3 file storage functionality
+- [x] Create database schema for app data (contests, problems, schedules, pomodoro, sleep)
+- [x] Create tRPC routers for all data CRUD operations
 - [ ] Update frontend to use tRPC instead of localStorage
-- [ ] Add file upload/management UI
+- [x] Add file upload/management UI
 - [ ] Run database migrations (pnpm db:push)
-- [ ] Write vitest tests for new backend functionality
+- [x] Write vitest tests for new backend functionality
 - [ ] Generate Chinese Windows build documentation
 - [ ] Copy updated source files to user's local YurriTime folder

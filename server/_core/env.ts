@@ -23,6 +23,13 @@ export const ENV = {
   isProduction: process.env.NODE_ENV === "production",
   forgeApiUrl: process.env.BUILT_IN_FORGE_API_URL ?? "",
   forgeApiKey: process.env.BUILT_IN_FORGE_API_KEY ?? "",
+  s3Bucket: process.env.S3_BUCKET ?? "",
+  s3Region: process.env.S3_REGION ?? "",
+  s3AccessKeyId: process.env.S3_ACCESS_KEY_ID ?? "",
+  s3SecretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? "",
+  s3Endpoint: process.env.S3_ENDPOINT ?? "",
+  s3PublicBaseUrl: process.env.S3_PUBLIC_BASE_URL ?? "",
+  s3ForcePathStyle: parseBooleanEnv(process.env.S3_FORCE_PATH_STYLE, false),
   useLocalServerData: databaseUrl.length === 0,
   localServerDataFile: process.env.LOCAL_SERVER_DATA_FILE ?? "",
   automationSchedulerEmbedded: parseBooleanEnv(

@@ -113,6 +113,15 @@ describe("serviceHealth helpers", () => {
       })
     ).toBe("存储：待确认 · 已配置远端存储，当前只做配置级探测。");
     expect(
+      describeStorageHealth({
+        status: "unknown",
+        driver: "s3",
+        writable: null,
+        probeMode: "configuration-only",
+        checkedAt: null,
+      })
+    ).toBe("存储：待确认 · 已配置 S3 对象存储，当前只做配置级探测。");
+    expect(
       describeAiHealth({
         status: "unknown",
         checkedAt: null,
