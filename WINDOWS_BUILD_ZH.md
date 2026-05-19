@@ -94,6 +94,12 @@ start.bat
 .\scripts\sync-local-yurritime.ps1 -TargetDir "D:\YurriTime"
 ```
 
+如果当前机器上只有一个可发现的 YurriTime 副本，也可以直接：
+
+```powershell
+.\scripts\sync-local-yurritime.ps1
+```
+
 或直接使用批处理包装器：
 
 ```bat
@@ -120,11 +126,19 @@ scripts\sync-local-yurritime.bat "D:\YurriTime" --mirror
 
 - 默认会排除 `.git`、`node_modules`、`dist`、`.planning`、`data`、临时目录和本地 `.env`
 - `-Mirror` 会删除目标目录中多余的文件，使用前先确认目标路径正确
+- 如果未传 `TargetDir`，脚本会尝试自动发现唯一的 YurriTime 副本；若发现多个候选目录，会要求你显式指定路径
+- 如需缩小扫描范围，可改用 Node 方式并追加 `--discover-root "D:\SomeParentDir"`
 
 如果你希望把“有 `DATABASE_URL` 时先迁移、然后再同步代码”收敛成一步，可直接执行：
 
 ```powershell
 .\scripts\finalize-local-yurritime.ps1 -TargetDir "D:\YurriTime"
+```
+
+如果当前机器上只有一个可发现的 YurriTime 副本，也可以直接：
+
+```powershell
+.\scripts\finalize-local-yurritime.ps1
 ```
 
 如果当前是 MySQL 模式，也可以显式传入连接串：
@@ -143,6 +157,12 @@ scripts\finalize-local-yurritime.bat "D:\YurriTime"
 
 ```powershell
 npm run finalize:local -- --target "D:\YurriTime"
+```
+
+如果你想缩小自动发现范围，也可以：
+
+```powershell
+npm run finalize:local -- --discover-root "D:\Projects"
 ```
 
 默认地址：

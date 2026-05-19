@@ -2,6 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import {
+  printDiscoveryFailure,
+  resolveLocalYurriTimeTarget,
+} from "./local-yurritime-targets.mjs";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -29,6 +33,7 @@ function parseArgs(argv) {
   const result = {
     target: null,
     mirror: false,
+    discoverRoots: [],
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -40,6 +45,14 @@ function parseArgs(argv) {
     }
     if (current === "--mirror") {
       result.mirror = true;
+      continue;
+    }
+    if (current === "--discover-root") {
+      const discoverRoot = argv[index + 1] ?? null;
+      if (discoverRoot) {
+        result.discoverRoots.push(discoverRoot);
+      }
+      index += 1;
     }
   }
 
@@ -132,21 +145,28 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   const target = args.target ?? process.env.YURRITIME_SYNC_TARGET ?? null;
 
-  if (!target) {
-    console.error(
-      "Usage: node scripts/sync-local-yurritime.mjs --target <path> [--mirror]"
-    );
-    console.error(
-      "You can also set YURRITIME_SYNC_TARGET instead of passing --target."
-    );
+  let resolution;
+  try {
+    resolution = resolveLocalYurriTimeTarget({
+      projectRoot,
+      explicitTarget: target,
+      roots: args.discoverRoots,
+    });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
   }
 
-  const targetDir = path.resolve(target);
-  if (targetDir === projectRoot) {
-    console.error("源目录和目标目录相同，无需同步。");
+  if (!resolution.targetDir) {
+    printDiscoveryFailure({
+      command: "node scripts/sync-local-yurritime.mjs",
+      candidates: resolution.candidates,
+      roots: resolution.roots,
+    });
     process.exit(1);
   }
+
+  const targetDir = resolution.targetDir;
 
   ensureDir(targetDir);
 
@@ -158,6 +178,10 @@ function main() {
   console.log(`  Mode:   ${args.mirror ? "Mirror" : "Copy/Update"}`);
   console.log("============================================================");
   console.log("");
+
+  if (resolution.discovered) {
+    console.log(`[INFO] Auto-discovered target folder: ${targetDir}`);
+  }
 
   const copiedFiles = copyIncludedFiles(projectRoot, targetDir);
   if (args.mirror) {

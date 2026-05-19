@@ -205,6 +205,12 @@ npm run db:push:safe -- --database-url "mysql://root:password@127.0.0.1:3306/yur
 .\scripts\finalize-local-yurritime.ps1 -TargetDir "D:\YurriTime"
 ```
 
+如果当前机器上只有一个可发现的 YurriTime 副本，也可以直接省略目标目录，让脚本自动发现：
+
+```powershell
+.\scripts\finalize-local-yurritime.ps1
+```
+
 如果当前是 MySQL 模式，也可以直接传连接串：
 
 ```powershell
@@ -217,10 +223,22 @@ npm run db:push:safe -- --database-url "mysql://root:password@127.0.0.1:3306/yur
 npm run finalize:local -- --target "/path/to/YurriTime"
 ```
 
+如果你希望缩小自动发现范围，也可以加：
+
+```bash
+npm run finalize:local -- --discover-root "/path/to"
+```
+
 同步当前仓库到另一份本地 YurriTime 目录时，可使用：
 
 ```bat
 scripts\sync-local-yurritime.bat "D:\YurriTime"
+```
+
+如果当前机器上只有一个可发现的 YurriTime 副本，也可以直接：
+
+```bat
+scripts\sync-local-yurritime.bat
 ```
 
 跨平台场景也可以：
@@ -228,6 +246,12 @@ scripts\sync-local-yurritime.bat "D:\YurriTime"
 ```bash
 npm run sync:local -- --target "/path/to/YurriTime"
 ```
+
+说明：
+
+- 当未传 `--target` 时，脚本会自动扫描常见根目录；若只找到一个 YurriTime 副本，就直接同步到该目录
+- 如果找到 0 个或多个候选目录，脚本会列出候选项并要求你显式传 `--target`
+- 也可以通过 `YURRITIME_DISCOVERY_ROOTS` 指定扫描根目录，多个路径使用系统的路径分隔符连接
 
 ### 通用开发启动
 

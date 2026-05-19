@@ -4,6 +4,10 @@ import { spawn } from "node:child_process";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
+import {
+  printDiscoveryFailure,
+  resolveLocalYurriTimeTarget,
+} from "./local-yurritime-targets.mjs";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const envFile = path.join(projectRoot, ".env");
@@ -18,6 +22,7 @@ function parseArgs(argv) {
     databaseUrl: null,
     mirror: false,
     skipDbPush: false,
+    discoverRoots: [],
   };
 
   for (let index = 0; index < argv.length; index += 1) {
@@ -38,6 +43,14 @@ function parseArgs(argv) {
     }
     if (current === "--skip-db-push") {
       result.skipDbPush = true;
+      continue;
+    }
+    if (current === "--discover-root") {
+      const discoverRoot = argv[index + 1] ?? null;
+      if (discoverRoot) {
+        result.discoverRoots.push(discoverRoot);
+      }
+      index += 1;
     }
   }
 
@@ -46,10 +59,10 @@ function parseArgs(argv) {
 
 function printUsage() {
   console.error(
-    "Usage: node scripts/finalize-local-yurritime.mjs --target <path> [--mirror] [--skip-db-push] [--database-url <url>]"
+    "Usage: node scripts/finalize-local-yurritime.mjs --target <path> [--mirror] [--skip-db-push] [--database-url <url>] [--discover-root <path>]"
   );
   console.error(
-    "You can also set YURRITIME_SYNC_TARGET and/or DATABASE_URL in the environment."
+    "You can also omit --target and let the script auto-discover a unique local YurriTime folder."
   );
 }
 
@@ -78,15 +91,36 @@ function runNodeScript(scriptName, args, extraEnv = {}) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const target = args.target ?? process.env.YURRITIME_SYNC_TARGET ?? null;
   const databaseUrl = args.databaseUrl ?? process.env.DATABASE_URL ?? "";
+  const target = args.target ?? process.env.YURRITIME_SYNC_TARGET ?? null;
 
-  if (!target) {
+  let resolution;
+  try {
+    resolution = resolveLocalYurriTimeTarget({
+      projectRoot,
+      explicitTarget: target,
+      roots: args.discoverRoots,
+    });
+  } catch (error) {
+    console.error("");
+    console.error(
+      `[ERROR] ${error instanceof Error ? error.message : String(error)}`
+    );
     printUsage();
     process.exit(1);
   }
 
-  const targetDir = path.resolve(target);
+  if (!resolution.targetDir) {
+    console.error("");
+    printDiscoveryFailure({
+      command: "node scripts/finalize-local-yurritime.mjs",
+      candidates: resolution.candidates,
+      roots: resolution.roots,
+    });
+    process.exit(1);
+  }
+
+  const targetDir = resolution.targetDir;
 
   console.log("");
   console.log("============================================================");
@@ -96,6 +130,10 @@ async function main() {
   console.log(`  Mirror:  ${args.mirror ? "Yes" : "No"}`);
   console.log("============================================================");
   console.log("");
+
+  if (resolution.discovered) {
+    console.log(`[INFO] Auto-discovered target folder: ${targetDir}`);
+  }
 
   if (args.skipDbPush) {
     console.log("[STEP 1/2] Skipping db:push because --skip-db-push was provided.");

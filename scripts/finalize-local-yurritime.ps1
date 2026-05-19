@@ -1,7 +1,6 @@
 $ErrorActionPreference = "Stop"
 
 param(
-  [Parameter(Mandatory = $true)]
   [string]$TargetDir,
   [string]$DatabaseUrl,
   [switch]$Mirror,
@@ -27,11 +26,12 @@ try {
 
   Require-Command "node" "Install Node.js 20+ first: https://nodejs.org/"
 
-  $arguments = @(
-    (Join-Path $PSScriptRoot "finalize-local-yurritime.mjs"),
-    "--target",
-    $TargetDir
-  )
+  $arguments = @((Join-Path $PSScriptRoot "finalize-local-yurritime.mjs"))
+
+  if ($TargetDir) {
+    $arguments += "--target"
+    $arguments += $TargetDir
+  }
 
   if ($Mirror) {
     $arguments += "--mirror"

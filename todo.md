@@ -8,4 +8,4 @@
 - [x] Run database migrations (pnpm db:push) in a real MySQL environment
 - [x] Write vitest tests for new backend functionality
 - [x] Generate Chinese Windows build documentation
-- [ ] Copy updated source files to user's local YurriTime folder (finalize helper ready; still needs target path and execution)
+- [ ] Copy updated source files to user's local YurriTime folder (helper can auto-discover a unique local copy; still needs the real target path or a uniquely discoverable folder)

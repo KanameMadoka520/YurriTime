@@ -1,10 +1,34 @@
 $ErrorActionPreference = "Stop"
 
 param(
-  [Parameter(Mandatory = $true)]
   [string]$TargetDir,
   [switch]$Mirror
 )
+
+function Require-Command([string]$Name, [string]$Help) {
+  if (-not (Get-Command $Name -ErrorAction SilentlyContinue)) {
+    Write-Host "[ERROR] Missing command: $Name" -ForegroundColor Red
+    Write-Host $Help
+    throw "Missing command: $Name"
+  }
+}
+
+if (-not $TargetDir) {
+  Require-Command "node" "Install Node.js 20+ first: https://nodejs.org/"
+
+  $arguments = @((Join-Path $PSScriptRoot "sync-local-yurritime.mjs"))
+
+  if ($Mirror) {
+    $arguments += "--mirror"
+  }
+
+  & node @arguments
+  $exitCode = $LASTEXITCODE
+  if ($exitCode -ne 0) {
+    throw "sync-local-yurritime.mjs failed with exit code $exitCode"
+  }
+  exit 0
+}
 
 $sourceDir = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $targetDir = [System.IO.Path]::GetFullPath($TargetDir)
