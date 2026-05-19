@@ -30,6 +30,7 @@ import {
 } from "../drizzle/schema";
 import { ENV } from "./_core/env";
 import * as localDb from "./localDb";
+import { rewriteStoredFileUrls } from "./storage";
 import {
   systemDatabaseHealthSchema,
   type SystemDatabaseHealth,
@@ -768,11 +769,13 @@ export async function getUserFiles(userId: number) {
   }
   const db = await getDb();
   if (!db) return [];
-  return db
-    .select()
-    .from(userFiles)
-    .where(eq(userFiles.userId, userId))
-    .orderBy(desc(userFiles.createdAt));
+  return rewriteStoredFileUrls(
+    await db
+      .select()
+      .from(userFiles)
+      .where(eq(userFiles.userId, userId))
+      .orderBy(desc(userFiles.createdAt))
+  );
 }
 
 export async function addUserFile(data: InsertUserFile) {
@@ -796,7 +799,7 @@ export async function getUserFileById(id: number, userId: number) {
     .from(userFiles)
     .where(and(eq(userFiles.id, id), eq(userFiles.userId, userId)))
     .limit(1);
-  return result.length > 0 ? result[0] : null;
+  return result.length > 0 ? rewriteStoredFileUrls(result)[0] ?? null : null;
 }
 
 export async function getUserFileByKey(fileKey: string, userId: number) {
@@ -810,7 +813,7 @@ export async function getUserFileByKey(fileKey: string, userId: number) {
     .from(userFiles)
     .where(and(eq(userFiles.userId, userId), eq(userFiles.fileKey, fileKey)))
     .limit(1);
-  return result.length > 0 ? result[0] : null;
+  return result.length > 0 ? rewriteStoredFileUrls(result)[0] ?? null : null;
 }
 
 export async function deleteUserFile(id: number, userId: number) {

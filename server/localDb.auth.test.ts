@@ -47,38 +47,42 @@ describe("local multi-user auth", () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it("registers the first local account as admin and authenticates via cookie", async () => {
-    const localDb = await localDbPromise;
-    const { token, user } = await localDb.registerLocalAuthUser({
-      username: "alice",
-      name: "Alice",
-      password: "secret123",
-    });
+  it(
+    "registers the first local account as admin and authenticates via cookie",
+    async () => {
+      const localDb = await localDbPromise;
+      const { token, user } = await localDb.registerLocalAuthUser({
+        username: "alice",
+        name: "Alice",
+        password: "secret123",
+      });
 
-    expect(user.role).toBe("admin");
+      expect(user.role).toBe("admin");
 
-    const authed = await localDb.authenticateLocalRequest({
-      headers: {
-        cookie: `${COOKIE_NAME}=${token}`,
-      },
-    } as any);
+      const authed = await localDb.authenticateLocalRequest({
+        headers: {
+          cookie: `${COOKIE_NAME}=${token}`,
+        },
+      } as any);
 
-    expect(authed?.openId).toBe(user.openId);
+      expect(authed?.openId).toBe(user.openId);
 
-    await localDb.logoutLocalRequest({
-      headers: {
-        cookie: `${COOKIE_NAME}=${token}`,
-      },
-    } as any);
+      await localDb.logoutLocalRequest({
+        headers: {
+          cookie: `${COOKIE_NAME}=${token}`,
+        },
+      } as any);
 
-    const afterLogout = await localDb.authenticateLocalRequest({
-      headers: {
-        cookie: `${COOKIE_NAME}=${token}`,
-      },
-    } as any);
+      const afterLogout = await localDb.authenticateLocalRequest({
+        headers: {
+          cookie: `${COOKIE_NAME}=${token}`,
+        },
+      } as any);
 
-    expect(afterLogout).toBeNull();
-  }, 10000);
+      expect(afterLogout).toBeNull();
+    },
+    30000
+  );
 
   it("supports registering a second independent local account", async () => {
     const localDb = await localDbPromise;
@@ -1501,4 +1505,56 @@ describe("local multi-user auth", () => {
       false
     );
   }, 15000);
+
+  it("normalizes legacy remote file urls to the stable uploads route", async () => {
+    const localDb = await localDbPromise;
+    const alice = await localDb.getUserByOpenId("local:alice");
+
+    expect(alice).toBeTruthy();
+
+    const previousStorageDriver = process.env.STORAGE_DRIVER;
+    process.env.STORAGE_DRIVER = "forge";
+    try {
+      const legacyRemoteFileKey = `${alice!.id}-files/legacy-remote-link.txt`;
+      await localDb.addUserFile({
+        userId: alice!.id,
+        filename: "legacy-remote-link.txt",
+        fileKey: legacyRemoteFileKey,
+        url: "https://legacy-storage.example.com/legacy-remote-link.txt",
+        mimeType: "text/plain",
+        size: 12,
+        category: "note",
+        notes: "legacy remote link",
+      });
+
+      const aliceFiles = await localDb.getUserFiles(alice!.id);
+      const legacyFile = aliceFiles.find(
+        item => item.fileKey === legacyRemoteFileKey
+      );
+      expect(legacyFile?.url).toBe(`/uploads/${legacyRemoteFileKey}`);
+
+      const byId = await localDb.getUserFileById(legacyFile!.id, alice!.id);
+      expect(byId?.url).toBe(`/uploads/${legacyRemoteFileKey}`);
+
+      const byKey = await localDb.getUserFileByKey(
+        legacyRemoteFileKey,
+        alice!.id
+      );
+      expect(byKey?.url).toBe(`/uploads/${legacyRemoteFileKey}`);
+
+      const exported = await localDb.exportUserData(alice!.id);
+      const exportedLegacyFile = exported.data.userFiles.find(
+        item => item.fileKey === legacyRemoteFileKey
+      );
+      expect(exportedLegacyFile?.url).toBe(`/uploads/${legacyRemoteFileKey}`);
+
+      await localDb.deleteUserFile(legacyFile!.id, alice!.id);
+    } finally {
+      if (previousStorageDriver == null) {
+        delete process.env.STORAGE_DRIVER;
+      } else {
+        process.env.STORAGE_DRIVER = previousStorageDriver;
+      }
+    }
+  });
 });

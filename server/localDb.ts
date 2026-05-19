@@ -33,6 +33,7 @@ import { ENV } from "./_core/env";
 import {
   getLocalUploadAbsolutePath,
   getLocalUploadsRootPath,
+  getStoredUploadUrl,
   getUploadsPublicRoot,
 } from "./storage";
 import { writeJsonFileAtomic } from "./localAtomicWrite";
@@ -1261,6 +1262,18 @@ function normalizeFileKey(fileKey: string) {
 
 function toLocalUploadUrl(fileKey: string) {
   return `/uploads/${normalizeFileKey(fileKey)}`;
+}
+
+function toStoredUploadUrl(fileKey: string) {
+  return getStoredUploadUrl(normalizeFileKey(fileKey));
+}
+
+function hydrateStoredUserFile(file: StoredUserFile) {
+  return {
+    ...hydrateDate(file),
+    fileKey: normalizeFileKey(file.fileKey),
+    url: toStoredUploadUrl(file.fileKey),
+  };
 }
 
 function createImportedFileKey(
@@ -2492,7 +2505,7 @@ export async function getUserFiles(userId: number) {
   return readOnly(store =>
     store.userFiles
       .filter(item => item.userId === userId)
-      .map(item => hydrateDate(item))
+      .map(item => hydrateStoredUserFile(item))
   );
 }
 
@@ -2521,7 +2534,7 @@ export async function getUserFileById(id: number, userId: number) {
     const file = store.userFiles.find(
       item => item.id === id && item.userId === userId
     );
-    return file ? hydrateDate(file) : null;
+    return file ? hydrateStoredUserFile(file) : null;
   });
 }
 
@@ -2530,7 +2543,7 @@ export async function getUserFileByKey(fileKey: string, userId: number) {
     const file = store.userFiles.find(
       item => item.userId === userId && item.fileKey === fileKey
     );
-    return file ? hydrateDate(file) : null;
+    return file ? hydrateStoredUserFile(file) : null;
   });
 }
 
@@ -2587,9 +2600,7 @@ export async function exportUserData(userId: number): Promise<UserDataExport> {
       .map(({ id, userId: _userId, ...rest }) => ({
         ...rest,
         fileKey: normalizeFileKey(rest.fileKey),
-        url: canEmbedLocalAttachments()
-          ? toLocalUploadUrl(rest.fileKey)
-          : rest.url,
+        url: toStoredUploadUrl(rest.fileKey),
       }));
     const { bundle, warnings: attachmentWarnings } =
       readAttachmentBundle(exportedUserFiles);
