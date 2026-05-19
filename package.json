@@ -19,7 +19,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:push": "pnpm db:generate && pnpm db:migrate"
+    "db:push": "pnpm db:generate && pnpm db:migrate",
+    "db:push:safe": "node ./scripts/run-db-push.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.693.0",

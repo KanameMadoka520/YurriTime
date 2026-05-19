@@ -214,6 +214,12 @@ scripts\run-db-push.bat
 .\scripts\run-db-push.ps1 -DatabaseUrl "mysql://root:password@127.0.0.1:3306/yurritime"
 ```
 
+如果你希望用跨平台 Node 方式执行，也可以：
+
+```powershell
+npm run db:push:safe -- --database-url "mysql://root:password@127.0.0.1:3306/yurritime"
+```
+
 说明：
 
 - 只有在你启用了 MySQL 模式时才需要这一步
