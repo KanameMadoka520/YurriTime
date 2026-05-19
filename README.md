@@ -205,6 +205,12 @@ npm run db:push:safe -- --database-url "mysql://root:password@127.0.0.1:3306/yur
 scripts\sync-local-yurritime.bat "D:\YurriTime"
 ```
 
+跨平台场景也可以：
+
+```bash
+npm run sync:local -- --target "/path/to/YurriTime"
+```
+
 ### 通用开发启动
 
 ```bash

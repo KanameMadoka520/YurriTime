@@ -100,6 +100,12 @@ start.bat
 scripts\sync-local-yurritime.bat "D:\YurriTime"
 ```
 
+如果你希望用跨平台 Node 方式执行，也可以：
+
+```powershell
+npm run sync:local -- --target "D:\YurriTime"
+```
+
 如果你明确希望目标目录和当前仓库完全镜像一致，可加：
 
 ```powershell
