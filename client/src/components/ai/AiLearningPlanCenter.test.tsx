@@ -584,6 +584,65 @@ describe("AiLearningPlanCenter", () => {
     ).toContain("复核晚间补救风险");
   });
 
+  it("orders draft and governance observability panels by most recent timestamps", () => {
+    const state = createLearningState();
+    mocks.learningCenterState = {
+      ...state,
+      drafts: [
+        {
+          ...state.drafts[0]!,
+          id: "draft_old",
+          title: "较旧草稿",
+          updatedAt: "2026-05-01T08:00:00.000Z",
+          createdAt: "2026-05-01T08:00:00.000Z",
+        },
+        {
+          ...state.drafts[0]!,
+          id: "draft_new",
+          title: "较新草稿",
+          updatedAt: "2026-05-02T08:00:00.000Z",
+          createdAt: "2026-05-02T08:00:00.000Z",
+        },
+      ],
+      governanceActions: [
+        {
+          ...state.governanceActions[0]!,
+          id: "gov_old",
+          title: "较旧治理动作",
+          updatedAt: "2026-05-01T08:00:00.000Z",
+          createdAt: "2026-05-01T08:00:00.000Z",
+        },
+        {
+          ...state.governanceActions[0]!,
+          id: "gov_new",
+          title: "较新治理动作",
+          updatedAt: "2026-05-02T08:00:00.000Z",
+          createdAt: "2026-05-02T08:00:00.000Z",
+        },
+      ],
+    };
+
+    render(
+      <AiLearningPlanCenter
+        onJumpToApprovals={vi.fn()}
+        onJumpToAutomation={vi.fn()}
+      />
+    );
+
+    const draftsPanel = screen.getByTestId("learning-observability-drafts");
+    expect(draftsPanel.textContent?.indexOf("较新草稿")).toBeLessThan(
+      draftsPanel.textContent?.indexOf("较旧草稿") ?? Number.POSITIVE_INFINITY
+    );
+
+    const governancePanel = screen.getByTestId(
+      "learning-observability-governance"
+    );
+    expect(governancePanel.textContent?.indexOf("较新治理动作")).toBeLessThan(
+      governancePanel.textContent?.indexOf("较旧治理动作") ??
+        Number.POSITIVE_INFINITY
+    );
+  });
+
   it("restores a persisted observability route seed when no URL seed is present", async () => {
     mocks.learningCenterState = createLearningState();
     window.localStorage.setItem(

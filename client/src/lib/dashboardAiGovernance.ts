@@ -563,6 +563,20 @@ function toTime(value: string | Date | null | undefined) {
   return Number.isNaN(date.getTime()) ? 0 : date.getTime();
 }
 
+function sortByMostRecent<T>(
+  items: readonly T[],
+  getPrimaryTime: (item: T) => string | Date | null | undefined,
+  getSecondaryTime?: (item: T) => string | Date | null | undefined
+) {
+  return [...items].sort(
+    (left, right) =>
+      toTime(getPrimaryTime(right)) - toTime(getPrimaryTime(left)) ||
+      (getSecondaryTime
+        ? toTime(getSecondaryTime(right)) - toTime(getSecondaryTime(left))
+        : 0)
+  );
+}
+
 function parseSnapshotScore(record: DashboardAiGovernanceSnapshotRecord) {
   if (typeof record.value === "number" && Number.isFinite(record.value)) {
     return clampScore(record.value);
@@ -1535,8 +1549,11 @@ function buildActionQueue(input: {
 function summarizeLearningGovernanceState(
   state?: DashboardAiGovernanceInput["learningCenterState"]
 ) {
-  const pendingActions =
-    state?.governanceActions.filter(action => action.status === "pending") ?? [];
+  const pendingActions = sortByMostRecent(
+    state?.governanceActions.filter(action => action.status === "pending") ?? [],
+    action => action.updatedAt,
+    action => action.createdAt
+  );
   const firstDraftApproval =
     pendingActions.find(action => action.type === "approve-draft") ?? null;
   const firstRiskReview =
@@ -1569,11 +1586,29 @@ function summarizeLearningGovernanceState(
 function summarizeLearningObservabilityState(
   state?: DashboardAiGovernanceInput["learningCenterState"]
 ) {
-  const drafts = state?.drafts ?? [];
-  const auditLog = state?.auditLog ?? [];
-  const governanceActions = state?.governanceActions ?? [];
-  const agentEnvelopes = state?.agentEnvelopes ?? [];
-  const receipts = state?.receipts ?? [];
+  const drafts = sortByMostRecent(
+    state?.drafts ?? [],
+    draft => draft.updatedAt,
+    draft => draft.createdAt
+  );
+  const auditLog = sortByMostRecent(
+    state?.auditLog ?? [],
+    event => event.createdAt
+  );
+  const governanceActions = sortByMostRecent(
+    state?.governanceActions ?? [],
+    action => action.updatedAt,
+    action => action.createdAt
+  );
+  const agentEnvelopes = sortByMostRecent(
+    state?.agentEnvelopes ?? [],
+    envelope => envelope.log.completedAt,
+    envelope => envelope.createdAt
+  );
+  const receipts = sortByMostRecent(
+    state?.receipts ?? [],
+    receipt => receipt.createdAt
+  );
   const latestDraft = state?.latestDraftId
     ? drafts.find(draft => draft.id === state.latestDraftId) ?? drafts[0] ?? null
     : drafts[0] ?? null;

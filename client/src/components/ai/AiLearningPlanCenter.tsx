@@ -117,6 +117,27 @@ function formatPrettyJson(value: unknown) {
   return JSON.stringify(value, null, 2);
 }
 
+function toTimestamp(value: string | null | undefined) {
+  if (!value) return 0;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime();
+}
+
+function sortByMostRecent<T>(
+  items: readonly T[],
+  getPrimaryTime: (item: T) => string | null | undefined,
+  getSecondaryTime?: (item: T) => string | null | undefined
+) {
+  return [...items].sort(
+    (left, right) =>
+      toTimestamp(getPrimaryTime(right)) - toTimestamp(getPrimaryTime(left)) ||
+      (getSecondaryTime
+        ? toTimestamp(getSecondaryTime(right)) -
+          toTimestamp(getSecondaryTime(left))
+        : 0)
+  );
+}
+
 
 export function AiLearningPlanCenter({
   onJumpToApprovals,
@@ -385,23 +406,46 @@ export function AiLearningPlanCenter({
     );
   }, [effectiveRouteSeed?.receiptKey, learningState]);
   const recentAuditEvents = useMemo(
-    () => (learningState?.auditLog ?? []).slice(0, 6),
+    () =>
+      sortByMostRecent(learningState?.auditLog ?? [], event => event.createdAt).slice(
+        0,
+        6
+      ),
     [learningState]
   );
   const recentDrafts = useMemo(
-    () => (learningState?.drafts ?? []).slice(0, 6),
+    () =>
+      sortByMostRecent(
+        learningState?.drafts ?? [],
+        draft => draft.updatedAt,
+        draft => draft.createdAt
+      ).slice(0, 6),
     [learningState]
   );
   const recentGovernanceActions = useMemo(
-    () => (learningState?.governanceActions ?? []).slice(0, 6),
+    () =>
+      sortByMostRecent(
+        learningState?.governanceActions ?? [],
+        action => action.updatedAt,
+        action => action.createdAt
+      ).slice(0, 6),
     [learningState]
   );
   const recentAgentEnvelopes = useMemo(
-    () => (learningState?.agentEnvelopes ?? []).slice(0, 6),
+    () =>
+      sortByMostRecent(
+        learningState?.agentEnvelopes ?? [],
+        envelope => envelope.log.completedAt,
+        envelope => envelope.createdAt
+      ).slice(0, 6),
     [learningState]
   );
   const recentReceipts = useMemo(
-    () => (learningState?.receipts ?? []).slice(0, 6),
+    () =>
+      sortByMostRecent(
+        learningState?.receipts ?? [],
+        receipt => receipt.createdAt
+      ).slice(0, 6),
     [learningState]
   );
   const filteredAuditEvents = useMemo(() => {
