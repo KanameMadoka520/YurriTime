@@ -1798,7 +1798,12 @@ export function buildDashboardAiGovernanceSummary(
     runInsights.totalCount > 0 ||
     workspaceInventory.total > 0 ||
     (planEvidenceDebt?.total ?? 0) > 0 ||
-    learningGovernance.pendingActions.length > 0;
+    learningGovernance.pendingActions.length > 0 ||
+    learningObservability.draftCount > 0 ||
+    learningObservability.auditEventCount > 0 ||
+    learningObservability.receiptCount > 0 ||
+    learningObservability.failedAgentEnvelopeCount > 0 ||
+    learningObservability.pendingGovernanceActionCount > 0;
 
   const penalty =
     Math.min(30, runInsights.failedCount * 10) +

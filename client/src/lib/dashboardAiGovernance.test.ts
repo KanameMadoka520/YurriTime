@@ -706,6 +706,109 @@ describe("dashboardAiGovernance", () => {
     expect(summary.criticalIssueCount).toBe(1);
   });
 
+  it("treats learning observability-only data as real governance data", () => {
+    const summary = buildDashboardAiGovernanceSummary({
+      runs: [],
+      workspaceAssets: getDefaultAiWorkspaceAssets(),
+      learningCenterState: {
+        latestDraftId: "draft_1",
+        drafts: [
+          {
+            id: "draft_1",
+            title: "恢复型学习计划",
+            objective: "稳定节奏",
+            summary: "先恢复睡眠，再重建上午深度工作。",
+            horizon: "week",
+            reviewWindow: "week",
+            window: {
+              startDate: "2026-05-04",
+              endDate: "2026-05-10",
+              timezone: "Etc/UTC",
+            },
+            assumptions: [],
+            successMetrics: [],
+            steps: [
+              {
+                id: "step_1",
+                title: "上午算法训练",
+                objective: "恢复上午深度工作",
+                mode: "practice",
+                plannedDate: "2026-05-05",
+                plannedMinutes: 90,
+                successSignal: "完成 2 题",
+                dependencies: [],
+                evidenceRecordTypes: ["problem"],
+                notes: "",
+              },
+            ],
+            state: "approved",
+            revision: 1,
+            idempotencyKey: "learning-generate-1",
+            source: "ai",
+            sourceDraftId: null,
+            review: {
+              summary: "夜间效率波动偏大。",
+              wins: [],
+              gaps: [],
+              signals: [],
+            },
+            riskIds: [],
+            memoryAssetIds: [],
+            automationRecommendationIds: [],
+            governanceActionIds: [],
+            agentEnvelopeIds: [],
+            approvedAt: "2026-05-04T08:00:00.000Z",
+            executedAt: null,
+            rejectedAt: null,
+            undoneAt: null,
+            createdAt: "2026-05-04T08:00:00.000Z",
+            updatedAt: "2026-05-04T08:00:01.000Z",
+          },
+        ],
+        risks: [],
+        memoryAssets: [],
+        automationRecommendations: [],
+        governanceActions: [],
+        agentEnvelopes: [],
+        auditLog: [
+          {
+            id: "audit_1",
+            type: "draft-created",
+            actor: "system",
+            entityType: "draft",
+            entityId: "draft_1",
+            idempotencyKey: "learning-generate-1",
+            summary: "已生成学习计划草稿",
+            snapshot: { stepCount: 1 },
+            createdAt: "2026-05-04T08:00:01.000Z",
+            undoneAt: null,
+          },
+        ],
+        receipts: [
+          {
+            idempotencyKey: "learning-generate-1",
+            action: "generate-draft",
+            resourceType: "draft",
+            resourceId: "draft_1",
+            responseSnapshot: { draft: { id: "draft_1" } },
+            createdAt: "2026-05-04T08:00:01.000Z",
+          },
+        ],
+      },
+      generatedAt: "2026-05-04T08:00:00.000Z",
+      now: "2026-05-04T08:00:00.000Z",
+    });
+
+    expect(summary.level).toBe("stable");
+    expect(summary.score).toBe(100);
+    expect(summary.recommendations.map(item => item.id)).toContain(
+      "latest-learning-draft"
+    );
+    expect(summary.recommendations.map(item => item.id)).not.toContain(
+      "bootstrap-ai-governance"
+    );
+  });
+
   it("formats exports and builds an approval-first AI governance href", () => {
     const summary = buildDashboardAiGovernanceSummary({
       runs: [
