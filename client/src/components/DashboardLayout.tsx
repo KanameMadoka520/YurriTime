@@ -192,7 +192,6 @@ export default function DashboardLayout({
     <SidebarProvider
       open={sidebarOpen}
       onOpenChange={setSidebarOpen}
-      persistState={false}
       style={
         {
           "--sidebar-width": `${sidebarWidth}px`,
