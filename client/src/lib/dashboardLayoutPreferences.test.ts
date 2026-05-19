@@ -4,6 +4,7 @@ import {
   DASHBOARD_SIDEBAR_MAX_WIDTH,
   DASHBOARD_SIDEBAR_MIN_WIDTH,
   clampDashboardSidebarWidth,
+  parseDashboardSidebarOpenSetting,
   parseDashboardSidebarWidthSetting,
 } from "./dashboardLayoutPreferences";
 
@@ -28,5 +29,14 @@ describe("dashboardLayoutPreferences", () => {
       DASHBOARD_SIDEBAR_MAX_WIDTH
     );
     expect(parseDashboardSidebarWidthSetting("320")).toBe(320);
+  });
+
+  it("parses persisted sidebar open state safely", () => {
+    expect(parseDashboardSidebarOpenSetting("false")).toBe(false);
+    expect(parseDashboardSidebarOpenSetting("0")).toBe(false);
+    expect(parseDashboardSidebarOpenSetting("true")).toBe(true);
+    expect(parseDashboardSidebarOpenSetting("1")).toBe(true);
+    expect(parseDashboardSidebarOpenSetting(null)).toBe(true);
+    expect(parseDashboardSidebarOpenSetting("unexpected")).toBe(true);
   });
 });

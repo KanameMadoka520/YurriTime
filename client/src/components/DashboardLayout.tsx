@@ -22,11 +22,13 @@ import {
 import { getLoginUrl } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
 import {
+  DASHBOARD_SIDEBAR_OPEN_SETTING_KEY,
   DASHBOARD_SIDEBAR_DEFAULT_WIDTH,
   DASHBOARD_SIDEBAR_MAX_WIDTH,
   DASHBOARD_SIDEBAR_MIN_WIDTH,
   DASHBOARD_SIDEBAR_WIDTH_SETTING_KEY,
   clampDashboardSidebarWidth,
+  parseDashboardSidebarOpenSetting,
   parseDashboardSidebarWidthSetting,
 } from "@/lib/dashboardLayoutPreferences";
 import { trpc } from "@/lib/trpc";
@@ -63,28 +65,64 @@ export default function DashboardLayout({
       });
     },
   });
+  const sidebarOpenSettingQuery = trpc.settings.get.useQuery(
+    { key: DASHBOARD_SIDEBAR_OPEN_SETTING_KEY },
+    {
+      enabled: Boolean(user),
+      retry: false,
+      refetchOnWindowFocus: false,
+    }
+  );
+  const saveSidebarOpenMutation = trpc.settings.set.useMutation({
+    onSuccess: async () => {
+      await utils.settings.get.invalidate({
+        key: DASHBOARD_SIDEBAR_OPEN_SETTING_KEY,
+      });
+    },
+  });
   const [sidebarWidth, setSidebarWidth] = useState(
     DASHBOARD_SIDEBAR_DEFAULT_WIDTH
   );
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarWidthHydrated, setSidebarWidthHydrated] = useState(false);
   const [sidebarWidthSettingValue, setSidebarWidthSettingValue] = useState<
+    string | null
+  >(null);
+  const [sidebarOpenHydrated, setSidebarOpenHydrated] = useState(false);
+  const [sidebarOpenSettingValue, setSidebarOpenSettingValue] = useState<
     string | null
   >(null);
 
   useEffect(() => {
     if (!user) {
       setSidebarWidth(DASHBOARD_SIDEBAR_DEFAULT_WIDTH);
+      setSidebarOpen(true);
       setSidebarWidthHydrated(false);
       setSidebarWidthSettingValue(null);
+      setSidebarOpenHydrated(false);
+      setSidebarOpenSettingValue(null);
       return;
     }
-    if (sidebarWidthSettingQuery.isLoading) return;
+    if (sidebarWidthSettingQuery.isLoading || sidebarOpenSettingQuery.isLoading) {
+      return;
+    }
     setSidebarWidthSettingValue(sidebarWidthSettingQuery.data ?? null);
     setSidebarWidth(
       parseDashboardSidebarWidthSetting(sidebarWidthSettingQuery.data)
     );
+    setSidebarOpenSettingValue(sidebarOpenSettingQuery.data ?? null);
+    setSidebarOpen(
+      parseDashboardSidebarOpenSetting(sidebarOpenSettingQuery.data)
+    );
     setSidebarWidthHydrated(true);
-  }, [sidebarWidthSettingQuery.data, sidebarWidthSettingQuery.isLoading, user]);
+    setSidebarOpenHydrated(true);
+  }, [
+    sidebarOpenSettingQuery.data,
+    sidebarOpenSettingQuery.isLoading,
+    sidebarWidthSettingQuery.data,
+    sidebarWidthSettingQuery.isLoading,
+    user,
+  ]);
 
   useEffect(() => {
     if (!user || !sidebarWidthHydrated) return;
@@ -100,6 +138,23 @@ export default function DashboardLayout({
     sidebarWidth,
     sidebarWidthHydrated,
     sidebarWidthSettingValue,
+    user,
+  ]);
+
+  useEffect(() => {
+    if (!user || !sidebarOpenHydrated) return;
+    const serialized = String(sidebarOpen);
+    if (sidebarOpenSettingValue === serialized) return;
+    setSidebarOpenSettingValue(serialized);
+    saveSidebarOpenMutation.mutate({
+      key: DASHBOARD_SIDEBAR_OPEN_SETTING_KEY,
+      value: serialized,
+    });
+  }, [
+    saveSidebarOpenMutation,
+    sidebarOpen,
+    sidebarOpenHydrated,
+    sidebarOpenSettingValue,
     user,
   ]);
 
@@ -135,6 +190,9 @@ export default function DashboardLayout({
 
   return (
     <SidebarProvider
+      open={sidebarOpen}
+      onOpenChange={setSidebarOpen}
+      persistState={false}
       style={
         {
           "--sidebar-width": `${sidebarWidth}px`,
