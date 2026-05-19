@@ -39,6 +39,12 @@ export function hasMeaningfulLearningObservabilityRouteSeed(
   );
 }
 
+export function buildLearningObservabilityStorageKey(scopeKey?: string | null) {
+  return scopeKey
+    ? `${LEARNING_OBSERVABILITY_LOCAL_STATE_KEY}:${scopeKey}`
+    : LEARNING_OBSERVABILITY_LOCAL_STATE_KEY;
+}
+
 function toNonEmptyString(input: unknown) {
   return typeof input === "string" && input.trim().length > 0
     ? input.trim()
@@ -99,10 +105,14 @@ export function parsePersistedLearningObservabilityRouteSeed(
   };
 }
 
-export function readPersistedLearningObservabilityRouteSeed() {
+export function readPersistedLearningObservabilityRouteSeed(
+  scopeKey?: string | null
+) {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY);
+    const raw = window.localStorage.getItem(
+      buildLearningObservabilityStorageKey(scopeKey)
+    );
     if (!raw) return null;
     const parsed = parsePersistedLearningObservabilityRouteSeed(JSON.parse(raw));
     return hasMeaningfulLearningObservabilityRouteSeed(parsed) ? parsed : null;
@@ -112,16 +122,18 @@ export function readPersistedLearningObservabilityRouteSeed() {
 }
 
 export function writePersistedLearningObservabilityRouteSeed(
-  seed: LearningObservabilityRouteSeed
+  seed: LearningObservabilityRouteSeed,
+  scopeKey?: string | null
 ) {
   if (typeof window === "undefined") return;
   try {
+    const storageKey = buildLearningObservabilityStorageKey(scopeKey);
     if (!hasMeaningfulLearningObservabilityRouteSeed(seed)) {
-      window.localStorage.removeItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY);
+      window.localStorage.removeItem(storageKey);
       return;
     }
     window.localStorage.setItem(
-      LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
+      storageKey,
       JSON.stringify(seed)
     );
   } catch {
@@ -129,10 +141,12 @@ export function writePersistedLearningObservabilityRouteSeed(
   }
 }
 
-export function clearPersistedLearningObservabilityRouteSeed() {
+export function clearPersistedLearningObservabilityRouteSeed(
+  scopeKey?: string | null
+) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.removeItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY);
+    window.localStorage.removeItem(buildLearningObservabilityStorageKey(scopeKey));
   } catch {
     // Ignore local persistence failures.
   }

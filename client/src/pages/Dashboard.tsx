@@ -2212,6 +2212,7 @@ export default function Dashboard() {
                   ...aiGovernanceSummary,
                   actionQueue: visibleGovernanceActionQueue,
                 }}
+                persistenceScopeKey={user ? `user-${user.id}` : null}
                 runLogPresets={aiRunLogPresets}
                 onSaveRunLogPreset={handleSaveAiRunLogPreset}
                 onOpenRunLogPreset={handleOpenAiRunLogPreset}

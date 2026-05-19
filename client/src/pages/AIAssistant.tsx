@@ -560,7 +560,10 @@ function getAiAssistantScrollTargetId(sectionId: string) {
 export default function AIAssistant() {
   const [, setLocation] = useLocation();
   const routeSearch = useSearch();
-  const { loading } = useAuth({ redirectOnUnauthenticated: true });
+  const { loading, user } = useAuth({ redirectOnUnauthenticated: true });
+  const learningObservabilityScopeKey = user
+    ? `user-${user.id}`
+    : null;
   const { registerScrollTarget, scrollToTarget } =
     useScrollTargetRegistry<string>();
   const utils = trpc.useUtils();
@@ -872,9 +875,11 @@ export default function AIAssistant() {
 
   useEffect(() => {
     setPersistedLearningPlanRouteSeed(
-      readPersistedLearningObservabilityRouteSeed()
+      readPersistedLearningObservabilityRouteSeed(
+        learningObservabilityScopeKey
+      )
     );
-  }, []);
+  }, [learningObservabilityScopeKey]);
 
   const routeIntent = useMemo(
     () => parseAiAssistantRoute(routeSearch),
@@ -5257,7 +5262,9 @@ export default function AIAssistant() {
                     size="sm"
                     variant="ghost"
                     onClick={() => {
-                      clearPersistedLearningObservabilityRouteSeed();
+                      clearPersistedLearningObservabilityRouteSeed(
+                        learningObservabilityScopeKey
+                      );
                       setPersistedLearningPlanRouteSeed(null);
                     }}
                   >
@@ -5283,11 +5290,14 @@ export default function AIAssistant() {
               onJumpToApprovals={() => scrollToSection("ai-approval-inbox")}
               onJumpToAutomation={() => scrollToSection("ai-automation-panel")}
               onClearRouteSeed={() => {
-                clearPersistedLearningObservabilityRouteSeed();
+                clearPersistedLearningObservabilityRouteSeed(
+                  learningObservabilityScopeKey
+                );
                 setLearningPlanRouteSeed(null);
                 setPersistedLearningPlanRouteSeed(null);
                 setLocation("/ai", { replace: true });
               }}
+              persistenceScopeKey={learningObservabilityScopeKey}
               routeSeed={learningPlanRouteSeed ?? persistedLearningPlanRouteSeed}
             />
           </Suspense>

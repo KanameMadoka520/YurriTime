@@ -85,6 +85,7 @@ type CompletedDashboardAiGovernanceAction = {
 
 type DashboardAiGovernanceCardProps = {
   summary: DashboardAiGovernanceSummary;
+  persistenceScopeKey?: string | null;
   runLogPresets?: AiRunLogPreset[];
   onSaveRunLogPreset?: (input: {
     label: string;
@@ -200,6 +201,7 @@ function formatGovernanceActionCompletedAt(value: string) {
 
 export function DashboardAiGovernanceCard({
   summary,
+  persistenceScopeKey = null,
   runLogPresets = [],
   onSaveRunLogPreset,
   onOpenRunLogPreset,
@@ -293,8 +295,10 @@ export function DashboardAiGovernanceCard({
     persistedObservabilitySeed !== null;
 
   useEffect(() => {
-    setPersistedObservabilitySeed(readPersistedLearningObservabilityRouteSeed());
-  }, []);
+    setPersistedObservabilitySeed(
+      readPersistedLearningObservabilityRouteSeed(persistenceScopeKey)
+    );
+  }, [persistenceScopeKey]);
 
   const handleCopyLearningObservabilityHref = async (
     label: string,
@@ -311,7 +315,7 @@ export function DashboardAiGovernanceCard({
   };
 
   const handleClearPersistedObservabilitySeed = () => {
-    clearPersistedLearningObservabilityRouteSeed();
+    clearPersistedLearningObservabilityRouteSeed(persistenceScopeKey);
     setPersistedObservabilitySeed(null);
     toast.success("已清除保存的学习闭环诊断");
   };

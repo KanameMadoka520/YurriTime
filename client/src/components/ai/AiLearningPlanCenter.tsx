@@ -52,6 +52,7 @@ type AiLearningPlanCenterProps = {
   onJumpToApprovals: () => void;
   onJumpToAutomation: () => void;
   onClearRouteSeed?: () => void;
+  persistenceScopeKey?: string | null;
   routeSeed?: LearningObservabilityRouteSeed | null;
 };
 
@@ -143,6 +144,7 @@ export function AiLearningPlanCenter({
   onJumpToApprovals,
   onJumpToAutomation,
   onClearRouteSeed,
+  persistenceScopeKey = null,
   routeSeed = null,
 }: AiLearningPlanCenterProps) {
   const utils = trpc.useUtils();
@@ -176,13 +178,14 @@ export function AiLearningPlanCenter({
   useEffect(() => {
     if (typeof window === "undefined" || routeSeed) return;
     try {
-      const parsed = readPersistedLearningObservabilityRouteSeed();
-      if (!parsed) return;
-      setPersistedRouteSeed(parsed);
+      const scoped =
+        readPersistedLearningObservabilityRouteSeed(persistenceScopeKey);
+      if (!scoped) return;
+      setPersistedRouteSeed(scoped);
     } catch {
       // Ignore malformed persisted observability state.
     }
-  }, [routeSeed]);
+  }, [persistenceScopeKey, routeSeed]);
 
   useEffect(() => {
     if (!effectiveRouteSeed) return;
@@ -711,11 +714,11 @@ export function AiLearningPlanCenter({
       writePersistedLearningObservabilityRouteSeed({
         ...currentObservabilityRouteState,
         key: `persisted-${Date.now()}`,
-      });
+      }, persistenceScopeKey);
     } catch {
       // Ignore local persistence failures.
     }
-  }, [currentObservabilityRouteState]);
+  }, [currentObservabilityRouteState, persistenceScopeKey]);
   const observabilityShareHref = useMemo(() => {
     const href = buildLearningObservabilityHref(currentObservabilityRouteState);
     if (typeof window === "undefined") return href;
@@ -794,7 +797,7 @@ export function AiLearningPlanCenter({
     setOpenAuditItems([]);
     setOpenAgentItems([]);
     setOpenReceiptItems([]);
-    clearPersistedLearningObservabilityRouteSeed();
+    clearPersistedLearningObservabilityRouteSeed(persistenceScopeKey);
     onClearRouteSeed?.();
   };
 

@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  buildLearningObservabilityStorageKey,
   LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
   formatLearningObservabilityRouteSeedLabel,
   hasMeaningfulLearningObservabilityRouteSeed,
@@ -78,6 +79,44 @@ describe("learningObservabilityRouteState", () => {
     expect(
       window.localStorage.getItem(LEARNING_OBSERVABILITY_LOCAL_STATE_KEY)
     ).toContain("learning-generate-1");
+  });
+
+  it("isolates persisted observability state by optional scope key", () => {
+    writePersistedLearningObservabilityRouteSeed(
+      {
+        key: "user-a",
+        view: "receipts",
+        receiptKey: "receipt-a",
+      },
+      "user-a"
+    );
+    writePersistedLearningObservabilityRouteSeed(
+      {
+        key: "user-b",
+        view: "receipts",
+        receiptKey: "receipt-b",
+      },
+      "user-b"
+    );
+
+    expect(
+      window.localStorage.getItem(buildLearningObservabilityStorageKey("user-a"))
+    ).toContain("receipt-a");
+    expect(
+      window.localStorage.getItem(buildLearningObservabilityStorageKey("user-b"))
+    ).toContain("receipt-b");
+    expect(readPersistedLearningObservabilityRouteSeed("user-a")?.receiptKey).toBe(
+      "receipt-a"
+    );
+    expect(readPersistedLearningObservabilityRouteSeed("user-b")?.receiptKey).toBe(
+      "receipt-b"
+    );
+
+    clearPersistedLearningObservabilityRouteSeed("user-a");
+    expect(readPersistedLearningObservabilityRouteSeed("user-a")).toBeNull();
+    expect(readPersistedLearningObservabilityRouteSeed("user-b")?.receiptKey).toBe(
+      "receipt-b"
+    );
   });
 
   it("formats governance action labels for persisted resume entrypoints", () => {
