@@ -161,13 +161,6 @@ export function buildLearningObservabilityHref(
 export function formatLearningObservabilityRouteSeedLabel(
   seed: LearningObservabilityRouteSeed
 ) {
-  const hasFocusedObject = Boolean(
-    seed.auditEventId ||
-      seed.governanceActionId ||
-      seed.agentEnvelopeId ||
-      seed.receiptKey ||
-      seed.draftId
-  );
   const focusLabel =
     seed.auditEventId
       ? `审计 ${seed.auditEventId}`
@@ -181,9 +174,6 @@ export function formatLearningObservabilityRouteSeedLabel(
             ? `草稿 ${seed.draftId}`
             : "学习闭环观测";
   const viewLabel = seed.view ? ` · ${seed.view}` : "";
-  if (hasFocusedObject) {
-    return `${focusLabel}${viewLabel}`;
-  }
 
   const filterSegments = [
     seed.observabilitySearch ? `搜索 ${seed.observabilitySearch}` : null,

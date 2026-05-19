@@ -834,6 +834,9 @@ describe("AIAssistant route hydration", () => {
     const banner = await screen.findByTestId("learning-plan-resume-banner");
     expect(banner.textContent).toContain("继续上次学习闭环诊断");
     expect(banner.textContent).toContain("回执 learning-generate-1 · receipts");
+    expect(banner.textContent).toContain("搜索 draft");
+    expect(banner.textContent).toContain("草稿 approved");
+    expect(banner.textContent).toContain("治理 pending");
     const resumeHref = new URL(
       String(
         within(banner).getByRole("link", { name: "继续查看" }).getAttribute(

@@ -1090,6 +1090,7 @@ describe("DashboardAiGovernanceCard", () => {
         learningView: "agents",
         learningAgentEnvelopeId: "agent_1",
         learningObservabilitySearch: "planner",
+        learningGovernanceStatusFilter: "pending",
       })
     );
 
@@ -1100,6 +1101,8 @@ describe("DashboardAiGovernanceCard", () => {
     );
     expect(resume.textContent).toContain("继续上次诊断");
     expect(resume.textContent).toContain("Envelope agent_1 · agents");
+    expect(resume.textContent).toContain("搜索 planner");
+    expect(resume.textContent).toContain("治理 pending");
     const href = new URL(
       String(
         within(resume).getByRole("link", { name: "继续查看" }).getAttribute(

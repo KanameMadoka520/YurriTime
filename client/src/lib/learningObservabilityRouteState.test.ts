@@ -87,8 +87,9 @@ describe("learningObservabilityRouteState", () => {
         view: "governance",
         governanceActionId: "gov_1",
         draftId: "draft_1",
+        governanceStatusFilter: "pending",
       })
-    ).toBe("治理动作 gov_1 · governance");
+    ).toBe("治理动作 gov_1 · governance · 治理 pending");
   });
 
   it("formats filter-only observability labels with readable filter summary", () => {
@@ -100,5 +101,19 @@ describe("learningObservabilityRouteState", () => {
         governanceStatusFilter: "pending",
       })
     ).toBe("学习闭环观测 · 搜索 planner · 草稿 approved · 治理 pending");
+  });
+
+  it("formats focused receipt labels with attached filter summary", () => {
+    expect(
+      formatLearningObservabilityRouteSeedLabel({
+        key: "receipt",
+        view: "receipts",
+        receiptKey: "learning-generate-1",
+        observabilitySearch: "draft",
+        draftStateFilter: "approved",
+      })
+    ).toBe(
+      "回执 learning-generate-1 · receipts · 搜索 draft · 草稿 approved"
+    );
   });
 });
