@@ -121,6 +121,30 @@ scripts\sync-local-yurritime.bat "D:\YurriTime" --mirror
 - 默认会排除 `.git`、`node_modules`、`dist`、`.planning`、`data`、临时目录和本地 `.env`
 - `-Mirror` 会删除目标目录中多余的文件，使用前先确认目标路径正确
 
+如果你希望把“有 `DATABASE_URL` 时先迁移、然后再同步代码”收敛成一步，可直接执行：
+
+```powershell
+.\scripts\finalize-local-yurritime.ps1 -TargetDir "D:\YurriTime"
+```
+
+如果当前是 MySQL 模式，也可以显式传入连接串：
+
+```powershell
+.\scripts\finalize-local-yurritime.ps1 -TargetDir "D:\YurriTime" -DatabaseUrl "mysql://root:password@127.0.0.1:3306/yurritime"
+```
+
+批处理包装器：
+
+```bat
+scripts\finalize-local-yurritime.bat "D:\YurriTime"
+```
+
+跨平台 Node 方式：
+
+```powershell
+npm run finalize:local -- --target "D:\YurriTime"
+```
+
 默认地址：
 
 ```text

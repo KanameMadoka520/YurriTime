@@ -9,6 +9,7 @@ const EXCLUDED_DIRS = new Set([
   ".git",
   "node_modules",
   "dist",
+  "coverage",
   ".planning",
   "data",
   "tmp",

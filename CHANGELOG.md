@@ -12,6 +12,7 @@
 ### Added
 
 - 新增 [Windows 构建与部署指南（中文）](./WINDOWS_BUILD_ZH.md)，覆盖本地 server 模式、MySQL 模式、`pnpm db:push` 前提、生产启动与常见故障排查。
+- 新增 `finalize:local` / `finalize-local-yurritime` 跨平台脚本，可在需要时先执行安全的 `db:push`，再把当前仓库同步到另一份本地 YurriTime 目录。
 - AI 智能行动中心支持带条件的自定义推荐规则，可按星期、最近记录类型和最近记录数量影响推荐排序。
 - 自定义推荐规则支持模板、JSON 导入/导出、合并导入、替换导入和 Dashboard 生效状态提示。
 - 推荐调试面板会显示自定义规则候选来源和未生效原因。

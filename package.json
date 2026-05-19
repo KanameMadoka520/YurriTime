@@ -21,7 +21,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "pnpm db:generate && pnpm db:migrate",
     "db:push:safe": "node ./scripts/run-db-push.mjs",
-    "sync:local": "node ./scripts/sync-local-yurritime.mjs"
+    "sync:local": "node ./scripts/sync-local-yurritime.mjs",
+    "finalize:local": "node ./scripts/finalize-local-yurritime.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.693.0",

@@ -199,6 +199,24 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 npm run db:push:safe -- --database-url "mysql://root:password@127.0.0.1:3306/yurritime"
 ```
 
+如果你希望把“需要迁移时先迁移、然后把代码同步到另一份本地 YurriTime 目录”收敛成一步，可使用：
+
+```powershell
+.\scripts\finalize-local-yurritime.ps1 -TargetDir "D:\YurriTime"
+```
+
+如果当前是 MySQL 模式，也可以直接传连接串：
+
+```powershell
+.\scripts\finalize-local-yurritime.ps1 -TargetDir "D:\YurriTime" -DatabaseUrl "mysql://root:password@127.0.0.1:3306/yurritime"
+```
+
+跨平台场景也可以：
+
+```bash
+npm run finalize:local -- --target "/path/to/YurriTime"
+```
+
 同步当前仓库到另一份本地 YurriTime 目录时，可使用：
 
 ```bat
