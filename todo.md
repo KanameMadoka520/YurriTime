@@ -5,7 +5,7 @@
 - [x] Create tRPC routers for all data CRUD operations
 - [x] Update frontend to use tRPC instead of localStorage for app data
 - [x] Add file upload/management UI
-- [ ] Run database migrations (pnpm db:push) in a real MySQL environment (preflight script ready)
+- [x] Run database migrations (pnpm db:push) in a real MySQL environment
 - [x] Write vitest tests for new backend functionality
 - [x] Generate Chinese Windows build documentation
 - [ ] Copy updated source files to user's local YurriTime folder (sync script ready; still needs target path and execution)
