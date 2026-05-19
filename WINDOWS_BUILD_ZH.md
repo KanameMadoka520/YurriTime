@@ -208,6 +208,12 @@ pnpm db:push
 scripts\run-db-push.bat
 ```
 
+如果你不想先修改 `.env`，也可以直接把连接串传给 PowerShell 脚本：
+
+```powershell
+.\scripts\run-db-push.ps1 -DatabaseUrl "mysql://root:password@127.0.0.1:3306/yurritime"
+```
+
 说明：
 
 - 只有在你启用了 MySQL 模式时才需要这一步

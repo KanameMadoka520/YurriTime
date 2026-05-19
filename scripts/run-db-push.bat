@@ -10,5 +10,9 @@ if errorlevel 1 (
   exit /b 1
 )
 
-powershell -ExecutionPolicy Bypass -File "%~dp0run-db-push.ps1"
+if "%~1"=="" (
+  powershell -ExecutionPolicy Bypass -File "%~dp0run-db-push.ps1"
+) else (
+  powershell -ExecutionPolicy Bypass -File "%~dp0run-db-push.ps1" -DatabaseUrl "%~1"
+)
 exit /b %ERRORLEVEL%
