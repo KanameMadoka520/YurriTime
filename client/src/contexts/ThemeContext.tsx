@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { APP_THEME_SETTING_KEY, parseThemeSetting, type AppTheme } from "@/lib/themePreferences";
+import { trpc } from "@/lib/trpc";
 
-type Theme = "light" | "dark";
+type Theme = AppTheme;
 
 interface ThemeContextType {
   theme: Theme;
@@ -21,13 +24,50 @@ export function ThemeProvider({
   defaultTheme = "light",
   switchable = false,
 }: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(() => {
-    if (switchable) {
-      const stored = localStorage.getItem("theme");
-      return (stored as Theme) || defaultTheme;
+  const utils = trpc.useUtils();
+  const { user } = useAuth();
+  const themeSettingQuery = trpc.settings.get.useQuery(
+    { key: APP_THEME_SETTING_KEY },
+    {
+      enabled: switchable && Boolean(user),
+      retry: false,
+      refetchOnWindowFocus: false,
     }
-    return defaultTheme;
+  );
+  const saveThemeSettingMutation = trpc.settings.set.useMutation({
+    onSuccess: async () => {
+      await utils.settings.get.invalidate({ key: APP_THEME_SETTING_KEY });
+    },
   });
+  const [theme, setTheme] = useState<Theme>(defaultTheme);
+  const [themeHydrated, setThemeHydrated] = useState(false);
+  const [themeSettingValue, setThemeSettingValue] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!switchable) {
+      setTheme(defaultTheme);
+      setThemeHydrated(true);
+      return;
+    }
+
+    if (!user) {
+      setTheme(defaultTheme);
+      setThemeHydrated(true);
+      setThemeSettingValue(null);
+      return;
+    }
+
+    if (themeSettingQuery.isLoading) return;
+    setThemeSettingValue(themeSettingQuery.data ?? null);
+    setTheme(parseThemeSetting(themeSettingQuery.data, defaultTheme));
+    setThemeHydrated(true);
+  }, [
+    defaultTheme,
+    switchable,
+    themeSettingQuery.data,
+    themeSettingQuery.isLoading,
+    user,
+  ]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -37,10 +77,24 @@ export function ThemeProvider({
       root.classList.remove("dark");
     }
 
-    if (switchable) {
-      localStorage.setItem("theme", theme);
-    }
-  }, [theme, switchable]);
+  }, [theme]);
+
+  useEffect(() => {
+    if (!switchable || !user || !themeHydrated) return;
+    if (themeSettingValue === theme) return;
+    setThemeSettingValue(theme);
+    saveThemeSettingMutation.mutate({
+      key: APP_THEME_SETTING_KEY,
+      value: theme,
+    });
+  }, [
+    saveThemeSettingMutation,
+    switchable,
+    theme,
+    themeHydrated,
+    themeSettingValue,
+    user,
+  ]);
 
   const toggleTheme = switchable
     ? () => {
