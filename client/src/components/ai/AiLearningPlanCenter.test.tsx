@@ -426,6 +426,37 @@ describe("AiLearningPlanCenter", () => {
     expect(copiedLink).toContain("learningReceiptActionFilter=generate-draft");
   });
 
+  it("copies a filter-only observability share link without forcing an audit view", async () => {
+    mocks.learningCenterState = createLearningState();
+    const writeText = vi.fn(async (_value: string) => undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(
+      <AiLearningPlanCenter
+        onJumpToApprovals={vi.fn()}
+        onJumpToAutomation={vi.fn()}
+      />
+    );
+
+    fireEvent.change(
+      screen.getByPlaceholderText("搜索草稿 / 治理 / 审计 / agent / receipt"),
+      {
+        target: { value: "planner" },
+      }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "复制筛选深链" }));
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const copiedLink = String(writeText.mock.calls[0]?.[0] ?? "");
+    expect(copiedLink).toContain("learningObservabilitySearch=planner");
+    expect(copiedLink).not.toContain("learningView=");
+  });
+
   it("copies a focused observability deep link with current filters and can reset filters", async () => {
     mocks.learningCenterState = createLearningState();
     const writeText = vi.fn(async (_value: string) => undefined);

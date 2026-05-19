@@ -608,7 +608,7 @@ export function AiLearningPlanCenter({
   const currentObservabilityRouteState = useMemo(
     () => ({
       key: `observability-${Date.now()}`,
-      view: effectiveRouteSeed?.view ?? "audit",
+      view: effectiveRouteSeed?.view,
       draftId: effectiveRouteSeed?.draftId,
       governanceActionId: effectiveRouteSeed?.governanceActionId,
       auditEventId: effectiveRouteSeed?.auditEventId,
