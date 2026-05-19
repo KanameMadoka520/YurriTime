@@ -21,6 +21,15 @@ import {
 } from "@/components/ui/sidebar";
 import { getLoginUrl } from "@/const";
 import { useIsMobile } from "@/hooks/useMobile";
+import {
+  DASHBOARD_SIDEBAR_DEFAULT_WIDTH,
+  DASHBOARD_SIDEBAR_MAX_WIDTH,
+  DASHBOARD_SIDEBAR_MIN_WIDTH,
+  DASHBOARD_SIDEBAR_WIDTH_SETTING_KEY,
+  clampDashboardSidebarWidth,
+  parseDashboardSidebarWidthSetting,
+} from "@/lib/dashboardLayoutPreferences";
+import { trpc } from "@/lib/trpc";
 import { LayoutDashboard, LogOut, PanelLeft, Users } from "lucide-react";
 import { CSSProperties, useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
@@ -32,25 +41,67 @@ const menuItems = [
   { icon: Users, label: "Page 2", path: "/some-path" },
 ];
 
-const SIDEBAR_WIDTH_KEY = "sidebar-width";
-const DEFAULT_WIDTH = 280;
-const MIN_WIDTH = 200;
-const MAX_WIDTH = 480;
-
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [sidebarWidth, setSidebarWidth] = useState(() => {
-    const saved = localStorage.getItem(SIDEBAR_WIDTH_KEY);
-    return saved ? parseInt(saved, 10) : DEFAULT_WIDTH;
-  });
+  const utils = trpc.useUtils();
   const { loading, user } = useAuth();
+  const sidebarWidthSettingQuery = trpc.settings.get.useQuery(
+    { key: DASHBOARD_SIDEBAR_WIDTH_SETTING_KEY },
+    {
+      enabled: Boolean(user),
+      retry: false,
+      refetchOnWindowFocus: false,
+    }
+  );
+  const saveSidebarWidthMutation = trpc.settings.set.useMutation({
+    onSuccess: async () => {
+      await utils.settings.get.invalidate({
+        key: DASHBOARD_SIDEBAR_WIDTH_SETTING_KEY,
+      });
+    },
+  });
+  const [sidebarWidth, setSidebarWidth] = useState(
+    DASHBOARD_SIDEBAR_DEFAULT_WIDTH
+  );
+  const [sidebarWidthHydrated, setSidebarWidthHydrated] = useState(false);
+  const [sidebarWidthSettingValue, setSidebarWidthSettingValue] = useState<
+    string | null
+  >(null);
 
   useEffect(() => {
-    localStorage.setItem(SIDEBAR_WIDTH_KEY, sidebarWidth.toString());
-  }, [sidebarWidth]);
+    if (!user) {
+      setSidebarWidth(DASHBOARD_SIDEBAR_DEFAULT_WIDTH);
+      setSidebarWidthHydrated(false);
+      setSidebarWidthSettingValue(null);
+      return;
+    }
+    if (sidebarWidthSettingQuery.isLoading) return;
+    setSidebarWidthSettingValue(sidebarWidthSettingQuery.data ?? null);
+    setSidebarWidth(
+      parseDashboardSidebarWidthSetting(sidebarWidthSettingQuery.data)
+    );
+    setSidebarWidthHydrated(true);
+  }, [sidebarWidthSettingQuery.data, sidebarWidthSettingQuery.isLoading, user]);
+
+  useEffect(() => {
+    if (!user || !sidebarWidthHydrated) return;
+    const serialized = String(clampDashboardSidebarWidth(sidebarWidth));
+    if (sidebarWidthSettingValue === serialized) return;
+    setSidebarWidthSettingValue(serialized);
+    saveSidebarWidthMutation.mutate({
+      key: DASHBOARD_SIDEBAR_WIDTH_SETTING_KEY,
+      value: serialized,
+    });
+  }, [
+    saveSidebarWidthMutation,
+    sidebarWidth,
+    sidebarWidthHydrated,
+    sidebarWidthSettingValue,
+    user,
+  ]);
 
   if (loading) {
     return <DashboardLayoutSkeleton />
@@ -127,8 +178,11 @@ function DashboardLayoutContent({
 
       const sidebarLeft = sidebarRef.current?.getBoundingClientRect().left ?? 0;
       const newWidth = e.clientX - sidebarLeft;
-      if (newWidth >= MIN_WIDTH && newWidth <= MAX_WIDTH) {
-        setSidebarWidth(newWidth);
+      if (
+        newWidth >= DASHBOARD_SIDEBAR_MIN_WIDTH &&
+        newWidth <= DASHBOARD_SIDEBAR_MAX_WIDTH
+      ) {
+        setSidebarWidth(clampDashboardSidebarWidth(newWidth));
       }
     };
 
