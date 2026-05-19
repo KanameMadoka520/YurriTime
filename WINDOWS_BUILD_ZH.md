@@ -88,6 +88,23 @@ start.bat
 - 启动 `pnpm dev`
 - 把日志写到 `start.log`
 
+如果你需要把当前仓库同步到另一个本地 YurriTime 文件夹，可使用：
+
+```powershell
+.\scripts\sync-local-yurritime.ps1 -TargetDir "D:\YurriTime"
+```
+
+如果你明确希望目标目录和当前仓库完全镜像一致，可加：
+
+```powershell
+.\scripts\sync-local-yurritime.ps1 -TargetDir "D:\YurriTime" -Mirror
+```
+
+说明：
+
+- 默认会排除 `.git`、`node_modules`、`dist`、`.planning`、`data`、临时目录和本地 `.env`
+- `-Mirror` 会删除目标目录中多余的文件，使用前先确认目标路径正确
+
 默认地址：
 
 ```text
