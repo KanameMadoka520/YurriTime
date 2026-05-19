@@ -90,4 +90,15 @@ describe("learningObservabilityRouteState", () => {
       })
     ).toBe("治理动作 gov_1 · governance");
   });
+
+  it("formats filter-only observability labels with readable filter summary", () => {
+    expect(
+      formatLearningObservabilityRouteSeedLabel({
+        key: "filters",
+        observabilitySearch: "planner",
+        draftStateFilter: "approved",
+        governanceStatusFilter: "pending",
+      })
+    ).toBe("学习闭环观测 · 搜索 planner · 草稿 approved · 治理 pending");
+  });
 });

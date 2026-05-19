@@ -161,6 +161,13 @@ export function buildLearningObservabilityHref(
 export function formatLearningObservabilityRouteSeedLabel(
   seed: LearningObservabilityRouteSeed
 ) {
+  const hasFocusedObject = Boolean(
+    seed.auditEventId ||
+      seed.governanceActionId ||
+      seed.agentEnvelopeId ||
+      seed.receiptKey ||
+      seed.draftId
+  );
   const focusLabel =
     seed.auditEventId
       ? `审计 ${seed.auditEventId}`
@@ -174,5 +181,19 @@ export function formatLearningObservabilityRouteSeedLabel(
             ? `草稿 ${seed.draftId}`
             : "学习闭环观测";
   const viewLabel = seed.view ? ` · ${seed.view}` : "";
-  return `${focusLabel}${viewLabel}`;
+  if (hasFocusedObject) {
+    return `${focusLabel}${viewLabel}`;
+  }
+
+  const filterSegments = [
+    seed.observabilitySearch ? `搜索 ${seed.observabilitySearch}` : null,
+    seed.draftStateFilter ? `草稿 ${seed.draftStateFilter}` : null,
+    seed.governanceStatusFilter ? `治理 ${seed.governanceStatusFilter}` : null,
+    seed.auditEventFilter ? `审计 ${seed.auditEventFilter}` : null,
+    seed.agentStatusFilter ? `Agent ${seed.agentStatusFilter}` : null,
+    seed.receiptActionFilter ? `回执 ${seed.receiptActionFilter}` : null,
+  ].filter((segment): segment is string => Boolean(segment));
+  const filterLabel =
+    filterSegments.length > 0 ? ` · ${filterSegments.join(" · ")}` : "";
+  return `${focusLabel}${viewLabel}${filterLabel}`;
 }

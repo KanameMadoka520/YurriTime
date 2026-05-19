@@ -873,6 +873,36 @@ describe("AIAssistant route hydration", () => {
     expect(screen.queryByTestId("learning-plan-resume-banner")).toBeNull();
   });
 
+  it("shows a readable filter summary for filter-only persisted observability state", async () => {
+    window.localStorage.setItem(
+      LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
+      JSON.stringify({
+        key: "persisted-learning-filters",
+        learningObservabilitySearch: "planner",
+        learningDraftStateFilter: "approved",
+        learningGovernanceStatusFilter: "pending",
+      })
+    );
+
+    render(<AIAssistant />);
+
+    const banner = await screen.findByTestId("learning-plan-resume-banner");
+    expect(banner.textContent).toContain("学习闭环观测");
+    expect(banner.textContent).toContain("搜索 planner");
+    expect(banner.textContent).toContain("草稿 approved");
+    expect(banner.textContent).toContain("治理 pending");
+
+    const routeSeedPayload = screen
+      .getByTestId("learning-plan-center")
+      .querySelector("[data-route-seed]")
+      ?.getAttribute("data-route-seed");
+    expect(JSON.parse(routeSeedPayload ?? "null")).toMatchObject({
+      observabilitySearch: "planner",
+      draftStateFilter: "approved",
+      governanceStatusFilter: "pending",
+    });
+  });
+
   it("ignores blank persisted observability state on /ai", async () => {
     window.localStorage.setItem(
       LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
