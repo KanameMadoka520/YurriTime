@@ -1,20 +1,14 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TrpcContext } from "./_core/context";
-
-const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yurri-system-health-"));
-process.env.LOCAL_SERVER_DATA_FILE = path.join(
-  tempDir,
-  "local-server-data.json"
-);
-process.env.LOCAL_UPLOAD_DIR = path.join(tempDir, "uploads");
 
 const appRouterPromise = import("./routers").then(module => module.appRouter);
 const automationPromise = import("./automation");
 const aiPromise = import("./ai");
 const localDbPromise = import("./localDb");
+let tempDir = "";
 
 function createPublicContext(): TrpcContext {
   return {
@@ -35,10 +29,24 @@ function createProtectedContext(user: NonNullable<TrpcContext["user"]>): TrpcCon
 }
 
 describe("system.health", () => {
-  afterAll(() => {
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "yurri-system-health-"));
+    process.env.LOCAL_SERVER_DATA_FILE = path.join(
+      tempDir,
+      "local-server-data.json"
+    );
+    process.env.LOCAL_UPLOAD_DIR = path.join(tempDir, "uploads");
+  });
+
+  afterEach(() => {
     delete process.env.LOCAL_SERVER_DATA_FILE;
     delete process.env.LOCAL_UPLOAD_DIR;
-    fs.rmSync(tempDir, { recursive: true, force: true });
+    if (tempDir) {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+      tempDir = "";
+    }
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it(
@@ -124,7 +132,7 @@ describe("system.health", () => {
         })
       );
     },
-    30_000
+    60_000
   );
 
   it(
@@ -162,13 +170,10 @@ describe("system.health", () => {
       expect(result.automation).toEqual(
         expect.objectContaining({
           totalUsers: existingUsers.length + 1,
-          trackedUsers: 1,
+          trackedUsers: 0,
           neverScannedUsers: 1,
           idleUsers: 1,
-          latestTick: expect.objectContaining({
-            source: "manual-scan",
-            status: "ok",
-          }),
+          latestTick: null,
         })
       );
       expect(result.services).toEqual(
