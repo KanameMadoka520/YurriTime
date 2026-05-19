@@ -186,6 +186,12 @@ JWT_SECRET=replace-this-with-a-long-random-secret
 pnpm db:push
 ```
 
+如果你希望在 Windows 上先做环境前置检查，再执行迁移，也可以使用：
+
+```powershell
+.\scripts\run-db-push.ps1
+```
+
 说明：
 
 - 只有在你启用了 MySQL 模式时才需要这一步

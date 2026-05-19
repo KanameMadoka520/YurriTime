@@ -187,6 +187,12 @@ PowerShell 启动示例：
 powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
+如果你要在 Windows 下执行数据库迁移，建议优先使用：
+
+```powershell
+.\scripts\run-db-push.ps1
+```
+
 ### 通用开发启动
 
 ```bash
