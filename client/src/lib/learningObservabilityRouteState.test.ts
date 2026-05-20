@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   buildLearningObservabilityStorageKey,
+  clearPersistedLearningObservabilityRouteSeed,
   LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
   formatLearningObservabilityRouteSeedLabel,
   hasMeaningfulLearningObservabilityRouteSeed,

@@ -209,6 +209,7 @@ vi.mock("@/lib/trpc", () => ({
       ai: {
         listRuns: { invalidate: vi.fn() },
         getConfig: { invalidate: vi.fn() },
+        getLearningCenter: { invalidate: vi.fn() },
       },
       automation: {
         listRules: { invalidate: vi.fn() },
@@ -321,16 +322,25 @@ vi.mock("@/lib/trpc", () => ({
       generatePlan: {
         useMutation: () => mocks.createMutation(),
       },
+      generateLearningPlanDraft: {
+        useMutation: () => mocks.createMutation(),
+      },
       approveLearningPlanDraft: {
         useMutation: () => mocks.createMutation(),
       },
       activateLearningPlanDraft: {
         useMutation: () => mocks.createMutation(),
       },
+      replayLearningPlanDraft: {
+        useMutation: () => mocks.createMutation(),
+      },
       resolveLearningGovernanceAction: {
         useMutation: () => mocks.createMutation(),
       },
       applyLearningAutomationRecommendation: {
+        useMutation: () => mocks.createMutation(),
+      },
+      undoLearningPlanActivation: {
         useMutation: () => mocks.createMutation(),
       },
       undoLearningAutomationRecommendation: {

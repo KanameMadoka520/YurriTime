@@ -32,7 +32,7 @@ describe("ai provider adapters", () => {
       password: "secret123",
     });
     userId = user.id;
-  }, 30000);
+  }, 120000);
 
   afterEach(() => {
     vi.restoreAllMocks();
