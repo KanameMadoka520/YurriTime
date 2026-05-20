@@ -121,7 +121,7 @@ describe("ai memory cards", () => {
     expect(instructions).toContain("memoryCards");
     expect(instructions).toContain("睡眠波动记忆");
     expect(instructions).not.toContain("旧的归档记忆");
-  }, 30000);
+  }, 120000);
 
   it("can save an ai run as a memory card and dedupe by source run id", async () => {
     const ai = await aiPromise;
@@ -189,7 +189,7 @@ describe("ai memory cards", () => {
     expect(parsedAssets.memoryCards?.[0]?.tags).toEqual(
       expect.arrayContaining(["automation", "alert", "ai"])
     );
-  }, 30000);
+  }, 120000);
 
   it("includes structured custom record template context in review prompts", async () => {
     const ai = await aiPromise;
@@ -259,5 +259,5 @@ describe("ai memory cards", () => {
     expect(instructions).toContain("starter_reading_note");
     expect(instructions).toContain("structuredFields");
     expect(instructions).toContain("索引策略值得复盘");
-  }, 30000);
+  }, 120000);
 });

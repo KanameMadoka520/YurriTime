@@ -253,7 +253,12 @@ export function resolveAttachmentRestoreReplaySelection(input: {
       );
   const selectableSelectionKeys = new Set(
     input.plan.items
-      .filter(item => !item.duplicate || !input.skipDuplicateImports)
+      .filter(
+        item =>
+          useFingerprintMatch ||
+          !item.duplicate ||
+          !input.skipDuplicateImports
+      )
       .map(item => item.selectionKey)
   );
   const selectedSelectionKeys = matchedSelectionKeys.filter(selectionKey =>

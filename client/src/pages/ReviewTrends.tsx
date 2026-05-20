@@ -6,6 +6,7 @@ import {
   useState,
   type ChangeEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { motion } from "framer-motion";
 import { TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -200,6 +201,7 @@ function buildCustomFieldTrendOptions(input: {
   structuredCounts: Map<string, number>;
 }) {
   return input.customRecordTemplates
+    .filter(template => !template.recordType.startsWith("ai-"))
     .filter(template =>
       input.recordType === "all"
         ? true
@@ -794,23 +796,44 @@ export default function ReviewTrends() {
     () => summarizeCustomRecordTemplateQuality(customRecordTemplates),
     [customRecordTemplates]
   );
-  const weakestTemplate = useMemo(
+  const reviewableTemplateReports = useMemo(
     () =>
-      customRecordTemplates.find(
-        template =>
-          template.id === templateQualitySummary.lowestReport?.templateId
-      ) ?? null,
-    [customRecordTemplates, templateQualitySummary.lowestReport?.templateId]
+      templateQualitySummary.reports.filter(report => {
+        const template = customRecordTemplates.find(
+          item => item.id === report.templateId
+        );
+        return template ? !template.recordType.startsWith("ai-") : false;
+      }),
+    [customRecordTemplates, templateQualitySummary.reports]
+  );
+  const weakestTemplate = useMemo(
+    () => {
+      const lowestReviewableReport =
+        reviewableTemplateReports.length === 0
+          ? null
+          : reviewableTemplateReports.reduce((lowest, report) =>
+              report.score < lowest.score ? report : lowest
+            );
+
+      return (
+        customRecordTemplates.find(
+          template => template.id === lowestReviewableReport?.templateId
+        ) ?? null
+      );
+    },
+    [customRecordTemplates, reviewableTemplateReports]
   );
   const weakestTemplateOptimizationHref = useMemo(
     () =>
       weakestTemplate
         ? buildCustomRecordTemplateOptimizationHref(
             weakestTemplate,
-            templateQualitySummary.lowestReport ?? undefined
+            reviewableTemplateReports.find(
+              report => report.templateId === weakestTemplate.id
+            ) ?? undefined
           )
         : null,
-    [templateQualitySummary.lowestReport, weakestTemplate]
+    [reviewableTemplateReports, weakestTemplate]
   );
   const aiInsightSeries = useMemo(
     () => buildAiInsightSeries(customRecords, buckets),
@@ -1110,7 +1133,9 @@ export default function ReviewTrends() {
     const previousPresets = reviewPresets;
     const previousQueryData = reviewPresetsRaw;
     const serialized = serializeReviewPresets(nextRawPresets);
-    setReviewPresets(nextRawPresets);
+    flushSync(() => {
+      setReviewPresets(nextRawPresets);
+    });
     utils.settings.get.setData(
       { key: REVIEW_TRENDS_PRESETS_KEY },
       serialized
@@ -1121,7 +1146,9 @@ export default function ReviewTrends() {
         value: serialized,
       });
     } catch (error) {
-      setReviewPresets(previousPresets);
+      flushSync(() => {
+        setReviewPresets(previousPresets);
+      });
       utils.settings.get.setData(
         { key: REVIEW_TRENDS_PRESETS_KEY },
         previousQueryData
@@ -1150,20 +1177,21 @@ export default function ReviewTrends() {
           recordType: selectedRecordType,
           fieldTrend: selectedCustomFieldTrendId,
         });
+    const previousHref = currentReviewHref;
+    const nextHref = buildReviewHref({
+      period,
+      recordType: selectedRecordType,
+      fieldTrend: selectedCustomFieldTrendId,
+      preset: preset.id,
+    });
 
     try {
+      replaceReviewLocation(nextHref);
       await persistReviewPresets(upsertReviewPreset(reviewPresets, preset));
-      replaceReviewLocation(
-        buildReviewHref({
-          period,
-          recordType: selectedRecordType,
-          fieldTrend: selectedCustomFieldTrendId,
-          preset: preset.id,
-        })
-      );
       setReviewPresetLabelInput("");
       toast.success("已保存复盘预设");
     } catch {
+      replaceReviewLocation(previousHref);
       toast.error("保存复盘预设失败");
     }
   };
@@ -1188,26 +1216,32 @@ export default function ReviewTrends() {
     const nextReviewPresets = reviewPresets.filter(
       preset => preset.id !== presetId
     );
+    const shouldClearPresetRoute =
+      requestedPresetId === presetId || activeReviewPreset?.id === presetId;
+    const previousHref = currentReviewHref;
+    const nextPresetId = shouldClearPresetRoute
+      ? findMatchingReviewPreset(nextReviewPresets, {
+          period,
+          recordType: selectedRecordType,
+          fieldTrend: selectedCustomFieldTrendId,
+        })?.id ?? ""
+      : requestedPresetId;
+    const nextHref = buildReviewHref({
+      period,
+      recordType: selectedRecordType,
+      fieldTrend: selectedCustomFieldTrendId,
+      preset: nextPresetId,
+    });
     try {
-      await persistReviewPresets(nextReviewPresets);
-      if (requestedPresetId === presetId) {
-        const nextPresetId =
-          findMatchingReviewPreset(nextReviewPresets, {
-            period,
-            recordType: selectedRecordType,
-            fieldTrend: selectedCustomFieldTrendId,
-          })?.id ?? "";
-        replaceReviewLocation(
-          buildReviewHref({
-            period,
-            recordType: selectedRecordType,
-            fieldTrend: selectedCustomFieldTrendId,
-            preset: nextPresetId,
-          })
-        );
+      if (shouldClearPresetRoute) {
+        replaceReviewLocation(nextHref);
       }
+      await persistReviewPresets(nextReviewPresets);
       toast.success("已删除复盘预设");
     } catch {
+      if (shouldClearPresetRoute) {
+        replaceReviewLocation(previousHref);
+      }
       toast.error("删除复盘预设失败");
     }
   };

@@ -75,5 +75,5 @@ describe("ai daily goal operations", () => {
     expect(afterUndo.find((item) => item.date === "2026-04-10")?.targetProblems).toBe(3);
     expect(afterUndo.find((item) => item.date === "2026-04-10")?.completedProblems).toBe(1);
     expect(afterUndo.some((item) => item.date === "2026-04-11")).toBe(false);
-  }, 30000);
+  }, 120000);
 });

@@ -67,7 +67,13 @@ export function providerSnapshotMatchesProfile(
   profile: AiProviderProfile
 ) {
   if (provider.profileId) {
-    return provider.profileId === profile.id;
+    if (provider.profileId !== profile.id) {
+      return false;
+    }
+    if (provider.configFingerprint) {
+      return provider.configFingerprint === buildProviderConfigFingerprint(profile);
+    }
+    return true;
   }
 
   return provider.configFingerprint === buildProviderConfigFingerprint(profile);

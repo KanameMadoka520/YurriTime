@@ -252,6 +252,9 @@ vi.mock("@/lib/trpc", () => ({
       list: {
         useQuery: () => mocks.createQuery([]),
       },
+      upload: {
+        useMutation: () => mocks.createMutation(),
+      },
     },
     pomodoro: {
       list: {
@@ -280,6 +283,20 @@ vi.mock("@/lib/trpc", () => ({
       getConfig: {
         useQuery: () => mocks.createQuery(),
       },
+      getLearningCenter: {
+        useQuery: () =>
+          mocks.createQuery({
+            activePlanId: null,
+            latestDraftId: null,
+            drafts: [],
+            receipts: [],
+            auditEvents: [],
+            governanceActions: [],
+            agentEnvelopes: [],
+            automationRecommendations: [],
+            memoryAssets: [],
+          }),
+      },
       setConfig: {
         useMutation: () => mocks.createMutation(),
       },
@@ -292,10 +309,31 @@ vi.mock("@/lib/trpc", () => ({
       previewFileRecords: {
         useMutation: () => mocks.createMutation(),
       },
+      exportConfigPackage: {
+        useMutation: () => mocks.createMutation(),
+      },
+      importConfigPackage: {
+        useMutation: () => mocks.createMutation(),
+      },
       runFileWorkflow: {
         useMutation: () => mocks.createMutation(),
       },
       generatePlan: {
+        useMutation: () => mocks.createMutation(),
+      },
+      approveLearningPlanDraft: {
+        useMutation: () => mocks.createMutation(),
+      },
+      activateLearningPlanDraft: {
+        useMutation: () => mocks.createMutation(),
+      },
+      resolveLearningGovernanceAction: {
+        useMutation: () => mocks.createMutation(),
+      },
+      applyLearningAutomationRecommendation: {
+        useMutation: () => mocks.createMutation(),
+      },
+      undoLearningAutomationRecommendation: {
         useMutation: () => mocks.createMutation(),
       },
       runWorkflow: {

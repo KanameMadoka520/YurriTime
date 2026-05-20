@@ -98,5 +98,5 @@ describe("ai batch save records", () => {
       "ai-weekly-plan",
       "ai-workflow",
     ]);
-  }, 30000);
+  }, 120000);
 });

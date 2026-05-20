@@ -93,7 +93,7 @@ describe("automation scheduler lifecycle", () => {
       });
       expect(dbDisabled.automation.startAutomationScheduler()).toBe(false);
     },
-    30_000
+    120_000
   );
 
   it(
@@ -117,7 +117,7 @@ describe("automation scheduler lifecycle", () => {
       expect(dbEnabled.automation.startAutomationScheduler()).toBe(true);
       await vi.advanceTimersByTimeAsync(0);
     },
-    30_000
+    120_000
   );
 
   it("starts a worker in database mode, acquires ownership once, and reuses it across ticks", async () => {

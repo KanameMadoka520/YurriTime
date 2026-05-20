@@ -1507,7 +1507,7 @@ describe("ReviewTrends", () => {
       target: { value: "每周情绪复盘" },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: "保存当前为预设" })
+      screen.getByRole("button", { name: "更新当前预设" })
     );
     await Promise.resolve();
     expect(screen.getByTestId("review-preset-panel").textContent).toContain(

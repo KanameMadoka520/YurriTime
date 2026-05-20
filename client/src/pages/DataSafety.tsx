@@ -1558,14 +1558,14 @@ export default function DataSafety() {
             attachmentImportConflictStrategy === "skip_duplicates"
               ? "跳过重复"
               : attachmentImportConflictStrategy === "import_all"
-                ? "全部导入"
-                : "发现冲突即阻断"
+              ? "全部导入"
+              : "发现冲突即阻断"
           }。`,
-          selectedAttachmentImportSummary?.duplicateSelectedCount
-            ? `当前勾选中包含 ${selectedAttachmentImportSummary.duplicateSelectedCount} 个重复附件。`
-            : attachmentImportPlan.duplicateCount > 0
-              ? `当前计划共识别到 ${attachmentImportPlan.duplicateCount} 个重复附件。`
-            : "当前计划未识别到重复附件。",
+          `当前勾选中包含 ${selectedAttachmentImportSummary?.duplicateSelectedCount ?? 0} 个重复附件。`,
+          attachmentImportPlan.duplicateCount > 0 &&
+          (selectedAttachmentImportSummary?.duplicateSelectedCount ?? 0) === 0
+            ? `当前计划共识别到 ${attachmentImportPlan.duplicateCount} 个重复附件，但当前勾选未包含这些重复项。`
+            : null,
           selectedAttachmentImportSummary &&
           selectedAttachmentImportSummary.advice.length > 0
             ? `当前执行建议：\n${selectedAttachmentImportSummary.advice
@@ -2729,24 +2729,23 @@ export default function DataSafety() {
                     当前已勾选 {selectedAttachmentImportItems.length} 个附件。
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    当前勾选大小 {formatBytes(selectedAttachmentImportBytes)}，
-                    含重复 {selectedAttachmentImportDuplicateCount} 个。
+                    {`当前勾选大小 ${formatBytes(
+                      selectedAttachmentImportBytes
+                    )}，含重复 ${selectedAttachmentImportDuplicateCount} 个。`}
                   </p>
                   <div className="rounded-lg border border-border/50 bg-background/40 p-3 text-xs text-muted-foreground">
                     <p className="font-medium text-foreground">当前执行摘要</p>
                     <p className="mt-1">
-                      本次如果立即恢复，将写入 {selectedAttachmentImportItems.length} 个附件，
-                      约 {formatBytes(selectedAttachmentImportBytes)}，
-                      重复项 {selectedAttachmentImportDuplicateCount} 个，
-                      阻断项{" "}
-                      {
+                      {`本次如果立即恢复，将写入 ${selectedAttachmentImportItems.length} 个附件，约 ${formatBytes(
+                        selectedAttachmentImportBytes
+                      )}，重复项 ${selectedAttachmentImportDuplicateCount} 个。阻断项 ${
                         selectedAttachmentImportItems.filter(
                           item => item.resolution === "blocked"
                         ).length
-                      } 个，
-                      预计耗时{" "}
-                      {selectedAttachmentImportSummary?.estimatedRestoreLabel ??
-                        "未知"}。
+                      } 个。预计耗时 ${
+                        selectedAttachmentImportSummary?.estimatedRestoreLabel ??
+                        "未知"
+                      }。`}
                     </p>
                     {selectedAttachmentImportSummary &&
                     selectedAttachmentImportSummary.advice.length > 0 ? (

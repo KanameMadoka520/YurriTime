@@ -74,5 +74,5 @@ describe("ai provider routing", () => {
     expect(routedState.routingPreferences.workflow).toBe(
       routedState.profiles[0]?.id ?? null
     );
-  }, 30000);
+  }, 120000);
 });

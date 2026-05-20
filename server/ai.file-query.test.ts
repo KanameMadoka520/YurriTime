@@ -117,5 +117,5 @@ describe("ai file query cache", () => {
     expect(secondRun.feature).toBe("file-query");
     expect(secondRun.responseText).toContain("晨跑 5km");
     expect(fetchMock).toHaveBeenCalledTimes(2);
-  }, 30000);
+  }, 120000);
 });

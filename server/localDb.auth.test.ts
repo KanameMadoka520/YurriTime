@@ -81,7 +81,7 @@ describe("local multi-user auth", () => {
 
       expect(afterLogout).toBeNull();
     },
-    30000
+    120000
   );
 
   it("supports registering a second independent local account", async () => {

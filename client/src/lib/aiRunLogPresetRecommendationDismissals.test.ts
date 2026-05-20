@@ -16,7 +16,9 @@ describe("aiRunLogPresetRecommendationDismissals", () => {
         dismissedUntil: "2026-05-10T00:00:00.000Z",
         dismissedAt: "2026-05-09T00:00:00.000Z",
       },
-    ]);
+    ], {
+      now: "2026-05-09T12:00:00.000Z",
+    });
 
     expect(
       parseAiRunLogPresetRecommendationDismissals(serialized, {

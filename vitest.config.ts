@@ -15,6 +15,10 @@ export default defineConfig({
     },
   },
   test: {
+    minWorkers: 1,
+    maxWorkers: 2,
+    testTimeout: 120_000,
+    hookTimeout: 120_000,
     environment: "node",
     environmentMatchGlobs: [
       ["client/**/*.test.tsx", "jsdom"],

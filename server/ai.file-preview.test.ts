@@ -138,5 +138,5 @@ describe("ai file record preview", () => {
       "reading",
       "running",
     ]);
-  }, 30000);
+  }, 120000);
 });

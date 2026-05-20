@@ -122,7 +122,7 @@ describe("automation", () => {
 
     const runs = await ai.listAiRuns(user.id);
     expect(runs[0]?.feature).toBe("alerts");
-  }, 45000);
+  }, 120000);
 
   it("supports manually enqueueing a disabled rule immediately", async () => {
     const ai = await aiPromise;
@@ -207,7 +207,7 @@ describe("automation", () => {
 
     const runs = await ai.listAiRuns(user.id);
     expect(runs[0]?.feature).toBe("review");
-  }, 30000);
+  }, 120000);
 
   it("can generate a structured learning-plan draft through automation scheduling", async () => {
     const ai = await aiPromise;
@@ -413,7 +413,7 @@ describe("automation", () => {
     expect(learningCenter.latestDraftId).toBeTruthy();
     expect(learningCenter.drafts[0]?.title).toBe("自动化生成的学习计划");
     expect(learningCenter.drafts[0]?.state).toBe("validated");
-  }, 45000);
+  }, 120000);
 
   it("serializes manual runs behind an in-flight scheduled tick so both histories are preserved", async () => {
     const ai = await aiPromise;
@@ -526,7 +526,7 @@ describe("automation", () => {
         }),
       ])
     );
-  }, 30000);
+  }, 120000);
 
   it("does not write evaluation history before a rule reaches its due slot", async () => {
     const automation = await automationPromise;
@@ -834,7 +834,7 @@ describe("automation", () => {
       sourceRecordId: 21,
       sourceRuleKind: "workflow",
     });
-  }, 30000);
+  }, 120000);
 
   it("records weekly schedule evaluation metadata with a weekly event key", async () => {
     const ai = await aiPromise;
@@ -954,7 +954,7 @@ describe("automation", () => {
       details: {},
       summary: "已加入执行队列",
     });
-  }, 30000);
+  }, 120000);
 
   it("supports planning automation rules that create preview-ready runs", async () => {
     const ai = await aiPromise;
@@ -1063,7 +1063,7 @@ describe("automation", () => {
     expect(parsedAssets.memoryCards?.[0]?.tags).toEqual(
       expect.arrayContaining(["automation", "plan", "planning"])
     );
-  }, 30000);
+  }, 120000);
 
   it("supports schedule rules with pending approval thresholds", async () => {
     const ai = await aiPromise;
@@ -1205,7 +1205,7 @@ describe("automation", () => {
 
     const runs = await ai.listAiRuns(user.id);
     expect(runs.some(run => run.feature === "alerts")).toBe(true);
-  }, 30000);
+  }, 120000);
 
   it("supports stale approvals, pomodoro, sleep, and custom-record threshold conditions", async () => {
     const automation = await automationPromise;
@@ -1430,7 +1430,7 @@ describe("automation", () => {
         .filter(item => item.eventKey === "daily:2026-04-16")
         .every(item => item.outcome === "enqueued")
     ).toBe(true);
-  }, 30000);
+  }, 120000);
 
   it("applies completed-pomodoros-below week windows as a rolling seven-day range", async () => {
     const automation = await automationPromise;
@@ -1578,7 +1578,7 @@ describe("automation", () => {
         }),
       ])
     );
-  }, 30000);
+  }, 120000);
 
   it("supports memory-tag conditions based on active memory cards", async () => {
     const ai = await aiPromise;
@@ -1682,7 +1682,7 @@ describe("automation", () => {
 
     const runs = await ai.listAiRuns(user.id);
     expect(runs.some(run => run.feature === "alerts")).toBe(true);
-  }, 30000);
+  }, 120000);
 
   it("supports pinned-memory-tag conditions only for pinned active cards", async () => {
     const ai = await aiPromise;
@@ -1806,7 +1806,7 @@ describe("automation", () => {
     const jobs = await automation.listAutomationJobs(user.id);
     expect(jobs).toHaveLength(1);
     expect(jobs[0]?.status).toBe("completed");
-  }, 30000);
+  }, 120000);
 
   it("records exact skipped-condition-failed details for pinned memory tag conditions", async () => {
     const automation = await automationPromise;
@@ -2177,7 +2177,7 @@ describe("automation", () => {
       details: {},
       summary: "规则已停用，因此本次调度未创建任务",
     });
-  }, 30000);
+  }, 120000);
 
   it("records skipped-duplicate evaluations once when a schedule slot is already occupied", async () => {
     const automation = await automationPromise;

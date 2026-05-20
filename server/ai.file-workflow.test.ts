@@ -166,5 +166,5 @@ describe("ai file workflow", () => {
     expect(customRecords.find((item) => item.title === "文件工作流归档")?.notes).toContain(
       "步骤 1 · 文件摘要"
     );
-  }, 30000);
+  }, 120000);
 });

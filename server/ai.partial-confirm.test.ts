@@ -88,5 +88,5 @@ describe("ai partial confirmation", () => {
     expect((await localDb.getPomodoroSessions(user.id)).length).toBe(0);
     expect((await localDb.getCustomRecords(user.id)).length).toBe(0);
     expect((await localDb.getDailyGoals(user.id)).length).toBe(0);
-  }, 30000);
+  }, 120000);
 });

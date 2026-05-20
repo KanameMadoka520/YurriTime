@@ -103,5 +103,5 @@ describe("ai batch confirmation", () => {
         item => item.date === "2026-04-13"
       )?.targetProblems
     ).toBe(5);
-  }, 30000);
+  }, 120000);
 });

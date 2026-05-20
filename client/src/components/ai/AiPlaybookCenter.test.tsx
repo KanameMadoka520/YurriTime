@@ -19,6 +19,10 @@ const firstPendingRun = {
   createdAt: "2026-04-21T08:00:00.000Z",
 };
 
+const defaultActionCount = buildAiPlaybookActions({
+  latestFile,
+}).length;
+
 function renderCenter(
   overrides: {
     favoriteActionIds?: string[];
@@ -185,7 +189,9 @@ describe("AiPlaybookCenter", () => {
     expect(
       screen.queryByTestId("ai-playbook-action-quick-ai-memory")
     ).toBeNull();
-    expect(screen.getByText("1 / 14 个动作")).toBeTruthy();
+    expect(
+      screen.getByText(`1 / ${defaultActionCount} 个动作`)
+    ).toBeTruthy();
   });
 
   it("exports the filtered AI action catalog and routes AI optimization through preview", () => {
@@ -235,7 +241,9 @@ describe("AiPlaybookCenter", () => {
       screen.queryByTestId("ai-playbook-action-quick-ai-review")
     ).toBeNull();
     expect(screen.getByTestId("ai-playbook-action-quick-ai-file")).toBeTruthy();
-    expect(screen.getByText("5 / 14 个动作")).toBeTruthy();
+    expect(
+      screen.getByText(`5 / ${defaultActionCount} 个动作`)
+    ).toBeTruthy();
 
     fireEvent.click(
       within(screen.getByTestId("ai-playbook-action-quick-ai-file")).getByRole(
@@ -1060,7 +1068,9 @@ describe("AiPlaybookCenter", () => {
     });
 
     expect(screen.getByTestId("ai-playbook-empty")).toBeTruthy();
-    expect(screen.getByText("0 / 14 个动作")).toBeTruthy();
+    expect(
+      screen.getByText(`0 / ${defaultActionCount} 个动作`)
+    ).toBeTruthy();
 
     fireEvent.click(
       within(screen.getByTestId("ai-playbook-empty")).getByRole("button", {
@@ -1069,7 +1079,9 @@ describe("AiPlaybookCenter", () => {
     );
 
     expect(screen.queryByTestId("ai-playbook-empty")).toBeNull();
-    expect(screen.getByText("14 / 14 个动作")).toBeTruthy();
+    expect(
+      screen.getByText(`${defaultActionCount} / ${defaultActionCount} 个动作`)
+    ).toBeTruthy();
     expect(
       (screen.getByLabelText("搜索 AI 动作") as HTMLInputElement).value
     ).toBe("");

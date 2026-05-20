@@ -280,6 +280,9 @@ vi.mock("@/lib/trpc", () => ({
       list: {
         useQuery: () => mocks.createQuery(mocks.files),
       },
+      upload: {
+        useMutation: () => mocks.createMutation(),
+      },
     },
     pomodoro: {
       list: {
@@ -312,6 +315,20 @@ vi.mock("@/lib/trpc", () => ({
       getConfig: {
         useQuery: () => mocks.createQuery(),
       },
+      getLearningCenter: {
+        useQuery: () =>
+          mocks.createQuery({
+            activePlanId: null,
+            latestDraftId: null,
+            drafts: [],
+            receipts: [],
+            auditEvents: [],
+            governanceActions: [],
+            agentEnvelopes: [],
+            automationRecommendations: [],
+            memoryAssets: [],
+          }),
+      },
       setConfig: {
         useMutation: () => mocks.createMutation(),
       },
@@ -324,10 +341,40 @@ vi.mock("@/lib/trpc", () => ({
       previewFileRecords: {
         useMutation: () => mocks.createMutation(),
       },
+      exportConfigPackage: {
+        useMutation: () => mocks.createMutation(),
+      },
+      importConfigPackage: {
+        useMutation: () => mocks.createMutation(),
+      },
       runFileWorkflow: {
         useMutation: () => mocks.createMutation(),
       },
       generatePlan: {
+        useMutation: () => mocks.createMutation(),
+      },
+      generateLearningPlanDraft: {
+        useMutation: () => mocks.createMutation(),
+      },
+      approveLearningPlanDraft: {
+        useMutation: () => mocks.createMutation(),
+      },
+      activateLearningPlanDraft: {
+        useMutation: () => mocks.createMutation(),
+      },
+      replayLearningPlanDraft: {
+        useMutation: () => mocks.createMutation(),
+      },
+      resolveLearningGovernanceAction: {
+        useMutation: () => mocks.createMutation(),
+      },
+      applyLearningAutomationRecommendation: {
+        useMutation: () => mocks.createMutation(),
+      },
+      undoLearningPlanActivation: {
+        useMutation: () => mocks.createMutation(),
+      },
+      undoLearningAutomationRecommendation: {
         useMutation: () => mocks.createMutation(),
       },
       runWorkflow: {
@@ -558,7 +605,7 @@ describe("SearchCenterKnowledgeFlows", () => {
     vi.useRealTimers();
 
     const href = navigateFromSearch("本周复盘总结", "复盘总结");
-    expect(href).toBe("/ai?runId=run_1");
+    expect(href).toBe("/ai?runId=run_1&section=ai-run-log");
 
     window.history.replaceState({}, "", href);
 

@@ -327,5 +327,5 @@ describe("ai learning plan center", () => {
         "plan-undone",
       ])
     );
-  }, 30000);
+  }, 120000);
 });

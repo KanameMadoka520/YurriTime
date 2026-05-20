@@ -3515,10 +3515,10 @@ export async function saveAiConfig(
     const clonedProfile = normalizeAiProviderProfile(sourceProfile, {
       id: randomUUID(),
     });
-    const profiles = [
-      clonedProfile,
-      ...state.profiles.filter(profile => profile.id !== sourceProfile.id),
-    ].slice(0, MAX_AI_PROVIDER_PROFILES);
+    const profiles = [clonedProfile, ...state.profiles].slice(
+      0,
+      MAX_AI_PROVIDER_PROFILES
+    );
     const nextState = sanitizeProfilesState({
       ...state,
       profiles,
