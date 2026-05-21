@@ -127,6 +127,34 @@ const baseProps: React.ComponentProps<typeof AiProviderConfigPanel> = {
 };
 
 describe("AiProviderConfigPanel", () => {
+  it("supports native provider config form submission", async () => {
+    const handleConfigSubmit = vi.fn(async () => undefined);
+
+    render(
+      <AiProviderConfigPanel
+        {...baseProps}
+        importDialogOpen={false}
+        handleConfigSubmit={handleConfigSubmit}
+      />
+    );
+
+    expect(
+      (screen.getByLabelText("Provider 标签") as HTMLInputElement).value
+    ).toBe("Cloud");
+    expect((screen.getByLabelText("模型名") as HTMLInputElement).value).toBe(
+      "gpt-4o-mini"
+    );
+    expect((screen.getByLabelText("Base URL") as HTMLInputElement).value).toBe(
+      "https://api.openai.com/v1"
+    );
+
+    fireEvent.submit(screen.getByTestId("ai-provider-config-form"));
+
+    await waitFor(() => {
+      expect(handleConfigSubmit).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("shows import preview impact when dialog is open", () => {
     render(<AiProviderConfigPanel {...baseProps} />);
 

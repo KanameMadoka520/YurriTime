@@ -715,72 +715,91 @@ export function AiProviderConfigPanel({
           ))}
         </div>
 
-        <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/40 px-4 py-3">
-          <Checkbox
-            checked={form.enabled}
-            onCheckedChange={checked =>
-              setForm(prev => ({ ...prev, enabled: checked === true }))
-            }
-          />
-          <div>
-            <p className="text-sm font-medium">
-              启用 AI 功能
-              {isNewDraft ? " · 正在编辑新档案" : " · 正在编辑已保存档案"}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              连接测试可以在未启用前执行，但自然语言预览需要启用后使用。
-            </p>
+        <form
+          className="space-y-4"
+          data-testid="ai-provider-config-form"
+          onSubmit={event => {
+            event.preventDefault();
+            void handleConfigSubmit();
+          }}
+        >
+          <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/40 px-4 py-3">
+            <Checkbox
+              id="ai-provider-enabled"
+              checked={form.enabled}
+              onCheckedChange={checked =>
+                setForm(prev => ({ ...prev, enabled: checked === true }))
+              }
+            />
+            <div>
+              <Label
+                htmlFor="ai-provider-enabled"
+                className="text-sm font-medium"
+              >
+                启用 AI 功能
+                {isNewDraft ? " · 正在编辑新档案" : " · 正在编辑已保存档案"}
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                连接测试可以在未启用前执行，但自然语言预览需要启用后使用。
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="space-y-2">
-            <Label>接口协议</Label>
-            <Select
-              value={form.providerType}
-              onValueChange={value =>
-                setForm(prev => ({ ...prev, providerType: value as AiProviderType }))
-              }
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="openai-responses">OpenAI Responses</SelectItem>
-                <SelectItem value="openai-chat-completions">
-                  OpenAI Chat Completions
-                </SelectItem>
-                <SelectItem value="openai-completions">OpenAI Completions</SelectItem>
-                <SelectItem value="openai-compatible-chat">
-                  OpenAI Compatible Chat
-                </SelectItem>
-                <SelectItem value="anthropic-messages">Anthropic Messages</SelectItem>
-                <SelectItem value="ollama-chat">Ollama Chat</SelectItem>
-                <SelectItem value="ollama-openai-chat">
-                  Ollama OpenAI-Compatible Chat
-                </SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="ai-provider-type">接口协议</Label>
+              <Select
+                value={form.providerType}
+                onValueChange={value =>
+                  setForm(prev => ({
+                    ...prev,
+                    providerType: value as AiProviderType,
+                  }))
+                }
+              >
+                <SelectTrigger id="ai-provider-type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="openai-responses">OpenAI Responses</SelectItem>
+                  <SelectItem value="openai-chat-completions">
+                    OpenAI Chat Completions
+                  </SelectItem>
+                  <SelectItem value="openai-completions">OpenAI Completions</SelectItem>
+                  <SelectItem value="openai-compatible-chat">
+                    OpenAI Compatible Chat
+                  </SelectItem>
+                  <SelectItem value="anthropic-messages">Anthropic Messages</SelectItem>
+                  <SelectItem value="ollama-chat">Ollama Chat</SelectItem>
+                  <SelectItem value="ollama-openai-chat">
+                    Ollama OpenAI-Compatible Chat
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ai-provider-label">Provider 标签</Label>
+              <Input
+                id="ai-provider-label"
+                value={form.providerLabel}
+                onChange={event =>
+                  setForm(prev => ({ ...prev, providerLabel: event.target.value }))
+                }
+                placeholder="例如：Ollama / OpenAI / LM Studio"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ai-provider-model">模型名</Label>
+              <Input
+                id="ai-provider-model"
+                value={form.model}
+                onChange={event =>
+                  setForm(prev => ({ ...prev, model: event.target.value }))
+                }
+                placeholder="例如：gpt-4o-mini / qwen2.5:14b-instruct"
+              />
+            </div>
           </div>
-          <div className="space-y-2">
-            <Label>Provider 标签</Label>
-            <Input
-              value={form.providerLabel}
-              onChange={event =>
-                setForm(prev => ({ ...prev, providerLabel: event.target.value }))
-              }
-              placeholder="例如：Ollama / OpenAI / LM Studio"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label>模型名</Label>
-            <Input
-              value={form.model}
-              onChange={event => setForm(prev => ({ ...prev, model: event.target.value }))}
-              placeholder="例如：gpt-4o-mini / qwen2.5:14b-instruct"
-            />
-          </div>
-        </div>
 
         <AiSectionPanel
           title={`${providerSetupHint.label} 配置提示`}
@@ -888,92 +907,114 @@ export function AiProviderConfigPanel({
           </div>
         </AiSectionPanel>
 
-        <div className="grid gap-4 lg:grid-cols-[1fr_220px]">
+          <div className="grid gap-4 lg:grid-cols-[1fr_220px]">
+            <div className="space-y-2">
+              <Label htmlFor="ai-provider-base-url">Base URL</Label>
+              <Input
+                id="ai-provider-base-url"
+                value={form.baseUrl}
+                onChange={event =>
+                  setForm(prev => ({ ...prev, baseUrl: event.target.value }))
+                }
+                placeholder="例如：http://127.0.0.1:11434/v1"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ai-provider-temperature">温度</Label>
+              <Input
+                id="ai-provider-temperature"
+                value={form.temperature}
+                onChange={event =>
+                  setForm(prev => ({ ...prev, temperature: event.target.value }))
+                }
+                placeholder="0.2"
+              />
+            </div>
+          </div>
+
+          {form.providerType === "anthropic-messages" ? (
+            <div className="space-y-2">
+              <Label htmlFor="ai-provider-anthropic-version">
+                Anthropic Version
+              </Label>
+              <Input
+                id="ai-provider-anthropic-version"
+                value={form.anthropicVersion}
+                onChange={event =>
+                  setForm(prev => ({
+                    ...prev,
+                    anthropicVersion: event.target.value,
+                  }))
+                }
+                placeholder="2023-06-01"
+              />
+            </div>
+          ) : null}
+
           <div className="space-y-2">
-            <Label>Base URL</Label>
+            <Label htmlFor="ai-provider-api-key">API Key</Label>
             <Input
-              value={form.baseUrl}
+              id="ai-provider-api-key"
+              type="password"
+              value={form.apiKey}
               onChange={event =>
-                setForm(prev => ({ ...prev, baseUrl: event.target.value }))
+                setForm(prev => ({ ...prev, apiKey: event.target.value }))
               }
-              placeholder="例如：http://127.0.0.1:11434/v1"
+              placeholder={
+                profiles.some(profile => profile.hasApiKey)
+                  ? "已保存，留空则保持不变"
+                  : "本地模型通常可以留空"
+              }
             />
           </div>
+
           <div className="space-y-2">
-            <Label>温度</Label>
-            <Input
-              value={form.temperature}
+            <Label htmlFor="ai-provider-extra-headers">
+              额外 Headers JSON（可选）
+            </Label>
+            <Textarea
+              id="ai-provider-extra-headers"
+              value={form.extraHeadersJson}
               onChange={event =>
-                setForm(prev => ({ ...prev, temperature: event.target.value }))
+                setForm(prev => ({
+                  ...prev,
+                  extraHeadersJson: event.target.value,
+                }))
               }
-              placeholder="0.2"
+              rows={3}
+              placeholder='例如：{"HTTP-Referer":"http://localhost:18899","X-Title":"YurriTime"}'
             />
           </div>
-        </div>
 
-        {form.providerType === "anthropic-messages" ? (
           <div className="space-y-2">
-            <Label>Anthropic Version</Label>
-            <Input
-              value={form.anthropicVersion}
+            <Label htmlFor="ai-provider-system-prompt">附加系统提示词</Label>
+            <Textarea
+              id="ai-provider-system-prompt"
+              value={form.systemPrompt}
               onChange={event =>
-                setForm(prev => ({ ...prev, anthropicVersion: event.target.value }))
+                setForm(prev => ({ ...prev, systemPrompt: event.target.value }))
               }
-              placeholder="2023-06-01"
+              rows={4}
+              placeholder="例如：优先生成中文总结；对不确定字段宁可退化为 custom record。"
             />
           </div>
-        ) : null}
 
-        <div className="space-y-2">
-          <Label>API Key</Label>
-          <Input
-            type="password"
-            value={form.apiKey}
-            onChange={event =>
-              setForm(prev => ({ ...prev, apiKey: event.target.value }))
-            }
-            placeholder={profiles.some(profile => profile.hasApiKey) ? "已保存，留空则保持不变" : "本地模型通常可以留空"}
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label>额外 Headers JSON（可选）</Label>
-          <Textarea
-            value={form.extraHeadersJson}
-            onChange={event =>
-              setForm(prev => ({ ...prev, extraHeadersJson: event.target.value }))
-            }
-            rows={3}
-            placeholder='例如：{"HTTP-Referer":"http://localhost:18899","X-Title":"YurriTime"}'
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label>附加系统提示词</Label>
-          <Textarea
-            value={form.systemPrompt}
-            onChange={event =>
-              setForm(prev => ({ ...prev, systemPrompt: event.target.value }))
-            }
-            rows={4}
-            placeholder="例如：优先生成中文总结；对不确定字段宁可退化为 custom record。"
-          />
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => void handleConfigSubmit()} disabled={saveConfigPending}>
-            <Save />
-            {saveConfigPending ? "保存中..." : "保存配置"}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => void handleTestConnection()}
-            disabled={testConnectionPending}
-          >
-            <TestTube2 />
-            {testConnectionPending ? "测试中..." : "连接测试"}
-          </Button>
-        </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={saveConfigPending}>
+              <Save />
+              {saveConfigPending ? "保存中..." : "保存配置"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void handleTestConnection()}
+              disabled={testConnectionPending}
+            >
+              <TestTube2 />
+              {testConnectionPending ? "测试中..." : "连接测试"}
+            </Button>
+          </div>
+        </form>
       </CardContent>
     </Card>
   );
