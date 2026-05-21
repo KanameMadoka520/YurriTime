@@ -431,6 +431,36 @@ describe("Dashboard", () => {
     ).toBe("/data");
   });
 
+  it("shows a positive local safety baseline card once backups already exist", () => {
+    mocks.authUser = { id: 1, username: "local-admin", role: "admin" };
+    mocks.authMode = { localServerMode: true };
+    mocks.backups = [
+      {
+        filename: "2026-04-18T08-00-00-000Z-manual.json",
+        createdAt: "2026-04-18T08:00:00.000Z",
+        size: 2048,
+      },
+      {
+        filename: "2026-04-20T08-00-00-000Z-nightly.json",
+        createdAt: "2026-04-20T08:00:00.000Z",
+        size: 4096,
+      },
+    ];
+
+    render(<Dashboard />);
+
+    const baseline = screen.getByTestId("local-backup-baseline");
+    expect(baseline.textContent).toContain("本地安全基线已建立");
+    expect(baseline.textContent).toContain("当前实例已存在 2 个本地快照");
+    expect(baseline.textContent).toContain(
+      "2026-04-20T08-00-00-000Z-nightly.json"
+    );
+    expect(
+      screen.getByRole("link", { name: "查看数据安全" }).getAttribute("href")
+    ).toBe("/data");
+    expect(screen.queryByTestId("local-backup-callout")).toBeNull();
+  });
+
   it("renders a weekly review trigger with trend and AI review links", () => {
     mocks.problems = [{ id: 1, date: "2026-04-20" }];
     mocks.contests = [{ id: 1, date: "2026-04-20" }];

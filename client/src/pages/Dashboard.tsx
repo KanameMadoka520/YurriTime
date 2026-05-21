@@ -1788,6 +1788,20 @@ export default function Dashboard() {
     user?.role === "admin" &&
     !localBackupsQuery.isPending &&
     (localBackupsQuery.data?.length ?? 0) === 0;
+  const localBackupCount = localBackupsQuery.data?.length ?? 0;
+  const latestLocalBackup = useMemo(() => {
+    if (localBackupCount === 0) return null;
+    return [...(localBackupsQuery.data ?? [])].sort((a, b) => {
+      return (
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+    })[0] ?? null;
+  }, [localBackupCount, localBackupsQuery.data]);
+  const showLocalBackupBaseline =
+    authMode?.localServerMode === true &&
+    user?.role === "admin" &&
+    !localBackupsQuery.isPending &&
+    localBackupCount > 0;
 
   return (
     <div className="pb-24 lg:pb-8">
@@ -1844,6 +1858,38 @@ export default function Dashboard() {
                 <div className="flex shrink-0 flex-wrap gap-2">
                   <Button asChild size="sm" variant="outline">
                     <Link href="/data">前往数据安全</Link>
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {showLocalBackupBaseline ? (
+          <Card
+            className="glass-card border-0 border-emerald-300/60 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/20"
+            data-testid="local-backup-baseline"
+          >
+            <CardContent className="p-4 lg:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="max-w-3xl">
+                  <div className="flex items-center gap-2 text-emerald-900 dark:text-emerald-100">
+                    <ShieldCheck size={18} />
+                    <p className="text-sm font-semibold">
+                      本地安全基线已建立
+                    </p>
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed text-emerald-900/80 dark:text-emerald-100/80">
+                    当前实例已存在 {localBackupCount} 个本地快照，
+                    {latestLocalBackup
+                      ? `最近一份是 ${latestLocalBackup.filename}。`
+                      : "结构化数据和本地附件已经有恢复点。"}{" "}
+                    继续长期使用前，建议定期复查“数据安全”页的路径、保留策略和导出链路。
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <Button asChild size="sm" variant="outline">
+                    <Link href="/data">查看数据安全</Link>
                   </Button>
                 </div>
               </div>
