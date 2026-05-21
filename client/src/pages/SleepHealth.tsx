@@ -111,10 +111,23 @@ export default function SleepHealth() {
     setDialogOpen(true);
   };
 
+  const revealCreatedSleepRecord = (
+    sleepId: number | null | undefined,
+    successMessage: string
+  ) => {
+    if (typeof sleepId !== "number") {
+      toast.success(successMessage);
+      return;
+    }
+
+    setHighlightSleepId(sleepId);
+    toast.success(`${successMessage}，已定位到新记录`);
+  };
+
   const handleSubmit = async () => {
     if (editingId == null) {
-      await addSleepRecordMutation.mutateAsync(form);
-      toast.success("睡眠记录已添加");
+      const createdRecord = await addSleepRecordMutation.mutateAsync(form);
+      revealCreatedSleepRecord(createdRecord?.id, "睡眠记录已添加");
     } else {
       await updateSleepRecordMutation.mutateAsync({
         id: editingId,
@@ -245,8 +258,9 @@ export default function SleepHealth() {
                 </DialogHeader>
                 <div className="space-y-4 pt-2">
                   <div>
-                    <Label>日期</Label>
+                    <Label htmlFor="sleep-date-input">日期</Label>
                     <Input
+                      id="sleep-date-input"
                       type="date"
                       value={form.date}
                       onChange={e => setForm({ ...form, date: e.target.value })}
@@ -254,10 +268,14 @@ export default function SleepHealth() {
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <Label className="flex items-center gap-1.5">
+                      <Label
+                        htmlFor="sleep-bedtime-input"
+                        className="flex items-center gap-1.5"
+                      >
                         <Moon size={14} className="text-indigo-400" /> 入睡时间
                       </Label>
                       <Input
+                        id="sleep-bedtime-input"
                         type="time"
                         value={form.bedTime}
                         onChange={e =>
@@ -266,10 +284,14 @@ export default function SleepHealth() {
                       />
                     </div>
                     <div>
-                      <Label className="flex items-center gap-1.5">
+                      <Label
+                        htmlFor="sleep-waketime-input"
+                        className="flex items-center gap-1.5"
+                      >
                         <Sun size={14} className="text-amber-400" /> 起床时间
                       </Label>
                       <Input
+                        id="sleep-waketime-input"
                         type="time"
                         value={form.wakeTime}
                         onChange={e =>
@@ -279,8 +301,9 @@ export default function SleepHealth() {
                     </div>
                   </div>
                   <div>
-                    <Label>午睡时长（分钟）</Label>
+                    <Label htmlFor="sleep-nap-input">午睡时长（分钟）</Label>
                     <Input
+                      id="sleep-nap-input"
                       type="number"
                       min={0}
                       max={120}
@@ -291,11 +314,19 @@ export default function SleepHealth() {
                     />
                   </div>
                   <div>
-                    <Label>睡眠质量</Label>
-                    <div className="flex items-center gap-2 mt-2">
+                    <Label id="sleep-quality-label">睡眠质量</Label>
+                    <div
+                      className="flex items-center gap-2 mt-2"
+                      role="radiogroup"
+                      aria-labelledby="sleep-quality-label"
+                    >
                       {[1, 2, 3, 4, 5].map(star => (
                         <button
                           key={star}
+                          type="button"
+                          role="radio"
+                          aria-checked={form.quality === star}
+                          aria-label={`睡眠质量 ${star} 星`}
                           onClick={() => setForm({ ...form, quality: star })}
                           className={`p-1 transition-colors ${
                             star <= form.quality

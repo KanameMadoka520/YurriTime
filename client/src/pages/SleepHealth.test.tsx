@@ -1,5 +1,5 @@
 import * as React from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SleepHealth from "./SleepHealth";
 
@@ -189,5 +189,57 @@ describe("SleepHealth route hydration", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("reveals a route-created sleep record after saving and keeps form labels usable", async () => {
+    mocks.addSleepMutateAsync.mockImplementationOnce(async payload => {
+      mocks.sleepRecords = [
+        ...mocks.sleepRecords,
+        {
+          id: 19,
+          date: payload.date,
+          bedTime: payload.bedTime,
+          wakeTime: payload.wakeTime,
+          napMinutes: payload.napMinutes,
+          quality: payload.quality,
+        },
+      ];
+      return { id: 19 };
+    });
+
+    window.history.replaceState({}, "", "/sleep?new=1");
+
+    render(<SleepHealth />);
+
+    expect(window.location.search).toBe("");
+    expect(screen.getByText("添加睡眠记录")).toBeTruthy();
+    expect((screen.getByLabelText("日期") as HTMLInputElement).value).toBeTruthy();
+    expect(
+      (screen.getByLabelText("入睡时间") as HTMLInputElement).value
+    ).toBe("23:00");
+    expect(
+      (screen.getByLabelText("起床时间") as HTMLInputElement).value
+    ).toBe("07:00");
+    expect(
+      (screen.getByLabelText("午睡时长（分钟）") as HTMLInputElement).value
+    ).toBe("0");
+    expect(
+      screen
+        .getByRole("radio", { name: "睡眠质量 3 星" })
+        .getAttribute("aria-checked")
+    ).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "添加记录" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("sleep-record-19")).toBeTruthy();
+    });
+
+    expect(
+      screen.getByTestId("sleep-record-19").getAttribute("data-highlighted")
+    ).toBe("true");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "睡眠记录已添加，已定位到新记录"
+    );
   });
 });
