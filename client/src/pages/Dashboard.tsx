@@ -413,6 +413,12 @@ export default function Dashboard() {
       retry: false,
       refetchOnWindowFocus: false,
     }).data ?? [];
+  const authMode =
+    trpc.auth.mode.useQuery(undefined, {
+      enabled: Boolean(user),
+      retry: false,
+      refetchOnWindowFocus: false,
+    }).data ?? null;
   const aiRuns =
     trpc.ai.listRuns.useQuery(undefined, {
       enabled: Boolean(user),
@@ -444,6 +450,14 @@ export default function Dashboard() {
     retry: false,
     refetchOnWindowFocus: false,
     refetchInterval: 60_000,
+  });
+  const localBackupsQuery = trpc.dataSafety.listBackups.useQuery(undefined, {
+    enabled:
+      Boolean(user) &&
+      authMode?.localServerMode === true &&
+      user?.role === "admin",
+    retry: false,
+    refetchOnWindowFocus: false,
   });
   const automationSystemHealth = systemHealthQuery.data?.automation ?? null;
   const aiAssetsRaw =
@@ -1769,6 +1783,12 @@ export default function Dashboard() {
     }),
   };
 
+  const showLocalBackupPrompt =
+    authMode?.localServerMode === true &&
+    user?.role === "admin" &&
+    !localBackupsQuery.isPending &&
+    (localBackupsQuery.data?.length ?? 0) === 0;
+
   return (
     <div className="pb-24 lg:pb-8">
       {/* Hero Section */}
@@ -1803,6 +1823,34 @@ export default function Dashboard() {
       </div>
 
       <div className="px-4 lg:px-8 space-y-6">
+        {showLocalBackupPrompt ? (
+          <Card
+            className="glass-card border-0 border-amber-300/60 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/20"
+            data-testid="local-backup-callout"
+          >
+            <CardContent className="p-4 lg:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="max-w-3xl">
+                  <div className="flex items-center gap-2 text-amber-900 dark:text-amber-100">
+                    <ShieldCheck size={18} />
+                    <p className="text-sm font-semibold">
+                      本地模式首次使用建议：先创建一次完整快照
+                    </p>
+                  </div>
+                  <p className="mt-2 text-sm leading-relaxed text-amber-900/80 dark:text-amber-100/80">
+                    你当前已经是本地模式管理员，但还没有任何服务器快照。建议先到“数据安全”创建一次本地快照，再开始长期记录、导入或附件整理。完成第一次快照后，这条提醒会自动消失。
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <Button asChild size="sm" variant="outline">
+                    <Link href="/data">前往数据安全</Link>
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ) : null}
+
         {/* Metric Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
           {[

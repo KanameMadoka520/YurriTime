@@ -24,7 +24,9 @@ import { buildStructuredCustomRecordNotes } from "@/lib/customRecordTemplates";
 import Dashboard from "./Dashboard";
 
 const mocks = vi.hoisted(() => ({
-  authUser: null as null | { id: number; username: string },
+  authUser: null as null | { id: number; username: string; role?: string },
+  authMode: { localServerMode: false } as { localServerMode: boolean },
+  backups: [] as unknown[],
   contests: [] as unknown[],
   problems: [] as unknown[],
   pomodoros: [] as unknown[],
@@ -151,6 +153,11 @@ vi.mock("@/lib/trpc", () => ({
         useQuery: () => ({ data: mocks.customRecords }),
       },
     },
+    auth: {
+      mode: {
+        useQuery: () => ({ data: mocks.authMode }),
+      },
+    },
     ai: {
       listRuns: {
         useQuery: () => ({ data: mocks.aiRuns }),
@@ -179,6 +186,11 @@ vi.mock("@/lib/trpc", () => ({
     file: {
       list: {
         useQuery: () => ({ data: mocks.files }),
+      },
+    },
+    dataSafety: {
+      listBackups: {
+        useQuery: () => ({ data: mocks.backups, isPending: false }),
       },
     },
     system: {
@@ -286,6 +298,8 @@ describe("Dashboard", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-04-20T10:30:00.000Z"));
     mocks.authUser = null;
+    mocks.authMode = { localServerMode: false };
+    mocks.backups = [];
     mocks.contests = [];
     mocks.problems = [];
     mocks.pomodoros = [];
@@ -400,6 +414,21 @@ describe("Dashboard", () => {
       "partial"
     );
     expect(screen.getByText(/不会自动调用 AI/)).toBeTruthy();
+  });
+
+  it("prompts local admins to create their first backup before long-term use", () => {
+    mocks.authUser = { id: 1, username: "local-admin", role: "admin" };
+    mocks.authMode = { localServerMode: true };
+    mocks.backups = [];
+
+    render(<Dashboard />);
+
+    const callout = screen.getByTestId("local-backup-callout");
+    expect(callout.textContent).toContain("先创建一次完整快照");
+    expect(callout.textContent).toContain("这条提醒会自动消失");
+    expect(
+      screen.getByRole("link", { name: "前往数据安全" }).getAttribute("href")
+    ).toBe("/data");
   });
 
   it("renders a weekly review trigger with trend and AI review links", () => {
