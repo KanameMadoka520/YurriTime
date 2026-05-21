@@ -1,5 +1,5 @@
 import * as React from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AlgorithmTraining from "./AlgorithmTraining";
 
@@ -234,5 +234,102 @@ describe("AlgorithmTraining", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("reveals a newly added contest from overview and keeps contest form labels usable", async () => {
+    vi.useRealTimers();
+
+    mocks.addContestMutateAsync.mockImplementationOnce(async payload => {
+      mocks.contests = [
+        ...mocks.contests,
+        {
+          id: 19,
+          ...payload,
+        },
+      ];
+      return { id: 19 };
+    });
+
+    render(<AlgorithmTraining />);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "比赛" })[0]!);
+
+    expect(screen.getByText("添加比赛记录")).toBeTruthy();
+    expect(
+      (screen.getByLabelText("日期") as HTMLInputElement).value
+    ).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("解题数"), {
+      target: { value: "4" },
+    });
+    fireEvent.change(screen.getByLabelText("赛前 Rating"), {
+      target: { value: "1600" },
+    });
+    fireEvent.change(screen.getByLabelText("赛后 Rating"), {
+      target: { value: "1635" },
+    });
+    fireEvent.change(screen.getByLabelText("备注"), {
+      target: { value: "周赛找回手感" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "添加记录" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("algorithm-contest-19")).toBeTruthy();
+    });
+
+    expect(screen.getByText("比赛记录")).toBeTruthy();
+    expect(
+      screen.getByTestId("algorithm-contest-19").getAttribute("data-highlighted")
+    ).toBe("true");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "比赛记录已添加，已切换到比赛列表并定位到新记录"
+    );
+  });
+
+  it("reveals a newly added problem from overview and keeps problem form labels usable", async () => {
+    vi.useRealTimers();
+
+    mocks.addProblemMutateAsync.mockImplementationOnce(async payload => {
+      mocks.problems = [
+        ...mocks.problems,
+        {
+          id: 20,
+          ...payload,
+        },
+      ];
+      return { id: 20 };
+    });
+
+    render(<AlgorithmTraining />);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "刷题" })[0]!);
+
+    expect(screen.getByText("添加刷题记录")).toBeTruthy();
+    expect(
+      (screen.getByLabelText("日期") as HTMLInputElement).value
+    ).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("题目名称"), {
+      target: { value: "Tree Distances" },
+    });
+    fireEvent.change(screen.getByLabelText("题目链接"), {
+      target: { value: "https://example.test/problem/20" },
+    });
+    fireEvent.change(screen.getByLabelText("备注"), {
+      target: { value: "补了树形 DP 的转移细节" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "添加记录" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("algorithm-problem-20")).toBeTruthy();
+    });
+
+    expect(screen.getByText("刷题记录")).toBeTruthy();
+    expect(
+      screen.getByTestId("algorithm-problem-20").getAttribute("data-highlighted")
+    ).toBe("true");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "刷题记录已添加，已切换到刷题列表并定位到新记录"
+    );
   });
 });

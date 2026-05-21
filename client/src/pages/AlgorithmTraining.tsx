@@ -26,6 +26,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -194,6 +195,44 @@ export default function AlgorithmTraining() {
     setProblemDialogOpen(true);
   };
 
+  const revealCreatedContest = (
+    contestId: number | null | undefined,
+    successMessage: string
+  ) => {
+    if (typeof contestId !== "number") {
+      toast.success(successMessage);
+      return;
+    }
+
+    const switchedTab = activeTab !== "contests";
+    setActiveTab("contests");
+    setHighlightContestId(contestId);
+    toast.success(
+      switchedTab
+        ? `${successMessage}，已切换到比赛列表并定位到新记录`
+        : `${successMessage}，已定位到新记录`
+    );
+  };
+
+  const revealCreatedProblem = (
+    problemId: number | null | undefined,
+    successMessage: string
+  ) => {
+    if (typeof problemId !== "number") {
+      toast.success(successMessage);
+      return;
+    }
+
+    const switchedTab = activeTab !== "problems";
+    setActiveTab("problems");
+    setHighlightProblemId(problemId);
+    toast.success(
+      switchedTab
+        ? `${successMessage}，已切换到刷题列表并定位到新记录`
+        : `${successMessage}，已定位到新记录`
+    );
+  };
+
   const handleSubmitContest = async () => {
     const change = contestForm.ratingAfter - contestForm.ratingBefore;
     const payload = {
@@ -202,8 +241,8 @@ export default function AlgorithmTraining() {
     };
 
     if (editingContestId == null) {
-      await addContestMutation.mutateAsync(payload);
-      toast.success("比赛记录已添加");
+      const createdContest = await addContestMutation.mutateAsync(payload);
+      revealCreatedContest(createdContest?.id, "比赛记录已添加");
     } else {
       await updateContestMutation.mutateAsync({
         id: editingContestId,
@@ -224,8 +263,8 @@ export default function AlgorithmTraining() {
     }
 
     if (editingProblemId == null) {
-      await addProblemMutation.mutateAsync(problemForm);
-      toast.success("刷题记录已添加");
+      const createdProblem = await addProblemMutation.mutateAsync(problemForm);
+      revealCreatedProblem(createdProblem?.id, "刷题记录已添加");
     } else {
       await updateProblemMutation.mutateAsync({
         id: editingProblemId,
@@ -401,24 +440,28 @@ export default function AlgorithmTraining() {
                     <DialogTitle>
                       {editingContestId == null ? "添加比赛记录" : "编辑比赛记录"}
                     </DialogTitle>
+                    <DialogDescription>
+                      记录比赛平台、分组、解题数和 Rating 变化，方便回看竞赛节奏与波动。
+                    </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 pt-2">
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <Label>日期</Label>
+                        <Label htmlFor="algorithm-contest-date-input">日期</Label>
                         <Input
+                          id="algorithm-contest-date-input"
                           type="date"
                           value={contestForm.date}
                           onChange={(e) => setContestForm({ ...contestForm, date: e.target.value })}
                         />
                       </div>
                       <div>
-                        <Label>平台</Label>
+                        <Label htmlFor="algorithm-contest-platform-select">平台</Label>
                         <Select
                           value={contestForm.platform}
                           onValueChange={(v) => setContestForm({ ...contestForm, platform: v as ContestPlatform })}
                         >
-                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectTrigger id="algorithm-contest-platform-select"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="codeforces">Codeforces</SelectItem>
                             <SelectItem value="atcoder">AtCoder</SelectItem>
@@ -429,12 +472,12 @@ export default function AlgorithmTraining() {
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <Label>类型</Label>
+                        <Label htmlFor="algorithm-contest-type-select">类型</Label>
                         <Select
                           value={contestForm.type}
                           onValueChange={(v) => setContestForm({ ...contestForm, type: v })}
                         >
-                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectTrigger id="algorithm-contest-type-select"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="Div.1">Div.1</SelectItem>
                             <SelectItem value="Div.2">Div.2</SelectItem>
@@ -444,8 +487,9 @@ export default function AlgorithmTraining() {
                         </Select>
                       </div>
                       <div>
-                        <Label>解题数</Label>
+                        <Label htmlFor="algorithm-contest-solved-input">解题数</Label>
                         <Input
+                          id="algorithm-contest-solved-input"
                           type="number"
                           min={0}
                           value={contestForm.solved}
@@ -455,16 +499,18 @@ export default function AlgorithmTraining() {
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <Label>赛前 Rating</Label>
+                        <Label htmlFor="algorithm-contest-rating-before-input">赛前 Rating</Label>
                         <Input
+                          id="algorithm-contest-rating-before-input"
                           type="number"
                           value={contestForm.ratingBefore}
                           onChange={(e) => setContestForm({ ...contestForm, ratingBefore: Number(e.target.value) })}
                         />
                       </div>
                       <div>
-                        <Label>赛后 Rating</Label>
+                        <Label htmlFor="algorithm-contest-rating-after-input">赛后 Rating</Label>
                         <Input
+                          id="algorithm-contest-rating-after-input"
                           type="number"
                           value={contestForm.ratingAfter}
                           onChange={(e) => setContestForm({ ...contestForm, ratingAfter: Number(e.target.value) })}
@@ -472,8 +518,9 @@ export default function AlgorithmTraining() {
                       </div>
                     </div>
                     <div>
-                      <Label>备注</Label>
+                      <Label htmlFor="algorithm-contest-notes-input">备注</Label>
                       <Input
+                        id="algorithm-contest-notes-input"
                         value={contestForm.notes}
                         onChange={(e) => setContestForm({ ...contestForm, notes: e.target.value })}
                         placeholder="比赛心得..."
@@ -506,24 +553,28 @@ export default function AlgorithmTraining() {
                     <DialogTitle>
                       {editingProblemId == null ? "添加刷题记录" : "编辑刷题记录"}
                     </DialogTitle>
+                    <DialogDescription>
+                      记录题目难度、状态、知识点和备注，后续更容易回顾薄弱点和练习节奏。
+                    </DialogDescription>
                   </DialogHeader>
                   <div className="space-y-4 pt-2">
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <Label>日期</Label>
+                        <Label htmlFor="algorithm-problem-date-input">日期</Label>
                         <Input
+                          id="algorithm-problem-date-input"
                           type="date"
                           value={problemForm.date}
                           onChange={(e) => setProblemForm({ ...problemForm, date: e.target.value })}
                         />
                       </div>
                       <div>
-                        <Label>难度</Label>
+                        <Label htmlFor="algorithm-problem-difficulty-select">难度</Label>
                         <Select
                           value={String(problemForm.difficulty)}
                           onValueChange={(v) => setProblemForm({ ...problemForm, difficulty: Number(v) })}
                         >
-                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectTrigger id="algorithm-problem-difficulty-select"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             {[800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2400].map((d) => (
                               <SelectItem key={d} value={String(d)}>{d}</SelectItem>
@@ -533,28 +584,30 @@ export default function AlgorithmTraining() {
                       </div>
                     </div>
                     <div>
-                      <Label>题目名称</Label>
+                      <Label htmlFor="algorithm-problem-title-input">题目名称</Label>
                       <Input
+                        id="algorithm-problem-title-input"
                         value={problemForm.title}
                         onChange={(e) => setProblemForm({ ...problemForm, title: e.target.value })}
                         placeholder="如: Two Sum"
                       />
                     </div>
                     <div>
-                      <Label>题目链接</Label>
+                      <Label htmlFor="algorithm-problem-link-input">题目链接</Label>
                       <Input
+                        id="algorithm-problem-link-input"
                         value={problemForm.link}
                         onChange={(e) => setProblemForm({ ...problemForm, link: e.target.value })}
                         placeholder="https://..."
                       />
                     </div>
                     <div>
-                      <Label>状态</Label>
+                      <Label htmlFor="algorithm-problem-status-select">状态</Label>
                       <Select
                         value={problemForm.status}
                         onValueChange={(v) => setProblemForm({ ...problemForm, status: v as ProblemStatus })}
                       >
-                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectTrigger id="algorithm-problem-status-select"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="AC">AC (通过)</SelectItem>
                           <SelectItem value="WA">WA (答案错误)</SelectItem>
@@ -565,8 +618,12 @@ export default function AlgorithmTraining() {
                       </Select>
                     </div>
                     <div>
-                      <Label>知识点标签</Label>
-                      <div className="flex flex-wrap gap-2 mt-1.5">
+                      <Label id="algorithm-problem-tags-label">知识点标签</Label>
+                      <div
+                        className="flex flex-wrap gap-2 mt-1.5"
+                        role="group"
+                        aria-labelledby="algorithm-problem-tags-label"
+                      >
                         {TAGS.map((tag) => (
                           <label
                             key={tag}
@@ -594,8 +651,9 @@ export default function AlgorithmTraining() {
                       </div>
                     </div>
                     <div>
-                      <Label>备注</Label>
+                      <Label htmlFor="algorithm-problem-notes-input">备注</Label>
                       <Input
+                        id="algorithm-problem-notes-input"
                         value={problemForm.notes}
                         onChange={(e) => setProblemForm({ ...problemForm, notes: e.target.value })}
                         placeholder="错误原因、题解笔记..."
