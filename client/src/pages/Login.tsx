@@ -32,6 +32,8 @@ export default function Login() {
     retry: false,
     refetchOnWindowFocus: false,
   });
+  const localAccountCount = localUsersQuery.data?.length ?? 0;
+  const localFirstRun = localMode && !localUsersQuery.isLoading && localAccountCount === 0;
 
   const [loginForm, setLoginForm] = useState({
     username: "",
@@ -120,6 +122,39 @@ export default function Login() {
       <div className="px-4 lg:px-8">
         {localMode ? (
           <div className="grid gap-4 lg:grid-cols-2 max-w-5xl">
+            <Card
+              className="glass-card border-0 lg:col-span-2 border-amber-300/60 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/20"
+              data-testid="local-mode-guidance"
+            >
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-semibold flex items-center gap-2">
+                  <ShieldCheck size={18} className="text-amber-600" />
+                  {localFirstRun ? "首次使用建议" : "登录后建议"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pb-5 space-y-2 text-sm leading-relaxed text-amber-950 dark:text-amber-100">
+                {localFirstRun ? (
+                  <>
+                    <p>
+                      当前机器上还没有本地账户。创建第一个本地账户后，它会自动成为管理员，并获得完整本地快照管理能力。
+                    </p>
+                    <p className="text-xs text-amber-900/80 dark:text-amber-100/80">
+                      建议顺序：先创建第一个账户并登录，然后前往“数据安全”确认本地路径并创建第一次完整快照，再开始长期记录、导入或附件整理。
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      当前已经存在 {localAccountCount} 个本地账户。登录后如果你是管理员，建议先前往“数据安全”检查本地路径与快照状态。
+                    </p>
+                    <p className="text-xs text-amber-900/80 dark:text-amber-100/80">
+                      本地模式下，结构化数据、附件和快照都依赖服务器本机文件；先确认备份链路，再继续导入、恢复或长期积累记录会更稳妥。
+                    </p>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+
             <Card className="glass-card border-0">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
@@ -264,60 +299,82 @@ export default function Login() {
             </Card>
           </div>
         ) : (
-          <Card className="glass-card border-0 max-w-xl">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <ShieldCheck size={18} className="text-emerald-500" />
-                选择登录方式
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pb-6 space-y-4">
-              <div className="space-y-2">
-                <Button
-                  className="w-full gap-2"
-                  disabled={!oauthReady}
-                  onClick={() => {
-                    if (!oauthReady) return;
-                    window.location.href = getLoginUrl();
-                  }}
-                >
-                  <ShieldCheck size={16} />
-                  OAuth 登录
-                </Button>
-                {!oauthReady ? (
-                  <p className="text-xs text-muted-foreground">
-                    未检测到 `VITE_OAUTH_PORTAL_URL` / `VITE_APP_ID`，OAuth 登录按钮已禁用。
-                  </p>
-                ) : null}
-              </div>
+          <div className="grid gap-4 max-w-xl">
+            <Card
+              className="glass-card border-0 border-sky-300/60 bg-sky-50/70 dark:border-sky-900/60 dark:bg-sky-950/20"
+              data-testid="server-mode-guidance"
+            >
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-semibold flex items-center gap-2">
+                  <ShieldCheck size={18} className="text-sky-600" />
+                  服务端模式说明
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pb-5 space-y-2 text-sm leading-relaxed text-sky-950 dark:text-sky-100">
+                <p>
+                  当前不是本地多用户模式，而是服务端登录模式。通常应优先通过 OAuth 登录；如果按钮不可用，说明前端 OAuth 入口还没有配置完成。
+                </p>
+                <p className="text-xs text-sky-900/80 dark:text-sky-100/80">
+                  开发环境下也可以使用“本地开发登录”快速进入，但它依赖 `DATABASE_URL` 与 `JWT_SECRET`，不适合作为正式登录方式。
+                </p>
+              </CardContent>
+            </Card>
 
-              {isDev ? (
+            <Card className="glass-card border-0">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base font-semibold flex items-center gap-2">
+                  <ShieldCheck size={18} className="text-emerald-500" />
+                  选择登录方式
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pb-6 space-y-4">
                 <div className="space-y-2">
                   <Button
-                    variant="outline"
                     className="w-full gap-2"
+                    disabled={!oauthReady}
                     onClick={() => {
-                      const url = new URL("/api/dev/login", window.location.origin);
-                      url.searchParams.set("openId", "local-dev");
-                      url.searchParams.set("name", "Local Dev");
-                      url.searchParams.set("redirect", "/");
-                      window.location.href = url.toString();
+                      if (!oauthReady) return;
+                      window.location.href = getLoginUrl();
                     }}
                   >
-                    <Terminal size={16} />
-                    本地开发登录
+                    <ShieldCheck size={16} />
+                    OAuth 登录
                   </Button>
-                  <p className="text-xs text-muted-foreground">
-                    需要已配置 `DATABASE_URL` 与 `JWT_SECRET`。
-                  </p>
+                  {!oauthReady ? (
+                    <p className="text-xs text-muted-foreground">
+                      未检测到 `VITE_OAUTH_PORTAL_URL` / `VITE_APP_ID`，OAuth 登录按钮已禁用。
+                    </p>
+                  ) : null}
                 </div>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  本地开发登录仅在开发环境可用（`import.meta.env.DEV === true`）。
-                </p>
-              )}
-            </CardContent>
-          </Card>
+
+                {isDev ? (
+                  <div className="space-y-2">
+                    <Button
+                      variant="outline"
+                      className="w-full gap-2"
+                      onClick={() => {
+                        const url = new URL("/api/dev/login", window.location.origin);
+                        url.searchParams.set("openId", "local-dev");
+                        url.searchParams.set("name", "Local Dev");
+                        url.searchParams.set("redirect", "/");
+                        window.location.href = url.toString();
+                      }}
+                    >
+                      <Terminal size={16} />
+                      本地开发登录
+                    </Button>
+                    <p className="text-xs text-muted-foreground">
+                      需要已配置 `DATABASE_URL` 与 `JWT_SECRET`。
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    本地开发登录仅在开发环境可用（`import.meta.env.DEV === true`）。
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         )}
       </div>
     </div>
