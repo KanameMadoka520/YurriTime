@@ -1619,11 +1619,19 @@ export default function CustomRecords() {
                         记忆沉淀。
                       </DialogDescription>
                     </DialogHeader>
-                    <div className="space-y-4">
+                    <form
+                      className="space-y-4"
+                      data-testid="custom-record-form"
+                      onSubmit={event => {
+                        event.preventDefault();
+                        void handleSubmit();
+                      }}
+                    >
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-2">
-                          <Label>日期</Label>
+                          <Label htmlFor="custom-record-date-input">日期</Label>
                           <Input
+                            id="custom-record-date-input"
                             type="date"
                             value={form.date}
                             onChange={event =>
@@ -1738,15 +1746,15 @@ export default function CustomRecords() {
                       </div>
 
                       <Button
+                        type="submit"
                         className="w-full"
-                        onClick={() => void handleSubmit()}
                         disabled={
                           addMutation.isPending || updateMutation.isPending
                         }
                       >
                         {editingId == null ? "保存记录" : "更新记录"}
                       </Button>
-                    </div>
+                    </form>
                   </DialogContent>
                 </Dialog>
               </div>
@@ -1768,7 +1776,14 @@ export default function CustomRecords() {
                   配置结构化字段、默认标签和记录类型，让重复记录更快录入并便于分析。
                 </DialogDescription>
               </DialogHeader>
-              <div className="space-y-5">
+              <form
+                className="space-y-5"
+                data-testid="custom-record-template-form"
+                onSubmit={event => {
+                  event.preventDefault();
+                  void handleTemplateSave();
+                }}
+              >
                 <div className="grid gap-3 lg:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="template-editor-name-input">模板名称</Label>
@@ -1889,6 +1904,7 @@ export default function CustomRecords() {
                       ].map(([kind, label]) => (
                         <Button
                           key={kind}
+                          type="button"
                           size="sm"
                           variant="secondary"
                           onClick={() =>
@@ -1901,6 +1917,7 @@ export default function CustomRecords() {
                         </Button>
                       ))}
                       <Button
+                        type="button"
                         size="sm"
                         variant="outline"
                         onClick={() =>
@@ -1983,7 +2000,11 @@ export default function CustomRecords() {
 
                         <div className="grid gap-3 lg:grid-cols-3">
                           <div className="space-y-2">
-                            <Label>字段类型</Label>
+                            <Label
+                              htmlFor={`template-field-type-${field.id}`}
+                            >
+                              字段类型
+                            </Label>
                             <Select
                               value={field.type}
                               onValueChange={value =>
@@ -1998,6 +2019,7 @@ export default function CustomRecords() {
                               }
                             >
                               <SelectTrigger
+                                id={`template-field-type-${field.id}`}
                                 aria-label={`字段类型 ${field.label || field.id}`}
                               >
                                 <SelectValue />
@@ -2016,7 +2038,11 @@ export default function CustomRecords() {
                             </Select>
                           </div>
                           <div className="space-y-2">
-                            <Label>映射位置</Label>
+                            <Label
+                              htmlFor={`template-field-slot-${field.id}`}
+                            >
+                              映射位置
+                            </Label>
                             <Select
                               value={field.slot}
                               onValueChange={value =>
@@ -2027,6 +2053,7 @@ export default function CustomRecords() {
                               }
                             >
                               <SelectTrigger
+                                id={`template-field-slot-${field.id}`}
                                 aria-label={`映射位置 ${field.label || field.id}`}
                               >
                                 <SelectValue />
@@ -2118,6 +2145,7 @@ export default function CustomRecords() {
                             必填字段
                           </label>
                           <Button
+                            type="button"
                             size="sm"
                             variant="ghost"
                             onClick={() =>
@@ -2139,13 +2167,13 @@ export default function CustomRecords() {
                 </div>
 
                 <Button
+                  type="submit"
                   className="w-full"
-                  onClick={() => void handleTemplateSave()}
                   disabled={saveTemplatesMutation.isPending}
                 >
                   {editingTemplateId == null ? "保存模板" : "更新模板"}
                 </Button>
-              </div>
+              </form>
             </DialogContent>
           </Dialog>
 
@@ -2173,7 +2201,14 @@ export default function CustomRecords() {
                 </DialogDescription>
               </DialogHeader>
               {activeTemplate ? (
-                <div className="space-y-4">
+                <form
+                  className="space-y-4"
+                  data-testid="custom-record-template-entry-form"
+                  onSubmit={event => {
+                    event.preventDefault();
+                    void handleTemplateSubmit();
+                  }}
+                >
                   <div className="rounded-xl border border-border/60 bg-background/30 p-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-medium">
@@ -2220,8 +2255,9 @@ export default function CustomRecords() {
                   ) : null}
 
                   <div className="space-y-2">
-                    <Label>日期</Label>
+                    <Label htmlFor="template-entry-date-input">日期</Label>
                     <Input
+                      id="template-entry-date-input"
                       type="date"
                       value={templateEntryForm.date}
                       onChange={event =>
@@ -2308,15 +2344,15 @@ export default function CustomRecords() {
                   </div>
 
                   <Button
+                    type="submit"
                     className="w-full"
-                    onClick={() => void handleTemplateSubmit()}
                     disabled={addMutation.isPending || updateMutation.isPending}
                   >
                     {templateEntryEditingId == null
                       ? "保存模板记录"
                       : "更新模板记录"}
                   </Button>
-                </div>
+                </form>
               ) : (
                 <div className="text-sm text-muted-foreground">
                   未选择模板。

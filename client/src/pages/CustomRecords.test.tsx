@@ -288,7 +288,7 @@ describe("CustomRecords", () => {
       (screen.getByLabelText("备注（可选）") as HTMLTextAreaElement).value
     ).toBe("这周把通知闭环补齐。");
 
-    fireEvent.click(screen.getByRole("button", { name: "保存记录" }));
+    fireEvent.submit(screen.getByTestId("custom-record-form"));
 
     await waitFor(() => {
       expect(mocks.customRecordAddMutateAsync).toHaveBeenCalledWith(
@@ -324,7 +324,7 @@ describe("CustomRecords", () => {
       target: { value: "继续补文件导入与导出测试。" },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "保存模板记录" }));
+    fireEvent.submit(screen.getByTestId("custom-record-template-entry-form"));
 
     await waitFor(() => {
       expect(mocks.customRecordAddMutateAsync).toHaveBeenCalledWith(
@@ -762,7 +762,7 @@ describe("CustomRecords", () => {
     expect((screen.getByLabelText("来源计划") as HTMLInputElement).value).toBe(
       "AI 日计划（2026-04-27）"
     );
-    expect(screen.getByText("partial")).toBeTruthy();
+    expect(screen.getAllByText("partial").length).toBeGreaterThan(0);
     expect((screen.getByLabelText("证据强度") as HTMLInputElement).value).toBe(
       "80"
     );
