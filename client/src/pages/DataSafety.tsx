@@ -311,6 +311,10 @@ export default function DataSafety() {
   const [backupLabel, setBackupLabel] = useState("");
   const [selectedBackupPreviewFilename, setSelectedBackupPreviewFilename] =
     useState<string | null>(null);
+  const [recentBackupMilestone, setRecentBackupMilestone] = useState<{
+    filename: string;
+    firstBackup: boolean;
+  } | null>(null);
   const [backupAuditReport, setBackupAuditReport] =
     useState<LocalBackupAuditReport | null>(null);
   const backupPackageImportReadSequenceRef = useRef(0);
@@ -1309,12 +1313,21 @@ export default function DataSafety() {
 
   const handleCreateBackup = async () => {
     const normalizedLabel = backupLabel.trim();
+    const wasFirstBackup = (backupsQuery.data?.length ?? 0) === 0;
     const backup = await createBackupMutation.mutateAsync({
       label: normalizedLabel || undefined,
     });
     setBackupLabel("");
     setSelectedBackupPreviewFilename(backup.filename);
-    toast.success("已创建本地快照");
+    setRecentBackupMilestone({
+      filename: backup.filename,
+      firstBackup: wasFirstBackup,
+    });
+    toast.success(
+      wasFirstBackup
+        ? "已创建首个本地快照，基础恢复点已建立"
+        : "已创建本地快照，并自动选中预览"
+    );
   };
 
   const handleInspectBackup = async (filename: string) => {
@@ -2914,6 +2927,42 @@ export default function DataSafety() {
                 只有管理员可以创建和恢复整个本地 store 的快照。
               </p>
             ) : (
+              <>
+                {recentBackupMilestone ? (
+                  <div
+                    className="rounded-xl border border-emerald-300/60 bg-emerald-50/70 p-4 text-sm text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:text-emerald-100"
+                    data-testid="backup-milestone-callout"
+                  >
+                    <p className="font-medium">
+                      {recentBackupMilestone.firstBackup
+                        ? "首个本地恢复点已建立"
+                        : "新的本地快照已建立"}
+                    </p>
+                    <div className="mt-2 space-y-1 text-xs leading-relaxed">
+                      <p>
+                        - 当前快照：
+                        <span className="font-mono">
+                          {recentBackupMilestone.filename}
+                        </span>
+                      </p>
+                      {recentBackupMilestone.firstBackup ? (
+                        <>
+                          <p>
+                            - 现在你已经拥有最小安全基线：结构化数据和本地附件都有了第一个完整恢复点。
+                          </p>
+                          <p>
+                            - 建议下一步先预览这份快照，再导出一次当前用户数据，形成“本地快照 + 用户导出”两条恢复路径。
+                          </p>
+                        </>
+                      ) : (
+                        <p>
+                          - 建议顺手预览这份快照，确认当前数据和附件都已经进入新的恢复点。
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ) : null}
+
               <LocalBackupManagementSection
                 backupLabel={backupLabel}
                 onBackupLabelChange={setBackupLabel}
@@ -2973,6 +3022,7 @@ export default function DataSafety() {
                 }
                 onDeleteBackup={filename => void handleDeleteBackup(filename)}
               />
+              </>
             )}
           </CardContent>
         </Card>

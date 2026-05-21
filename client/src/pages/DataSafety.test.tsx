@@ -88,6 +88,11 @@ const mocks = vi.hoisted(() => {
     createMutationWithSuccess,
     createImportMineResult,
     userImportCounts,
+    backupsList: [] as Array<{
+      filename: string;
+      createdAt: string;
+      size: number;
+    }>,
     listBackupsRefetch: vi.fn(async () => undefined),
     inspectBackupUseQuery: vi.fn(),
     createBackupMutateAsync: vi.fn(async () => ({ filename: backupFilename })),
@@ -353,22 +358,7 @@ vi.mock("@/lib/trpc", () => ({
       },
       listBackups: {
         useQuery: () => ({
-          data: [
-            {
-              filename: mocks.backupFilename,
-              createdAt: "2026-04-26T15:00:00.000Z",
-              size: 4096,
-            },
-            ...(mocks.backupState.includeImportedBackup
-              ? [
-                  {
-                    filename: mocks.importedBackupFilename,
-                    createdAt: "2026-04-26T16:30:00.000Z",
-                    size: 8192,
-                  },
-                ]
-              : []),
-          ],
+          data: mocks.backupsList,
           isPending: false,
           isFetching: false,
           refetch: mocks.listBackupsRefetch,
@@ -495,6 +485,13 @@ function expectNoUserImportMutation() {
 function resetBackupMocks() {
   mocks.backupState.includeImportedBackup = false;
   mocks.files = [];
+  mocks.backupsList = [
+    {
+      filename: mocks.backupFilename,
+      createdAt: "2026-04-26T15:00:00.000Z",
+      size: 4096,
+    },
+  ];
   Object.assign(mocks.backupInspection, {
     filename: mocks.backupFilename,
     archiveType: "archive",
@@ -575,6 +572,20 @@ function resetBackupMocks() {
   });
   mocks.importBackupMutateAsync.mockImplementation(async () => {
     mocks.backupState.includeImportedBackup = true;
+    if (
+      !mocks.backupsList.some(
+        item => item.filename === mocks.importedBackupFilename
+      )
+    ) {
+      mocks.backupsList = [
+        ...mocks.backupsList,
+        {
+          filename: mocks.importedBackupFilename,
+          createdAt: "2026-04-26T16:30:00.000Z",
+          size: 8192,
+        },
+      ];
+    }
     return {
       filename: mocks.importedBackupFilename,
     };
@@ -1077,6 +1088,40 @@ describe("DataSafety backup preview integration", () => {
     expect(mocks.toast.success).toHaveBeenCalledWith("已复制批量审计报告");
     expect(mocks.toast.success).toHaveBeenCalledWith("已下载批量审计 Markdown");
     expect(mocks.toast.success).toHaveBeenCalledWith("已下载批量审计 JSON");
+  });
+
+  it("celebrates the first created backup as the initial recovery baseline", async () => {
+    mocks.backupsList = [];
+    mocks.createBackupMutateAsync.mockImplementation(async () => {
+      mocks.backupsList = [
+        {
+          filename: mocks.backupFilename,
+          createdAt: "2026-04-26T15:00:00.000Z",
+          size: 4096,
+        },
+      ];
+      return { filename: mocks.backupFilename };
+    });
+
+    render(<DataSafety />);
+
+    fireEvent.click(screen.getByRole("button", { name: "创建快照" }));
+
+    await waitFor(() => {
+      expect(mocks.createBackupMutateAsync).toHaveBeenCalledWith({
+        label: undefined,
+      });
+    });
+
+    const milestone = await screen.findByTestId("backup-milestone-callout");
+    expect(milestone.textContent).toContain("首个本地恢复点已建立");
+    expect(milestone.textContent).toContain("最小安全基线");
+    expect(milestone.textContent).toContain("本地快照 + 用户导出");
+    expect(milestone.textContent).toContain(mocks.backupFilename);
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已创建首个本地快照，基础恢复点已建立"
+    );
+    expect(mocks.listBackupsRefetch).toHaveBeenCalledTimes(1);
   });
 
   it("does not restore when the previewed backup confirmation is cancelled", async () => {
