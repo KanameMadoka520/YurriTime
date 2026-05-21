@@ -1,6 +1,6 @@
 import * as React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import Login from "./Login";
 
 const mocks = vi.hoisted(() => ({
@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   localUsers: [] as Array<{ username: string; name: string }>,
   invalidateAuthMe: vi.fn(async () => undefined),
   invalidateAuthLocalUsers: vi.fn(async () => undefined),
+  localLoginMutateAsync: vi.fn(async () => undefined),
+  localRegisterMutateAsync: vi.fn(async () => undefined),
   toast: {
     success: vi.fn(),
     error: vi.fn(),
@@ -61,13 +63,13 @@ vi.mock("@/lib/trpc", () => ({
       },
       localLogin: {
         useMutation: () => ({
-          mutateAsync: vi.fn(async () => undefined),
+          mutateAsync: mocks.localLoginMutateAsync,
           isPending: false,
         }),
       },
       localRegister: {
         useMutation: () => ({
-          mutateAsync: vi.fn(async () => undefined),
+          mutateAsync: mocks.localRegisterMutateAsync,
           isPending: false,
         }),
       },
@@ -81,6 +83,50 @@ describe("Login", () => {
     mocks.authUser = null;
     mocks.authMode = { localServerMode: true };
     mocks.localUsers = [];
+  });
+
+  it("associates local login fields and supports native form submission", () => {
+    render(<Login />);
+
+    const usernameInputs = screen.getAllByLabelText("用户名");
+    const passwordInputs = screen.getAllByLabelText("密码");
+
+    fireEvent.change(usernameInputs[0]!, {
+      target: { value: " alice " },
+    });
+    fireEvent.change(passwordInputs[0]!, {
+      target: { value: "secret-123" },
+    });
+    fireEvent.submit(screen.getByTestId("local-login-form"));
+
+    expect(mocks.localLoginMutateAsync).toHaveBeenCalledWith({
+      username: "alice",
+      password: "secret-123",
+    });
+  });
+
+  it("associates local registration fields and supports native form submission", () => {
+    render(<Login />);
+
+    const usernameInputs = screen.getAllByLabelText("用户名");
+    const passwordInputs = screen.getAllByLabelText("密码");
+
+    fireEvent.change(usernameInputs[1]!, {
+      target: { value: " bob " },
+    });
+    fireEvent.change(screen.getByLabelText("显示名称"), {
+      target: { value: "Bob" },
+    });
+    fireEvent.change(passwordInputs[1]!, {
+      target: { value: "register-123" },
+    });
+    fireEvent.submit(screen.getByTestId("local-register-form"));
+
+    expect(mocks.localRegisterMutateAsync).toHaveBeenCalledWith({
+      username: "bob",
+      name: "Bob",
+      password: "register-123",
+    });
   });
 
   it("shows a first-run local guidance card when no local accounts exist", () => {

@@ -171,10 +171,19 @@ export default function Login() {
                   本地账户登录
                 </CardTitle>
               </CardHeader>
-              <CardContent className="pb-6 space-y-4">
+              <CardContent className="pb-6">
+                <form
+                  className="space-y-4"
+                  data-testid="local-login-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void handleLocalLogin();
+                  }}
+                >
                 <div className="space-y-2">
-                  <Label>用户名</Label>
+                  <Label htmlFor="local-login-username">用户名</Label>
                   <Input
+                    id="local-login-username"
                     value={loginForm.username}
                     onChange={(event) =>
                       setLoginForm((prev) => ({
@@ -183,11 +192,15 @@ export default function Login() {
                       }))
                     }
                     placeholder="如：alice"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>密码</Label>
+                  <Label htmlFor="local-login-password">密码</Label>
                   <Input
+                    id="local-login-password"
                     type="password"
                     value={loginForm.password}
                     onChange={(event) =>
@@ -197,11 +210,12 @@ export default function Login() {
                       }))
                     }
                     placeholder="输入密码"
+                    autoComplete="current-password"
                   />
                 </div>
                 <Button
+                  type="submit"
                   className="w-full"
-                  onClick={() => void handleLocalLogin()}
                   disabled={localLoginMutation.isPending}
                 >
                   {localLoginMutation.isPending ? "登录中..." : "登录"}
@@ -209,6 +223,7 @@ export default function Login() {
                 <p className="text-xs text-muted-foreground">
                   本地账户信息与业务数据一起保存在服务器本机。
                 </p>
+                </form>
               </CardContent>
             </Card>
 
@@ -219,10 +234,19 @@ export default function Login() {
                   创建新账户
                 </CardTitle>
               </CardHeader>
-              <CardContent className="pb-6 space-y-4">
+              <CardContent className="pb-6">
+                <form
+                  className="space-y-4"
+                  data-testid="local-register-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void handleLocalRegister();
+                  }}
+                >
                 <div className="space-y-2">
-                  <Label>用户名</Label>
+                  <Label htmlFor="local-register-username">用户名</Label>
                   <Input
+                    id="local-register-username"
                     value={registerForm.username}
                     onChange={(event) =>
                       setRegisterForm((prev) => ({
@@ -231,11 +255,15 @@ export default function Login() {
                       }))
                     }
                     placeholder="3-32 位，小写字母/数字/_/-"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>显示名称</Label>
+                  <Label htmlFor="local-register-name">显示名称</Label>
                   <Input
+                    id="local-register-name"
                     value={registerForm.name}
                     onChange={(event) =>
                       setRegisterForm((prev) => ({
@@ -244,11 +272,13 @@ export default function Login() {
                       }))
                     }
                     placeholder="可选，例如 Alice"
+                    autoComplete="name"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>密码</Label>
+                  <Label htmlFor="local-register-password">密码</Label>
                   <Input
+                    id="local-register-password"
                     type="password"
                     value={registerForm.password}
                     onChange={(event) =>
@@ -258,12 +288,13 @@ export default function Login() {
                       }))
                     }
                     placeholder="至少 6 位"
+                    autoComplete="new-password"
                   />
                 </div>
                 <Button
+                  type="submit"
                   className="w-full"
                   variant="outline"
-                  onClick={() => void handleLocalRegister()}
                   disabled={localRegisterMutation.isPending}
                 >
                   {localRegisterMutation.isPending ? "创建中..." : "创建并登录"}
@@ -271,6 +302,7 @@ export default function Login() {
                 <p className="text-xs text-muted-foreground">
                   第一个创建的本地账户会自动成为管理员。
                 </p>
+                </form>
               </CardContent>
             </Card>
 
