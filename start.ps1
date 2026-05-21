@@ -17,6 +17,55 @@ function Require-Command([string]$Name, [string]$Help) {
   }
 }
 
+$script:UseCorepackPnpm = $false
+
+function Initialize-Pnpm() {
+  if (Get-Command "pnpm" -ErrorAction SilentlyContinue) {
+    return
+  }
+
+  if (Get-Command "corepack" -ErrorAction SilentlyContinue) {
+    Write-Host "[INFO] Activating pnpm@10.4.1 via corepack ..." -ForegroundColor Gray
+    # corepack enable may require admin rights on some installations (Program Files).
+    # corepack prepare is enough for this project, so we avoid hard-failing on enable.
+    try {
+      corepack prepare pnpm@10.4.1 --activate | Out-Null
+    } catch {
+      Write-Host "[WARN] corepack prepare failed; will try corepack pnpm fallback." -ForegroundColor Yellow
+    }
+
+    if (Get-Command "pnpm" -ErrorAction SilentlyContinue) {
+      return
+    }
+
+    try {
+      & corepack pnpm --version | Out-Null
+      $script:UseCorepackPnpm = $true
+      Write-Host "[INFO] Using pnpm via corepack fallback." -ForegroundColor Gray
+      return
+    } catch {
+      Write-Host "[WARN] corepack pnpm fallback is unavailable; will try existing pnpm." -ForegroundColor Yellow
+    }
+  } else {
+    Write-Host "[WARN] corepack not found; will try existing pnpm." -ForegroundColor Yellow
+  }
+
+  Require-Command "pnpm" "Run: corepack enable; corepack prepare pnpm@10.4.1 --activate"
+}
+
+function Invoke-Pnpm([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments) {
+  if ($script:UseCorepackPnpm) {
+    & corepack pnpm @Arguments
+  } else {
+    & pnpm @Arguments
+  }
+
+  $exitCode = $LASTEXITCODE
+  if ($exitCode -ne 0) {
+    throw "pnpm $($Arguments -join ' ') failed with exit code $exitCode"
+  }
+}
+
 try {
   Write-Host ""
   Write-Host "============================================================" -ForegroundColor Cyan
@@ -30,31 +79,18 @@ try {
 
   if (-not $env:PORT) { $env:PORT = "18899" }
 
-  if (Get-Command "corepack" -ErrorAction SilentlyContinue) {
-    Write-Host "[INFO] Activating pnpm@10.4.1 via corepack ..." -ForegroundColor Gray
-    # corepack enable may require admin rights on some installations (Program Files).
-    # corepack prepare is enough for this project, so we avoid hard-failing on enable.
-    try {
-      corepack prepare pnpm@10.4.1 --activate | Out-Null
-    } catch {
-      Write-Host "[WARN] corepack prepare failed; will try existing pnpm." -ForegroundColor Yellow
-    }
-  } else {
-    Write-Host "[WARN] corepack not found; will try existing pnpm." -ForegroundColor Yellow
-  }
-
-  Require-Command "pnpm" "Run: corepack enable; corepack prepare pnpm@10.4.1 --activate"
+  Initialize-Pnpm
 
   if (-not (Test-Path -Path "node_modules")) {
     Write-Host "[INFO] Installing dependencies (pnpm install) ..." -ForegroundColor Gray
-    pnpm install
+    Invoke-Pnpm install
   }
 
   Write-Host ""
   Write-Host "[INFO] Starting dev server (pnpm dev) ... PORT=$env:PORT" -ForegroundColor Green
   Write-Host ""
 
-  pnpm dev
+  Invoke-Pnpm dev
 } catch {
   Write-Host ""
   Write-Host "[ERROR] Startup failed: $($_.Exception.Message)" -ForegroundColor Red
@@ -66,7 +102,7 @@ try {
   Write-Host "     takeown /F node_modules /R /D Y" -ForegroundColor Yellow
   Write-Host "     icacls node_modules /grant `"$($env:USERNAME):(OI)(CI)F`" /T" -ForegroundColor Yellow
   Write-Host "     Remove-Item -Recurse -Force node_modules" -ForegroundColor Yellow
-  Write-Host "     pnpm install" -ForegroundColor Yellow
+  Write-Host "     corepack pnpm install" -ForegroundColor Yellow
   Read-Host "Press Enter to exit"
   exit 1
 } finally {

@@ -14,9 +14,54 @@ function Require-Command([string]$Name, [string]$Help) {
   }
 }
 
+$script:UseCorepackPnpm = $false
+
+function Initialize-Pnpm() {
+  if (Get-Command "pnpm" -ErrorAction SilentlyContinue) {
+    return
+  }
+
+  if (Get-Command "corepack" -ErrorAction SilentlyContinue) {
+    try {
+      corepack prepare pnpm@10.4.1 --activate | Out-Null
+    } catch {
+      Write-Host "[WARN] corepack prepare failed; will try corepack pnpm fallback." -ForegroundColor Yellow
+    }
+
+    if (Get-Command "pnpm" -ErrorAction SilentlyContinue) {
+      return
+    }
+
+    try {
+      & corepack pnpm --version | Out-Null
+      $script:UseCorepackPnpm = $true
+      Write-Host "[INFO] Using pnpm via corepack fallback." -ForegroundColor Gray
+      return
+    } catch {
+      Write-Host "[WARN] corepack pnpm fallback is unavailable; will try existing pnpm." -ForegroundColor Yellow
+    }
+  }
+
+  Require-Command "pnpm" "Run: corepack enable; corepack prepare pnpm@10.4.1 --activate"
+}
+
+function Invoke-Pnpm([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments) {
+  if ($script:UseCorepackPnpm) {
+    & corepack pnpm @Arguments
+  } else {
+    & pnpm @Arguments
+  }
+
+  $exitCode = $LASTEXITCODE
+  if ($exitCode -ne 0) {
+    throw "pnpm $($Arguments -join ' ') failed with exit code $exitCode"
+  }
+}
+
 function Read-EnvValue([string]$Key) {
-  if ($env:$Key) {
-    return $env:$Key
+  $envValue = [System.Environment]::GetEnvironmentVariable($Key)
+  if ($envValue) {
+    return $envValue
   }
 
   $envFile = Join-Path (Get-Location) ".env"
@@ -44,11 +89,7 @@ try {
 
   Require-Command "node" "Install Node.js 20+ first: https://nodejs.org/"
 
-  if (Get-Command "corepack" -ErrorAction SilentlyContinue) {
-    corepack prepare pnpm@10.4.1 --activate | Out-Null
-  }
-
-  Require-Command "pnpm" "Run: corepack enable; corepack prepare pnpm@10.4.1 --activate"
+  Initialize-Pnpm
 
   $databaseUrl = if ($DatabaseUrl) { $DatabaseUrl } else { Read-EnvValue "DATABASE_URL" }
   if (-not $databaseUrl) {
@@ -61,7 +102,7 @@ try {
   $env:DATABASE_URL = $databaseUrl
   Write-Host "[INFO] DATABASE_URL detected." -ForegroundColor Green
   Write-Host "[INFO] Running pnpm db:push ..." -ForegroundColor Green
-  pnpm db:push
+  Invoke-Pnpm db:push
 } catch {
   Write-Host ""
   Write-Host "[ERROR] db:push failed: $($_.Exception.Message)" -ForegroundColor Red

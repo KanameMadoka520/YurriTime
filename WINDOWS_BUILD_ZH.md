@@ -84,6 +84,7 @@ start.bat
 
 - 进入项目根目录
 - 尝试激活 `pnpm@10.4.1`
+- 如未全局安装 `pnpm`，会自动尝试使用 `corepack pnpm`
 - 如无 `node_modules` 则执行 `pnpm install`
 - 启动 `pnpm dev`
 - 把日志写到 `start.log`
@@ -358,6 +359,12 @@ S3_PUBLIC_BASE_URL=https://cdn.example.com/yurritime-files
 corepack enable
 corepack prepare pnpm@10.4.1 --activate
 ```
+
+补充说明：
+
+- 如果你是通过 `start.ps1` 或 `scripts\run-db-push.ps1` 启动，脚本会先尝试激活 `pnpm@10.4.1`
+- 如果 `pnpm` 仍不在 PATH 中，脚本会自动回退到 `corepack pnpm`
+- 因此在大多数 Windows 本机使用场景下，不需要额外手动全局安装 `pnpm`
 
 ### 9.2 `pnpm db:push` 报 `DATABASE_URL is required`
 

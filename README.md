@@ -171,6 +171,7 @@ YurriTime 采用单仓库结构：
 
 - 默认使用端口 `18899`
 - 尝试激活 `pnpm@10.4.1`
+- 如未全局安装 `pnpm`，会回退到 `corepack pnpm`
 - 首次运行自动执行 `pnpm install`
 - 启动 `pnpm dev`
 - 将日志写入 `start.log`
@@ -496,6 +497,8 @@ pnpm start
 corepack enable
 corepack prepare pnpm@10.4.1 --activate
 ```
+
+如果你是在 Windows 上通过 `start.ps1` 或 `scripts/run-db-push.ps1` 启动，脚本也会自动尝试回退到 `corepack pnpm`，因此通常不需要单独全局安装 `pnpm`。
 
 ### 不想装 MySQL，只想本地用
 
