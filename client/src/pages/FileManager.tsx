@@ -623,7 +623,7 @@ export default function FileManager() {
       if (uploadReadSequenceRef.current !== readSequence) {
         return;
       }
-      await uploadMutation.mutateAsync({
+      const uploadedFile = await uploadMutation.mutateAsync({
         filename: fileSnapshot.name,
         base64Data,
         mimeType: fileSnapshot.type || "application/octet-stream",
@@ -635,9 +635,20 @@ export default function FileManager() {
         return;
       }
 
+      const hadActiveFilter =
+        fileScopeFilter !== "all" || fileSearchQuery.trim().length > 0;
+      if (hadActiveFilter) {
+        setFileScopeFilter("all");
+        setFileSearchQuery("");
+      }
+      setHighlightFileId(uploadedFile.id);
       resetUploadForm();
       setUploadOpen(false);
-      toast.success("上传成功");
+      toast.success(
+        hadActiveFilter
+          ? "上传成功，已清空当前筛选并定位到新文件"
+          : "上传成功，已定位到新文件"
+      );
     } catch (error: unknown) {
       if (uploadReadSequenceRef.current !== readSequence) {
         return;

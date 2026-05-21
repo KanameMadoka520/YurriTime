@@ -269,6 +269,11 @@ describe("FileManager", () => {
       },
     ];
     mocks.runs = [];
+    mocks.uploadMutateAsync.mockImplementation(async input => ({
+      id: 99,
+      url: `https://example.test/${input.filename}`,
+      fileKey: `1-files/${input.filename}`,
+    }));
   });
 
   it("hydrates file focus from the route, clears the query, and scrolls to the file", () => {
@@ -655,7 +660,9 @@ describe("FileManager", () => {
           notes: "weekly review",
         });
       });
-      expect(mocks.toast.success).toHaveBeenCalledWith("上传成功");
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "上传成功，已定位到新文件"
+      );
     } finally {
       restoreFileReader();
     }
@@ -687,9 +694,73 @@ describe("FileManager", () => {
       });
 
       expect(mocks.uploadMutateAsync).not.toHaveBeenCalled();
-      expect(mocks.toast.success).not.toHaveBeenCalledWith("上传成功");
+      expect(mocks.toast.success).not.toHaveBeenCalledWith(
+        "上传成功，已定位到新文件"
+      );
     } finally {
       fileReader.restore();
+    }
+  });
+
+  it("clears active filters after upload so the new file is visible and highlighted", async () => {
+    const file = new File(["hello world"], "uploaded-from-filter.txt", {
+      type: "text/plain",
+    });
+    const restoreFileReader = installDataUrlFileReader();
+    mocks.uploadMutateAsync.mockImplementationOnce(async input => {
+      mocks.files = [
+        ...mocks.files,
+        {
+          id: 99,
+          filename: input.filename,
+          mimeType: input.mimeType,
+          category: input.category ?? "notes",
+          notes: input.notes ?? "",
+          size: input.size,
+          createdAt: "2026-04-18T11:00:00.000Z",
+          url: "https://example.test/uploaded-from-filter.txt",
+        },
+      ];
+      return {
+        id: 99,
+        url: "https://example.test/uploaded-from-filter.txt",
+        fileKey: "1-files/uploaded-from-filter.txt",
+      };
+    });
+
+    try {
+      render(<FileManager />);
+
+      fireEvent.change(screen.getByLabelText("搜索文件"), {
+        target: { value: "no-match-before-upload" },
+      });
+      expect(
+        await screen.findByTestId("file-manager-empty-filter-state")
+      ).toBeTruthy();
+
+      fireEvent.click(
+        within(
+          screen.getByTestId("file-manager-empty-filter-state")
+        ).getByRole("button", { name: "上传文件" })
+      );
+      const dialog = screen.getByRole("dialog");
+      fireEvent.change(within(dialog).getByLabelText("选择上传文件"), {
+        target: { files: [file] },
+      });
+      fireEvent.click(within(dialog).getByRole("button", { name: "上传" }));
+
+      await waitFor(() => {
+        expect(screen.queryByTestId("file-manager-empty-filter-state")).toBeNull();
+        expect(screen.getByTestId("file-row-99")).toBeTruthy();
+        expect(screen.getByTestId("file-row-99").getAttribute("data-highlighted")).toBe(
+          "true"
+        );
+      });
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "上传成功，已清空当前筛选并定位到新文件"
+      );
+    } finally {
+      restoreFileReader();
     }
   });
 
