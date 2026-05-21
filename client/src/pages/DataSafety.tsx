@@ -2964,6 +2964,31 @@ export default function DataSafety() {
                         </p>
                       )}
                     </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          void handleInspectBackup(recentBackupMilestone.filename)
+                        }
+                      >
+                        预览当前快照
+                      </Button>
+                      {recentBackupMilestone.firstBackup ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void handleExport()}
+                          disabled={exportMutation.isPending}
+                        >
+                          {exportMutation.isPending
+                            ? "导出中..."
+                            : "继续：导出我的数据"}
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
                 ) : null}
 

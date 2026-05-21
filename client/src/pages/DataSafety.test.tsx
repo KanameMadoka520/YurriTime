@@ -1,5 +1,5 @@
 import * as React from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import DataSafety from "./DataSafety";
 
@@ -88,6 +88,34 @@ const mocks = vi.hoisted(() => {
     createMutationWithSuccess,
     createImportMineResult,
     userImportCounts,
+    exportMineMutateAsync: vi.fn(async () => ({
+      version: 2,
+      exportedAt: "2026-04-26T08:00:00.000Z",
+      user: {
+        openId: "local:admin",
+        name: "admin",
+        email: null,
+        role: "admin",
+      },
+      data: {
+        contests: [],
+        problems: [],
+        customRecords: [],
+        dailyGoals: [],
+        scheduleBlocks: [],
+        pomodoroSessions: [],
+        sleepRecords: [],
+        userSettings: [],
+        userFiles: [],
+      },
+      attachments: {
+        mode: "embedded",
+        totalFiles: 0,
+        totalBytes: 0,
+        files: [],
+      },
+      warnings: [],
+    })),
     backupsList: [] as Array<{
       filename: string;
       createdAt: string;
@@ -386,7 +414,10 @@ vi.mock("@/lib/trpc", () => ({
         },
       },
       exportMine: {
-        useMutation: () => mocks.createMutation(),
+        useMutation: () => ({
+          isPending: false,
+          mutateAsync: mocks.exportMineMutateAsync,
+        }),
       },
       importMine: {
         useMutation: (options?: {
@@ -1118,6 +1149,16 @@ describe("DataSafety backup preview integration", () => {
     expect(milestone.textContent).toContain("最小安全基线");
     expect(milestone.textContent).toContain("本地快照 + 用户导出");
     expect(milestone.textContent).toContain(mocks.backupFilename);
+    expect(
+      within(milestone).getByRole("button", { name: "预览当前快照" })
+    ).toBeTruthy();
+    fireEvent.click(
+      within(milestone).getByRole("button", { name: "继续：导出我的数据" })
+    );
+
+    await waitFor(() => {
+      expect(mocks.exportMineMutateAsync).toHaveBeenCalledTimes(1);
+    });
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "已创建首个本地快照，本地安全基线已建立"
     );
