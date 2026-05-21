@@ -20,6 +20,7 @@ import {
   AI_RUN_LOG_PRESETS_KEY,
   serializeAiRunLogPresets,
 } from "@/lib/aiRunLogPresets";
+import { DATA_SAFETY_LOCAL_SETUP_GUIDE_KEY } from "@/lib/localSetupGuide";
 import { buildStructuredCustomRecordNotes } from "@/lib/customRecordTemplates";
 import Dashboard from "./Dashboard";
 
@@ -456,10 +457,42 @@ describe("Dashboard", () => {
     expect(baseline.textContent).toContain(
       "2026-04-20T08-00-00-000Z-nightly.json"
     );
+    expect(baseline.textContent).toContain("恢复准备度：基础");
+    expect(baseline.textContent).toContain("再导出一次当前用户数据");
+    expect(
+      screen
+        .getByRole("link", { name: "继续完善恢复准备度" })
+        .getAttribute("href")
+    ).toBe("/data");
+    expect(screen.queryByTestId("local-backup-callout")).toBeNull();
+  });
+
+  it("upgrades the baseline card once user export has completed", () => {
+    mocks.authUser = { id: 1, username: "local-admin", role: "admin" };
+    mocks.authMode = { localServerMode: true };
+    mocks.backups = [
+      {
+        filename: "2026-04-20T08-00-00-000Z-nightly.json",
+        createdAt: "2026-04-20T08:00:00.000Z",
+        size: 4096,
+      },
+    ];
+    mocks.settingsValuesByKey[DATA_SAFETY_LOCAL_SETUP_GUIDE_KEY] = JSON.stringify({
+      completedStepIds: ["export-user-data"],
+      updatedAt: "2026-04-20T09:00:00.000Z",
+    });
+
+    render(<Dashboard />);
+
+    const baseline = screen.getByTestId("local-backup-baseline");
+    expect(baseline.textContent).toContain("本地安全基线已建立");
+    expect(baseline.textContent).toContain("双恢复路径");
+    expect(baseline.textContent).toContain(
+      "本地快照 + 用户导出”的双恢复路径"
+    );
     expect(
       screen.getByRole("link", { name: "查看数据安全" }).getAttribute("href")
     ).toBe("/data");
-    expect(screen.queryByTestId("local-backup-callout")).toBeNull();
   });
 
   it("renders a weekly review trigger with trend and AI review links", () => {

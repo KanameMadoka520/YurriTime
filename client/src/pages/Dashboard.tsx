@@ -43,6 +43,10 @@ import {
   serializeAiPlaybookRoutineProgress,
 } from "@/lib/aiPlaybookRoutines";
 import {
+  DATA_SAFETY_LOCAL_SETUP_GUIDE_KEY,
+  parseLocalSetupGuideState,
+} from "@/lib/localSetupGuide";
+import {
   AI_PLAYBOOK_RECOMMENDATION_DISMISSALS_KEY,
   filterAiPlaybookRecommendationsByDismissals,
   getNextAiPlaybookRecommendationDismissalExpiry,
@@ -531,6 +535,15 @@ export default function Dashboard() {
   const governanceActionCompletionsRaw =
     trpc.settings.get.useQuery(
       { key: AI_GOVERNANCE_ACTION_COMPLETIONS_KEY },
+      {
+        enabled: Boolean(user),
+        retry: false,
+        refetchOnWindowFocus: false,
+      }
+    ).data ?? null;
+  const localSetupGuideStateRaw =
+    trpc.settings.get.useQuery(
+      { key: DATA_SAFETY_LOCAL_SETUP_GUIDE_KEY },
       {
         enabled: Boolean(user),
         retry: false,
@@ -1802,6 +1815,12 @@ export default function Dashboard() {
       );
     })[0] ?? null;
   }, [localBackupCount, localBackupsQuery.data]);
+  const localSetupGuideState = useMemo(
+    () => parseLocalSetupGuideState(localSetupGuideStateRaw),
+    [localSetupGuideStateRaw]
+  );
+  const hasExportedUserDataRecoveryPath =
+    localSetupGuideState.completedStepIds.includes("export-user-data");
   const showLocalBackupBaseline =
     authMode?.localServerMode === true &&
     user?.role === "admin" &&
@@ -1892,12 +1911,23 @@ export default function Dashboard() {
                     {latestLocalBackup
                       ? `最近一份是 ${latestLocalBackup.filename}。`
                       : "结构化数据和本地附件已经有恢复点。"}{" "}
-                    继续长期使用前，建议定期复查“数据安全”页的路径、保留策略和导出链路。
+                    {hasExportedUserDataRecoveryPath
+                      ? "当前已经具备“本地快照 + 用户导出”的双恢复路径。继续长期使用前，建议定期复查“数据安全”页的路径、保留策略和导出链路。"
+                      : "当前已经有本地快照恢复点；建议继续到“数据安全”页再导出一次当前用户数据，把恢复准备度从“基础”提升到“双恢复路径”。"}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
+                  <Badge variant="outline">
+                    {hasExportedUserDataRecoveryPath
+                      ? "恢复准备度：双恢复路径"
+                      : "恢复准备度：基础"}
+                  </Badge>
                   <Button asChild size="sm" variant="outline">
-                    <Link href="/data">查看数据安全</Link>
+                    <Link href="/data">
+                      {hasExportedUserDataRecoveryPath
+                        ? "查看数据安全"
+                        : "继续完善恢复准备度"}
+                    </Link>
                   </Button>
                 </div>
               </div>
