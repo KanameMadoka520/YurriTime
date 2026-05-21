@@ -1,5 +1,5 @@
 import * as React from "react";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
@@ -1155,7 +1155,7 @@ describe("AiAutomationPanel", () => {
       )
     ).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "保存规则" }));
+    fireEvent.submit(screen.getByTestId("ai-automation-rule-form"));
 
     await waitFor(() => {
       expect(onSaveRules).toHaveBeenCalledTimes(1);

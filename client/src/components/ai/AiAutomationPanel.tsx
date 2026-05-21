@@ -1355,7 +1355,14 @@ export function AiAutomationPanel({
                       : "编辑自动化规则"}
                   </DialogTitle>
                 </DialogHeader>
-                <div className="space-y-4">
+                <form
+                  className="space-y-4"
+                  data-testid="ai-automation-rule-form"
+                  onSubmit={event => {
+                    event.preventDefault();
+                    void handleSaveRule();
+                  }}
+                >
                   {draft.sourceKind === "project" &&
                   draft.sourceRecordId != null ? (
                     <div className="rounded-xl border border-cyan-300/70 bg-cyan-50/70 px-3 py-2 text-xs text-cyan-900 dark:border-cyan-700 dark:bg-cyan-950/20 dark:text-cyan-200">
@@ -1364,8 +1371,9 @@ export function AiAutomationPanel({
                   ) : null}
 
                   <div className="space-y-2">
-                    <Label>规则名称</Label>
+                    <Label htmlFor="automation-rule-label">规则名称</Label>
                     <Input
+                      id="automation-rule-label"
                       value={draft.label}
                       onChange={event =>
                         setDraft(current => ({
@@ -1379,7 +1387,7 @@ export function AiAutomationPanel({
 
                   <div className="grid gap-3 lg:grid-cols-2">
                     <div className="space-y-2">
-                      <Label>任务类型</Label>
+                      <Label htmlFor="automation-rule-feature">任务类型</Label>
                       <Select
                         value={draft.feature}
                         onValueChange={value =>
@@ -1390,7 +1398,7 @@ export function AiAutomationPanel({
                         }
                         disabled={draft.sourceKind === "project"}
                       >
-                        <SelectTrigger>
+                        <SelectTrigger id="automation-rule-feature">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1424,7 +1432,9 @@ export function AiAutomationPanel({
                       ) : null}
                     </div>
                     <div className="space-y-2">
-                      <Label>调度方式</Label>
+                      <Label htmlFor="automation-rule-schedule-type">
+                        调度方式
+                      </Label>
                       <Select
                         value={draft.scheduleType}
                         onValueChange={value =>
@@ -1435,7 +1445,7 @@ export function AiAutomationPanel({
                           }))
                         }
                       >
-                        <SelectTrigger>
+                        <SelectTrigger id="automation-rule-schedule-type">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1448,8 +1458,9 @@ export function AiAutomationPanel({
 
                   <div className="grid gap-3 lg:grid-cols-2">
                     <div className="space-y-2">
-                      <Label>时间</Label>
+                      <Label htmlFor="automation-rule-time">时间</Label>
                       <Input
+                        id="automation-rule-time"
                         type="time"
                         value={draft.time}
                         onChange={event =>
@@ -1462,7 +1473,7 @@ export function AiAutomationPanel({
                     </div>
                     {draft.scheduleType === "weekly" ? (
                       <div className="space-y-2">
-                        <Label>星期</Label>
+                        <Label htmlFor="automation-rule-weekday">星期</Label>
                         <Select
                           value={String(draft.weekday ?? 0)}
                           onValueChange={value =>
@@ -1472,7 +1483,7 @@ export function AiAutomationPanel({
                             }))
                           }
                         >
-                          <SelectTrigger>
+                          <SelectTrigger id="automation-rule-weekday">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1493,7 +1504,9 @@ export function AiAutomationPanel({
                   <div className="rounded-xl border border-border/60 bg-background/30 p-4">
                     <div className="grid gap-3 lg:grid-cols-[1.2fr_160px_minmax(0,1fr)]">
                       <div className="space-y-2">
-                        <Label>条件门槛</Label>
+                        <Label htmlFor="automation-rule-condition-type">
+                          条件门槛
+                        </Label>
                         <Select
                           value={draft.conditionType}
                           onValueChange={value =>
@@ -1520,7 +1533,7 @@ export function AiAutomationPanel({
                             }))
                           }
                         >
-                          <SelectTrigger>
+                          <SelectTrigger id="automation-rule-condition-type">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -1538,8 +1551,11 @@ export function AiAutomationPanel({
                           {supportsAutomationConditionTag(draft.conditionType) ? (
                             <>
                               <div className="space-y-2">
-                                <Label>记忆标签</Label>
+                                <Label htmlFor="automation-rule-condition-tag">
+                                  记忆标签
+                                </Label>
                                 <Input
+                                  id="automation-rule-condition-tag"
                                   value={draft.conditionTag}
                                   placeholder="例如 sleep / insight / workflow"
                                   onChange={event =>
@@ -1557,12 +1573,13 @@ export function AiAutomationPanel({
                           ) : (
                             <>
                               <div className="space-y-2">
-                                <Label>
+                                <Label htmlFor="automation-rule-condition-threshold">
                                   {draft.conditionType === "sleep-hours-below"
                                     ? "阈值（小时）"
                                     : "阈值"}
                                 </Label>
                                 <Input
+                                  id="automation-rule-condition-threshold"
                                   type="number"
                                   step={
                                     draft.conditionType === "sleep-hours-below"
@@ -1583,7 +1600,9 @@ export function AiAutomationPanel({
 
                               {supportsAutomationConditionWindow(draft.conditionType) ? (
                                 <div className="space-y-2">
-                                  <Label>统计窗口</Label>
+                                  <Label htmlFor="automation-rule-condition-window">
+                                    统计窗口
+                                  </Label>
                                   <Select
                                     value={draft.conditionWindow}
                                     onValueChange={value =>
@@ -1594,7 +1613,7 @@ export function AiAutomationPanel({
                                       }))
                                     }
                                   >
-                                    <SelectTrigger>
+                                    <SelectTrigger id="automation-rule-condition-window">
                                       <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -1766,6 +1785,7 @@ export function AiAutomationPanel({
 
                   <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/40 px-4 py-3">
                     <input
+                      id="automation-rule-enabled"
                       type="checkbox"
                       checked={draft.enabled}
                       onChange={event =>
@@ -1775,19 +1795,22 @@ export function AiAutomationPanel({
                         }))
                       }
                     />
-                    <span className="text-sm text-muted-foreground">
+                    <Label
+                      htmlFor="automation-rule-enabled"
+                      className="text-sm text-muted-foreground"
+                    >
                       保存后启用此规则
-                    </span>
+                    </Label>
                   </div>
 
                   <Button
+                    type="submit"
                     className="w-full"
-                    onClick={() => void handleSaveRule()}
                     disabled={isSavingRules}
                   >
                     {editingRuleId == null ? "保存规则" : "更新规则"}
                   </Button>
-                </div>
+                </form>
               </DialogContent>
             </Dialog>
           </div>
