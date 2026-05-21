@@ -424,7 +424,8 @@ describe("Dashboard", () => {
     render(<Dashboard />);
 
     const callout = screen.getByTestId("local-backup-callout");
-    expect(callout.textContent).toContain("先创建一次完整快照");
+    expect(callout.textContent).toContain("先建立首个本地安全基线");
+    expect(callout.textContent).toContain("创建第一次完整快照");
     expect(callout.textContent).toContain("这条提醒会自动消失");
     expect(
       screen.getByRole("link", { name: "前往数据安全" }).getAttribute("href")

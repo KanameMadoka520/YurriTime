@@ -90,6 +90,7 @@ describe("Login", () => {
     expect(guidance.textContent).toContain("首次使用建议");
     expect(guidance.textContent).toContain("还没有本地账户");
     expect(guidance.textContent).toContain("自动成为管理员");
+    expect(guidance.textContent).toContain("本地安全基线");
     expect(guidance.textContent).toContain("创建第一次完整快照");
   });
 

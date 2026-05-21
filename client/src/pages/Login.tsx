@@ -9,6 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  LOCAL_SAFETY_BASELINE_LABEL,
+  LOCAL_SAFETY_BASELINE_FIRST_STEP_DESCRIPTION,
+  LOCAL_SAFETY_BASELINE_FIRST_STEP_LABEL,
+} from "@/lib/localSafetyBaseline";
 import { trpc } from "@/lib/trpc";
 import { motion } from "framer-motion";
 import { KeyRound, ShieldCheck, Terminal, UserPlus, Users } from "lucide-react";
@@ -139,7 +144,9 @@ export default function Login() {
                       当前机器上还没有本地账户。创建第一个本地账户后，它会自动成为管理员，并获得完整本地快照管理能力。
                     </p>
                     <p className="text-xs text-amber-900/80 dark:text-amber-100/80">
-                      建议顺序：先创建第一个账户并登录，然后前往“数据安全”确认本地路径并创建第一次完整快照，再开始长期记录、导入或附件整理。
+                      建议顺序：先创建第一个账户并登录，然后
+                      {LOCAL_SAFETY_BASELINE_FIRST_STEP_LABEL}：
+                      {LOCAL_SAFETY_BASELINE_FIRST_STEP_DESCRIPTION}
                     </p>
                   </>
                 ) : (
@@ -148,7 +155,9 @@ export default function Login() {
                       当前已经存在 {localAccountCount} 个本地账户。登录后如果你是管理员，建议先前往“数据安全”检查本地路径与快照状态。
                     </p>
                     <p className="text-xs text-amber-900/80 dark:text-amber-100/80">
-                      本地模式下，结构化数据、附件和快照都依赖服务器本机文件；先确认备份链路，再继续导入、恢复或长期积累记录会更稳妥。
+                      本地模式下，结构化数据、附件和快照都依赖服务器本机文件；建议继续维护好当前
+                      {LOCAL_SAFETY_BASELINE_LABEL}
+                      ，再进行导入、恢复或长期积累记录。
                     </p>
                   </>
                 )}

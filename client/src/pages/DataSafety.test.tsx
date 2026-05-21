@@ -1114,12 +1114,12 @@ describe("DataSafety backup preview integration", () => {
     });
 
     const milestone = await screen.findByTestId("backup-milestone-callout");
-    expect(milestone.textContent).toContain("首个本地恢复点已建立");
+    expect(milestone.textContent).toContain("首个本地安全基线已建立");
     expect(milestone.textContent).toContain("最小安全基线");
     expect(milestone.textContent).toContain("本地快照 + 用户导出");
     expect(milestone.textContent).toContain(mocks.backupFilename);
     expect(mocks.toast.success).toHaveBeenCalledWith(
-      "已创建首个本地快照，基础恢复点已建立"
+      "已创建首个本地快照，本地安全基线已建立"
     );
     expect(mocks.listBackupsRefetch).toHaveBeenCalledTimes(1);
   });

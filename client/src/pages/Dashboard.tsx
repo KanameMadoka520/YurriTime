@@ -118,6 +118,11 @@ import {
   parseAiWorkspaceAssets,
 } from "@/lib/aiWorkspace";
 import { buildFileManagerHref } from "@/lib/filesRoute";
+import {
+  LOCAL_SAFETY_BASELINE_ESTABLISHED_LABEL,
+  LOCAL_SAFETY_BASELINE_FIRST_STEP_DESCRIPTION,
+  LOCAL_SAFETY_BASELINE_FIRST_STEP_LABEL,
+} from "@/lib/localSafetyBaseline";
 import { buildCustomRecordsHref } from "@/lib/recordsRoute";
 import { buildSearchCenterHref } from "@/lib/searchRoute";
 import {
@@ -1848,11 +1853,14 @@ export default function Dashboard() {
                   <div className="flex items-center gap-2 text-amber-900 dark:text-amber-100">
                     <ShieldCheck size={18} />
                     <p className="text-sm font-semibold">
-                      本地模式首次使用建议：先创建一次完整快照
+                      本地模式首次使用建议：{LOCAL_SAFETY_BASELINE_FIRST_STEP_LABEL}
                     </p>
                   </div>
                   <p className="mt-2 text-sm leading-relaxed text-amber-900/80 dark:text-amber-100/80">
-                    你当前已经是本地模式管理员，但还没有任何服务器快照。建议先到“数据安全”创建一次本地快照，再开始长期记录、导入或附件整理。完成第一次快照后，这条提醒会自动消失。
+                    你当前已经是本地模式管理员，但还没有任何服务器快照。建议先到“数据安全”完成这一步，再开始长期记录、导入或附件整理。完成后，这条提醒会自动消失。
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-amber-900/80 dark:text-amber-100/80">
+                    {LOCAL_SAFETY_BASELINE_FIRST_STEP_DESCRIPTION}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
@@ -1876,7 +1884,7 @@ export default function Dashboard() {
                   <div className="flex items-center gap-2 text-emerald-900 dark:text-emerald-100">
                     <ShieldCheck size={18} />
                     <p className="text-sm font-semibold">
-                      本地安全基线已建立
+                      {LOCAL_SAFETY_BASELINE_ESTABLISHED_LABEL}
                     </p>
                   </div>
                   <p className="mt-2 text-sm leading-relaxed text-emerald-900/80 dark:text-emerald-100/80">

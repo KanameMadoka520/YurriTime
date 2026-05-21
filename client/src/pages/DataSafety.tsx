@@ -63,6 +63,10 @@ import {
   type LocalReadinessPriority,
 } from "@/lib/localReadiness";
 import {
+  LOCAL_SAFETY_BASELINE_ESTABLISHED_LABEL,
+  LOCAL_SAFETY_BASELINE_FIRST_SUCCESS_LABEL,
+} from "@/lib/localSafetyBaseline";
+import {
   formatLocalDiagnosticsBundleJson,
   formatLocalDiagnosticsBundleMarkdown,
 } from "@/lib/localDiagnosticsBundle";
@@ -1325,7 +1329,7 @@ export default function DataSafety() {
     });
     toast.success(
       wasFirstBackup
-        ? "已创建首个本地快照，基础恢复点已建立"
+        ? `已创建首个本地快照，${LOCAL_SAFETY_BASELINE_ESTABLISHED_LABEL}`
         : "已创建本地快照，并自动选中预览"
     );
   };
@@ -2935,7 +2939,7 @@ export default function DataSafety() {
                   >
                     <p className="font-medium">
                       {recentBackupMilestone.firstBackup
-                        ? "首个本地恢复点已建立"
+                        ? LOCAL_SAFETY_BASELINE_FIRST_SUCCESS_LABEL
                         : "新的本地快照已建立"}
                     </p>
                     <div className="mt-2 space-y-1 text-xs leading-relaxed">
