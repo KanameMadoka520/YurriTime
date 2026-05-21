@@ -170,6 +170,28 @@ describe("AiProviderConfigPanel", () => {
     );
   });
 
+  it("supports native provider config import form submission", async () => {
+    const handleImportProviderConfigPackage = vi.fn(async () => undefined);
+
+    render(
+      <AiProviderConfigPanel
+        {...baseProps}
+        handleImportProviderConfigPackage={handleImportProviderConfigPackage}
+      />
+    );
+
+    expect(screen.getByLabelText("导入模式")).toBeTruthy();
+    expect(
+      (screen.getByLabelText("配置 JSON") as HTMLTextAreaElement).value
+    ).toContain("yurritime-ai-provider-config");
+
+    fireEvent.submit(screen.getByTestId("ai-provider-import-form"));
+
+    await waitFor(() => {
+      expect(handleImportProviderConfigPackage).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("disables import when preview is unavailable and shows error", () => {
     render(
       <AiProviderConfigPanel

@@ -277,12 +277,20 @@ export function AiProviderConfigPanel({
                       Provider 档案、回退链和能力路由。
                     </DialogDescription>
                   </DialogHeader>
-                  <div className="space-y-3">
+                  <form
+                    className="space-y-3"
+                    data-testid="ai-provider-import-form"
+                    onSubmit={event => {
+                      event.preventDefault();
+                      void handleImportProviderConfigPackage();
+                    }}
+                  >
                     <div className="flex flex-wrap gap-2">
                       <Button asChild type="button" size="sm" variant="outline">
-                        <label>
+                        <label htmlFor="ai-provider-import-file">
                           选择 JSON 文件
                           <input
+                            id="ai-provider-import-file"
                             className="sr-only"
                             type="file"
                             accept="application/json,.json"
@@ -292,14 +300,14 @@ export function AiProviderConfigPanel({
                       </Button>
                     </div>
                     <div className="space-y-2">
-                      <Label>导入模式</Label>
+                      <Label htmlFor="ai-provider-import-mode">导入模式</Label>
                       <Select
                         value={importMode}
                         onValueChange={value =>
                           handleImportModeChange(value as AiProviderConfigImportMode)
                         }
                       >
-                        <SelectTrigger>
+                        <SelectTrigger id="ai-provider-import-mode">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -308,7 +316,12 @@ export function AiProviderConfigPanel({
                         </SelectContent>
                       </Select>
                     </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="ai-provider-import-json">
+                        配置 JSON
+                      </Label>
                     <Textarea
+                      id="ai-provider-import-json"
                       value={importJson}
                       onChange={event =>
                         handleImportJsonChange(event.currentTarget.value)
@@ -316,6 +329,7 @@ export function AiProviderConfigPanel({
                       rows={12}
                       placeholder='{"type":"yurritime-ai-provider-config", ...}'
                     />
+                    </div>
                     {importError ? (
                       <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
                         {importError}
@@ -369,14 +383,13 @@ export function AiProviderConfigPanel({
                         取消
                       </Button>
                       <Button
-                        type="button"
+                        type="submit"
                         disabled={!importPreview}
-                        onClick={() => void handleImportProviderConfigPackage()}
                       >
                         导入
                       </Button>
                     </div>
-                  </div>
+                  </form>
                 </DialogContent>
               </Dialog>
               <Button
