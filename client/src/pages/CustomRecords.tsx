@@ -485,13 +485,22 @@ function createTemplateEntryFormStateFromRoute(
 function renderTemplateValueInput(
   field: CustomRecordTemplateField,
   value: TemplateRecordValue,
-  onChange: (next: TemplateRecordValue) => void
+  onChange: (next: TemplateRecordValue) => void,
+  options?: {
+    inputId?: string;
+    labelId?: string;
+  }
 ) {
+  const inputId = options?.inputId;
+  const labelId = options?.labelId;
+
   switch (field.type) {
     case "textarea":
       return (
         <Textarea
+          id={inputId}
           aria-label={field.label}
+          aria-labelledby={labelId}
           value={typeof value === "string" ? value : ""}
           onChange={event => onChange(event.target.value)}
           rows={3}
@@ -501,7 +510,9 @@ function renderTemplateValueInput(
     case "number":
       return (
         <Input
+          id={inputId}
           aria-label={field.label}
+          aria-labelledby={labelId}
           type="number"
           value={
             value == null || typeof value === "boolean" ? "" : String(value)
@@ -519,7 +530,11 @@ function renderTemplateValueInput(
           value={typeof value === "string" ? value : ""}
           onValueChange={nextValue => onChange(nextValue)}
         >
-          <SelectTrigger aria-label={field.label}>
+          <SelectTrigger
+            id={inputId}
+            aria-label={field.label}
+            aria-labelledby={labelId}
+          >
             <SelectValue placeholder={field.placeholder || "选择一项"} />
           </SelectTrigger>
           <SelectContent>
@@ -535,7 +550,9 @@ function renderTemplateValueInput(
       return (
         <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/40 px-4 py-3">
           <Checkbox
+            id={inputId}
             aria-label={field.label}
+            aria-labelledby={labelId}
             checked={value === true}
             onCheckedChange={checked => onChange(checked === true)}
           />
@@ -545,7 +562,9 @@ function renderTemplateValueInput(
     case "date":
       return (
         <Input
+          id={inputId}
           aria-label={field.label}
+          aria-labelledby={labelId}
           type="date"
           value={typeof value === "string" ? value : ""}
           onChange={event => onChange(event.target.value)}
@@ -554,7 +573,9 @@ function renderTemplateValueInput(
     case "tags":
       return (
         <Input
+          id={inputId}
           aria-label={field.label}
+          aria-labelledby={labelId}
           value={Array.isArray(value) ? value.join(", ") : ""}
           onChange={event => onChange(parseTags(event.target.value))}
           placeholder={field.placeholder || "用逗号分隔多个标签"}
@@ -564,7 +585,9 @@ function renderTemplateValueInput(
     default:
       return (
         <Input
+          id={inputId}
           aria-label={field.label}
+          aria-labelledby={labelId}
           value={typeof value === "string" ? value : ""}
           onChange={event => onChange(event.target.value)}
           placeholder={field.placeholder || undefined}
@@ -2270,59 +2293,75 @@ export default function CustomRecords() {
                   </div>
 
                   <div className="grid gap-4 lg:grid-cols-2">
-                    {activeTemplate.fields.map(field => (
-                      <div
-                        key={field.id}
-                        className={`${
-                          field.type === "textarea"
-                            ? "space-y-2 lg:col-span-2"
-                            : "space-y-2"
-                        } ${
-                          highlightTemplateFieldKey === field.key
-                            ? "rounded-xl border border-amber-300/70 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/20"
-                            : missingRequiredTemplateFieldKeys.has(field.key)
-                              ? "rounded-xl border border-border/70 bg-background/50 p-3"
-                              : ""
-                        }`}
-                        data-highlighted-field={
-                          highlightTemplateFieldKey === field.key
-                            ? "true"
-                            : "false"
-                        }
-                        data-missing-required-field={
-                          missingRequiredTemplateFieldKeys.has(field.key)
-                            ? "true"
-                            : "false"
-                        }
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Label>
-                            {field.label}
-                            {field.required ? " *" : ""}
-                          </Label>
-                          {highlightTemplateFieldKey === field.key ? (
-                            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-200">
-                              待补录
-                            </span>
-                          ) : field.required &&
-                            missingRequiredTemplateFieldKeys.has(field.key) ? (
-                            <span className="rounded-full bg-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                              必填未完成
-                            </span>
-                          ) : null}
+                    {activeTemplate.fields.map(field => {
+                      const fieldInputId = `template-entry-field-${field.id}`;
+                      const fieldLabelId = `template-entry-label-${field.id}`;
+
+                      return (
+                        <div
+                          key={field.id}
+                          className={`${
+                            field.type === "textarea"
+                              ? "space-y-2 lg:col-span-2"
+                              : "space-y-2"
+                          } ${
+                            highlightTemplateFieldKey === field.key
+                              ? "rounded-xl border border-amber-300/70 bg-amber-50/70 p-3 dark:border-amber-900/60 dark:bg-amber-950/20"
+                              : missingRequiredTemplateFieldKeys.has(field.key)
+                                ? "rounded-xl border border-border/70 bg-background/50 p-3"
+                                : ""
+                          }`}
+                          data-highlighted-field={
+                            highlightTemplateFieldKey === field.key
+                              ? "true"
+                              : "false"
+                          }
+                          data-missing-required-field={
+                            missingRequiredTemplateFieldKeys.has(field.key)
+                              ? "true"
+                              : "false"
+                          }
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Label
+                              id={fieldLabelId}
+                              htmlFor={
+                                field.type === "boolean"
+                                  ? undefined
+                                  : fieldInputId
+                              }
+                            >
+                              {field.label}
+                              {field.required ? " *" : ""}
+                            </Label>
+                            {highlightTemplateFieldKey === field.key ? (
+                              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-200">
+                                待补录
+                              </span>
+                            ) : field.required &&
+                              missingRequiredTemplateFieldKeys.has(field.key) ? (
+                              <span className="rounded-full bg-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                必填未完成
+                              </span>
+                            ) : null}
+                          </div>
+                          {renderTemplateValueInput(
+                            field,
+                            templateEntryForm.values[field.key] ??
+                              parseTemplateDefaultValue(
+                                field,
+                                field.defaultValue
+                              ),
+                            nextValue =>
+                              updateTemplateEntryValue(field.key, nextValue),
+                            {
+                              inputId: fieldInputId,
+                              labelId: fieldLabelId,
+                            }
+                          )}
                         </div>
-                        {renderTemplateValueInput(
-                          field,
-                          templateEntryForm.values[field.key] ??
-                            parseTemplateDefaultValue(
-                              field,
-                              field.defaultValue
-                            ),
-                          nextValue =>
-                            updateTemplateEntryValue(field.key, nextValue)
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   <div className="space-y-2">
