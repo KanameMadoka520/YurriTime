@@ -62,15 +62,24 @@ export function AiAlertsWorkflowPanels({
             AI Alerts
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4 pb-5">
-          <p className="text-sm text-muted-foreground">
-            基于当前数据生成最值得关注的风险、波动和可强化的好习惯。
-          </p>
+        <CardContent className="pb-5">
+          <form
+            className="space-y-4"
+            data-testid="ai-alerts-form"
+            onSubmit={event => {
+              event.preventDefault();
+              onGenerateAlerts();
+            }}
+          >
+            <p className="text-sm text-muted-foreground">
+              基于当前数据生成最值得关注的风险、波动和可强化的好习惯。
+            </p>
 
-          <Button onClick={onGenerateAlerts} disabled={streamingAlerts}>
-            <Brain />
-            {streamingAlerts ? "流式分析中..." : "生成提醒"}
-          </Button>
+            <Button type="submit" disabled={streamingAlerts}>
+              <Brain />
+              {streamingAlerts ? "流式分析中..." : "生成提醒"}
+            </Button>
+          </form>
 
           <AiTextOutputCard
             streaming={streamingAlerts}
@@ -93,58 +102,68 @@ export function AiAlertsWorkflowPanels({
             Agentic Workflow
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4 pb-5">
-          <div className="grid gap-4 lg:grid-cols-[180px_180px_1fr]">
-            <div className="space-y-2">
-              <Label>复盘输入范围</Label>
-              <Select
-                value={workflowPeriod}
-                onValueChange={value =>
-                  onWorkflowPeriodChange(value as "week" | "month")
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="week">最近一周</SelectItem>
-                  <SelectItem value="month">最近一月</SelectItem>
-                </SelectContent>
-              </Select>
+        <CardContent className="pb-5">
+          <form
+            className="space-y-4"
+            data-testid="ai-workflow-form"
+            onSubmit={event => {
+              event.preventDefault();
+              onRunWorkflow();
+            }}
+          >
+            <div className="grid gap-4 lg:grid-cols-[180px_180px_1fr]">
+              <div className="space-y-2">
+                <Label htmlFor="ai-workflow-period">复盘输入范围</Label>
+                <Select
+                  value={workflowPeriod}
+                  onValueChange={value =>
+                    onWorkflowPeriodChange(value as "week" | "month")
+                  }
+                >
+                  <SelectTrigger id="ai-workflow-period">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="week">最近一周</SelectItem>
+                    <SelectItem value="month">最近一月</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ai-workflow-horizon">计划输出范围</Label>
+                <Select
+                  value={workflowHorizon}
+                  onValueChange={value =>
+                    onWorkflowHorizonChange(value as "day" | "week")
+                  }
+                >
+                  <SelectTrigger id="ai-workflow-horizon">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="day">下一天</SelectItem>
+                    <SelectItem value="week">下一周</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ai-workflow-objective">目标</Label>
+                <Input
+                  id="ai-workflow-objective"
+                  value={workflowObjective}
+                  onChange={event =>
+                    onWorkflowObjectiveChange(event.target.value)
+                  }
+                  placeholder="例如：根据我最近状态，自动给出下一周的恢复型学习计划"
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>计划输出范围</Label>
-              <Select
-                value={workflowHorizon}
-                onValueChange={value =>
-                  onWorkflowHorizonChange(value as "day" | "week")
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="day">下一天</SelectItem>
-                  <SelectItem value="week">下一周</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>目标</Label>
-              <Input
-                value={workflowObjective}
-                onChange={event =>
-                  onWorkflowObjectiveChange(event.target.value)
-                }
-                placeholder="例如：根据我最近状态，自动给出下一周的恢复型学习计划"
-              />
-            </div>
-          </div>
 
-          <Button onClick={onRunWorkflow} disabled={isWorkflowPending}>
-            <GitBranchPlus />
-            {isWorkflowPending ? "执行中..." : "运行 review -> plan workflow"}
-          </Button>
+            <Button type="submit" disabled={isWorkflowPending}>
+              <GitBranchPlus />
+              {isWorkflowPending ? "执行中..." : "运行 review -> plan workflow"}
+            </Button>
+          </form>
         </CardContent>
       </Card>
     </>

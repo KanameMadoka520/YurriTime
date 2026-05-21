@@ -84,39 +84,49 @@ export function AiReviewPlanningPanels({
             Review Agent
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4 pb-5">
-          <div className="grid gap-4 lg:grid-cols-[180px_1fr]">
-            <div className="space-y-2">
-              <Label>复盘周期</Label>
-              <Select
-                value={reviewPeriod}
-                onValueChange={value =>
-                  onReviewPeriodChange(value as "week" | "month")
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="week">最近一周</SelectItem>
-                  <SelectItem value="month">最近一月</SelectItem>
-                </SelectContent>
-              </Select>
+        <CardContent className="pb-5">
+          <form
+            className="space-y-4"
+            data-testid="ai-review-form"
+            onSubmit={event => {
+              event.preventDefault();
+              onGenerateReview();
+            }}
+          >
+            <div className="grid gap-4 lg:grid-cols-[180px_1fr]">
+              <div className="space-y-2">
+                <Label htmlFor="ai-review-period">复盘周期</Label>
+                <Select
+                  value={reviewPeriod}
+                  onValueChange={value =>
+                    onReviewPeriodChange(value as "week" | "month")
+                  }
+                >
+                  <SelectTrigger id="ai-review-period">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="week">最近一周</SelectItem>
+                    <SelectItem value="month">最近一月</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ai-review-focus">关注点（可选）</Label>
+                <Input
+                  id="ai-review-focus"
+                  value={reviewFocus}
+                  onChange={event => onReviewFocusChange(event.target.value)}
+                  placeholder="例如：睡眠波动、算法训练效率、整体节奏"
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>关注点（可选）</Label>
-              <Input
-                value={reviewFocus}
-                onChange={event => onReviewFocusChange(event.target.value)}
-                placeholder="例如：睡眠波动、算法训练效率、整体节奏"
-              />
-            </div>
-          </div>
 
-          <Button onClick={onGenerateReview} disabled={streamingReview}>
-            <NotebookPen />
-            {streamingReview ? "流式生成中..." : "生成 AI 复盘"}
-          </Button>
+            <Button type="submit" disabled={streamingReview}>
+              <NotebookPen />
+              {streamingReview ? "流式生成中..." : "生成 AI 复盘"}
+            </Button>
+          </form>
 
           <AiTextOutputCard
             streaming={streamingReview}
@@ -151,39 +161,49 @@ export function AiReviewPlanningPanels({
             Planning Agent
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4 pb-5">
-          <div className="grid gap-4 lg:grid-cols-[180px_1fr]">
-            <div className="space-y-2">
-              <Label>规划范围</Label>
-              <Select
-                value={planHorizon}
-                onValueChange={value =>
-                  onPlanHorizonChange(value as "day" | "week")
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="day">下一天</SelectItem>
-                  <SelectItem value="week">下一周</SelectItem>
-                </SelectContent>
-              </Select>
+        <CardContent className="pb-5">
+          <form
+            className="space-y-4"
+            data-testid="ai-planning-form"
+            onSubmit={event => {
+              event.preventDefault();
+              onGeneratePlan();
+            }}
+          >
+            <div className="grid gap-4 lg:grid-cols-[180px_1fr]">
+              <div className="space-y-2">
+                <Label htmlFor="ai-plan-horizon">规划范围</Label>
+                <Select
+                  value={planHorizon}
+                  onValueChange={value =>
+                    onPlanHorizonChange(value as "day" | "week")
+                  }
+                >
+                  <SelectTrigger id="ai-plan-horizon">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="day">下一天</SelectItem>
+                    <SelectItem value="week">下一周</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="ai-plan-goal">目标</Label>
+                <Input
+                  id="ai-plan-goal"
+                  value={planGoal}
+                  onChange={event => onPlanGoalChange(event.target.value)}
+                  placeholder="例如：下周把算法训练稳定到 5 天，同时把睡眠拉回 7 小时以上"
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label>目标</Label>
-              <Input
-                value={planGoal}
-                onChange={event => onPlanGoalChange(event.target.value)}
-                placeholder="例如：下周把算法训练稳定到 5 天，同时把睡眠拉回 7 小时以上"
-              />
-            </div>
-          </div>
 
-          <Button onClick={onGeneratePlan} disabled={isPlanningPending}>
-            <GitBranchPlus />
-            {isPlanningPending ? "规划中..." : "生成计划草稿"}
-          </Button>
+            <Button type="submit" disabled={isPlanningPending}>
+              <GitBranchPlus />
+              {isPlanningPending ? "规划中..." : "生成计划草稿"}
+            </Button>
+          </form>
 
           {!isPlanningPending && latestPlanningRun ? (
             <div className="rounded-xl border border-amber-200/70 bg-amber-50/60 p-4 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-100">
