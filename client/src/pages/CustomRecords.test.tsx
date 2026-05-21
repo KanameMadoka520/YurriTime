@@ -340,6 +340,130 @@ describe("CustomRecords", () => {
     expect(mocks.toast.success).toHaveBeenCalledWith("模板记录已添加");
   });
 
+  it("clears active filters and highlights a newly added manual record when the current view would hide it", async () => {
+    mocks.customRecordAddMutateAsync.mockImplementationOnce(async payload => {
+      mocks.customRecords = [
+        ...mocks.customRecords,
+        {
+          id: 77,
+          date: payload.date,
+          createdAt: "2026-05-21T09:00:00.000Z",
+          title: payload.title,
+          recordType: payload.recordType,
+          value: payload.value ?? null,
+          unit: payload.unit ?? "",
+          tags: payload.tags ?? [],
+          notes: payload.notes ?? "",
+        },
+      ];
+      return { id: 77 };
+    });
+
+    render(<CustomRecords />);
+
+    fireEvent.change(
+      screen.getByPlaceholderText(/搜索记录标题、类型、标签、备注/),
+      {
+        target: { value: "目标页" },
+      }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "project" }));
+
+    expect(screen.getByTestId("custom-record-item-21")).toBeTruthy();
+    expect(screen.queryByTestId("custom-record-item-22")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "新建记录" }));
+    fireEvent.change(screen.getByLabelText("记录类型"), {
+      target: { value: "reading" },
+    });
+    fireEvent.change(screen.getByLabelText("标题"), {
+      target: { value: "晨间复盘" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "保存记录" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("custom-record-item-77")).toBeTruthy();
+    });
+
+    expect(
+      (
+        screen.getByPlaceholderText(/搜索记录标题、类型、标签、备注/) as HTMLInputElement
+      ).value
+    ).toBe("");
+    expect(screen.getByTestId("custom-record-item-22")).toBeTruthy();
+    expect(
+      screen.getByTestId("custom-record-item-77").getAttribute("data-highlighted")
+    ).toBe("true");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "自定义记录已添加，已清空当前筛选并定位到新记录"
+    );
+  });
+
+  it("clears active filters and highlights a newly added template record when search would hide it", async () => {
+    mocks.customRecordAddMutateAsync.mockImplementationOnce(async payload => {
+      mocks.customRecords = [
+        ...mocks.customRecords,
+        {
+          id: 78,
+          date: payload.date,
+          createdAt: "2026-05-21T10:00:00.000Z",
+          title: payload.title,
+          recordType: payload.recordType,
+          value: payload.value ?? null,
+          unit: payload.unit ?? "",
+          tags: payload.tags ?? [],
+          notes: payload.notes ?? "",
+        },
+      ];
+      return { id: 78 };
+    });
+
+    render(<CustomRecords />);
+
+    fireEvent.change(
+      screen.getByPlaceholderText(/搜索记录标题、类型、标签、备注/),
+      {
+        target: { value: "睡眠" },
+      }
+    );
+
+    expect(screen.queryByTestId("custom-record-item-21")).toBeNull();
+    expect(screen.getByTestId("custom-record-item-22")).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByTestId("custom-record-template-entry-button-starter_project")
+    );
+    fireEvent.change(screen.getByLabelText("节点标题"), {
+      target: { value: "完成通知回流测试" },
+    });
+    fireEvent.change(screen.getByLabelText("影响说明"), {
+      target: { value: "通知与记录页回流都串起来了。" },
+    });
+    fireEvent.change(screen.getByLabelText("下一步"), {
+      target: { value: "继续补文件导入与导出测试。" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "保存模板记录" }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("custom-record-item-78")).toBeTruthy();
+    });
+
+    expect(
+      (
+        screen.getByPlaceholderText(/搜索记录标题、类型、标签、备注/) as HTMLInputElement
+      ).value
+    ).toBe("");
+    expect(screen.getByTestId("custom-record-item-21")).toBeTruthy();
+    expect(
+      screen.getByTestId("custom-record-item-78").getAttribute("data-highlighted")
+    ).toBe("true");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "模板记录已添加，已清空当前筛选并定位到新记录"
+    );
+  });
+
   it("shows required template progress and locates missing fields before saving", async () => {
     window.history.replaceState({}, "", "/records?templateId=starter_project");
 

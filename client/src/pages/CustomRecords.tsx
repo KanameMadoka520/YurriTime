@@ -101,6 +101,7 @@ import {
   filterCustomRecordsForView,
   formatCustomRecordPeriodFilterLabel,
   formatCustomRecordsCsv,
+  type CustomRecordActionRecord,
   type CustomRecordPeriodFilter,
 } from "@/lib/customRecordActions";
 import { summarizeCustomRecordTemplateQuality } from "@/lib/customRecordTemplateQuality";
@@ -170,6 +171,18 @@ type TemplateEntryFormState = {
 
 type TemplateUsageFilter = "all" | "used" | "unused" | "starter";
 
+type CustomRecordViewSeed = {
+  id: number;
+  date: string;
+  createdAt?: string | Date | null;
+  title: string;
+  recordType: string;
+  value: number | null;
+  unit?: string | null;
+  tags: readonly string[];
+  notes?: string | null;
+};
+
 function createDefaultFormState(): CustomRecordFormState {
   return {
     date: new Date().toISOString().split("T")[0],
@@ -220,6 +233,33 @@ function parseTags(value: string) {
     .split(",")
     .map(tag => tag.trim())
     .filter(Boolean);
+}
+
+function buildEnrichedCustomRecord<T extends CustomRecordViewSeed>(
+  record: T,
+  templates: readonly CustomRecordTemplate[]
+) {
+  const parsedNotes = parseStructuredCustomRecordNotes(record.notes ?? "");
+  const aiArtifactSource = parseAiArtifactRecordSource(parsedNotes.plainNotes);
+  const matchedTemplate =
+    templates.find(template => template.id === parsedNotes.meta?.templateId) ??
+    null;
+
+  return {
+    ...record,
+    unit: record.unit ?? "",
+    notes: record.notes ?? "",
+    plainNotes: aiArtifactSource
+      ? stripAiArtifactRecordSourceLine(parsedNotes.plainNotes)
+      : parsedNotes.plainNotes,
+    aiArtifactSource,
+    structuredMeta: parsedNotes.meta,
+    template: matchedTemplate,
+    structuredFields: summarizeStructuredTemplateFields(
+      matchedTemplate,
+      parsedNotes.meta?.fieldValues ?? null
+    ),
+  };
 }
 
 function formatUsageRatio(value: number) {
@@ -736,31 +776,7 @@ export default function CustomRecords() {
   };
 
   const enrichedRecords = useMemo(
-    () =>
-      records.map(record => {
-        const parsedNotes = parseStructuredCustomRecordNotes(record.notes);
-        const aiArtifactSource = parseAiArtifactRecordSource(
-          parsedNotes.plainNotes
-        );
-        const matchedTemplate =
-          templates.find(
-            template => template.id === parsedNotes.meta?.templateId
-          ) ?? null;
-
-        return {
-          ...record,
-          plainNotes: aiArtifactSource
-            ? stripAiArtifactRecordSourceLine(parsedNotes.plainNotes)
-            : parsedNotes.plainNotes,
-          aiArtifactSource,
-          structuredMeta: parsedNotes.meta,
-          template: matchedTemplate,
-          structuredFields: summarizeStructuredTemplateFields(
-            matchedTemplate,
-            parsedNotes.meta?.fieldValues ?? null
-          ),
-        };
-      }),
+    () => records.map(record => buildEnrichedCustomRecord(record, templates)),
     [records, templates]
   );
 
@@ -790,6 +806,52 @@ export default function CustomRecords() {
   const highlightedRecordExists =
     highlightRecordId != null &&
     filteredRecords.some(record => record.id === highlightRecordId);
+
+  const revealCreatedRecord = (
+    recordId: number | null | undefined,
+    payload: Pick<
+      CustomRecordActionRecord,
+      "date" | "recordType" | "title" | "value"
+    > & {
+      unit?: string;
+      tags: string[];
+      notes?: string;
+    },
+    successMessage: string
+  ) => {
+    if (typeof recordId !== "number") {
+      toast.success(successMessage);
+      return;
+    }
+
+    const previewRecord = buildEnrichedCustomRecord(
+      {
+        id: recordId,
+        createdAt: new Date().toISOString(),
+        ...payload,
+      },
+      templates
+    );
+    const isVisibleWithinCurrentView =
+      filterCustomRecordsForView([previewRecord], {
+        type: filterType,
+        query: recordSearchQuery,
+        period: recordPeriodFilter,
+      }).length > 0;
+
+    if (!isVisibleWithinCurrentView) {
+      setFilterType("all");
+      setRecordSearchQuery("");
+      setRecordPeriodFilter("all");
+    }
+
+    setHighlightRecordId(recordId);
+    toast.success(
+      isVisibleWithinCurrentView
+        ? `${successMessage}，已定位到新记录`
+        : `${successMessage}，已清空当前筛选并定位到新记录`
+    );
+  };
 
   const summary = useMemo(() => {
     const numericCount = enrichedRecords.filter(
@@ -1052,8 +1114,8 @@ export default function CustomRecords() {
     };
 
     if (editingId == null) {
-      await addMutation.mutateAsync(payload);
-      toast.success("自定义记录已添加");
+      const createdRecord = await addMutation.mutateAsync(payload);
+      revealCreatedRecord(createdRecord?.id, payload, "自定义记录已添加");
     } else {
       await updateMutation.mutateAsync({
         id: editingId,
@@ -1133,8 +1195,8 @@ export default function CustomRecords() {
     }
 
     if (templateEntryEditingId == null) {
-      await addMutation.mutateAsync(payload);
-      toast.success("模板记录已添加");
+      const createdRecord = await addMutation.mutateAsync(payload);
+      revealCreatedRecord(createdRecord?.id, payload, "模板记录已添加");
     } else {
       await updateMutation.mutateAsync({
         id: templateEntryEditingId,
