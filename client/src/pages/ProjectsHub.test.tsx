@@ -1,5 +1,5 @@
 import * as React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildStructuredCustomRecordNotes } from "@/lib/customRecordTemplates";
 import type { CustomRecordTemplate } from "@/lib/customRecordTemplates";
@@ -399,6 +399,40 @@ describe("ProjectsHub", () => {
         link => link.getAttribute("href") === "/records?recordId=21"
       )
     ).toBe(true);
+  });
+
+  it("turns empty project and file states into direct next actions", () => {
+    mocks.customRecords = [];
+    mocks.files = [];
+    mocks.automationRules = [];
+    mocks.automationJobs = [];
+    mocks.automationEvaluations = [];
+
+    render(<ProjectsHub />);
+
+    const fileEmptyState = screen.getByTestId("projects-files-empty-state");
+    expect(
+      within(fileEmptyState)
+        .getByRole("link", { name: "上传项目文件" })
+        .getAttribute("href")
+    ).toBe("/files?upload=1");
+    expect(
+      within(fileEmptyState)
+        .getByRole("link", { name: "新建项目节点" })
+        .getAttribute("href")
+    ).toBe("/records?templateId=starter_project");
+
+    const boardEmptyState = screen.getByTestId("projects-board-empty-state");
+    expect(
+      within(boardEmptyState)
+        .getByRole("link", { name: "新建项目节点" })
+        .getAttribute("href")
+    ).toBe("/records?templateId=starter_project");
+    expect(
+      within(boardEmptyState)
+        .getByRole("link", { name: "上传项目文件" })
+        .getAttribute("href")
+    ).toBe("/files?upload=1");
   });
 
   it("offers a project-scoped automation diagnosis link when exactly one project is selected", () => {

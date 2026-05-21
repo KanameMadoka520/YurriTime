@@ -7,6 +7,7 @@ import { useScrollTargetRegistry } from "@/hooks/useScrollTargetRegistry";
 import { trpc } from "@/lib/trpc";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
 import { buildCustomRecordsHref } from "@/lib/recordsRoute";
+import { buildFileManagerHref } from "@/lib/filesRoute";
 import { type AutomationRuleHealthState } from "@/lib/aiAutomationDisplay";
 import { buildOperationsHealthHref } from "@/lib/operationsRoute";
 import {
@@ -1158,8 +1159,29 @@ export default function ProjectsHub() {
                 })}
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground">
-                还没有最近文件。可以先上传会议纪要、需求文档、截图或周报，再从文件直接提炼项目节点和工作流。
+              <div
+                className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground"
+                data-testid="projects-files-empty-state"
+              >
+                <p>
+                  还没有最近文件。可以先上传会议纪要、需求文档、截图或周报，再从文件直接提炼项目节点和工作流。
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button asChild size="sm">
+                    <Link href={buildFileManagerHref({ openUpload: true })}>
+                      上传项目文件
+                    </Link>
+                  </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link
+                      href={buildCustomRecordsHref({
+                        templateId: "starter_project",
+                      })}
+                    >
+                      新建项目节点
+                    </Link>
+                  </Button>
+                </div>
               </div>
             )}
           </CardContent>
@@ -1589,9 +1611,30 @@ export default function ProjectsHub() {
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-10 text-sm text-muted-foreground">
-                还没有项目节点。先创建一条 `project`
-                记录，或者直接使用系统自带的“项目节点”模板。
+              <div
+                className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-10 text-sm text-muted-foreground"
+                data-testid="projects-board-empty-state"
+              >
+                <p>
+                  还没有项目节点。先创建一条 `project`
+                  记录，或者直接使用系统自带的“项目节点”模板。
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button asChild size="sm">
+                    <Link
+                      href={buildCustomRecordsHref({
+                        templateId: "starter_project",
+                      })}
+                    >
+                      新建项目节点
+                    </Link>
+                  </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={buildFileManagerHref({ openUpload: true })}>
+                      上传项目文件
+                    </Link>
+                  </Button>
+                </div>
               </div>
             )}
           </CardContent>
