@@ -189,6 +189,28 @@ describe("SearchCenter primary page entries", () => {
     }
   );
 
+  it("turns the empty search state into direct next actions", async () => {
+    render(<SearchCenter />);
+
+    fireEvent.change(screen.getByPlaceholderText(/搜索页面、记录标题/), {
+      target: { value: "definitely-no-match" },
+    });
+
+    const emptyState = await screen.findByTestId("search-empty-state");
+    expect(emptyState.textContent).toContain("没有匹配结果");
+
+    fireEvent.click(within(emptyState).getByRole("button", { name: "新建记录" }));
+    expect(mocks.setLocation).toHaveBeenLastCalledWith("/records?new=1");
+
+    fireEvent.click(within(emptyState).getByRole("button", { name: "上传文件" }));
+    expect(mocks.setLocation).toHaveBeenLastCalledWith("/files?upload=1");
+
+    fireEvent.click(
+      within(emptyState).getByRole("button", { name: "打开 AI 工作台" })
+    );
+    expect(mocks.setLocation).toHaveBeenLastCalledWith("/ai");
+  });
+
   it("routes AI routine search results to the clicked routine step only", async () => {
     mocks.settingsValuesByKey[AI_PLAYBOOK_ROUTINES_KEY] = JSON.stringify([
       {

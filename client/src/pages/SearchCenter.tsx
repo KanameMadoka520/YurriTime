@@ -1224,8 +1224,44 @@ export default function SearchCenter() {
 
         {sections.length === 0 ? (
           <Card className="glass-card border-0">
-            <CardContent className="py-10 text-sm text-muted-foreground">
-              没有匹配结果。可以换个关键词，或者先去创建新记录/上传文件。
+            <CardContent
+              className="py-10 text-sm text-muted-foreground"
+              data-testid="search-empty-state"
+            >
+              <p>
+                没有匹配结果。可以换个关键词，或者先去创建新记录 / 上传文件。
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() =>
+                    setLocation(
+                      buildCustomRecordsHref({
+                        createNew: true,
+                      })
+                    )
+                  }
+                >
+                  新建记录
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setLocation(buildFileManagerHref({ openUpload: true }))}
+                >
+                  上传文件
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setLocation("/ai")}
+                >
+                  打开 AI 工作台
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ) : (
