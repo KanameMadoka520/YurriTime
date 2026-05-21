@@ -498,6 +498,37 @@ describe("FileManager", () => {
     expect(screen.getByTestId("file-row-9")).toBeTruthy();
   });
 
+  it("turns the empty filtered state into clear next actions", async () => {
+    render(<FileManager />);
+
+    fireEvent.change(screen.getByLabelText("搜索文件"), {
+      target: { value: "not-found-query" },
+    });
+
+    const emptyState = await screen.findByTestId("file-manager-empty-filter-state");
+    expect(emptyState.textContent).toContain("没有匹配文件");
+    expect(
+      within(emptyState).getByRole("button", { name: "清空筛选" })
+    ).toBeTruthy();
+    expect(
+      within(emptyState).getByRole("button", { name: "上传文件" })
+    ).toBeTruthy();
+
+    fireEvent.click(within(emptyState).getByRole("button", { name: "清空筛选" }));
+    expect(screen.getByTestId("file-row-7")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("搜索文件"), {
+      target: { value: "still-not-found" },
+    });
+    const reopenedEmptyState = await screen.findByTestId(
+      "file-manager-empty-filter-state"
+    );
+    fireEvent.click(
+      within(reopenedEmptyState).getByRole("button", { name: "上传文件" })
+    );
+    expect(screen.getByRole("button", { name: "上传" })).toBeTruthy();
+  });
+
   it("exports the current filtered attachment inventory and links it to AI planning", async () => {
     mocks.files = [
       ...mocks.files,

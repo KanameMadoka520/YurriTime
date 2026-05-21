@@ -394,6 +394,8 @@ export default function FileManager() {
       ),
     [fileSearchQuery, scopeFilteredFiles]
   );
+  const hasActiveFileFilter =
+    fileScopeFilter !== "all" || fileSearchQuery.trim().length > 0;
   const fileScopeCounts = useMemo(
     () => ({
       all: files.length,
@@ -1539,12 +1541,38 @@ export default function FileManager() {
                   </div>
                 </div>
                 {filteredFiles.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-border/60 bg-background/35 px-4 py-8 text-sm text-muted-foreground">
-                    当前筛选“{formatFileScopeFilterLabel(fileScopeFilter)}”
-                    {fileSearchQuery.trim()
-                      ? ` + 搜索“${fileSearchQuery.trim()}”`
-                      : ""}
-                    没有匹配文件。
+                  <div
+                    className="rounded-xl border border-dashed border-border/60 bg-background/35 px-4 py-8 text-sm text-muted-foreground"
+                    data-testid="file-manager-empty-filter-state"
+                  >
+                    <p>
+                      当前筛选“{formatFileScopeFilterLabel(fileScopeFilter)}”
+                      {fileSearchQuery.trim()
+                        ? ` + 搜索“${fileSearchQuery.trim()}”`
+                        : ""}
+                      没有匹配文件。
+                    </p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {hasActiveFileFilter ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setFileScopeFilter("all");
+                            setFileSearchQuery("");
+                          }}
+                        >
+                          清空筛选
+                        </Button>
+                      ) : null}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setUploadOpen(true)}
+                      >
+                        上传文件
+                      </Button>
+                    </div>
                   </div>
                 ) : (
                   <Table>
