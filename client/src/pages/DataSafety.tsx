@@ -319,6 +319,10 @@ export default function DataSafety() {
     filename: string;
     firstBackup: boolean;
   } | null>(null);
+  const [recentExportMilestone, setRecentExportMilestone] = useState<{
+    exportedAt: string;
+    dualRecoveryPath: boolean;
+  } | null>(null);
   const [backupAuditReport, setBackupAuditReport] =
     useState<LocalBackupAuditReport | null>(null);
   const backupPackageImportReadSequenceRef = useRef(0);
@@ -1103,13 +1107,23 @@ export default function DataSafety() {
   const handleExport = async () => {
     const payload = await exportMutation.mutateAsync();
     downloadJson(exportFilename, payload);
+    const hasBackupRecoveryPath =
+      localMode && user?.role === "admin" && (backupsQuery.data?.length ?? 0) > 0;
     try {
       await markLocalSetupGuideStep("export-user-data", true);
     } catch {
       toast.error("数据已导出，但演练状态保存失败");
       return;
     }
-    toast.success("已导出当前用户数据");
+    setRecentExportMilestone({
+      exportedAt: new Date().toISOString(),
+      dualRecoveryPath: hasBackupRecoveryPath,
+    });
+    toast.success(
+      hasBackupRecoveryPath
+        ? "已导出当前用户数据，双恢复路径已建立"
+        : "已导出当前用户数据"
+    );
   };
 
   const handleImportFileChange = async (file: File | null) => {
@@ -2445,6 +2459,49 @@ export default function DataSafety() {
           onDownloadImportReceiptJson={handleDownloadImportReceiptJson}
           onImport={() => void handleImport()}
         />
+
+        {recentExportMilestone ? (
+          <Card
+            className="glass-card border-0 border-emerald-300/60 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/20"
+            data-testid="export-milestone-callout"
+          >
+            <CardContent className="space-y-3 p-4 lg:p-5 text-sm text-emerald-950 dark:text-emerald-100">
+              <p className="font-medium">
+                {recentExportMilestone.dualRecoveryPath
+                  ? "用户导出已完成，双恢复路径已建立"
+                  : "用户导出已完成"}
+              </p>
+              <div className="space-y-1 text-xs leading-relaxed text-emerald-900/80 dark:text-emerald-100/80">
+                <p>
+                  - 导出时间：
+                  {new Date(recentExportMilestone.exportedAt).toLocaleString(
+                    "zh-CN"
+                  )}
+                </p>
+                {recentExportMilestone.dualRecoveryPath ? (
+                  <p>
+                    - 现在你已经同时拥有“本地快照 + 用户导出”两条恢复路径；后续迁移或排障时可以把它们配合使用。
+                  </p>
+                ) : (
+                  <p>
+                    - 当前已完成用户级导出；如果你还没有创建本地快照，建议继续到下方建立完整恢复点。
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleCopyLocalDiagnosticsBundle()}
+                >
+                  <Copy size={14} />
+                  复制本地诊断包
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ) : null}
 
         <Card className="glass-card border-0">
           <CardHeader className="pb-2">

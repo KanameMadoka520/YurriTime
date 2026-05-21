@@ -1519,6 +1519,27 @@ describe("DataSafety backup preview integration", () => {
     ).toBeTruthy();
   });
 
+  it("celebrates user export as a dual recovery path when a local snapshot already exists", async () => {
+    render(<DataSafety />);
+
+    fireEvent.click(screen.getByRole("button", { name: "导出我的数据" }));
+
+    await waitFor(() => {
+      expect(mocks.exportMineMutateAsync).toHaveBeenCalledTimes(1);
+    });
+
+    const milestone = await screen.findByTestId("export-milestone-callout");
+    expect(milestone.textContent).toContain("用户导出已完成，双恢复路径已建立");
+    expect(milestone.textContent).toContain("本地快照 + 用户导出");
+    expect(
+      within(milestone).getByRole("button", { name: "复制本地诊断包" })
+    ).toBeTruthy();
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已导出当前用户数据，双恢复路径已建立"
+    );
+    expect(mocks.createObjectURL).toHaveBeenCalledTimes(1);
+  });
+
   it("confirms attachment restore before mutating local files", async () => {
     const confirmSpy = vi
       .spyOn(window, "confirm")
