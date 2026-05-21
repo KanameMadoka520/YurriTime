@@ -117,4 +117,49 @@ describe("AiMemoryFilePanels", () => {
       screen.queryByRole("button", { name: /保存为计划复查记录/ })
     ).toBeNull();
   });
+
+  it("supports native memory question form submission", () => {
+    const onAskMemory = vi.fn();
+    const onMemoryQuestionChange = vi.fn();
+
+    renderPanel({
+      onAskMemory,
+      onMemoryQuestionChange,
+      memoryQuestion: "最近哪些安排最容易打断深度工作？",
+    });
+
+    expect(
+      (screen.getByLabelText("提问我的数据") as HTMLTextAreaElement).value
+    ).toContain("最近哪些安排");
+
+    fireEvent.submit(screen.getByTestId("ai-memory-question-form"));
+
+    expect(onAskMemory).toHaveBeenCalledTimes(1);
+  });
+
+  it("supports native file question form submission", () => {
+    const onAskFileQuestion = vi.fn();
+    const onFileQuestionChange = vi.fn();
+
+    renderPanel({
+      selectedFileId: "12",
+      files: [
+        {
+          id: 12,
+          filename: "meeting-notes.md",
+        } as React.ComponentProps<typeof AiMemoryFilePanels>["files"][number],
+      ],
+      onAskFileQuestion,
+      onFileQuestionChange,
+      fileQuestion: "这份纪要里最值得转成记录的 3 个动作是什么？",
+    });
+
+    expect(
+      (screen.getByLabelText("针对文件提问") as HTMLTextAreaElement).value
+    ).toContain("这份纪要里");
+
+    fireEvent.submit(screen.getByTestId("ai-file-question-form"));
+
+    expect(onAskFileQuestion).toHaveBeenCalledTimes(1);
+  });
 });

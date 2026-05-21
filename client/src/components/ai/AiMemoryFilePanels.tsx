@@ -154,17 +154,28 @@ export function AiMemoryFilePanels({
             </div>
           ) : null}
 
-          <Textarea
-            value={memoryQuestion}
-            onChange={event => onMemoryQuestionChange(event.target.value)}
-            rows={4}
-            placeholder="例如：我最近哪种安排最容易睡不好？我这个月时间主要花在哪？"
-          />
+          <form
+            className="space-y-4"
+            data-testid="ai-memory-question-form"
+            onSubmit={event => {
+              event.preventDefault();
+              onAskMemory();
+            }}
+          >
+            <Label htmlFor="ai-memory-question-input">提问我的数据</Label>
+            <Textarea
+              id="ai-memory-question-input"
+              value={memoryQuestion}
+              onChange={event => onMemoryQuestionChange(event.target.value)}
+              rows={4}
+              placeholder="例如：我最近哪种安排最容易睡不好？我这个月时间主要花在哪？"
+            />
 
-          <Button onClick={onAskMemory} disabled={streamingMemory}>
-            <MessagesSquare />
-            {streamingMemory ? "流式回答中..." : "提问我的数据"}
-          </Button>
+            <Button type="submit" disabled={streamingMemory}>
+              <MessagesSquare />
+              {streamingMemory ? "流式回答中..." : "提问我的数据"}
+            </Button>
+          </form>
 
           <AiTextOutputCard
             streaming={streamingMemory}
@@ -206,63 +217,77 @@ export function AiMemoryFilePanels({
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 pb-5">
-          <div className="space-y-2">
-            <Label>选择文件</Label>
-            <Select
-              value={selectedFileId}
-              onValueChange={onSelectedFileIdChange}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="选择一个文本 / PDF / 图片附件" />
-              </SelectTrigger>
-              <SelectContent>
-                {files.length === 0 ? (
-                  <SelectItem value="__empty" disabled>
-                    暂无可分析文件
-                  </SelectItem>
-                ) : (
-                  files.map(file => (
-                    <SelectItem key={file.id} value={String(file.id)}>
-                      {file.filename}
+          <form
+            className="space-y-4"
+            data-testid="ai-file-analysis-form"
+            onSubmit={event => {
+              event.preventDefault();
+              onAnalyzeFile();
+            }}
+          >
+            <div className="space-y-2">
+              <Label htmlFor="ai-memory-file-select">选择文件</Label>
+              <Select
+                value={selectedFileId}
+                onValueChange={onSelectedFileIdChange}
+              >
+                <SelectTrigger id="ai-memory-file-select">
+                  <SelectValue placeholder="选择一个文本 / PDF / 图片附件" />
+                </SelectTrigger>
+                <SelectContent>
+                  {files.length === 0 ? (
+                    <SelectItem value="__empty" disabled>
+                      暂无可分析文件
                     </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
-          </div>
+                  ) : (
+                    files.map(file => (
+                      <SelectItem key={file.id} value={String(file.id)}>
+                        {file.filename}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
 
-          <div className="space-y-2">
-            <Label>分析/提取要求（可选）</Label>
-            <Textarea
-              value={filePrompt}
-              onChange={event => onFilePromptChange(event.target.value)}
-              rows={3}
-              placeholder="例如：总结这份笔记并提炼出可以写进 YurriTime 的结构化记录方向"
-            />
-          </div>
+            <div className="space-y-2">
+              <Label htmlFor="ai-file-prompt-input">
+                分析/提取要求（可选）
+              </Label>
+              <Textarea
+                id="ai-file-prompt-input"
+                value={filePrompt}
+                onChange={event => onFilePromptChange(event.target.value)}
+                rows={3}
+                placeholder="例如：总结这份笔记并提炼出可以写进 YurriTime 的结构化记录方向"
+              />
+            </div>
 
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={onAnalyzeFile} disabled={isFileActionDisabled}>
-              <FileSearch />
-              {streamingFile ? "流式分析中..." : "分析文件"}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={onPreviewFileRecords}
-              disabled={isFileActionDisabled}
-            >
-              <Sparkles />
-              {isPreviewFilePending ? "生成草稿中..." : "生成记录草稿"}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={onRunFileWorkflow}
-              disabled={isFileActionDisabled}
-            >
-              <GitBranchPlus />
-              {isFileWorkflowPending ? "工作流执行中..." : "运行文件工作流"}
-            </Button>
-          </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" disabled={isFileActionDisabled}>
+                <FileSearch />
+                {streamingFile ? "流式分析中..." : "分析文件"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onPreviewFileRecords}
+                disabled={isFileActionDisabled}
+              >
+                <Sparkles />
+                {isPreviewFilePending ? "生成草稿中..." : "生成记录草稿"}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={onRunFileWorkflow}
+                disabled={isFileActionDisabled}
+              >
+                <GitBranchPlus />
+                {isFileWorkflowPending ? "工作流执行中..." : "运行文件工作流"}
+              </Button>
+            </div>
+          </form>
 
           <p className="text-xs text-muted-foreground">
             当前支持本地文本、PDF 文本提取和图片
@@ -281,24 +306,32 @@ export function AiMemoryFilePanels({
             onSaveMemoryCard={onSaveMemoryCard}
           />
 
-          <div className="space-y-2">
-            <Label>针对文件提问</Label>
+          <form
+            className="space-y-2"
+            data-testid="ai-file-question-form"
+            onSubmit={event => {
+              event.preventDefault();
+              onAskFileQuestion();
+            }}
+          >
+            <Label htmlFor="ai-file-question-input">针对文件提问</Label>
             <Textarea
+              id="ai-file-question-input"
               value={fileQuestion}
               onChange={event => onFileQuestionChange(event.target.value)}
               rows={3}
               placeholder="例如：这份 PDF 里最值得转成 YurriTime 记录的 3 个信息是什么？"
             />
-          </div>
 
-          <Button
-            variant="secondary"
-            onClick={onAskFileQuestion}
-            disabled={isFileActionDisabled}
-          >
-            <MessagesSquare />
-            {streamingFileQuestion ? "流式回答中..." : "向文件提问"}
-          </Button>
+            <Button
+              type="submit"
+              variant="secondary"
+              disabled={isFileActionDisabled}
+            >
+              <MessagesSquare />
+              {streamingFileQuestion ? "流式回答中..." : "向文件提问"}
+            </Button>
+          </form>
 
           <AiTextOutputCard
             streaming={streamingFileQuestion}
