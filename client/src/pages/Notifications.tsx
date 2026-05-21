@@ -429,6 +429,15 @@ export default function Notifications() {
     setSelectedItemIds([]);
   };
 
+  const returnToAllScopeWhenUnread = () => {
+    const unreadRouteActive =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("scope") === "unread";
+    if (scope === "unread" || unreadRouteActive) {
+      setScope("all");
+    }
+  };
+
   const handleBatchMarkRead = async () => {
     const selectedCount = selectedItemIds.length;
     try {
@@ -442,7 +451,13 @@ export default function Notifications() {
       return;
     }
     toast.success(`已将${selectedCount}条通知标记为已读`);
+    returnToAllScopeWhenUnread();
     clearSelection();
+  };
+
+  const handleMarkAllFilteredRead = async () => {
+    await markAllRead(filteredUnreadItemIds);
+    returnToAllScopeWhenUnread();
   };
 
   const handleBatchConfirmApprovals = async () => {
@@ -468,6 +483,7 @@ export default function Notifications() {
           : "批量审批已写入系统，但保存已读状态失败"
       );
     }
+    returnToAllScopeWhenUnread();
     clearSelection();
   };
 
@@ -486,6 +502,7 @@ export default function Notifications() {
           : "批量重试已加入执行队列，但保存已读状态失败"
       );
     }
+    returnToAllScopeWhenUnread();
     clearSelection();
   };
 
@@ -612,13 +629,13 @@ export default function Notifications() {
                 >
                   已跳过
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void markAllRead(filteredUnreadItemIds)}
-                  disabled={filteredUnreadItemIds.length === 0 || isSaving}
-                >
-                  <CheckCheck />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleMarkAllFilteredRead()}
+                    disabled={filteredUnreadItemIds.length === 0 || isSaving}
+                  >
+                    <CheckCheck />
                   当前列表全已读
                 </Button>
               </div>

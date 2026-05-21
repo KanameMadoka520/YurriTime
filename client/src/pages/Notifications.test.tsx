@@ -534,6 +534,20 @@ describe("Notifications", () => {
     });
   });
 
+  it("returns unread scope back to all after marking the current list read", async () => {
+    window.history.replaceState({}, "", "/notifications?scope=unread");
+    render(<Notifications />);
+
+    fireEvent.click(screen.getByRole("button", { name: "当前列表全已读" }));
+
+    await waitFor(() => {
+      expect(mocks.markAllRead).toHaveBeenCalledWith([
+        "automation-failed:job_1",
+      ]);
+      expect(window.location.search).toBe("");
+    });
+  });
+
   it("offers project-by-project AI triage for selected notifications across multiple projects", async () => {
     window.history.replaceState({}, "", "/notifications?scope=failed");
     mocks.useNotificationCenter.mockReturnValue({
@@ -1192,6 +1206,45 @@ describe("Notifications", () => {
       expect(mocks.toast.error).toHaveBeenCalledWith(
         "重试已加入执行队列，但保存已读状态失败：save failed"
       );
+    });
+  });
+
+  it("returns unread scope back to all after batch approval succeeds", async () => {
+    window.history.replaceState({}, "", "/notifications?scope=unread");
+    mocks.useNotificationCenter.mockReturnValue({
+      items: [
+        {
+          id: "approval:run_1",
+          kind: "approval",
+          title: "AI 项目草稿待确认",
+          body: "将写入项目节点与行动项",
+          href: "/ai?runId=run_1&section=ai-approval-inbox",
+          createdAt: "2026-04-17T09:00:00.000Z",
+          severity: "info",
+          unread: true,
+          sourceLabel: "AI 草稿",
+          runId: "run_1",
+          ruleId: null,
+        },
+      ],
+      unreadCount: 1,
+      isLoading: false,
+      isSaving: false,
+      markRead: mocks.markRead,
+      markAllRead: mocks.markAllRead,
+      markManyRead: mocks.markManyRead,
+    });
+
+    render(<Notifications />);
+
+    fireEvent.click(screen.getByRole("button", { name: "全选当前筛选" }));
+    fireEvent.click(screen.getByRole("button", { name: "批量审批" }));
+
+    await waitFor(() => {
+      expect(mocks.confirmRunsBatchMutateAsync).toHaveBeenCalledWith({
+        runIds: ["run_1"],
+      });
+      expect(window.location.search).toBe("");
     });
   });
 
