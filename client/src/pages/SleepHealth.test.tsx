@@ -229,7 +229,7 @@ describe("SleepHealth route hydration", () => {
         .getAttribute("aria-checked")
     ).toBe("true");
 
-    fireEvent.click(screen.getByRole("button", { name: "添加记录" }));
+    fireEvent.submit(screen.getByTestId("sleep-record-form"));
 
     await waitFor(() => {
       expect(screen.getByTestId("sleep-record-19")).toBeTruthy();

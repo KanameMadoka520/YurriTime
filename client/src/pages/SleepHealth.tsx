@@ -256,7 +256,14 @@ export default function SleepHealth() {
                     记录当天的入睡、起床、午睡和主观睡眠质量，便于后续复盘作息稳定性。
                   </DialogDescription>
                 </DialogHeader>
-                <div className="space-y-4 pt-2">
+                <form
+                  className="space-y-4 pt-2"
+                  data-testid="sleep-record-form"
+                  onSubmit={event => {
+                    event.preventDefault();
+                    void handleSubmit();
+                  }}
+                >
                   <div>
                     <Label htmlFor="sleep-date-input">日期</Label>
                     <Input
@@ -348,12 +355,12 @@ export default function SleepHealth() {
                     </div>
                   </div>
                   <Button
-                    onClick={() => void handleSubmit()}
+                    type="submit"
                     className="w-full"
                   >
                     {editingId == null ? "添加记录" : "保存修改"}
                   </Button>
-                </div>
+                </form>
               </DialogContent>
             </Dialog>
           </div>

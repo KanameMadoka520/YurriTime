@@ -235,7 +235,7 @@ describe("Schedule route hydration", () => {
       "补项目复盘"
     );
 
-    fireEvent.click(screen.getAllByRole("button", { name: "添加日程" }).at(-1)!);
+    fireEvent.submit(screen.getByTestId("schedule-form"));
 
     await waitFor(() => {
       expect(screen.getByText(`${dayLabels[targetDay]} 日程`)).toBeTruthy();

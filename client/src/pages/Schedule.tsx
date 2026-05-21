@@ -322,7 +322,14 @@ export default function Schedule() {
                     配置活动名称、类别、星期和时间段，把学习、休息与生活安排成可回顾的时间块。
                   </DialogDescription>
                 </DialogHeader>
-                <div className="space-y-4 pt-2">
+                <form
+                  className="space-y-4 pt-2"
+                  data-testid="schedule-form"
+                  onSubmit={event => {
+                    event.preventDefault();
+                    void handleSubmit();
+                  }}
+                >
                   <div>
                     <Label htmlFor="schedule-title-input">活动名称</Label>
                     <Input
@@ -477,12 +484,12 @@ export default function Schedule() {
                     </div>
                   </div>
                   <Button
-                    onClick={() => void handleSubmit()}
+                    type="submit"
                     className="w-full"
                   >
                     {editingId == null ? "添加日程" : "保存修改"}
                   </Button>
-                </div>
+                </form>
               </DialogContent>
             </Dialog>
           </div>
