@@ -45,6 +45,7 @@ import {
   Archive,
   Copy,
   ExternalLink,
+  HardDrive,
   Network,
   CheckCircle2,
   AlertTriangle,
@@ -280,6 +281,11 @@ export default function DataSafety() {
     refetchOnWindowFocus: false,
   }).data;
   const localAccessQuery = trpc.system.localAccess.useQuery(undefined, {
+    enabled: Boolean(user),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const localRuntimeQuery = trpc.system.localRuntime.useQuery(undefined, {
     enabled: Boolean(user),
     retry: false,
     refetchOnWindowFocus: false,
@@ -693,6 +699,23 @@ export default function DataSafety() {
       toast.success("已复制访问地址");
     } catch {
       toast.error("复制失败，请手动选择地址");
+    }
+  };
+
+  const handleCopyLocalRuntimePath = async (
+    label: string,
+    value: string | null | undefined
+  ) => {
+    if (!value) {
+      toast.error(`${label} 当前不可用`);
+      return;
+    }
+
+    try {
+      await copyTextToClipboard(value);
+      toast.success(`已复制${label}`);
+    } catch {
+      toast.error(`复制${label}失败`);
     }
   };
 
@@ -2045,6 +2068,91 @@ export default function DataSafety() {
             <div className="rounded-xl border border-cyan-300/60 bg-cyan-50/70 p-4 text-xs leading-relaxed text-cyan-900 dark:border-cyan-900/60 dark:bg-cyan-950/20 dark:text-cyan-100">
               导出成功会自动标记“导出一次当前用户数据”；复制任一访问地址会自动标记“保存可靠访问地址”。恢复路径步骤仅确认你理解流程，不会在这里恢复或覆盖数据。
             </div>
+          </CardContent>
+        </Card>
+
+        <Card className="glass-card border-0">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+              <HardDrive size={18} className="text-sky-600" />
+              当前本地路径
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 pb-5">
+            <p className="text-sm text-muted-foreground">
+              明确当前服务把结构化数据、快照和附件写到哪里，便于做同步、备份、迁移和排障。
+            </p>
+
+            {localRuntimeQuery.isPending ? (
+              <div className="rounded-xl border border-border/60 bg-background/40 p-4 text-sm text-muted-foreground">
+                正在读取本地路径信息...
+              </div>
+            ) : localRuntimeQuery.data ? (
+              <div className="space-y-3" data-testid="local-runtime-card">
+                <div className="grid gap-3 md:grid-cols-3">
+                  {[
+                    {
+                      key: "data-file",
+                      label: "数据文件",
+                      value: localRuntimeQuery.data.dataFile,
+                    },
+                    {
+                      key: "backup-dir",
+                      label: "快照目录",
+                      value: localRuntimeQuery.data.backupDir,
+                    },
+                    {
+                      key: "uploads-dir",
+                      label: "附件目录",
+                      value: localRuntimeQuery.data.uploadsDir,
+                    },
+                  ].map(item => (
+                    <div
+                      key={item.key}
+                      className="rounded-xl border border-border/60 bg-background/40 p-4"
+                    >
+                      <p className="text-xs text-muted-foreground">{item.label}</p>
+                      <p className="mt-2 break-all font-mono text-xs leading-relaxed">
+                        {item.value ?? "当前模式下不可用"}
+                      </p>
+                      <div className="mt-3">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            void handleCopyLocalRuntimePath(item.label, item.value)
+                          }
+                          disabled={!item.value}
+                        >
+                          <Copy size={14} />
+                          复制路径
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-xl border border-sky-300/60 bg-sky-50/70 p-4 text-sm text-sky-950 dark:border-sky-900/60 dark:bg-sky-950/20 dark:text-sky-100">
+                  <p className="font-medium">
+                    当前模式：
+                    {localRuntimeQuery.data.localServerMode
+                      ? "本地 server"
+                      : "MySQL / 服务端"}{" "}
+                    · 附件驱动：{localRuntimeQuery.data.storageDriver}
+                  </p>
+                  <div className="mt-2 space-y-1 text-xs leading-relaxed">
+                    {localRuntimeQuery.data.notes.map(note => (
+                      <p key={note}>- {note}</p>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-border/60 bg-background/40 p-4 text-sm text-muted-foreground">
+                暂时无法读取本地路径信息，请确认已经登录并刷新页面。
+              </div>
+            )}
           </CardContent>
         </Card>
 

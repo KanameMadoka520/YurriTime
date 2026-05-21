@@ -149,6 +149,14 @@ const mocks = vi.hoisted(() => {
     createObjectURL: vi.fn(() => "blob:yurritime-backup"),
     revokeObjectURL: vi.fn(),
     clipboardWriteText: vi.fn(async () => undefined),
+    localRuntimeData: null as null | {
+      localServerMode: boolean;
+      storageDriver: "local" | "forge" | "s3";
+      dataFile: string | null;
+      backupDir: string | null;
+      uploadsDir: string | null;
+      notes: string[];
+    },
     backupInspection: {
       filename: backupFilename,
       archiveType: "archive",
@@ -290,6 +298,13 @@ vi.mock("@/lib/trpc", () => ({
       },
     },
     system: {
+      localRuntime: {
+        useQuery: () => ({
+          data: mocks.localRuntimeData,
+          isPending: false,
+          isFetching: false,
+        }),
+      },
       localAccess: {
         useQuery: () => ({
           data: null,
@@ -712,6 +727,7 @@ describe("DataSafety backup preview integration", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetBackupMocks();
+    mocks.localRuntimeData = null;
     mocks.importMineMutateAsync.mockResolvedValue(
       mocks.createImportMineResult()
     );
@@ -751,6 +767,36 @@ describe("DataSafety backup preview integration", () => {
 
     expect(mocks.createObjectURL).toHaveBeenCalledTimes(1);
     expect(mocks.toast.success).toHaveBeenCalledWith("已导出附件清单 CSV");
+  });
+
+  it("surfaces local runtime paths and lets the user copy them", async () => {
+    mocks.localRuntimeData = {
+      localServerMode: true,
+      storageDriver: "local",
+      dataFile: "D:/YurriTime/data/local-server-data.json",
+      backupDir: "D:/YurriTime/data/backups",
+      uploadsDir: "D:/YurriTime/data/uploads",
+      notes: ["当前使用本地 server 模式，结构化数据会直接写入本机文件。"],
+    };
+
+    render(<DataSafety />);
+
+    const runtimeCard = screen.getByTestId("local-runtime-card");
+    expect(runtimeCard.textContent).toContain(
+      "D:/YurriTime/data/local-server-data.json"
+    );
+    expect(runtimeCard.textContent).toContain("D:/YurriTime/data/backups");
+    expect(runtimeCard.textContent).toContain("D:/YurriTime/data/uploads");
+    expect(runtimeCard.textContent).toContain("当前模式：本地 server");
+
+    fireEvent.click(screen.getAllByRole("button", { name: "复制路径" })[0]!);
+
+    await waitFor(() => {
+      expect(mocks.clipboardWriteText).toHaveBeenCalledWith(
+        "D:/YurriTime/data/local-server-data.json"
+      );
+    });
+    expect(mocks.toast.success).toHaveBeenCalledWith("已复制数据文件");
   });
 
   it("keeps backup actions preview-gated and renders the attachment diff after preview", async () => {

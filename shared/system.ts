@@ -77,6 +77,18 @@ export type SystemLocalAccessInfo = z.infer<
   typeof systemLocalAccessInfoSchema
 >;
 
+export const systemLocalRuntimeInfoSchema = z.object({
+  localServerMode: z.boolean().default(false),
+  storageDriver: z.enum(["local", "forge", "s3"]).default("local"),
+  dataFile: z.string().trim().min(1).nullable().default(null),
+  backupDir: z.string().trim().min(1).nullable().default(null),
+  uploadsDir: z.string().trim().min(1).nullable().default(null),
+  notes: z.array(z.string().trim().min(1)).default([]),
+});
+export type SystemLocalRuntimeInfo = z.infer<
+  typeof systemLocalRuntimeInfoSchema
+>;
+
 export const publicSystemHealthSchema = z.object({
   ok: z.literal(true),
   serverTime: z.string(),

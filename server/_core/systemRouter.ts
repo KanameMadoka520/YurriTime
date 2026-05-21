@@ -3,10 +3,12 @@ import { notifyOwner } from "./notification";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "./trpc";
 import * as automation from "../automation";
 import { buildSystemLocalAccessInfo } from "../localAccess";
+import { buildSystemLocalRuntimeInfo } from "../localRuntime";
 import * as systemHealth from "../systemHealth";
 import {
   publicSystemHealthSchema,
   systemLocalAccessInfoSchema,
+  systemLocalRuntimeInfoSchema,
 } from "../../shared/system";
 
 export const systemRouter = router({
@@ -64,6 +66,10 @@ export const systemRouter = router({
         },
       })
     ),
+
+  localRuntime: protectedProcedure
+    .output(systemLocalRuntimeInfoSchema)
+    .query(() => buildSystemLocalRuntimeInfo()),
 
   notifyOwner: adminProcedure
     .input(
