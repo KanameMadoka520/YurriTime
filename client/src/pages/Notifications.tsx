@@ -859,8 +859,38 @@ export default function Notifications() {
                 正在加载通知...
               </div>
             ) : filteredItems.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground">
-                {scope === "unread" ? "当前没有未读通知。" : "当前没有通知。"}
+              <div
+                className="rounded-xl border border-dashed border-border/60 bg-background/30 px-4 py-8 text-sm text-muted-foreground"
+                data-testid="notifications-empty-state"
+              >
+                <p>
+                  {scope === "unread" ? "当前没有未读通知。" : "当前没有通知。"}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {scope !== "all" ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setScope("all")}
+                    >
+                      查看全部通知
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setLocation("/ai")}
+                  >
+                    打开 AI 工作台
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setLocation(buildProjectsHubHref())}
+                  >
+                    查看项目目标
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="space-y-3">

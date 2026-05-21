@@ -1,5 +1,5 @@
 import * as React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Notifications from "./Notifications";
 
@@ -244,6 +244,46 @@ describe("Notifications", () => {
         "/ai?runId=run_1&section=ai-run-log"
       );
     });
+  });
+
+  it("turns empty notification states into direct next actions", async () => {
+    window.history.replaceState({}, "", "/notifications?scope=unread");
+    mocks.useNotificationCenter.mockReturnValue({
+      items: [],
+      unreadCount: 0,
+      isLoading: false,
+      isSaving: false,
+      markRead: mocks.markRead,
+      markAllRead: mocks.markAllRead,
+      markManyRead: mocks.markManyRead,
+    });
+
+    render(<Notifications />);
+
+    const emptyState = screen.getByTestId("notifications-empty-state");
+    expect(emptyState.textContent).toContain("当前没有未读通知。");
+    fireEvent.click(
+      within(emptyState).getByRole("button", { name: "查看全部通知" })
+    );
+    expect(screen.getByTestId("notifications-empty-state").textContent).toContain(
+      "当前没有通知。"
+    );
+
+    fireEvent.click(
+      within(screen.getByTestId("notifications-empty-state")).getByRole(
+        "button",
+        { name: "打开 AI 工作台" }
+      )
+    );
+    expect(mocks.setLocation).toHaveBeenLastCalledWith("/ai");
+
+    fireEvent.click(
+      within(screen.getByTestId("notifications-empty-state")).getByRole(
+        "button",
+        { name: "查看项目目标" }
+      )
+    );
+    expect(mocks.setLocation).toHaveBeenLastCalledWith("/projects");
   });
 
   it("opens the linked project record and marks the notification read before navigation", async () => {
