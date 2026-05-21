@@ -154,7 +154,6 @@ export default function Notifications() {
         utils.automation.listRules.invalidate(),
         utils.ai.listRuns.invalidate(),
       ]);
-      toast.success("自动化任务已重新加入执行队列");
     },
     onError: error => toast.error(error.message),
   });
@@ -366,6 +365,7 @@ export default function Notifications() {
     ruleId: string;
   }) => {
     await retryAutomationRuleMutation.mutateAsync({ ruleId: input.ruleId });
+    toast.success("自动化任务已重新加入执行队列");
     const notificationIdsToMarkRead =
       getLatestVisibleFailureNotificationIdsForRules([input.ruleId]);
     if (notificationIdsToMarkRead.length > 0) {
@@ -430,6 +430,7 @@ export default function Notifications() {
   };
 
   const handleBatchMarkRead = async () => {
+    const selectedCount = selectedItemIds.length;
     try {
       await markManyRead(selectedItemIds);
     } catch (error) {
@@ -440,6 +441,7 @@ export default function Notifications() {
       );
       return;
     }
+    toast.success(`已将${selectedCount}条通知标记为已读`);
     clearSelection();
   };
 
@@ -474,6 +476,7 @@ export default function Notifications() {
     for (const ruleId of selectedFailedRuleIds) {
       await retryAutomationRuleMutation.mutateAsync({ ruleId });
     }
+    toast.success(`已将${selectedFailedRuleIds.length}条规则重新加入执行队列`);
     try {
       await markManyRead(selectedFailedNotificationIdsToMarkRead);
     } catch (error) {

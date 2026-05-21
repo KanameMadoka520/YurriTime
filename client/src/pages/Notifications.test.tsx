@@ -517,6 +517,23 @@ describe("Notifications", () => {
     expect(screen.getByText("已选 1 条通知")).toBeTruthy();
   });
 
+  it("shows a success toast after batch mark read completes", async () => {
+    render(<Notifications />);
+
+    fireEvent.click(screen.getByRole("button", { name: "全选当前筛选" }));
+    fireEvent.click(screen.getByRole("button", { name: "批量已读" }));
+
+    await waitFor(() => {
+      expect(mocks.markManyRead).toHaveBeenCalledWith([
+        "automation-failed:job_1",
+      ]);
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "已将1条通知标记为已读"
+      );
+      expect(screen.getByText("已选 0 条通知")).toBeTruthy();
+    });
+  });
+
   it("offers project-by-project AI triage for selected notifications across multiple projects", async () => {
     window.history.replaceState({}, "", "/notifications?scope=failed");
     mocks.useNotificationCenter.mockReturnValue({
@@ -932,6 +949,9 @@ describe("Notifications", () => {
       expect(mocks.retryRuleMutateAsync).toHaveBeenCalledWith({
         ruleId: "rule_1",
       });
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "已将1条规则重新加入执行队列"
+      );
       expect(mocks.markManyRead).toHaveBeenCalledWith([
         "automation-failed:job_new",
       ]);
@@ -1105,6 +1125,9 @@ describe("Notifications", () => {
       expect(mocks.retryRuleMutateAsync).toHaveBeenCalledWith({
         ruleId: "rule_1",
       });
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "自动化任务已重新加入执行队列"
+      );
       expect(mocks.markManyRead).toHaveBeenCalledWith([
         "automation-failed:job_new",
       ]);
