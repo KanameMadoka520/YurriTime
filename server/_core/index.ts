@@ -5,10 +5,13 @@ import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerAiStreamRoutes } from "./aiStream";
 import { registerDevAuthRoutes } from "./devAuth";
+import { ENV } from "./env";
 import { registerOAuthRoutes } from "./oauth";
+import { buildStartupSummary } from "./startupSummary";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { startAutomationScheduler } from "../automation";
+import { getLocalServerDataFilePath } from "../localDb";
 import { getUploadsPublicRoot } from "../storage";
 import { registerUploadRoutes } from "./uploads";
 import { serveStatic, setupVite } from "./vite";
@@ -33,7 +36,7 @@ async function findAvailablePort(startPort: number = 18899): Promise<number> {
 }
 
 async function startServer() {
-  startAutomationScheduler();
+  const schedulerStarted = startAutomationScheduler();
   const app = express();
   const server = createServer(app);
   // Configure body parser with larger size limit for file uploads
@@ -66,13 +69,25 @@ async function startServer() {
 
   const preferredPort = parseInt(process.env.PORT || "18899");
   const port = await findAvailablePort(preferredPort);
-
-  if (port !== preferredPort) {
-    console.log(`Port ${preferredPort} is busy, using port ${port} instead`);
-  }
+  const url = `http://localhost:${port}/`;
 
   server.listen(port, () => {
-    console.log(`Server running on http://localhost:${port}/`);
+    const startupSummary = buildStartupSummary({
+      mode: ENV.useLocalServerData ? "local-server" : "mysql",
+      nodeEnv: process.env.NODE_ENV || "development",
+      preferredPort,
+      actualPort: port,
+      url,
+      storageDriver: uploads.driver,
+      localServerDataFile: ENV.useLocalServerData
+        ? getLocalServerDataFilePath()
+        : null,
+      localUploadDir: uploads.localDir ?? null,
+      schedulerStarted,
+      hasJwtSecret: Boolean(ENV.cookieSecret),
+    });
+
+    console.log(startupSummary);
   });
 }
 

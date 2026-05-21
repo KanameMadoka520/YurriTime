@@ -1288,7 +1288,7 @@ function createImportedFileKey(
   return `${userId}-files/${randomBytes(8).toString("hex")}${ext}`;
 }
 
-function getDataFilePath() {
+export function getLocalServerDataFilePath() {
   const configured =
     process.env.LOCAL_SERVER_DATA_FILE ?? ENV.localServerDataFile;
   if (configured) {
@@ -1299,7 +1299,7 @@ function getDataFilePath() {
 }
 
 function getBackupDirPath() {
-  return path.resolve(path.dirname(getDataFilePath()), "backups");
+  return path.resolve(path.dirname(getLocalServerDataFilePath()), "backups");
 }
 
 function createDefaultStore(): LocalStore {
@@ -1385,7 +1385,7 @@ function normalizeStore(input: unknown): LocalStore {
 }
 
 function ensureStoreFile() {
-  const filePath = getDataFilePath();
+  const filePath = getLocalServerDataFilePath();
   if (fs.existsSync(filePath)) return;
 
   writeJsonFileAtomic(filePath, createDefaultStore());
@@ -1393,13 +1393,13 @@ function ensureStoreFile() {
 
 function readStore(): LocalStore {
   ensureStoreFile();
-  const filePath = getDataFilePath();
+  const filePath = getLocalServerDataFilePath();
   const content = fs.readFileSync(filePath, "utf-8");
   return normalizeStore(JSON.parse(content));
 }
 
 function writeStore(store: LocalStore) {
-  const filePath = getDataFilePath();
+  const filePath = getLocalServerDataFilePath();
   writeJsonFileAtomic(filePath, store);
 }
 
