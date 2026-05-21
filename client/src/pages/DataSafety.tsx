@@ -2551,8 +2551,11 @@ export default function DataSafety() {
             </div>
 
             <div className="space-y-2">
-              <Label>选择附件备份包</Label>
+              <Label htmlFor="attachment-import-package-input">
+                选择附件备份包
+              </Label>
               <Input
+                id="attachment-import-package-input"
                 type="file"
                 aria-label="选择附件备份包"
                 accept="application/json,.json"
