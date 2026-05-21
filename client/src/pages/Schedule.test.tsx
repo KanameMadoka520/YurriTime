@@ -1,5 +1,5 @@
 import * as React from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Schedule from "./Schedule";
 
@@ -197,5 +197,58 @@ describe("Schedule route hydration", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("reveals a route-created block on its target day after saving", async () => {
+    const dayLabels = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+    const targetDay = (new Date().getDay() + 1) % 7;
+
+    mocks.addScheduleMutateAsync.mockImplementationOnce(async payload => {
+      mocks.scheduleBlocks = [
+        ...mocks.scheduleBlocks,
+        {
+          id: 19,
+          title: payload.title,
+          category: payload.category,
+          dayOfWeek: payload.dayOfWeek,
+          startHour: payload.startHour,
+          startMinute: payload.startMinute,
+          endHour: payload.endHour,
+          endMinute: payload.endMinute,
+          color: payload.color,
+        },
+      ];
+      return { id: 19 };
+    });
+
+    window.history.replaceState(
+      {},
+      "",
+      `/schedule?new=1&title=%E8%A1%A5%E9%A1%B9%E7%9B%AE%E5%A4%8D%E7%9B%98&category=other&dayOfWeek=${targetDay}`
+    );
+
+    render(<Schedule />);
+
+    expect(window.location.search).toBe("");
+    expect(screen.getByText("添加日程块")).toBeTruthy();
+    expect((screen.getByLabelText("活动名称") as HTMLInputElement).value).toBe(
+      "补项目复盘"
+    );
+
+    fireEvent.click(screen.getAllByRole("button", { name: "添加日程" }).at(-1)!);
+
+    await waitFor(() => {
+      expect(screen.getByText(`${dayLabels[targetDay]} 日程`)).toBeTruthy();
+      expect(screen.getByTestId("schedule-block-mobile-19")).toBeTruthy();
+    });
+
+    expect(
+      screen.getByTestId("schedule-block-mobile-19").getAttribute(
+        "data-highlighted"
+      )
+    ).toBe("true");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      `日程已添加，已切换到${dayLabels[targetDay]}并定位到新日程`
+    );
   });
 });

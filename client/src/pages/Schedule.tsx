@@ -133,6 +133,26 @@ export default function Schedule() {
     setDialogOpen(true);
   };
 
+  const revealCreatedBlock = (
+    blockId: number | null | undefined,
+    dayOfWeek: number,
+    successMessage: string
+  ) => {
+    if (typeof blockId !== "number") {
+      toast.success(successMessage);
+      return;
+    }
+
+    const switchedDay = selectedDay !== dayOfWeek;
+    setSelectedDay(dayOfWeek);
+    setHighlightBlockId(blockId);
+    toast.success(
+      switchedDay
+        ? `${successMessage}，已切换到${DAYS[dayOfWeek]}并定位到新日程`
+        : `${successMessage}，已定位到新日程`
+    );
+  };
+
   const handleSubmit = async () => {
     if (!form.title) {
       toast.error("请输入活动名称");
@@ -145,8 +165,8 @@ export default function Schedule() {
     };
 
     if (editingId == null) {
-      await addScheduleBlockMutation.mutateAsync(payload);
-      toast.success("日程已添加");
+      const createdBlock = await addScheduleBlockMutation.mutateAsync(payload);
+      revealCreatedBlock(createdBlock?.id, payload.dayOfWeek, "日程已添加");
     } else {
       await updateScheduleBlockMutation.mutateAsync({
         id: editingId,
@@ -304,8 +324,9 @@ export default function Schedule() {
                 </DialogHeader>
                 <div className="space-y-4 pt-2">
                   <div>
-                    <Label>活动名称</Label>
+                    <Label htmlFor="schedule-title-input">活动名称</Label>
                     <Input
+                      id="schedule-title-input"
                       value={form.title}
                       onChange={e =>
                         setForm({ ...form, title: e.target.value })
@@ -315,14 +336,14 @@ export default function Schedule() {
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <Label>类别</Label>
+                      <Label htmlFor="schedule-category-select">类别</Label>
                       <Select
                         value={form.category}
                         onValueChange={v =>
                           setForm({ ...form, category: v as ScheduleCategory })
                         }
                       >
-                        <SelectTrigger>
+                        <SelectTrigger id="schedule-category-select">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -335,14 +356,14 @@ export default function Schedule() {
                       </Select>
                     </div>
                     <div>
-                      <Label>星期</Label>
+                      <Label htmlFor="schedule-day-select">星期</Label>
                       <Select
                         value={String(form.dayOfWeek)}
                         onValueChange={v =>
                           setForm({ ...form, dayOfWeek: Number(v) })
                         }
                       >
-                        <SelectTrigger>
+                        <SelectTrigger id="schedule-day-select">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -357,7 +378,9 @@ export default function Schedule() {
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <Label>开始时间</Label>
+                      <Label htmlFor="schedule-start-hour-select">
+                        开始时间
+                      </Label>
                       <div className="flex gap-1">
                         <Select
                           value={String(form.startHour)}
@@ -365,7 +388,10 @@ export default function Schedule() {
                             setForm({ ...form, startHour: Number(v) })
                           }
                         >
-                          <SelectTrigger className="flex-1">
+                          <SelectTrigger
+                            id="schedule-start-hour-select"
+                            className="flex-1"
+                          >
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -385,7 +411,10 @@ export default function Schedule() {
                             setForm({ ...form, startMinute: Number(v) })
                           }
                         >
-                          <SelectTrigger className="flex-1">
+                          <SelectTrigger
+                            id="schedule-start-minute-select"
+                            className="flex-1"
+                          >
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -399,7 +428,7 @@ export default function Schedule() {
                       </div>
                     </div>
                     <div>
-                      <Label>结束时间</Label>
+                      <Label htmlFor="schedule-end-hour-select">结束时间</Label>
                       <div className="flex gap-1">
                         <Select
                           value={String(form.endHour)}
@@ -407,7 +436,10 @@ export default function Schedule() {
                             setForm({ ...form, endHour: Number(v) })
                           }
                         >
-                          <SelectTrigger className="flex-1">
+                          <SelectTrigger
+                            id="schedule-end-hour-select"
+                            className="flex-1"
+                          >
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -427,7 +459,10 @@ export default function Schedule() {
                             setForm({ ...form, endMinute: Number(v) })
                           }
                         >
-                          <SelectTrigger className="flex-1">
+                          <SelectTrigger
+                            id="schedule-end-minute-select"
+                            className="flex-1"
+                          >
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
