@@ -653,4 +653,64 @@ describe("ProjectsHub", () => {
       "/ai?section=ai-automation-panel&automationSourceKind=project&automationSourceRecordId=22"
     );
   });
+
+  it("surfaces hidden selected projects after filtering and lets the user keep only visible selections", () => {
+    mocks.customRecords = [
+      ...mocks.customRecords,
+      {
+        id: 22,
+        date: "2026-04-18",
+        title: "睡眠守护项目",
+        recordType: "project",
+        value: null,
+        unit: "",
+        tags: ["project", "health", "todo"],
+        notes: buildStructuredCustomRecordNotes(
+          projectTemplate,
+          {
+            status: "todo",
+            impact: "补恢复节奏",
+            next_step: "确认睡眠自动化兜底",
+          },
+          ""
+        ),
+        createdAt: "2026-04-18T09:00:00.000Z",
+      },
+    ];
+
+    render(<ProjectsHub />);
+
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "选择项目 项目目标页" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: /health/ }));
+
+    expect(
+      screen.getByText(
+        "另有 1 个已选项目不在当前筛选内，批量动作仍会包含它们。"
+      )
+    ).toBeTruthy();
+    expect(screen.getByText("已选 1 个项目")).toBeTruthy();
+    expect(
+      screen.getByText(/当前筛选命中 1 个项目，本筛选内已选 0 个。/)
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "只保留当前筛选内选择" }));
+
+    expect(screen.queryByText("已选 1 个项目")).toBeNull();
+    expect(screen.getByText("已选 0 个项目")).toBeTruthy();
+    expect(
+      screen.queryByText(
+        "另有 1 个已选项目不在当前筛选内，批量动作仍会包含它们。"
+      )
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "清空选择" }).hasAttribute("disabled")
+    ).toBe(true);
+    expect(
+      screen
+        .getByRole("button", { name: "生成规划规则" })
+        .hasAttribute("disabled")
+    ).toBe(true);
+  });
 });

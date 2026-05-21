@@ -478,6 +478,9 @@ export default function ProjectsHub() {
     () => selectedProjectIds.filter(id => filteredProjectIdSet.has(id)).length,
     [filteredProjectIdSet, selectedProjectIds]
   );
+  const hiddenSelectedProjectCount =
+    selectedProjectRecords.length - selectedVisibleProjectCount;
+  const hasHiddenSelectedProjects = hiddenSelectedProjectCount > 0;
   const bulkRuleUpdatedCount = useMemo(
     () =>
       generatedBulkRules.filter(rule =>
@@ -546,6 +549,12 @@ export default function ProjectsHub() {
 
   const handleClearSelectedProjects = () => {
     setSelectedProjectIds([]);
+  };
+
+  const handleKeepVisibleSelectedProjects = () => {
+    setSelectedProjectIds(current =>
+      current.filter(id => filteredProjectIdSet.has(id))
+    );
   };
 
   const handleOpenBulkRuleDialog = (mode: ProjectBulkRuleMode) => {
@@ -1244,6 +1253,20 @@ export default function ProjectsHub() {
                     个。批量生成的规则默认关闭；若命中已有同 ID
                     规则，会保留你调过的时间、条件和启用状态。
                   </p>
+                  {hasHiddenSelectedProjects ? (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-xs text-amber-800 dark:text-amber-200">
+                        另有 {hiddenSelectedProjectCount} 个已选项目不在当前筛选内，批量动作仍会包含它们。
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={handleKeepVisibleSelectedProjects}
+                      >
+                        只保留当前筛选内选择
+                      </Button>
+                    </div>
+                  ) : null}
                   <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
                     {projectAutomationOverview.linkedProjects > 0 ? (
                       <>
