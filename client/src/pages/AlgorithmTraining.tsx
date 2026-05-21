@@ -444,7 +444,14 @@ export default function AlgorithmTraining() {
                       记录比赛平台、分组、解题数和 Rating 变化，方便回看竞赛节奏与波动。
                     </DialogDescription>
                   </DialogHeader>
-                  <div className="space-y-4 pt-2">
+                  <form
+                    className="space-y-4 pt-2"
+                    data-testid="algorithm-contest-form"
+                    onSubmit={event => {
+                      event.preventDefault();
+                      void handleSubmitContest();
+                    }}
+                  >
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <Label htmlFor="algorithm-contest-date-input">日期</Label>
@@ -526,10 +533,10 @@ export default function AlgorithmTraining() {
                         placeholder="比赛心得..."
                       />
                     </div>
-                    <Button onClick={handleSubmitContest} className="w-full">
+                    <Button type="submit" className="w-full">
                       {editingContestId == null ? "添加记录" : "保存修改"}
                     </Button>
-                  </div>
+                  </form>
                 </DialogContent>
               </Dialog>
 
@@ -557,7 +564,14 @@ export default function AlgorithmTraining() {
                       记录题目难度、状态、知识点和备注，后续更容易回顾薄弱点和练习节奏。
                     </DialogDescription>
                   </DialogHeader>
-                  <div className="space-y-4 pt-2">
+                  <form
+                    className="space-y-4 pt-2"
+                    data-testid="algorithm-problem-form"
+                    onSubmit={event => {
+                      event.preventDefault();
+                      void handleSubmitProblem();
+                    }}
+                  >
                     <div className="grid grid-cols-2 gap-3">
                       <div>
                         <Label htmlFor="algorithm-problem-date-input">日期</Label>
@@ -659,10 +673,10 @@ export default function AlgorithmTraining() {
                         placeholder="错误原因、题解笔记..."
                       />
                     </div>
-                    <Button onClick={handleSubmitProblem} className="w-full">
+                    <Button type="submit" className="w-full">
                       {editingProblemId == null ? "添加记录" : "保存修改"}
                     </Button>
-                  </div>
+                  </form>
                 </DialogContent>
               </Dialog>
             </div>

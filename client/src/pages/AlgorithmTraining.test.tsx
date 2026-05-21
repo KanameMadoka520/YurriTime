@@ -271,7 +271,7 @@ describe("AlgorithmTraining", () => {
       target: { value: "周赛找回手感" },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "添加记录" }));
+    fireEvent.submit(screen.getByTestId("algorithm-contest-form"));
 
     await waitFor(() => {
       expect(screen.getByTestId("algorithm-contest-19")).toBeTruthy();
@@ -318,7 +318,7 @@ describe("AlgorithmTraining", () => {
       target: { value: "补了树形 DP 的转移细节" },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "添加记录" }));
+    fireEvent.submit(screen.getByTestId("algorithm-problem-form"));
 
     await waitFor(() => {
       expect(screen.getByTestId("algorithm-problem-20")).toBeTruthy();
