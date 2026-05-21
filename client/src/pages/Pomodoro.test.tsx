@@ -1,5 +1,5 @@
 import * as React from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Pomodoro from "./Pomodoro";
 
@@ -220,6 +220,58 @@ describe("Pomodoro route hydration", () => {
       });
 
       expect(mocks.scrolledElementIds).toContain("pomodoro-session-2");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("highlights the newly completed session in recent records", async () => {
+    vi.useFakeTimers();
+
+    try {
+      mocks.settingsValue = JSON.stringify({
+        workMinutes: 1,
+        breakMinutes: 5,
+        dailyTarget: 8,
+      });
+      mocks.addSessionMutateAsync.mockImplementationOnce(async payload => {
+        mocks.pomodoroSessions = [
+          ...mocks.pomodoroSessions,
+          {
+            id: 120,
+            date: payload.date,
+            startTime: "23:59:00",
+            duration: payload.duration,
+            category: payload.category,
+            completed: payload.completed,
+            taskNote: payload.taskNote,
+          },
+        ];
+        return { id: 120 };
+      });
+
+      render(<Pomodoro />);
+
+      fireEvent.click(screen.getByRole("button", { name: "开始番茄钟" }));
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+
+      expect(mocks.addSessionMutateAsync).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId("pomodoro-session-120")).toBeTruthy();
+
+      expect(
+        screen.getByTestId("pomodoro-session-120").getAttribute(
+          "data-highlighted"
+        )
+      ).toBe("true");
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "番茄钟完成！已定位到最近记录，休息一下吧 🍅"
+      );
+      expect(
+        screen.getByRole("button", { name: "暂停番茄钟" })
+      ).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }

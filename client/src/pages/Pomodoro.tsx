@@ -159,9 +159,22 @@ export default function Pomodoro() {
     [pomodoroSettings, savePomodoroSettingsMutation, utils.settings.get]
   );
 
+  const revealCompletedSession = useCallback(
+    (sessionId: number | null | undefined) => {
+      if (typeof sessionId !== "number") {
+        toast.success("番茄钟完成！休息一下吧 🍅");
+        return;
+      }
+
+      setHighlightSessionId(sessionId);
+      toast.success("番茄钟完成！已定位到最近记录，休息一下吧 🍅");
+    },
+    []
+  );
+
   const handleComplete = useCallback(async () => {
     if (timerState === "work") {
-      await addPomodoroSessionMutation.mutateAsync({
+      const createdSession = await addPomodoroSessionMutation.mutateAsync({
         date: todayStr,
         startTime: startTimeRef.current,
         duration: pomodoroSettings.workMinutes,
@@ -169,7 +182,7 @@ export default function Pomodoro() {
         taskNote,
         completed: true,
       });
-      toast.success("番茄钟完成！休息一下吧 🍅");
+      revealCompletedSession(createdSession?.id);
       setTimerState("break");
       setSecondsLeft(pomodoroSettings.breakMinutes * 60);
       setIsRunning(true);
@@ -186,6 +199,7 @@ export default function Pomodoro() {
     category,
     taskNote,
     addPomodoroSessionMutation,
+    revealCompletedSession,
   ]);
 
   useEffect(() => {
@@ -394,6 +408,7 @@ export default function Pomodoro() {
                     size="icon"
                     className="h-12 w-12 rounded-full"
                     onClick={resetTimer}
+                    aria-label="重置番茄钟"
                   >
                     <RotateCcw size={18} />
                   </Button>
@@ -405,6 +420,7 @@ export default function Pomodoro() {
                         : "bg-rose-500 hover:bg-rose-600"
                     }`}
                     onClick={isRunning ? pauseTimer : startTimer}
+                    aria-label={isRunning ? "暂停番茄钟" : "开始番茄钟"}
                   >
                     {isRunning ? (
                       <Pause size={22} />
@@ -519,6 +535,7 @@ export default function Pomodoro() {
                           ),
                         })
                       }
+                      aria-label="减少工作时长"
                     >
                       -
                     </Button>
@@ -537,6 +554,7 @@ export default function Pomodoro() {
                           ),
                         })
                       }
+                      aria-label="增加工作时长"
                     >
                       +
                     </Button>
@@ -559,6 +577,7 @@ export default function Pomodoro() {
                           ),
                         })
                       }
+                      aria-label="减少休息时长"
                     >
                       -
                     </Button>
@@ -577,6 +596,7 @@ export default function Pomodoro() {
                           ),
                         })
                       }
+                      aria-label="增加休息时长"
                     >
                       +
                     </Button>
@@ -599,6 +619,7 @@ export default function Pomodoro() {
                           ),
                         })
                       }
+                      aria-label="减少每日目标"
                     >
                       -
                     </Button>
@@ -617,6 +638,7 @@ export default function Pomodoro() {
                           ),
                         })
                       }
+                      aria-label="增加每日目标"
                     >
                       +
                     </Button>
