@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AiPreview, AiRunRecord } from "@shared/ai";
 import type { AutomationRule } from "@shared/automation";
 import type { AiMemoryCard } from "@shared/aiMemory";
@@ -421,6 +421,17 @@ export function AiWorkspacePanel({
     useState("");
   const [editingWorkspaceImportProfileId, setEditingWorkspaceImportProfileId] =
     useState<string | null>(null);
+  const [highlightWorkspaceImportProfileId, setHighlightWorkspaceImportProfileId] =
+    useState<string | null>(null);
+  const [
+    pendingWorkspaceImportProfileHighlight,
+    setPendingWorkspaceImportProfileHighlight,
+  ] = useState<{
+    profileId: string | null;
+    title: string;
+    selectedKinds: AiWorkspaceAssetKind[];
+    mode: "merge" | "replace";
+  } | null>(null);
   const [showOnlyChangedImportDiffs, setShowOnlyChangedImportDiffs] =
     useState(true);
   const [expandedImportDiffKeys, setExpandedImportDiffKeys] = useState<
@@ -435,6 +446,9 @@ export function AiWorkspacePanel({
     availableKinds: AiWorkspaceAssetKind[];
   } | null>(null);
   const [detailCardId, setDetailCardId] = useState<string | null>(null);
+  const workspaceImportProfileRefs = useRef<
+    Record<string, HTMLDivElement | null>
+  >({});
   const workspaceAssetSummary = useMemo(
     () => summarizeAiWorkspaceAssets(workspaceAssets),
     [workspaceAssets]
@@ -850,9 +864,66 @@ export function AiWorkspacePanel({
       mode: workspaceImportMode,
       profileId: editingWorkspaceImportProfileId ?? undefined,
     });
+    setPendingWorkspaceImportProfileHighlight({
+      profileId: editingWorkspaceImportProfileId,
+      title,
+      selectedKinds: selectedWorkspaceImportKinds,
+      mode: workspaceImportMode,
+    });
     setWorkspaceImportProfileTitle("");
     setEditingWorkspaceImportProfileId(null);
   };
+
+  useEffect(() => {
+    if (!pendingWorkspaceImportProfileHighlight) return;
+
+    const matchedProfile = pendingWorkspaceImportProfileHighlight.profileId
+      ? workspaceImportProfiles.find(
+          profile => profile.id === pendingWorkspaceImportProfileHighlight.profileId
+        )
+      : workspaceImportProfiles.find(profile => {
+          if (profile.title !== pendingWorkspaceImportProfileHighlight.title) {
+            return false;
+          }
+          if (profile.mode !== pendingWorkspaceImportProfileHighlight.mode) {
+            return false;
+          }
+          if (
+            profile.selectedKinds.length !==
+            pendingWorkspaceImportProfileHighlight.selectedKinds.length
+          ) {
+            return false;
+          }
+          return profile.selectedKinds.every(
+            (kind, index) =>
+              kind === pendingWorkspaceImportProfileHighlight.selectedKinds[index]
+          );
+        });
+
+    if (!matchedProfile) return;
+
+    setHighlightWorkspaceImportProfileId(matchedProfile.id);
+    setPendingWorkspaceImportProfileHighlight(null);
+  }, [pendingWorkspaceImportProfileHighlight, workspaceImportProfiles]);
+
+  useEffect(() => {
+    if (!highlightWorkspaceImportProfileId) return;
+
+    workspaceImportProfileRefs.current[highlightWorkspaceImportProfileId]?.scrollIntoView(
+      {
+        behavior: "smooth",
+        block: "center",
+      }
+    );
+
+    const timeoutId = window.setTimeout(() => {
+      setHighlightWorkspaceImportProfileId(current =>
+        current === highlightWorkspaceImportProfileId ? null : current
+      );
+    }, 4_000);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [highlightWorkspaceImportProfileId]);
 
   const handleApplyWorkspaceImportHistoryItem = (
     item: Pick<AiWorkspaceImportHistoryItem, "mode" | "selectedKinds">
@@ -2086,48 +2157,65 @@ export function AiWorkspacePanel({
                 {workspaceImportProfiles.length > 0 ? (
                   <div className="space-y-2">
                     {workspaceImportProfiles.map(profile => (
-                      <AiWorkspaceSection
+                      <div
                         key={profile.id}
-                        title={profile.title}
-                        description={formatAiWorkspaceImportProfileScope(profile)}
-                        actions={
-                          <>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() =>
-                                handleApplyWorkspaceImportProfile(profile)
-                              }
-                            >
-                              应用
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => {
-                                setEditingWorkspaceImportProfileId(profile.id);
-                                setWorkspaceImportProfileTitle(profile.title);
-                                setWorkspaceImportMode(profile.mode);
-                                setSelectedWorkspaceImportKinds(
-                                  profile.selectedKinds
-                                );
-                              }}
-                            >
-                              编辑
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() =>
-                                void onDeleteWorkspaceImportProfile(profile.id)
-                              }
-                            >
-                              删除
-                            </Button>
-                          </>
+                        ref={node => {
+                          workspaceImportProfileRefs.current[profile.id] = node;
+                        }}
+                        data-workspace-import-profile-id={profile.id}
+                        data-highlighted-profile={
+                          highlightWorkspaceImportProfileId === profile.id
+                            ? "true"
+                            : "false"
                         }
                       >
-                      </AiWorkspaceSection>
+                        <AiWorkspaceSection
+                          className={`rounded-xl border p-4 ${
+                            highlightWorkspaceImportProfileId === profile.id
+                              ? "border-cyan-300/70 bg-cyan-50/60 dark:border-cyan-800/60 dark:bg-cyan-950/20"
+                              : "border-border/60 bg-background/30"
+                          }`}
+                          title={profile.title}
+                          description={formatAiWorkspaceImportProfileScope(profile)}
+                          actions={
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                  handleApplyWorkspaceImportProfile(profile)
+                                }
+                              >
+                                应用
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setEditingWorkspaceImportProfileId(profile.id);
+                                  setWorkspaceImportProfileTitle(profile.title);
+                                  setWorkspaceImportMode(profile.mode);
+                                  setSelectedWorkspaceImportKinds(
+                                    profile.selectedKinds
+                                  );
+                                }}
+                              >
+                                编辑
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() =>
+                                  void onDeleteWorkspaceImportProfile(profile.id)
+                                }
+                              >
+                                删除
+                              </Button>
+                            </>
+                          }
+                        >
+                        </AiWorkspaceSection>
+                      </div>
                     ))}
                   </div>
                 ) : (

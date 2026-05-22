@@ -528,6 +528,11 @@ describe("AiWorkspacePanel", () => {
   it("saves a new profile and edits an existing profile by rehydrating its mode and kinds", async () => {
     const user = userEvent.setup();
     const onSaveWorkspaceImportProfile = vi.fn().mockResolvedValue(undefined);
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
     const props = createBaseProps({
       workspaceImportProfiles: [
         {
@@ -541,7 +546,9 @@ describe("AiWorkspacePanel", () => {
       ],
       onSaveWorkspaceImportProfile,
     });
-    const { container } = render(React.createElement(AiWorkspacePanel, props));
+    const { container, rerender } = render(
+      React.createElement(AiWorkspacePanel, props)
+    );
     const fileInput = container.querySelector(
       'input[type="file"]'
     ) as HTMLInputElement | null;
@@ -569,8 +576,48 @@ describe("AiWorkspacePanel", () => {
         profileId: undefined,
       });
     });
+    rerender(
+      React.createElement(
+        AiWorkspacePanel,
+        createBaseProps({
+          workspaceImportProfiles: [
+            {
+              id: "profile_new",
+              title: "合并 · 运行配方",
+              selectedKinds: ["runRecipes"],
+              mode: "merge",
+              createdAt: "2026-04-15T08:10:00.000Z",
+              updatedAt: "2026-04-15T08:10:00.000Z",
+            },
+            {
+              id: "profile_existing",
+              title: "旧方案",
+              selectedKinds: ["promptPresets"],
+              mode: "replace",
+              createdAt: "2026-04-15T08:00:00.000Z",
+              updatedAt: "2026-04-15T08:00:00.000Z",
+            },
+          ],
+          onSaveWorkspaceImportProfile,
+        })
+      )
+    );
+    await waitFor(() => {
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        behavior: "smooth",
+        block: "center",
+      });
+    });
 
-    await user.click(within(dialog).getByRole("button", { name: "编辑" }));
+    const existingProfileRow = within(dialog)
+      .getByText("旧方案")
+      .closest('[data-workspace-import-profile-id="profile_existing"]');
+    expect(existingProfileRow).not.toBeNull();
+    await user.click(
+      within(existingProfileRow as HTMLElement).getByRole("button", {
+        name: "编辑",
+      })
+    );
     const titleInput = within(dialog).getByLabelText("导入方案标题");
     await user.clear(titleInput);
     await user.type(titleInput, "更新后的方案");
