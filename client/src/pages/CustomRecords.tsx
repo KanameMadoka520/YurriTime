@@ -144,9 +144,7 @@ function buildCustomRecordsReviewTrendHref(input: {
   return `/review?${params.toString()}`;
 }
 
-function buildCustomRecordsReviewPresetHref(input: {
-  presetId: string;
-}) {
+function buildCustomRecordsReviewPresetHref(input: { presetId: string }) {
   const params = new URLSearchParams({
     preset: input.presetId,
   });
@@ -673,6 +671,9 @@ export default function CustomRecords() {
   const [templateEntryEditingId, setTemplateEntryEditingId] = useState<
     number | null
   >(null);
+  const [highlightTemplateCardId, setHighlightTemplateCardId] = useState<
+    string | null
+  >(null);
   const [highlightRecordId, setHighlightRecordId] = useState<number | null>(
     null
   );
@@ -876,6 +877,41 @@ export default function CustomRecords() {
     );
   };
 
+  const revealImportedTemplate = (
+    template: CustomRecordTemplate | null | undefined
+  ) => {
+    if (!template) return;
+
+    const category = inferCustomRecordTemplateCategory(template);
+    const usageStats = templateUsageStatsById.get(template.id);
+    const isStarterTemplate = starterTemplatesById.has(template.id);
+    const isVisibleWithinCurrentLibrary =
+      (templateCategoryFilter === "all" ||
+        category === templateCategoryFilter) &&
+      matchesCustomRecordTemplateQuery(template, templateSearchQuery) &&
+      (() => {
+        switch (templateUsageFilter) {
+          case "used":
+            return (usageStats?.count ?? 0) > 0;
+          case "unused":
+            return (usageStats?.count ?? 0) === 0;
+          case "starter":
+            return isStarterTemplate;
+          case "all":
+          default:
+            return true;
+        }
+      })();
+
+    if (!isVisibleWithinCurrentLibrary) {
+      setTemplateSearchQuery("");
+      setTemplateCategoryFilter("all");
+      setTemplateUsageFilter("all");
+    }
+
+    setHighlightTemplateCardId(template.id);
+  };
+
   const summary = useMemo(() => {
     const numericCount = enrichedRecords.filter(
       record => record.value != null
@@ -983,6 +1019,9 @@ export default function CustomRecords() {
       templates,
     ]
   );
+  const highlightedTemplateCardExists =
+    highlightTemplateCardId != null &&
+    visibleTemplates.some(template => template.id === highlightTemplateCardId);
 
   const savedMemoryRecordIds = useMemo(
     () =>
@@ -1387,6 +1426,13 @@ export default function CustomRecords() {
       if (templateImportReadSequenceRef.current !== readSequence) {
         return;
       }
+      if (importedPackage.templates.length === 1) {
+        revealImportedTemplate(
+          nextTemplates.find(
+            template => template.id === importedPackage.templates[0]?.id
+          ) ?? importedPackage.templates[0]
+        );
+      }
       toast.success(
         mode === "replace"
           ? `已替换导入 ${importedPackage.templates.length} 个模板`
@@ -1545,6 +1591,22 @@ export default function CustomRecords() {
       return consumed ? buildCustomRecordsHref() : null;
     },
     enabled: hasHydratedTemplates && recordsQuery.isFetched,
+  });
+
+  useDelayedHighlightScroll({
+    highlightId: highlightTemplateCardId,
+    targetExists: highlightedTemplateCardExists,
+    onScroll: templateId => {
+      scrollToTarget(`custom-record-template-card-${templateId}`, {
+        behavior: "smooth",
+        block: "center",
+      });
+    },
+    onClear: templateId => {
+      setHighlightTemplateCardId(current =>
+        current === templateId ? null : current
+      );
+    },
   });
 
   useDelayedHighlightScroll({
@@ -2023,9 +2085,7 @@ export default function CustomRecords() {
 
                         <div className="grid gap-3 lg:grid-cols-3">
                           <div className="space-y-2">
-                            <Label
-                              htmlFor={`template-field-type-${field.id}`}
-                            >
+                            <Label htmlFor={`template-field-type-${field.id}`}>
                               字段类型
                             </Label>
                             <Select
@@ -2061,9 +2121,7 @@ export default function CustomRecords() {
                             </Select>
                           </div>
                           <div className="space-y-2">
-                            <Label
-                              htmlFor={`template-field-slot-${field.id}`}
-                            >
+                            <Label htmlFor={`template-field-slot-${field.id}`}>
                               映射位置
                             </Label>
                             <Select
@@ -2339,7 +2397,9 @@ export default function CustomRecords() {
                                 待补录
                               </span>
                             ) : field.required &&
-                              missingRequiredTemplateFieldKeys.has(field.key) ? (
+                              missingRequiredTemplateFieldKeys.has(
+                                field.key
+                              ) ? (
                               <span className="rounded-full bg-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                                 必填未完成
                               </span>
@@ -2669,9 +2729,22 @@ export default function CustomRecords() {
                   return (
                     <div
                       key={template.id}
+                      id={`custom-record-template-card-${template.id}`}
+                      ref={registerScrollTarget(
+                        `custom-record-template-card-${template.id}`
+                      )}
                       data-testid={`custom-record-template-card-${template.id}`}
                       data-template-category={category}
-                      className="rounded-xl border border-border/60 bg-background/40 p-4 space-y-3"
+                      data-highlighted-template-card={
+                        highlightTemplateCardId === template.id
+                          ? "true"
+                          : "false"
+                      }
+                      className={`rounded-xl border p-4 space-y-3 ${
+                        highlightTemplateCardId === template.id
+                          ? "border-cyan-400 bg-cyan-50/70 dark:border-cyan-700 dark:bg-cyan-950/20"
+                          : "border-border/60 bg-background/40"
+                      }`}
                     >
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -3132,7 +3205,9 @@ export default function CustomRecords() {
                           <span className="font-medium">AI 产物来源</span>
                           <span>
                             {record.aiArtifactSource.feature
-                              ? formatFeatureLabel(record.aiArtifactSource.feature)
+                              ? formatFeatureLabel(
+                                  record.aiArtifactSource.feature
+                                )
                               : "未知功能"}
                           </span>
                           {record.aiArtifactSource.step ? (

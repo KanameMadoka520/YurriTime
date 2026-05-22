@@ -153,9 +153,9 @@ vi.mock("@/lib/trpc", () => ({
                 ))
               : key === REVIEW_TRENDS_PRESETS_KEY
                 ? mocks.reviewPresetsRaw
-              : key === AI_ASSISTANT_ASSETS_KEY
-                ? serializeAiWorkspaceAssets(getDefaultAiWorkspaceAssets())
-                : null,
+                : key === AI_ASSISTANT_ASSETS_KEY
+                  ? serializeAiWorkspaceAssets(getDefaultAiWorkspaceAssets())
+                  : null,
         }),
       },
       set: {
@@ -388,12 +388,16 @@ describe("CustomRecords", () => {
 
     expect(
       (
-        screen.getByPlaceholderText(/搜索记录标题、类型、标签、备注/) as HTMLInputElement
+        screen.getByPlaceholderText(
+          /搜索记录标题、类型、标签、备注/
+        ) as HTMLInputElement
       ).value
     ).toBe("");
     expect(screen.getByTestId("custom-record-item-22")).toBeTruthy();
     expect(
-      screen.getByTestId("custom-record-item-77").getAttribute("data-highlighted")
+      screen
+        .getByTestId("custom-record-item-77")
+        .getAttribute("data-highlighted")
     ).toBe("true");
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "自定义记录已添加，已清空当前筛选并定位到新记录"
@@ -452,12 +456,16 @@ describe("CustomRecords", () => {
 
     expect(
       (
-        screen.getByPlaceholderText(/搜索记录标题、类型、标签、备注/) as HTMLInputElement
+        screen.getByPlaceholderText(
+          /搜索记录标题、类型、标签、备注/
+        ) as HTMLInputElement
       ).value
     ).toBe("");
     expect(screen.getByTestId("custom-record-item-21")).toBeTruthy();
     expect(
-      screen.getByTestId("custom-record-item-78").getAttribute("data-highlighted")
+      screen
+        .getByTestId("custom-record-item-78")
+        .getAttribute("data-highlighted")
     ).toBe("true");
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "模板记录已添加，已清空当前筛选并定位到新记录"
@@ -957,7 +965,7 @@ describe("CustomRecords", () => {
     }
   });
 
-  it("merges an imported template package and persists the combined template set", async () => {
+  it("merges an imported template package, reveals the imported template, and persists the combined template set", async () => {
     const packageJson = JSON.stringify(
       buildCustomRecordTemplatePackage(
         [
@@ -984,6 +992,18 @@ describe("CustomRecords", () => {
     });
 
     render(<CustomRecords />);
+
+    const templateFilterPanel = screen.getByTestId(
+      "custom-record-template-library-filters"
+    );
+    const templateSearchInput = within(
+      templateFilterPanel
+    ).getByPlaceholderText(
+      "搜索模板、记录类型、字段、标签，例如：阅读 摘录 / 健康 恢复 / AI 证据"
+    ) as HTMLInputElement;
+    fireEvent.change(templateSearchInput, {
+      target: { value: "不会命中的模板查询" },
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "合并导入" }));
 
@@ -1013,6 +1033,22 @@ describe("CustomRecords", () => {
       expect.any(String)
     );
     expect(mocks.toast.success).toHaveBeenCalledWith("已合并导入 1 个模板");
+    await waitFor(() => {
+      expect(templateSearchInput.value).toBe("");
+    });
+    await waitFor(() => {
+      expect(
+        screen
+          .getByTestId("custom-record-template-card-imported_only_template")
+          .getAttribute("data-highlighted-template-card")
+      ).toBe("true");
+    });
+    await waitFor(() => {
+      expect(mocks.scrollIntoView).toHaveBeenCalled();
+    });
+    expect(mocks.scrolledElementIds).toContain(
+      "custom-record-template-card-imported_only_template"
+    );
   });
 
   it("ignores stale template package reads after a newer package is selected", async () => {
