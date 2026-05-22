@@ -384,6 +384,10 @@ export default function DataSafety() {
   const [attachmentRestoreHistory, setAttachmentRestoreHistory] = useState<
     DataSafetyAttachmentRestoreRecord[]
   >([]);
+  const [
+    highlightedAttachmentRestoreHistoryId,
+    setHighlightedAttachmentRestoreHistoryId,
+  ] = useState<string | null>(null);
   const [localSetupGuideState, setLocalSetupGuideState] = useState(
     createEmptyLocalSetupGuideState
   );
@@ -1479,6 +1483,16 @@ export default function DataSafety() {
     toast.success("附件恢复历史已清空");
   };
 
+  useEffect(() => {
+    if (!highlightedAttachmentRestoreHistoryId) return;
+    const timeoutId = window.setTimeout(() => {
+      setHighlightedAttachmentRestoreHistoryId(current =>
+        current === highlightedAttachmentRestoreHistoryId ? null : current
+      );
+    }, 4_000);
+    return () => window.clearTimeout(timeoutId);
+  }, [highlightedAttachmentRestoreHistoryId]);
+
   const handleAttachmentImportFileChange = async (file: File | null) => {
     const readSequence = attachmentImportReadSequenceRef.current + 1;
     attachmentImportReadSequenceRef.current = readSequence;
@@ -1656,8 +1670,9 @@ export default function DataSafety() {
 
     if (restoredItems.length > 0) {
       try {
-        await persistAttachmentRestoreHistory(
-          appendAttachmentRestoreHistoryRecord(attachmentRestoreHistory, {
+        const nextHistory = appendAttachmentRestoreHistoryRecord(
+          attachmentRestoreHistory,
+          {
             sourceFileName:
               attachmentImportFile?.name ?? "attachment-package.json",
             packageSource: attachmentImportPackage.source,
@@ -1695,8 +1710,10 @@ export default function DataSafety() {
                 } => Boolean(source)
               )
               .slice(0, 24),
-          })
+          }
         );
+        await persistAttachmentRestoreHistory(nextHistory);
+        setHighlightedAttachmentRestoreHistoryId(nextHistory[0]?.id ?? null);
       } catch {
         toast.error("附件恢复已完成，但恢复历史写入失败");
       }
@@ -2962,6 +2979,7 @@ export default function DataSafety() {
 
             <AttachmentRestoreHistorySection
               history={attachmentRestoreHistory}
+              highlightedHistoryId={highlightedAttachmentRestoreHistoryId}
               canReplay={attachmentImportPackage != null}
               isSaving={saveSettingsMutation.isPending}
               onTrimHistory={limit =>

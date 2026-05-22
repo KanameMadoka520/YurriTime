@@ -120,4 +120,36 @@ describe("AttachmentRestoreHistorySection", () => {
     expect(screen.getByText(/回放风险：需复核/)).toBeTruthy();
     expect(screen.getByText(/只能按文件名回放/)).toBeTruthy();
   });
+
+  it("scrolls the highlighted history item into view", () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+    const item = createHistoryItem();
+
+    render(
+      React.createElement(AttachmentRestoreHistorySection, {
+        history: [item],
+        highlightedHistoryId: item.id,
+        canReplay: true,
+        isSaving: false,
+        onTrimHistory: vi.fn(),
+        onClearHistory: vi.fn(),
+        onReplayCategories: vi.fn(),
+        onReplaySelection: vi.fn(),
+      })
+    );
+
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: "smooth",
+      block: "center",
+    });
+    expect(
+      screen
+        .getByText("bundle.json")
+        .closest('[data-highlighted-history="true"]')
+    ).toBeTruthy();
+  });
 });

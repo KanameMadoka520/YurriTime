@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
   formatAttachmentRestoreSourceLabel,
@@ -15,6 +16,7 @@ function summarizeAttachmentRestorePreview(files: string[]) {
 
 type AttachmentRestoreHistorySectionProps = {
   history: DataSafetyAttachmentRestoreRecord[];
+  highlightedHistoryId?: string | null;
   canReplay: boolean;
   isSaving: boolean;
   onTrimHistory: (limit: number) => void;
@@ -25,6 +27,7 @@ type AttachmentRestoreHistorySectionProps = {
 
 export function AttachmentRestoreHistorySection({
   history,
+  highlightedHistoryId = null,
   canReplay,
   isSaving,
   onTrimHistory,
@@ -32,6 +35,16 @@ export function AttachmentRestoreHistorySection({
   onReplayCategories,
   onReplaySelection,
 }: AttachmentRestoreHistorySectionProps) {
+  const historyItemRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    if (!highlightedHistoryId) return;
+    historyItemRefs.current[highlightedHistoryId]?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [highlightedHistoryId]);
+
   if (history.length === 0) {
     return null;
   }
@@ -69,7 +82,18 @@ export function AttachmentRestoreHistorySection({
           return (
             <div
               key={item.id}
-              className="rounded-xl border border-border/60 bg-background/30 p-4"
+              ref={node => {
+                historyItemRefs.current[item.id] = node;
+              }}
+              data-attachment-restore-history-id={item.id}
+              data-highlighted-history={
+                highlightedHistoryId === item.id ? "true" : "false"
+              }
+              className={`rounded-xl border p-4 ${
+                highlightedHistoryId === item.id
+                  ? "border-cyan-300/70 bg-cyan-50/60 dark:border-cyan-800/60 dark:bg-cyan-950/20"
+                  : "border-border/60 bg-background/30"
+              }`}
             >
               <p className="text-sm font-medium">{item.sourceFileName}</p>
               <p className="mt-1 text-xs text-muted-foreground">

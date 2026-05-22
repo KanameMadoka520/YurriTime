@@ -1544,6 +1544,11 @@ describe("DataSafety backup preview integration", () => {
     const confirmSpy = vi
       .spyOn(window, "confirm")
       .mockImplementation(() => true);
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
     const uploadMutation = mocks.createMutation();
     const uploadSpy = uploadMutation.mutateAsync;
     mocks.createMutation = () => uploadMutation;
@@ -1579,6 +1584,17 @@ describe("DataSafety backup preview integration", () => {
         "当前执行建议：\n- 当前勾选项可以直接执行恢复。"
       );
       expect(uploadSpy).toHaveBeenCalled();
+      await waitFor(() => {
+        expect(
+          screen
+            .getByText("new-attachments.json")
+            .closest('[data-highlighted-history="true"]')
+        ).toBeTruthy();
+      });
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        behavior: "smooth",
+        block: "center",
+      });
     } finally {
       confirmSpy.mockRestore();
       mocks.createMutation = () => ({
