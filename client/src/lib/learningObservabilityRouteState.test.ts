@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  buildLearningObservabilityHref,
   buildLearningObservabilityStorageKey,
   clearPersistedLearningObservabilityRouteSeed,
   LEARNING_OBSERVABILITY_LOCAL_STATE_KEY,
@@ -45,6 +46,13 @@ describe("learningObservabilityRouteState", () => {
       hasMeaningfulLearningObservabilityRouteSeed({
         key: "filtered-draft-state",
         draftStateFilter: "approved",
+      })
+    ).toBe(true);
+    expect(
+      hasMeaningfulLearningObservabilityRouteSeed({
+        key: "focused-step-evidence",
+        view: "evidence",
+        planStepId: "step_1",
       })
     ).toBe(true);
   });
@@ -154,6 +162,23 @@ describe("learningObservabilityRouteState", () => {
       })
     ).toBe(
       "回执 learning-generate-1 · receipts · 搜索 draft · 草稿 approved"
+    );
+  });
+
+  it("builds and formats focused step evidence links", () => {
+    const seed = {
+      key: "evidence",
+      view: "evidence" as const,
+      planStepId: "step_1",
+      evidenceStatusFilter: "missing-artifact" as const,
+      observabilitySearch: "睡眠",
+    };
+
+    expect(buildLearningObservabilityHref(seed)).toBe(
+      "/ai?section=ai-learning-plan-center&learningView=evidence&learningPlanStepId=step_1&learningEvidenceStatusFilter=missing-artifact&learningObservabilitySearch=%E7%9D%A1%E7%9C%A0"
+    );
+    expect(formatLearningObservabilityRouteSeedLabel(seed)).toBe(
+      "步骤证据 step_1 · evidence · 搜索 睡眠 · 证据 missing-artifact"
     );
   });
 });

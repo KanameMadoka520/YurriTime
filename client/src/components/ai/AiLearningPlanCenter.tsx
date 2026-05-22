@@ -17,6 +17,14 @@ import {
   writePersistedLearningObservabilityRouteSeed,
 } from "@/lib/learningObservabilityRouteState";
 import {
+  AI_LEARNING_PLAN_STEP_EVIDENCE_STATUS_LABELS,
+  buildAiLearningPlanStepEvidenceSummary,
+  filterAiLearningPlanStepEvidenceItems,
+  type AiLearningPlanEvidenceRecord,
+  type AiLearningPlanStepEvidenceStatus,
+  type AiLearningPlanStepEvidenceStatusFilter,
+} from "@/lib/aiLearningPlanEvidence";
+import {
   Accordion,
   AccordionContent,
   AccordionItem,
@@ -49,6 +57,7 @@ import {
 import type { LearningCenterState } from "@shared/ai";
 
 type AiLearningPlanCenterProps = {
+  evidenceRecords?: readonly AiLearningPlanEvidenceRecord[];
   onJumpToApprovals: () => void;
   onJumpToAutomation: () => void;
   onClearRouteSeed?: () => void;
@@ -78,6 +87,20 @@ function getStatusTone(state: string) {
       return "destructive" as const;
     default:
       return "outline" as const;
+  }
+}
+
+function getEvidenceStatusTone(status: AiLearningPlanStepEvidenceStatus) {
+  switch (status) {
+    case "supported":
+      return "default" as const;
+    case "missing-artifact":
+      return "secondary" as const;
+    case "missing-verification":
+      return "outline" as const;
+    case "not-started":
+    default:
+      return "destructive" as const;
   }
 }
 
@@ -141,6 +164,7 @@ function sortByMostRecent<T>(
 
 
 export function AiLearningPlanCenter({
+  evidenceRecords = [],
   onJumpToApprovals,
   onJumpToAutomation,
   onClearRouteSeed,
@@ -162,6 +186,8 @@ export function AiLearningPlanCenter({
   const [auditEventFilter, setAuditEventFilter] = useState<string>("all");
   const [agentStatusFilter, setAgentStatusFilter] = useState<string>("all");
   const [receiptActionFilter, setReceiptActionFilter] = useState<string>("all");
+  const [evidenceStatusFilter, setEvidenceStatusFilter] =
+    useState<AiLearningPlanStepEvidenceStatusFilter>("all");
   const [observabilitySearch, setObservabilitySearch] = useState("");
   const [persistedRouteSeed, setPersistedRouteSeed] = useState<
     AiLearningPlanCenterProps["routeSeed"]
@@ -207,6 +233,9 @@ export function AiLearningPlanCenter({
     if (effectiveRouteSeed.receiptActionFilter !== undefined) {
       setReceiptActionFilter(effectiveRouteSeed.receiptActionFilter);
     }
+    if (effectiveRouteSeed.evidenceStatusFilter !== undefined) {
+      setEvidenceStatusFilter(effectiveRouteSeed.evidenceStatusFilter);
+    }
     if (effectiveRouteSeed.draftId) {
       setOpenDraftItems([`draft-${effectiveRouteSeed.draftId}`]);
     }
@@ -234,6 +263,10 @@ export function AiLearningPlanCenter({
   const activePlan = useMemo(
     () => getActivePlan(learningState),
     [learningState]
+  );
+  const stepEvidenceSummary = useMemo(
+    () => buildAiLearningPlanStepEvidenceSummary(activePlan, evidenceRecords),
+    [activePlan, evidenceRecords]
   );
   const pendingGovernanceActions = useMemo(
     () =>
@@ -408,6 +441,14 @@ export function AiLearningPlanCenter({
       ) ?? null
     );
   }, [effectiveRouteSeed?.receiptKey, learningState]);
+  const selectedStepEvidence = useMemo(() => {
+    if (!effectiveRouteSeed?.planStepId) return null;
+    return (
+      stepEvidenceSummary?.items.find(
+        item => item.step.id === effectiveRouteSeed.planStepId
+      ) ?? null
+    );
+  }, [effectiveRouteSeed?.planStepId, stepEvidenceSummary]);
   const recentAuditEvents = useMemo(
     () =>
       sortByMostRecent(learningState?.auditLog ?? [], event => event.createdAt).slice(
@@ -528,6 +569,20 @@ export function AiLearningPlanCenter({
       );
     });
   }, [observabilitySearch, receiptActionFilter, recentReceipts]);
+  const filteredStepEvidenceItems = useMemo(
+    () =>
+      filterAiLearningPlanStepEvidenceItems(stepEvidenceSummary?.items ?? [], {
+        status: evidenceStatusFilter,
+        stepId: effectiveRouteSeed?.planStepId,
+        search: observabilitySearch,
+      }),
+    [
+      effectiveRouteSeed?.planStepId,
+      evidenceStatusFilter,
+      observabilitySearch,
+      stepEvidenceSummary,
+    ]
+  );
   const observabilityMarkdown = useMemo(() => {
     const lines = [
       "# YurriTime 学习闭环可解释资产",
@@ -537,6 +592,13 @@ export function AiLearningPlanCenter({
       `- 审计日志：${filteredAuditEvents.length}`,
       `- Agent Envelope：${filteredAgentEnvelopes.length}`,
       `- 幂等回执：${filteredReceipts.length}`,
+      `- 步骤证据：${filteredStepEvidenceItems.length}`,
+      "",
+      "## 激活计划步骤证据",
+      ...filteredStepEvidenceItems.map(
+        item =>
+          `- [${item.statusLabel}] ${item.step.title} · ${item.step.plannedDate} · 证据 ${item.matchedRecordCount} 条 · ${item.supportGapText}`
+      ),
       "",
       "## 学习草稿",
       ...filteredDrafts.map(
@@ -575,10 +637,20 @@ export function AiLearningPlanCenter({
     filteredDrafts,
     filteredGovernanceActions,
     filteredReceipts,
+    filteredStepEvidenceItems,
   ]);
   const observabilityCsv = useMemo(() => {
     return [
       csvLine(["category", "id", "kind", "summary", "timestamp"]),
+      ...filteredStepEvidenceItems.map(item =>
+        csvLine([
+          "step-evidence",
+          item.step.id,
+          item.status,
+          `${item.step.title} · 证据 ${item.matchedRecordCount} 条 · ${item.supportGapText}`,
+          item.step.plannedDate,
+        ])
+      ),
       ...filteredDrafts.map(draft =>
         csvLine([
           "draft",
@@ -631,6 +703,7 @@ export function AiLearningPlanCenter({
     filteredDrafts,
     filteredGovernanceActions,
     filteredReceipts,
+    filteredStepEvidenceItems,
   ]);
   const observabilityJson = useMemo(
     () =>
@@ -643,6 +716,7 @@ export function AiLearningPlanCenter({
           auditLog: filteredAuditEvents,
           agentEnvelopes: filteredAgentEnvelopes,
           receipts: filteredReceipts,
+          stepEvidence: filteredStepEvidenceItems,
         },
         null,
         2
@@ -654,6 +728,7 @@ export function AiLearningPlanCenter({
       filteredDrafts,
       filteredGovernanceActions,
       filteredReceipts,
+      filteredStepEvidenceItems,
       routeSeed,
     ]
   );
@@ -674,6 +749,9 @@ export function AiLearningPlanCenter({
     () => ({
       key: `observability-${Date.now()}`,
       view: effectiveRouteSeed?.view,
+      planStepId: effectiveRouteSeed?.planStepId,
+      evidenceStatusFilter:
+        evidenceStatusFilter !== "all" ? evidenceStatusFilter : undefined,
       draftId: effectiveRouteSeed?.draftId,
       governanceActionId: effectiveRouteSeed?.governanceActionId,
       auditEventId: effectiveRouteSeed?.auditEventId,
@@ -697,10 +775,12 @@ export function AiLearningPlanCenter({
       draftStateFilter,
       agentStatusFilter,
       auditEventFilter,
+      effectiveRouteSeed?.planStepId,
       effectiveRouteSeed?.agentEnvelopeId,
       effectiveRouteSeed?.auditEventId,
       effectiveRouteSeed?.draftId,
       effectiveRouteSeed?.governanceActionId,
+      evidenceStatusFilter,
       governanceStatusFilter,
       effectiveRouteSeed?.receiptKey,
       effectiveRouteSeed?.view,
@@ -749,7 +829,15 @@ export function AiLearningPlanCenter({
   const handleCopyFocusedObservabilityLink = async (
     label: string,
     input: Partial<{
-      learningView: "drafts" | "governance" | "audit" | "agents" | "receipts";
+      learningView:
+        | "evidence"
+        | "drafts"
+        | "governance"
+        | "audit"
+        | "agents"
+        | "receipts";
+      learningPlanStepId: string | null;
+      learningEvidenceStatusFilter: AiLearningPlanStepEvidenceStatusFilter | null;
       learningDraftId: string | null;
       learningGovernanceActionId: string | null;
       learningAuditEventId: string | null;
@@ -761,6 +849,17 @@ export function AiLearningPlanCenter({
       const href = buildLearningObservabilityHref({
         ...currentObservabilityRouteState,
         view: input.learningView ?? currentObservabilityRouteState.view,
+        planStepId:
+          input.learningPlanStepId === undefined
+            ? currentObservabilityRouteState.planStepId
+            : input.learningPlanStepId ?? undefined,
+        evidenceStatusFilter:
+          input.learningEvidenceStatusFilter === undefined
+            ? currentObservabilityRouteState.evidenceStatusFilter
+            : input.learningEvidenceStatusFilter &&
+                input.learningEvidenceStatusFilter !== "all"
+              ? input.learningEvidenceStatusFilter
+              : undefined,
         draftId:
           input.learningDraftId === undefined
             ? currentObservabilityRouteState.draftId
@@ -789,6 +888,7 @@ export function AiLearningPlanCenter({
     setAuditEventFilter("all");
     setAgentStatusFilter("all");
     setReceiptActionFilter("all");
+    setEvidenceStatusFilter("all");
   };
   const handleClearFocus = () => {
     setPersistedRouteSeed(null);
@@ -853,6 +953,11 @@ export function AiLearningPlanCenter({
               {selectedReceipt ? (
                 <Badge variant="outline">receipt</Badge>
               ) : null}
+              {selectedStepEvidence ? (
+                <Badge variant="outline">
+                  step {selectedStepEvidence.step.id}
+                </Badge>
+              ) : null}
             </div>
             {onClearRouteSeed || persistedRouteSeed ? (
               <div className="flex flex-wrap gap-2">
@@ -913,6 +1018,23 @@ export function AiLearningPlanCenter({
                 <p className="mt-1 text-xs text-muted-foreground">
                   {selectedReceipt.action} · {selectedReceipt.resourceType} ·{" "}
                   {selectedReceipt.resourceId}
+                </p>
+              </div>
+            ) : null}
+            {selectedStepEvidence ? (
+              <div className="rounded-xl border border-border/60 bg-background/40 p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={getEvidenceStatusTone(selectedStepEvidence.status)}>
+                    {selectedStepEvidence.statusLabel}
+                  </Badge>
+                  <p className="text-sm font-medium">
+                    {selectedStepEvidence.step.title}
+                  </p>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {selectedStepEvidence.step.plannedDate} · 证据{" "}
+                  {selectedStepEvidence.matchedRecordCount} 条 ·{" "}
+                  {selectedStepEvidence.supportGapText}
                 </p>
               </div>
             ) : null}
@@ -1068,6 +1190,111 @@ export function AiLearningPlanCenter({
           </CardContent>
         </Card>
       </div>
+
+      <Card
+        className="glass-card border-0"
+        data-testid="learning-plan-step-evidence"
+      >
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base font-semibold flex items-center gap-2">
+            <FileClock size={18} className="text-rose-500" />
+            激活计划步骤证据
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4 pb-5">
+          {stepEvidenceSummary ? (
+            <>
+              <div className="flex flex-wrap gap-2">
+                <Badge variant="outline">步骤 {stepEvidenceSummary.totalSteps}</Badge>
+                <Badge variant="default">
+                  已支撑 {stepEvidenceSummary.supportedSteps}
+                </Badge>
+                <Badge variant="outline">
+                  缺验证 {stepEvidenceSummary.missingVerificationSteps}
+                </Badge>
+                <Badge variant="secondary">
+                  缺产物 {stepEvidenceSummary.missingArtifactSteps}
+                </Badge>
+                <Badge variant="destructive">
+                  未开始 {stepEvidenceSummary.notStartedSteps}
+                </Badge>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                将当前激活计划的每个步骤映射到 `AI 计划执行证据` 记录，优先暴露缺验证、
+                缺产物和未开始的补证入口。
+              </p>
+
+              {filteredStepEvidenceItems.length > 0 ? (
+                <div className="space-y-3">
+                  {filteredStepEvidenceItems.map(item => (
+                    <div
+                      key={item.step.id}
+                      className="rounded-2xl border border-border/70 bg-background/40 p-4 space-y-3"
+                      data-testid={`learning-plan-step-evidence-${item.step.id}`}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={getEvidenceStatusTone(item.status)}>
+                          {item.statusLabel}
+                        </Badge>
+                        <Badge variant="outline">{item.step.mode}</Badge>
+                        <p className="text-sm font-medium">{item.step.title}</p>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {item.statusDescription}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {item.step.plannedDate} · {item.step.plannedMinutes} 分钟 ·
+                        成功信号：{item.step.successSignal}
+                      </p>
+                      {item.latestRecord ? (
+                        <p className="text-xs text-muted-foreground">
+                          最近证据：{item.latestRecord.title} ·{" "}
+                          {item.latestRecord.date}
+                        </p>
+                      ) : null}
+                      <div className="flex flex-wrap gap-3">
+                        <Button type="button" variant="outline" asChild>
+                          <a href={item.fillHref}>补记证据</a>
+                        </Button>
+                        <Button type="button" variant="outline" asChild>
+                          <a href={item.aiHelpHref}>AI 帮补</a>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            void handleCopyFocusedObservabilityLink("步骤证据", {
+                              learningView: "evidence",
+                              learningPlanStepId: item.step.id,
+                              learningEvidenceStatusFilter: evidenceStatusFilter,
+                              learningDraftId: null,
+                              learningGovernanceActionId: null,
+                              learningAuditEventId: null,
+                              learningAgentEnvelopeId: null,
+                              learningReceiptKey: null,
+                            });
+                          }}
+                        >
+                          <ScrollText />
+                          复制步骤深链
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-border/70 bg-background/40 px-4 py-4 text-sm text-muted-foreground">
+                  当前筛选下没有步骤证据。可重置筛选或清除路由焦点后查看完整步骤。
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="rounded-2xl border border-border/70 bg-background/40 px-4 py-4 text-sm text-muted-foreground">
+              暂无激活计划，审批并执行草稿后才会生成步骤证据闭环。
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card className="glass-card border-0">
         <CardHeader className="pb-2">
@@ -1392,8 +1619,8 @@ export function AiLearningPlanCenter({
         <AiExportPanel
           testId="learning-observability-export"
           title="学习闭环导出"
-          description="导出最近的草稿、治理动作、审计日志、Agent Envelope 与幂等回执，便于复盘、排障或交给外部审查。"
-          meta={`筛选结果：草稿 ${filteredDrafts.length} · 治理 ${filteredGovernanceActions.length} · 审计 ${filteredAuditEvents.length} · Envelope ${filteredAgentEnvelopes.length} · 回执 ${filteredReceipts.length}`}
+          description="导出最近的步骤证据、草稿、治理动作、审计日志、Agent Envelope 与幂等回执，便于复盘、排障或交给外部审查。"
+          meta={`筛选结果：步骤证据 ${filteredStepEvidenceItems.length} · 草稿 ${filteredDrafts.length} · 治理 ${filteredGovernanceActions.length} · 审计 ${filteredAuditEvents.length} · Envelope ${filteredAgentEnvelopes.length} · 回执 ${filteredReceipts.length}`}
           actions={buildAiExportPanelActions({
             interactions: observabilityExportInteractions,
             copyLabel: "复制观测摘要",
@@ -1419,14 +1646,39 @@ export function AiLearningPlanCenter({
           })}
           className="rounded-xl border border-border/60 bg-background/35 p-4 xl:col-span-5"
         >
-          <div className="grid gap-4 xl:grid-cols-[1fr_180px_180px_180px_180px_180px]">
+          <div className="grid gap-4 xl:grid-cols-[1fr_160px_180px_180px_180px_180px_180px]">
             <div className="space-y-2">
               <Label>搜索观测资产</Label>
               <Input
                 value={observabilitySearch}
                 onChange={event => setObservabilitySearch(event.target.value)}
-                placeholder="搜索草稿 / 治理 / 审计 / agent / receipt"
+                placeholder="搜索步骤证据 / 草稿 / 治理 / 审计 / agent / receipt"
               />
+            </div>
+            <div className="space-y-2">
+              <Label>证据状态</Label>
+              <Select
+                value={evidenceStatusFilter}
+                onValueChange={value =>
+                  setEvidenceStatusFilter(
+                    value as AiLearningPlanStepEvidenceStatusFilter
+                  )
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部证据</SelectItem>
+                  {Object.entries(AI_LEARNING_PLAN_STEP_EVIDENCE_STATUS_LABELS).map(
+                    ([status, label]) => (
+                      <SelectItem key={status} value={status}>
+                        {label}
+                      </SelectItem>
+                    )
+                  )}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-2">
               <Label>草稿状态</Label>

@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LearningCenterState } from "@shared/ai";
+import { buildStructuredCustomRecordNotes } from "@/lib/customRecordTemplates";
 import { LEARNING_OBSERVABILITY_LOCAL_STATE_KEY } from "@/lib/learningObservabilityRouteState";
 import { AiLearningPlanCenter } from "./AiLearningPlanCenter";
 
@@ -18,6 +19,17 @@ const mocks = vi.hoisted(() => ({
     error: vi.fn(),
   },
 }));
+
+const aiPlanEvidenceTemplate = {
+  id: "starter_ai_plan_evidence",
+  name: "AI 计划执行证据",
+  description: "",
+  recordType: "ai-plan-evidence",
+  defaultTitle: "AI 执行证据",
+  defaultUnit: "%",
+  defaultTags: ["ai", "plan-evidence", "evidence"],
+  fields: [],
+};
 
 vi.mock("sonner", () => ({
   toast: mocks.toast,
@@ -446,7 +458,7 @@ describe("AiLearningPlanCenter", () => {
     );
 
     fireEvent.change(
-      screen.getByPlaceholderText("搜索草稿 / 治理 / 审计 / agent / receipt"),
+      screen.getByPlaceholderText("搜索步骤证据 / 草稿 / 治理 / 审计 / agent / receipt"),
       {
         target: { value: "planner" },
       }
@@ -454,9 +466,9 @@ describe("AiLearningPlanCenter", () => {
     const observabilityExport = screen.getByTestId("learning-observability-export");
     const observabilityComboboxes =
       within(observabilityExport).getAllByRole("combobox");
-    fireEvent.click(observabilityComboboxes[0]!);
-    fireEvent.click(screen.getByRole("option", { name: "approved" }));
     fireEvent.click(observabilityComboboxes[1]!);
+    fireEvent.click(screen.getByRole("option", { name: "approved" }));
+    fireEvent.click(observabilityComboboxes[2]!);
     fireEvent.click(screen.getByRole("option", { name: "pending" }));
     fireEvent.click(screen.getByRole("button", { name: "复制筛选深链" }));
 
@@ -518,7 +530,7 @@ describe("AiLearningPlanCenter", () => {
     fireEvent.click(screen.getByRole("button", { name: "重置筛选" }));
     expect(
       (screen.getByPlaceholderText(
-        "搜索草稿 / 治理 / 审计 / agent / receipt"
+        "搜索步骤证据 / 草稿 / 治理 / 审计 / agent / receipt"
       ) as HTMLInputElement).value
     ).toBe("");
   });
@@ -560,6 +572,70 @@ describe("AiLearningPlanCenter", () => {
     expect(governanceLink).toContain("learningGovernanceActionId=gov_1");
     expect(governanceLink).not.toContain("learningAgentEnvelopeId=");
     expect(governanceLink).not.toContain("learningReceiptKey=");
+  });
+
+  it("renders active plan step evidence status and copies step deep links", async () => {
+    const state = createLearningState();
+    const activeStep = state.drafts[0]!.steps[0]!;
+    mocks.learningCenterState = {
+      ...state,
+      plans: [
+        {
+          ...state.plans[0]!,
+          steps: [activeStep],
+        },
+      ],
+    };
+    const writeText = vi.fn(async (_value: string) => undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+
+    render(
+      <AiLearningPlanCenter
+        evidenceRecords={[
+          {
+            id: 8,
+            date: "2026-05-01",
+            createdAt: "2026-05-01T12:00:00.000Z",
+            title: "执行证据：上午算法训练",
+            recordType: "ai-plan-evidence",
+            value: 80,
+            unit: "%",
+            tags: ["ai", "plan-evidence", "step_1"],
+            notes: buildStructuredCustomRecordNotes(
+              aiPlanEvidenceTemplate,
+              {
+                verification_method: "提交记录和人工复盘已确认。",
+              },
+              "步骤ID：step_1"
+            ),
+          },
+        ]}
+        onJumpToApprovals={vi.fn()}
+        onJumpToAutomation={vi.fn()}
+      />
+    );
+
+    const stepEvidencePanel = screen.getByTestId("learning-plan-step-evidence");
+    expect(stepEvidencePanel.textContent).toContain("上午算法训练");
+    expect(stepEvidencePanel.textContent).toContain("缺产物");
+    expect(within(stepEvidencePanel).getByRole("link", { name: "补记证据" }))
+      .toBeTruthy();
+    expect(within(stepEvidencePanel).getByRole("link", { name: "AI 帮补" }))
+      .toBeTruthy();
+
+    fireEvent.click(
+      within(stepEvidencePanel).getByRole("button", { name: "复制步骤深链" })
+    );
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    const copiedLink = String(writeText.mock.calls[0]?.[0] ?? "");
+    expect(copiedLink).toContain("learningView=evidence");
+    expect(copiedLink).toContain("learningPlanStepId=step_1");
   });
 
   it("renders draft and governance observability panels", () => {
@@ -674,7 +750,7 @@ describe("AiLearningPlanCenter", () => {
     expect(screen.getAllByText("learning-generate-1").length).toBeGreaterThan(0);
     expect(
       (screen.getByPlaceholderText(
-        "搜索草稿 / 治理 / 审计 / agent / receipt"
+        "搜索步骤证据 / 草稿 / 治理 / 审计 / agent / receipt"
       ) as HTMLInputElement).value
     ).toBe("draft");
   });

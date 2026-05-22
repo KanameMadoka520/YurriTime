@@ -72,11 +72,19 @@ const AI_ASSISTANT_ROUTE_ACTIONS = [
   "workflow",
 ] as const;
 const LEARNING_VIEWS = [
+  "evidence",
   "drafts",
   "governance",
   "audit",
   "agents",
   "receipts",
+] as const;
+const LEARNING_EVIDENCE_STATUS_FILTERS = [
+  "all",
+  "supported",
+  "missing-verification",
+  "missing-artifact",
+  "not-started",
 ] as const;
 
 export type AiAssistantSectionId = (typeof AI_ASSISTANT_SECTION_IDS)[number];
@@ -105,11 +113,20 @@ export type AiAssistantRouteIntent = {
   workflowHorizon: "day" | "week" | null;
   workflowObjective: string;
   learningView:
+    | "evidence"
     | "drafts"
     | "governance"
     | "audit"
     | "agents"
     | "receipts"
+    | null;
+  learningPlanStepId: string | null;
+  learningEvidenceStatusFilter:
+    | "all"
+    | "supported"
+    | "missing-verification"
+    | "missing-artifact"
+    | "not-started"
     | null;
   learningDraftId: string | null;
   learningGovernanceActionId: string | null;
@@ -168,11 +185,20 @@ export type AiAssistantHrefInput = Partial<{
   workflowHorizon: "day" | "week" | null;
   workflowObjective: string | null;
   learningView:
+    | "evidence"
     | "drafts"
     | "governance"
     | "audit"
     | "agents"
     | "receipts"
+    | null;
+  learningPlanStepId: string | null;
+  learningEvidenceStatusFilter:
+    | "all"
+    | "supported"
+    | "missing-verification"
+    | "missing-artifact"
+    | "not-started"
     | null;
   learningDraftId: string | null;
   learningGovernanceActionId: string | null;
@@ -370,6 +396,13 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
   );
   const workflowObjective = parseTextParam(params, "workflowObjective");
   const learningView = parseEnumParam(params, "learningView", LEARNING_VIEWS);
+  const learningPlanStepId =
+    params.get("learningPlanStepId")?.trim() || null;
+  const learningEvidenceStatusFilter = parseEnumParam(
+    params,
+    "learningEvidenceStatusFilter",
+    LEARNING_EVIDENCE_STATUS_FILTERS
+  );
   const learningDraftId = params.get("learningDraftId")?.trim() || null;
   const learningGovernanceActionId =
     params.get("learningGovernanceActionId")?.trim() || null;
@@ -472,6 +505,8 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
     workflowHorizon,
     workflowObjective,
     learningView,
+    learningPlanStepId,
+    learningEvidenceStatusFilter,
     learningDraftId,
     learningGovernanceActionId,
     learningAuditEventId,
@@ -520,6 +555,8 @@ export function parseAiAssistantRoute(search: string): AiAssistantRouteIntent {
         workflowHorizon ||
         workflowObjective ||
         learningView ||
+        learningPlanStepId ||
+        learningEvidenceStatusFilter ||
         learningDraftId ||
         learningGovernanceActionId ||
         learningAuditEventId ||
@@ -624,6 +661,16 @@ export function buildAiAssistantHref(input: AiAssistantHrefInput = {}) {
   }
   appendStringParam(params, "workflowObjective", input.workflowObjective);
   if (input.learningView) params.set("learningView", input.learningView);
+  appendStringParam(params, "learningPlanStepId", input.learningPlanStepId);
+  if (
+    input.learningEvidenceStatusFilter &&
+    input.learningEvidenceStatusFilter !== "all"
+  ) {
+    params.set(
+      "learningEvidenceStatusFilter",
+      input.learningEvidenceStatusFilter
+    );
+  }
   appendStringParam(params, "learningDraftId", input.learningDraftId);
   appendStringParam(
     params,

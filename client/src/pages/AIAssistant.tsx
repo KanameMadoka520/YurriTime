@@ -1227,6 +1227,8 @@ export default function AIAssistant() {
 
     const hasLearningRouteFilters = Boolean(
       routeIntent.learningView ||
+        routeIntent.learningPlanStepId ||
+        routeIntent.learningEvidenceStatusFilter ||
         routeIntent.learningDraftId ||
         routeIntent.learningGovernanceActionId ||
         routeIntent.learningAuditEventId ||
@@ -1244,6 +1246,12 @@ export default function AIAssistant() {
       const nextLearningRouteSeed: LearningObservabilityRouteSeed = {
         key: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         view: routeIntent.learningView ?? undefined,
+        planStepId: routeIntent.learningPlanStepId ?? undefined,
+        evidenceStatusFilter:
+          routeIntent.learningEvidenceStatusFilter &&
+          routeIntent.learningEvidenceStatusFilter !== "all"
+            ? routeIntent.learningEvidenceStatusFilter
+            : undefined,
         draftId: routeIntent.learningDraftId ?? undefined,
         governanceActionId: routeIntent.learningGovernanceActionId ?? undefined,
         auditEventId: routeIntent.learningAuditEventId ?? undefined,
@@ -5500,6 +5508,7 @@ export default function AIAssistant() {
             }
           >
             <AiLearningPlanCenter
+              evidenceRecords={customRecords}
               onJumpToApprovals={() => scrollToSection("ai-approval-inbox")}
               onJumpToAutomation={() => scrollToSection("ai-automation-panel")}
               onClearRouteSeed={() => {

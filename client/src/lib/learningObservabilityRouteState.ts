@@ -5,7 +5,13 @@ export const LEARNING_OBSERVABILITY_LOCAL_STATE_KEY =
 
 export type LearningObservabilityRouteSeed = {
   key: string;
-  view?: "drafts" | "governance" | "audit" | "agents" | "receipts";
+  view?: "evidence" | "drafts" | "governance" | "audit" | "agents" | "receipts";
+  planStepId?: string;
+  evidenceStatusFilter?:
+    | "supported"
+    | "missing-verification"
+    | "missing-artifact"
+    | "not-started";
   draftId?: string;
   governanceActionId?: string;
   auditEventId?: string;
@@ -24,7 +30,9 @@ export function hasMeaningfulLearningObservabilityRouteSeed(
 ): seed is LearningObservabilityRouteSeed {
   if (!seed) return false;
   return Boolean(
-    seed.draftId ||
+    seed.planStepId ||
+      seed.evidenceStatusFilter ||
+      seed.draftId ||
       seed.governanceActionId ||
       seed.auditEventId ||
       seed.agentEnvelopeId ||
@@ -51,6 +59,19 @@ function toNonEmptyString(input: unknown) {
     : undefined;
 }
 
+function toEvidenceStatusFilter(input: unknown) {
+  const value = toNonEmptyString(input);
+  if (
+    value === "supported" ||
+    value === "missing-verification" ||
+    value === "missing-artifact" ||
+    value === "not-started"
+  ) {
+    return value;
+  }
+  return undefined;
+}
+
 export function parsePersistedLearningObservabilityRouteSeed(
   raw: unknown
 ): LearningObservabilityRouteSeed | null {
@@ -64,12 +85,19 @@ export function parsePersistedLearningObservabilityRouteSeed(
     view:
       (toNonEmptyString(value.view) ??
         toNonEmptyString(value.learningView)) as
+        | "evidence"
         | "drafts"
         | "governance"
         | "audit"
         | "agents"
         | "receipts"
         | undefined,
+    planStepId:
+      toNonEmptyString(value.planStepId) ??
+      toNonEmptyString(value.learningPlanStepId),
+    evidenceStatusFilter:
+      toEvidenceStatusFilter(value.evidenceStatusFilter) ??
+      toEvidenceStatusFilter(value.learningEvidenceStatusFilter),
     draftId:
       toNonEmptyString(value.draftId) ?? toNonEmptyString(value.learningDraftId),
     governanceActionId:
@@ -158,6 +186,8 @@ export function buildLearningObservabilityHref(
   return buildAiAssistantHref({
     sectionId: "ai-learning-plan-center",
     learningView: seed.view ?? null,
+    learningPlanStepId: seed.planStepId ?? null,
+    learningEvidenceStatusFilter: seed.evidenceStatusFilter ?? null,
     learningDraftId: seed.draftId ?? null,
     learningGovernanceActionId: seed.governanceActionId ?? null,
     learningAuditEventId: seed.auditEventId ?? null,
@@ -176,7 +206,9 @@ export function formatLearningObservabilityRouteSeedLabel(
   seed: LearningObservabilityRouteSeed
 ) {
   const focusLabel =
-    seed.auditEventId
+    seed.planStepId
+      ? `步骤证据 ${seed.planStepId}`
+      : seed.auditEventId
       ? `审计 ${seed.auditEventId}`
       : seed.governanceActionId
         ? `治理动作 ${seed.governanceActionId}`
@@ -191,6 +223,7 @@ export function formatLearningObservabilityRouteSeedLabel(
 
   const filterSegments = [
     seed.observabilitySearch ? `搜索 ${seed.observabilitySearch}` : null,
+    seed.evidenceStatusFilter ? `证据 ${seed.evidenceStatusFilter}` : null,
     seed.draftStateFilter ? `草稿 ${seed.draftStateFilter}` : null,
     seed.governanceStatusFilter ? `治理 ${seed.governanceStatusFilter}` : null,
     seed.auditEventFilter ? `审计 ${seed.auditEventFilter}` : null,
