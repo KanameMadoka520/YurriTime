@@ -10,8 +10,6 @@ import {
 } from "./_core/trpc";
 import { z } from "zod";
 import * as db from "./db";
-import * as ai from "./ai";
-import * as automation from "./automation";
 import { rewriteStoredFileUrls, storageDelete, storagePut } from "./storage";
 import { nanoid } from "nanoid";
 import { ENV } from "./_core/env";
@@ -35,6 +33,10 @@ const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
 const MAX_UPLOAD_BASE64_CHARS = Math.ceil(MAX_UPLOAD_BYTES / 3) * 4;
 const STRICT_BASE64_RE =
   /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+let aiModulePromise: Promise<typeof import("./ai")> | null = null;
+let automationModulePromise: Promise<typeof import("./automation")> | null =
+  null;
 
 function getSafeUploadExtension(filename: string) {
   const basename = filename.replace(/\\/g, "/").split("/").pop() ?? "";
@@ -109,6 +111,36 @@ function parseStringArray(value: string | null) {
   } catch {
     return [];
   }
+}
+
+function getAiModule() {
+  if (!aiModulePromise) {
+    aiModulePromise = import("./ai");
+  }
+  return aiModulePromise;
+}
+
+function getAutomationModule() {
+  if (!automationModulePromise) {
+    automationModulePromise = import("./automation");
+  }
+  return automationModulePromise;
+}
+
+async function withAi<T>(
+  callback: (aiModule: typeof import("./ai")) => Promise<T> | T
+) {
+  const aiModule = await getAiModule();
+  return callback(aiModule);
+}
+
+async function withAutomation<T>(
+  callback: (
+    automationModule: typeof import("./automation")
+  ) => Promise<T> | T
+) {
+  const automationModule = await getAutomationModule();
+  return callback(automationModule);
 }
 
 export const appRouter = router({
@@ -331,14 +363,16 @@ export const appRouter = router({
 
   ai: router({
     getConfig: protectedProcedure.query(({ ctx }) =>
-      ai.getAiConfigState(ctx.user.id)
+      withAi(ai => ai.getAiConfigState(ctx.user.id))
     ),
     exportConfigPackage: protectedProcedure
       .input(z.object({ includeSecrets: z.boolean().optional() }).optional())
       .mutation(({ ctx, input }) =>
-        ai.exportAiProviderConfigPackage(ctx.user.id, {
+        withAi(ai =>
+          ai.exportAiProviderConfigPackage(ctx.user.id, {
           includeSecrets: input?.includeSecrets,
-        })
+          })
+        )
       ),
     importConfigPackage: protectedProcedure
       .input(
@@ -348,15 +382,27 @@ export const appRouter = router({
         })
       )
       .mutation(({ ctx, input }) =>
-        ai.importAiProviderConfigPackage(ctx.user.id, input.payload, input.mode)
+        withAi(ai =>
+          ai.importAiProviderConfigPackage(
+            ctx.user.id,
+            input.payload,
+            input.mode
+          )
+        )
       ),
     setConfig: protectedProcedure
       .input(aiConfigMutationInputSchema)
-      .mutation(({ ctx, input }) => ai.saveAiConfig(ctx.user.id, input)),
+      .mutation(({ ctx, input }) =>
+        withAi(ai => ai.saveAiConfig(ctx.user.id, input))
+      ),
     testConnection: protectedProcedure
       .input(aiConfigTestInputSchema)
-      .mutation(({ ctx, input }) => ai.testAiConnection(ctx.user.id, input)),
-    listRuns: protectedProcedure.query(({ ctx }) => ai.listAiRuns(ctx.user.id)),
+      .mutation(({ ctx, input }) =>
+        withAi(ai => ai.testAiConnection(ctx.user.id, input))
+      ),
+    listRuns: protectedProcedure.query(({ ctx }) =>
+      withAi(ai => ai.listAiRuns(ctx.user.id))
+    ),
     previewInbox: protectedProcedure
       .input(
         z.object({
@@ -364,7 +410,7 @@ export const appRouter = router({
         })
       )
       .mutation(({ ctx, input }) =>
-        ai.createAiPreviewFromText(ctx.user.id, input.text)
+        withAi(ai => ai.createAiPreviewFromText(ctx.user.id, input.text))
       ),
     previewFileRecords: protectedProcedure
       .input(
@@ -374,7 +420,7 @@ export const appRouter = router({
         })
       )
       .mutation(({ ctx, input }) =>
-        ai.createAiPreviewFromFile(ctx.user.id, input)
+        withAi(ai => ai.createAiPreviewFromFile(ctx.user.id, input))
       ),
     updatePreviewRun: protectedProcedure
       .input(
@@ -384,7 +430,9 @@ export const appRouter = router({
         })
       )
       .mutation(({ ctx, input }) =>
-        ai.updateAiPreviewRun(ctx.user.id, input.runId, input.preview)
+        withAi(ai =>
+          ai.updateAiPreviewRun(ctx.user.id, input.runId, input.preview)
+        )
       ),
     generateReview: protectedProcedure
       .input(
@@ -393,7 +441,9 @@ export const appRouter = router({
           focus: z.string().trim().max(500).optional(),
         })
       )
-      .mutation(({ ctx, input }) => ai.generateAiReview(ctx.user.id, input)),
+      .mutation(({ ctx, input }) =>
+        withAi(ai => ai.generateAiReview(ctx.user.id, input))
+      ),
     generatePlan: protectedProcedure
       .input(
         z.object({
@@ -401,7 +451,9 @@ export const appRouter = router({
           horizon: z.enum(["day", "week"]),
         })
       )
-      .mutation(({ ctx, input }) => ai.generateAiPlan(ctx.user.id, input)),
+      .mutation(({ ctx, input }) =>
+        withAi(ai => ai.generateAiPlan(ctx.user.id, input))
+      ),
     askMemory: protectedProcedure
       .input(
         z.object({
@@ -409,10 +461,10 @@ export const appRouter = router({
         })
       )
       .mutation(({ ctx, input }) =>
-        ai.askAiMemoryQuestion(ctx.user.id, input.question)
+        withAi(ai => ai.askAiMemoryQuestion(ctx.user.id, input.question))
       ),
     generateAlerts: protectedProcedure.mutation(({ ctx }) =>
-      ai.generateAiAlerts(ctx.user.id)
+      withAi(ai => ai.generateAiAlerts(ctx.user.id))
     ),
     analyzeFile: protectedProcedure
       .input(
@@ -421,7 +473,9 @@ export const appRouter = router({
           prompt: z.string().trim().max(1000).optional(),
         })
       )
-      .mutation(({ ctx, input }) => ai.analyzeAiFile(ctx.user.id, input)),
+      .mutation(({ ctx, input }) =>
+        withAi(ai => ai.analyzeAiFile(ctx.user.id, input))
+      ),
     askFileQuestion: protectedProcedure
       .input(
         z.object({
@@ -429,7 +483,9 @@ export const appRouter = router({
           question: z.string().trim().min(1).max(2000),
         })
       )
-      .mutation(({ ctx, input }) => ai.askAiFileQuestion(ctx.user.id, input)),
+      .mutation(({ ctx, input }) =>
+        withAi(ai => ai.askAiFileQuestion(ctx.user.id, input))
+      ),
     runFileWorkflow: protectedProcedure
       .input(
         z.object({
@@ -437,7 +493,9 @@ export const appRouter = router({
           prompt: z.string().trim().max(1000).optional(),
         })
       )
-      .mutation(({ ctx, input }) => ai.runAiFileWorkflow(ctx.user.id, input)),
+      .mutation(({ ctx, input }) =>
+        withAi(ai => ai.runAiFileWorkflow(ctx.user.id, input))
+      ),
     runWorkflow: protectedProcedure
       .input(
         z.object({
@@ -446,49 +504,57 @@ export const appRouter = router({
           horizon: z.enum(["day", "week"]),
         })
       )
-      .mutation(({ ctx, input }) => ai.runAiWorkflow(ctx.user.id, input)),
+      .mutation(({ ctx, input }) =>
+        withAi(ai => ai.runAiWorkflow(ctx.user.id, input))
+      ),
     getLearningCenter: protectedProcedure.query(({ ctx }) =>
-      ai.getLearningCenterState(ctx.user.id)
+      withAi(ai => ai.getLearningCenterState(ctx.user.id))
     ),
     generateLearningPlanDraft: protectedProcedure
       .input(learningPlanGenerationInputSchema)
       .mutation(({ ctx, input }) =>
-        ai.generateLearningPlanDraft(ctx.user.id, input)
+        withAi(ai => ai.generateLearningPlanDraft(ctx.user.id, input))
       ),
     approveLearningPlanDraft: protectedProcedure
       .input(learningPlanApprovalInputSchema)
       .mutation(({ ctx, input }) =>
-        ai.approveLearningPlanDraft(ctx.user.id, input)
+        withAi(ai => ai.approveLearningPlanDraft(ctx.user.id, input))
       ),
     activateLearningPlanDraft: protectedProcedure
       .input(learningPlanActivationInputSchema)
       .mutation(({ ctx, input }) =>
-        ai.activateLearningPlanDraft(ctx.user.id, input)
+        withAi(ai => ai.activateLearningPlanDraft(ctx.user.id, input))
       ),
     replayLearningPlanDraft: protectedProcedure
       .input(learningPlanReplayInputSchema)
       .mutation(({ ctx, input }) =>
-        ai.replayLearningPlanDraft(ctx.user.id, input)
+        withAi(ai => ai.replayLearningPlanDraft(ctx.user.id, input))
       ),
     undoLearningPlanActivation: protectedProcedure
       .input(learningPlanUndoInputSchema)
       .mutation(({ ctx, input }) =>
-        ai.undoLearningPlanActivation(ctx.user.id, input)
+        withAi(ai => ai.undoLearningPlanActivation(ctx.user.id, input))
       ),
     applyLearningAutomationRecommendation: protectedProcedure
       .input(learningAutomationRecommendationApplyInputSchema)
       .mutation(({ ctx, input }) =>
-        ai.applyLearningAutomationRecommendation(ctx.user.id, input)
+        withAi(ai =>
+          ai.applyLearningAutomationRecommendation(ctx.user.id, input)
+        )
       ),
     undoLearningAutomationRecommendation: protectedProcedure
       .input(learningAutomationRecommendationUndoInputSchema)
       .mutation(({ ctx, input }) =>
-        ai.undoLearningAutomationRecommendation(ctx.user.id, input)
+        withAi(ai =>
+          ai.undoLearningAutomationRecommendation(ctx.user.id, input)
+        )
       ),
     resolveLearningGovernanceAction: protectedProcedure
       .input(learningGovernanceActionResolutionInputSchema)
       .mutation(({ ctx, input }) =>
-        ai.resolveLearningGovernanceAction(ctx.user.id, input)
+        withAi(ai =>
+          ai.resolveLearningGovernanceAction(ctx.user.id, input)
+        )
       ),
     confirmRun: protectedProcedure
       .input(
@@ -501,10 +567,12 @@ export const appRouter = router({
         })
       )
       .mutation(({ ctx, input }) =>
-        ai.confirmAiRun(
-          ctx.user.id,
-          input.runId,
-          input.selectedOperationIndexes
+        withAi(ai =>
+          ai.confirmAiRun(
+            ctx.user.id,
+            input.runId,
+            input.selectedOperationIndexes
+          )
         )
       ),
     confirmRunsBatch: protectedProcedure
@@ -513,10 +581,14 @@ export const appRouter = router({
           runIds: z.array(z.string().min(1).max(64)).min(1).max(24),
         })
       )
-      .mutation(({ ctx, input }) => ai.confirmAiRunsBatch(ctx.user.id, input)),
+      .mutation(({ ctx, input }) =>
+        withAi(ai => ai.confirmAiRunsBatch(ctx.user.id, input))
+      ),
     undoRun: protectedProcedure
       .input(z.object({ runId: z.string().min(1).max(64) }))
-      .mutation(({ ctx, input }) => ai.undoAiRun(ctx.user.id, input.runId)),
+      .mutation(({ ctx, input }) =>
+        withAi(ai => ai.undoAiRun(ctx.user.id, input.runId))
+      ),
     saveRunAsRecord: protectedProcedure
       .input(
         z.object({
@@ -524,7 +596,9 @@ export const appRouter = router({
           title: z.string().trim().max(256).optional(),
         })
       )
-      .mutation(({ ctx, input }) => ai.saveAiRunAsRecord(ctx.user.id, input)),
+      .mutation(({ ctx, input }) =>
+        withAi(ai => ai.saveAiRunAsRecord(ctx.user.id, input))
+      ),
     saveRunsAsRecordsBatch: protectedProcedure
       .input(
         z.object({
@@ -532,7 +606,7 @@ export const appRouter = router({
         })
       )
       .mutation(({ ctx, input }) =>
-        ai.saveAiRunsAsRecordsBatch(ctx.user.id, input)
+        withAi(ai => ai.saveAiRunsAsRecordsBatch(ctx.user.id, input))
       ),
   }),
 
@@ -891,32 +965,42 @@ export const appRouter = router({
 
   automation: router({
     listRules: protectedProcedure.query(({ ctx }) =>
-      automation.listAutomationRules(ctx.user.id)
+      withAutomation(automation => automation.listAutomationRules(ctx.user.id))
     ),
     saveRules: protectedProcedure
       .input(automationRulesInputSchema)
       .mutation(({ ctx, input }) =>
-        automation.saveAutomationRules(ctx.user.id, input)
+        withAutomation(automation =>
+          automation.saveAutomationRules(ctx.user.id, input)
+        )
       ),
     listJobs: protectedProcedure.query(({ ctx }) =>
-      automation.listAutomationJobs(ctx.user.id)
+      withAutomation(automation => automation.listAutomationJobs(ctx.user.id))
     ),
     listEvaluations: protectedProcedure.query(({ ctx }) =>
-      automation.listAutomationEvaluations(ctx.user.id)
+      withAutomation(automation =>
+        automation.listAutomationEvaluations(ctx.user.id)
+      )
     ),
     getDiagnostics: protectedProcedure.query(({ ctx }) =>
-      automation.getAutomationDiagnostics(ctx.user.id)
+      withAutomation(automation =>
+        automation.getAutomationDiagnostics(ctx.user.id)
+      )
     ),
     runRuleNow: protectedProcedure
       .input(z.object({ ruleId: z.string().min(1).max(64) }))
       .mutation(({ ctx, input }) =>
-        automation.enqueueAutomationRuleNow(ctx.user.id, input.ruleId)
+        withAutomation(automation =>
+          automation.enqueueAutomationRuleNow(ctx.user.id, input.ruleId)
+        )
       ),
     tickNow: protectedProcedure.mutation(({ ctx }) =>
-      automation.processAutomationForUser(
-        ctx.user.id,
-        new Date(),
-        "manual-scan"
+      withAutomation(automation =>
+        automation.processAutomationForUser(
+          ctx.user.id,
+          new Date(),
+          "manual-scan"
+        )
       )
     ),
   }),
