@@ -21,6 +21,7 @@ import {
 } from "@/lib/aiAutomationRecipes";
 import type { AutomationRule } from "@shared/automation";
 import type {
+  AiAppliedOperation,
   AiConfig,
   AiProviderConfigImportMode,
   AiProviderRouteScope,
@@ -118,6 +119,7 @@ import {
   type AiAssistantRouteIntent,
 } from "@/lib/aiAssistantRoute";
 import { buildCustomRecordsHref } from "@/lib/recordsRoute";
+import { buildAlgorithmTrainingHref } from "@/lib/algorithmRoute";
 import {
   buildLearningObservabilityHref,
   clearPersistedLearningObservabilityRouteSeed,
@@ -446,6 +448,31 @@ const AiPreviewCard = lazy(loadAiPreviewCard);
 const AiRunLogPanel = lazy(loadAiRunLogPanel);
 const AiMemoryFilePanels = lazy(loadAiMemoryFilePanels);
 const AiAlertsWorkflowPanels = lazy(loadAiAlertsWorkflowPanels);
+
+function buildAppliedOperationHref(
+  operation: Pick<AiAppliedOperation, "kind" | "entityId"> | null
+) {
+  if (!operation) return null;
+
+  switch (operation.kind) {
+    case "addContest":
+      return buildAlgorithmTrainingHref({ contestId: operation.entityId });
+    case "addProblem":
+      return buildAlgorithmTrainingHref({ problemId: operation.entityId });
+    case "addCustomRecord":
+      return buildCustomRecordsHref({ recordId: operation.entityId });
+    case "addPomodoroSession":
+      return `/pomodoro?sessionId=${operation.entityId}`;
+    case "addSleepRecord":
+      return `/sleep?sleepId=${operation.entityId}`;
+    case "addScheduleBlock":
+      return `/schedule?blockId=${operation.entityId}`;
+    case "setDailyGoal":
+      return buildAlgorithmTrainingHref({ tab: "overview" });
+    default:
+      return null;
+  }
+}
 const AiReviewPlanningPanels = lazy(loadAiReviewPlanningPanels);
 const AiLearningPlanCenter = lazy(loadAiLearningPlanCenter);
 const AiWorkspacePanel = lazy(loadAiWorkspacePanel);
@@ -1836,10 +1863,19 @@ export default function AIAssistant() {
   ]);
 
   const confirmMutation = trpc.ai.confirmRun.useMutation({
-    onSuccess: async () => {
+    onSuccess: async result => {
       setActiveRunId(null);
       await invalidateProductData();
-      toast.success("AI 草稿已写入系统");
+      const targetHref =
+        result.appliedOperations.length === 1
+          ? buildAppliedOperationHref(result.appliedOperations[0] ?? null)
+          : null;
+      toast.success(
+        targetHref ? "AI 草稿已写入系统，正在打开结果" : "AI 草稿已写入系统"
+      );
+      if (targetHref) {
+        setLocation(targetHref);
+      }
     },
     onError: error => toast.error(error.message),
   });

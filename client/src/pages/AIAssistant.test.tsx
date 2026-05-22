@@ -185,6 +185,7 @@ const mocks = vi.hoisted(() => {
     generatePlanMutateAsync: vi.fn(),
     runWorkflowMutateAsync: vi.fn(),
     updatePreviewRunMutateAsync: vi.fn(),
+    confirmRunMutateAsync: vi.fn(),
     saveConfigMutateAsync: vi.fn(),
     importConfigPackageMutateAsync: vi.fn(),
     testConnectionMutateAsync: vi.fn(),
@@ -250,10 +251,25 @@ vi.mock("@/components/ai/AiPreviewCard", () => ({
     onSaveRun?: (runId: string, fallbackTitle: string) => void;
     onSaveArtifact?: (run: any, title: string, content: string) => void;
     onUpdatePreview?: (input: { runId: string; preview: Record<string, unknown> }) => void;
+    onConfirmRun?: (input: {
+      runId: string;
+      selectedOperationIndexes: number[];
+    }) => void;
   }) => (
     <div>
       {props.run ? (
         <>
+          <button
+            type="button"
+            onClick={() =>
+              props.onConfirmRun?.({
+                runId: props.run.id,
+                selectedOperationIndexes: [0],
+              })
+            }
+          >
+            confirm-preview-run
+          </button>
           <button
             type="button"
             onClick={() =>
@@ -771,7 +787,15 @@ vi.mock("@/lib/trpc", () => ({
             options
           ),
       },
-      confirmRun: { useMutation: () => mocks.createMutation() },
+      confirmRun: {
+        useMutation: (
+          options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
+        ) =>
+          mocks.createMutationWithAsyncSpy(
+            mocks.confirmRunMutateAsync,
+            options
+          ),
+      },
       confirmRunsBatch: { useMutation: () => mocks.createMutation() },
       updatePreviewRun: { useMutation: () => mocks.createMutation() },
       undoRun: { useMutation: () => mocks.createMutation() },
@@ -888,6 +912,7 @@ describe("AIAssistant route hydration", () => {
     mocks.generatePlanMutateAsync.mockReset();
     mocks.runWorkflowMutateAsync.mockReset();
     mocks.updatePreviewRunMutateAsync.mockReset();
+    mocks.confirmRunMutateAsync.mockReset();
     mocks.saveConfigMutateAsync.mockReset();
     mocks.importConfigPackageMutateAsync.mockReset();
     mocks.testConnectionMutateAsync.mockReset();
@@ -926,6 +951,17 @@ describe("AIAssistant route hydration", () => {
     });
     mocks.updatePreviewRunMutateAsync.mockResolvedValue({
       id: "run_preview_1",
+    });
+    mocks.confirmRunMutateAsync.mockResolvedValue({
+      id: "run_preview_1",
+      appliedOperations: [
+        {
+          kind: "addCustomRecord",
+          entityId: 123,
+          label: "保存项目节点",
+          undoSnapshot: null,
+        },
+      ],
     });
     mocks.saveConfigMutateAsync.mockResolvedValue({
       activeProfileId: "profile_created_1",
@@ -3454,6 +3490,62 @@ describe("AIAssistant route hydration", () => {
     expect(mocks.scrolledElementIds).toContain("ai-pending-preview");
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "草稿已更新，已定位到草稿"
+    );
+  });
+
+  it("opens the written result after confirming a preview draft", async () => {
+    mocks.runs = [
+      {
+        id: "run_preview_1",
+        feature: "planning",
+        status: "preview_ready",
+        createdAt: "2026-05-02T10:00:00.000Z",
+        updatedAt: "2026-05-02T10:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "规划目标：推进项目目标页",
+        summary: "待审批项目规划",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: "整理本周目标页收口动作。",
+        error: null,
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "OpenAI",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+        },
+      },
+    ];
+    window.history.replaceState(
+      {},
+      "",
+      "/ai?section=ai-approval-inbox&runId=run_preview_1"
+    );
+
+    render(<AIAssistant />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "confirm-preview-run" })
+      ).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "confirm-preview-run" }));
+
+    await waitFor(() => {
+      expect(mocks.confirmRunMutateAsync).toHaveBeenCalledWith({
+        runId: "run_preview_1",
+        selectedOperationIndexes: [0],
+      });
+    });
+
+    expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=123");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "AI 草稿已写入系统，正在打开结果"
     );
   });
 
