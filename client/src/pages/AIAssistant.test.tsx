@@ -89,6 +89,7 @@ const mocks = vi.hoisted(() => {
     runFileWorkflowMutateAsync: vi.fn(),
     generatePlanMutateAsync: vi.fn(),
     runWorkflowMutateAsync: vi.fn(),
+    saveRunAsRecordMutateAsync: vi.fn(),
     customRecordAddMutateAsync: vi.fn(),
     toast: {
       success: vi.fn(),
@@ -134,7 +135,33 @@ vi.mock("@/components/ai/AiAutomationPanel", () => ({
 }));
 
 vi.mock("@/components/ai/AiPreviewCard", () => ({
-  AiPreviewCard: () => <div>preview-card</div>,
+  AiPreviewCard: (props: {
+    run?: any;
+    onSaveRun?: (runId: string, fallbackTitle: string) => void;
+    onSaveArtifact?: (run: any, title: string, content: string) => void;
+  }) => (
+    <div>
+      {props.run ? (
+        <>
+          <button
+            type="button"
+            onClick={() => props.onSaveRun?.(props.run.id, "AI 草稿存档")}
+          >
+            save-preview-run
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              props.onSaveArtifact?.(props.run, "步骤草稿", "整理步骤内容")
+            }
+          >
+            save-preview-artifact
+          </button>
+        </>
+      ) : null}
+      preview-card
+    </div>
+  ),
 }));
 
 vi.mock("@/components/ai/AiRunLogPanel", () => ({
@@ -350,7 +377,15 @@ vi.mock("@/lib/trpc", () => ({
       undoLearningAutomationRecommendation: {
         useMutation: () => mocks.createMutation(),
       },
-      saveRunAsRecord: { useMutation: () => mocks.createMutation() },
+      saveRunAsRecord: {
+        useMutation: (
+          options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
+        ) =>
+          mocks.createMutationWithAsyncSpy(
+            mocks.saveRunAsRecordMutateAsync,
+            options
+          ),
+      },
       saveRunsAsRecordsBatch: { useMutation: () => mocks.createMutation() },
       confirmRun: { useMutation: () => mocks.createMutation() },
       confirmRunsBatch: { useMutation: () => mocks.createMutation() },
@@ -465,6 +500,11 @@ describe("AIAssistant route hydration", () => {
     });
     mocks.runWorkflowMutateAsync.mockResolvedValue({
       id: "run_workflow_1",
+    });
+    mocks.saveRunAsRecordMutateAsync.mockReset();
+    mocks.saveRunAsRecordMutateAsync.mockResolvedValue({
+      id: 78,
+      title: "AI 草稿存档",
     });
     mocks.customRecordAddMutateAsync.mockReset();
     mocks.customRecordAddMutateAsync.mockResolvedValue({ id: 77 });
@@ -2195,6 +2235,113 @@ describe("AIAssistant route hydration", () => {
     expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=77");
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "已保存结构化记录：AI 计划复查 2026-05-01，正在打开记录"
+    );
+  });
+
+  it("opens the saved custom record after saving a preview run as a plain record", async () => {
+    mocks.runs = [
+      {
+        id: "run_preview_1",
+        feature: "planning",
+        status: "preview_ready",
+        createdAt: "2026-05-02T10:00:00.000Z",
+        updatedAt: "2026-05-02T10:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "规划目标：推进项目目标页",
+        summary: "待审批项目规划",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: "整理本周目标页收口动作。",
+        error: null,
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "OpenAI",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+        },
+      },
+    ];
+    window.history.replaceState(
+      {},
+      "",
+      "/ai?section=ai-approval-inbox&runId=run_preview_1"
+    );
+
+    render(<AIAssistant />);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "save-preview-run" })).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "save-preview-run" }));
+
+    await waitFor(() => {
+      expect(mocks.saveRunAsRecordMutateAsync).toHaveBeenCalledTimes(1);
+    });
+
+    expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=78");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已保存到自定义记录：AI 草稿存档，正在打开记录"
+    );
+  });
+
+  it("opens the saved custom record after saving preview artifact content", async () => {
+    mocks.customRecordAddMutateAsync.mockResolvedValueOnce({ id: 88 });
+    mocks.runs = [
+      {
+        id: "run_preview_1",
+        feature: "planning",
+        status: "preview_ready",
+        createdAt: "2026-05-02T10:00:00.000Z",
+        updatedAt: "2026-05-02T10:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "规划目标：推进项目目标页",
+        summary: "待审批项目规划",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: "整理本周目标页收口动作。",
+        error: null,
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "OpenAI",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+        },
+      },
+    ];
+    window.history.replaceState(
+      {},
+      "",
+      "/ai?section=ai-approval-inbox&runId=run_preview_1"
+    );
+
+    render(<AIAssistant />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "save-preview-artifact" })
+      ).toBeTruthy();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "save-preview-artifact" })
+    );
+
+    await waitFor(() => {
+      expect(mocks.customRecordAddMutateAsync).toHaveBeenCalledTimes(1);
+    });
+
+    expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=88");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "步骤内容已保存到自定义记录：AI 规划 · 步骤草稿，正在打开记录"
     );
   });
 });

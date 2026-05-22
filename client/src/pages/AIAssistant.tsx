@@ -1701,7 +1701,6 @@ export default function AIAssistant() {
   const saveRunMutation = trpc.ai.saveRunAsRecord.useMutation({
     onSuccess: async () => {
       await utils.customRecord.list.invalidate();
-      toast.success("已保存到自定义记录");
     },
     onError: error => toast.error(error.message),
   });
@@ -1715,7 +1714,6 @@ export default function AIAssistant() {
   const saveArtifactMutation = trpc.customRecord.add.useMutation({
     onSuccess: async () => {
       await utils.customRecord.list.invalidate();
-      toast.success("步骤内容已保存到自定义记录");
     },
     onError: error => toast.error(error.message),
   });
@@ -3148,10 +3146,18 @@ export default function AIAssistant() {
   };
 
   const handleSaveRun = async (runId: string, fallbackTitle: string) => {
-    await saveRunMutation.mutateAsync({
+    const savedRecord = await saveRunMutation.mutateAsync({
       runId,
       title: fallbackTitle,
     });
+
+    if (typeof savedRecord?.id === "number") {
+      toast.success(`已保存到自定义记录：${savedRecord.title}，正在打开记录`);
+      setLocation(buildCustomRecordsHref({ recordId: savedRecord.id }));
+      return;
+    }
+
+    toast.success("已保存到自定义记录");
   };
 
   const handleSaveRunAsStructuredRecord = async (run: AiRunRecord) => {
@@ -4070,10 +4076,18 @@ export default function AIAssistant() {
       title,
       content,
     });
-    await saveArtifactMutation.mutateAsync({
+    const savedRecord = await saveArtifactMutation.mutateAsync({
       date: getTodayDateString(),
       ...payload,
     });
+
+    if (typeof savedRecord?.id === "number") {
+      toast.success(`步骤内容已保存到自定义记录：${payload.title}，正在打开记录`);
+      setLocation(buildCustomRecordsHref({ recordId: savedRecord.id }));
+      return;
+    }
+
+    toast.success("步骤内容已保存到自定义记录");
   };
 
   const handleSaveArtifactFile = async (
