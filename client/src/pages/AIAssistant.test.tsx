@@ -346,7 +346,30 @@ vi.mock("@/components/ai/AiLearningPlanCenter", () => ({
 }));
 
 vi.mock("@/components/ai/AiWorkspacePanel", () => ({
-  AiWorkspacePanel: () => <div>workspace-panel</div>,
+  AiWorkspacePanel: (props: {
+    onCreateMemoryAutomationRule?: (input: {
+      cardId: string;
+      rule: { id: string; label: string };
+    }) => void;
+  }) => (
+    <div>
+      <button
+        type="button"
+        onClick={() =>
+          props.onCreateMemoryAutomationRule?.({
+            cardId: "memory_card_1",
+            rule: {
+              id: "memory_rule_1",
+              label: "记忆卡片自动化规则",
+            },
+          })
+        }
+      >
+        create-memory-automation-rule
+      </button>
+      workspace-panel
+    </div>
+  ),
 }));
 
 vi.mock("@/components/ai/AiWorkbenchPanel", () => ({
@@ -1332,6 +1355,28 @@ describe("AIAssistant route hydration", () => {
         ruleId: "rule_applied_1",
       });
     });
+    expect(mocks.scrolledElementIds).toContain("ai-automation-panel");
+  });
+
+  it("focuses the created automation rule after generating it from a memory card", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "create-memory-automation-rule" })
+    );
+
+    await waitFor(() => {
+      const latestAutomationProps =
+        mocks.aiAutomationPanel.mock.calls.at(-1)?.[0] ?? null;
+      expect(latestAutomationProps?.routeSeed).toMatchObject({
+        sectionId: "ai-automation-rules",
+        ruleView: "list",
+        ruleId: "memory_rule_1",
+      });
+    });
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已根据记忆卡片生成自动化规则，已定位到规则"
+    );
     expect(mocks.scrolledElementIds).toContain("ai-automation-panel");
   });
 

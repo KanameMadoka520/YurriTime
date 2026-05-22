@@ -3594,7 +3594,7 @@ export default function AIAssistant() {
       ...automationRules,
     ]);
     focusAutomationRule(input.rule.id);
-    toast.success("已根据记忆卡片生成自动化规则");
+    toast.success("已根据记忆卡片生成自动化规则，已定位到规则");
   };
 
   const handleRunAutomationRuleNow = async (ruleId: string) => {
