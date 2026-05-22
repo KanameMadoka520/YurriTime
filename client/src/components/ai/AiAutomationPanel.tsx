@@ -778,6 +778,7 @@ export function AiAutomationPanel({
 }: AiAutomationPanelProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const lastAutoScrollKeyRef = useRef<string | null>(null);
+  const lastLocalFocusKeyRef = useRef<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
   const [draft, setDraft] = useState<RuleEditorState>(createRuleDraft);
@@ -832,6 +833,9 @@ export function AiAutomationPanel({
         evaluationId: routeSeed?.evaluationId ?? null,
       })
     );
+  const [localFocusRequestKey, setLocalFocusRequestKey] = useState<string | null>(
+    null
+  );
   const ruleFallbackNotice = getAutomationRuleFallbackNotice({
     requestedSection: requestedRuleSection,
     resolvedSection: focusedRuleSection,
@@ -1243,6 +1247,48 @@ export function AiAutomationPanel({
     routeSeed?.key,
   ]);
 
+  useEffect(() => {
+    if (
+      !localFocusRequestKey ||
+      lastLocalFocusKeyRef.current === localFocusRequestKey
+    ) {
+      return;
+    }
+
+    const selectors = getAutomationFocusSelectors({
+      sectionId: focusedRuleSection,
+      ruleView: focusedRuleSection === "ai-automation-rules" ? "list" : null,
+      jobId: null,
+      evaluationId: null,
+      ruleId: focusedRuleId,
+    });
+    const focusTarget =
+      selectors.length > 0
+        ? selectors.reduce<HTMLElement | null>((matchedTarget, selector) => {
+            if (matchedTarget) return matchedTarget;
+            return panelRef.current?.querySelector<HTMLElement>(selector) ?? null;
+          }, null)
+        : null;
+    if (!focusTarget) return;
+
+    const timeoutId = window.setTimeout(() => {
+      focusTarget.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+      lastLocalFocusKeyRef.current = localFocusRequestKey;
+    }, 180);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [
+    filteredRules.length,
+    focusedRuleId,
+    focusedRuleSection,
+    localFocusRequestKey,
+  ]);
+
   const handleSaveRule = async () => {
     if (!draft.label.trim()) return;
     if (
@@ -1287,6 +1333,12 @@ export function AiAutomationPanel({
         : rules.map(rule => (rule.id === editingRuleId ? nextRule : rule));
 
     await onSaveRules(nextRules);
+    setFocusedRuleId(nextRule.id);
+    setFocusedJobId(null);
+    setFocusedEvaluationId(null);
+    setFocusedRuleSection("ai-automation-rules");
+    setRequestedRuleSection("ai-automation-rules");
+    setLocalFocusRequestKey(createId("local_rule_focus"));
     setDialogOpen(false);
     setEditingRuleId(null);
   };

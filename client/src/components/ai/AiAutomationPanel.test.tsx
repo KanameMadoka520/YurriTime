@@ -1171,4 +1171,90 @@ describe("AiAutomationPanel", () => {
       feature: "workflow",
     });
   });
+
+  it("focuses the saved rule after the parent rerenders with the persisted rule list", async () => {
+    const onSaveRules = vi.fn();
+    const onConsumeEditorSeed = vi.fn();
+
+    const view = render(
+      <AiAutomationPanel
+        {...createBaseProps({
+          rules: [],
+          jobs: [],
+          evaluationEvents: [],
+          projectSources: [{ id: 21, title: "项目目标页" }],
+          onSaveRules,
+          onConsumeEditorSeed,
+          editorSeed: {
+            key: "project-workflow-21-seed",
+            rule: {
+              id: "project-workflow-21",
+              label: "项目目标页 · 工作流规则",
+              enabled: true,
+              sourceKind: "project",
+              sourceRecordId: 21,
+              sourceRuleKind: "workflow",
+              feature: "workflow",
+              scheduleType: "weekly",
+              time: "21:00",
+              weekday: 0,
+              conditionType: "none",
+              conditionThreshold: 1,
+              conditionWindow: "today",
+              conditionTag: "",
+              reviewPeriod: "week",
+              focus: "",
+              planHorizon: "week",
+              planGoal: "",
+              workflowPeriod: "week",
+              workflowHorizon: "week",
+              workflowObjective: "围绕项目目标页推进收口动作",
+              createdAt: "2026-04-16T09:00:00.000Z",
+              updatedAt: "2026-04-16T09:00:00.000Z",
+              lastTriggeredAt: null,
+              lastCompletedAt: null,
+            },
+          },
+        })}
+      />
+    );
+
+    await waitFor(() => {
+      expect(onConsumeEditorSeed).toHaveBeenCalledTimes(1);
+    });
+
+    fireEvent.submit(screen.getByTestId("ai-automation-rule-form"));
+
+    await waitFor(() => {
+      expect(onSaveRules).toHaveBeenCalledTimes(1);
+    });
+
+    const savedRules = onSaveRules.mock.calls[0]?.[0] ?? [];
+    view.rerender(
+      <AiAutomationPanel
+        {...createBaseProps({
+          rules: savedRules,
+          jobs: [],
+          evaluationEvents: [],
+          projectSources: [{ id: 21, title: "项目目标页" }],
+          onSaveRules,
+          onConsumeEditorSeed,
+          editorSeed: null,
+        })}
+      />
+    );
+
+    await waitFor(() => {
+      expect(mocks.scrollIntoView).toHaveBeenCalledWith({
+        behavior: "smooth",
+        block: "center",
+      });
+    });
+
+    expect(
+      screen
+        .getByRole("group", { name: "规则概览卡片 · 项目目标页 · 工作流规则" })
+        .getAttribute("data-focus-target")
+    ).toBe("true");
+  });
 });
