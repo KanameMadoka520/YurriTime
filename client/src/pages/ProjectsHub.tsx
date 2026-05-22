@@ -491,6 +491,10 @@ export default function ProjectsHub() {
   const bulkRuleNewCount = generatedBulkRules.length - bulkRuleUpdatedCount;
   const bulkRuleWillOverflow = mergedBulkRules.length > 32;
   const isAutomationOverviewHighlighted = highlightSection === "automation";
+  const revealAutomationOverview = (successMessage: string) => {
+    setHighlightSection("automation");
+    toast.success(`${successMessage} 已定位到项目自动化总览。`);
+  };
   const operationsHealthHref = useMemo(
     () =>
       buildOperationsHealthHref({
@@ -607,17 +611,19 @@ export default function ProjectsHub() {
 
     await saveAutomationRulesMutation.mutateAsync(mergedBulkRules);
     setBulkRuleDialogState(null);
-    toast.success(
-      `已保存 ${generatedBulkRules.length} 条项目自动化规则；新建 ${bulkRuleNewCount} 条，刷新 ${bulkRuleUpdatedCount} 条。已存在规则会保留原来的启用状态、时间和条件设置。`
-    );
+    const successMessage = `已保存 ${generatedBulkRules.length} 条项目自动化规则；新建 ${bulkRuleNewCount} 条，刷新 ${bulkRuleUpdatedCount} 条。已存在规则会保留原来的启用状态、时间和条件设置。`;
 
     if (openAfterSave) {
+      toast.success(`${successMessage} 正在打开 AI 自动化面板。`);
       setLocation(
         buildAiAssistantHref({
           sectionId: "ai-automation-panel",
         })
       );
+      return;
     }
+
+    revealAutomationOverview(successMessage);
   };
 
   return (

@@ -654,6 +654,63 @@ describe("ProjectsHub", () => {
     );
   });
 
+  it("reveals the automation overview after saving bulk project rules", async () => {
+    render(<ProjectsHub />);
+
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "选择项目 项目目标页" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "生成规划规则" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "保存草稿",
+      })
+    );
+
+    await waitFor(() => {
+      expect(mocks.saveRulesMutateAsync).toHaveBeenCalledTimes(1);
+    });
+
+    const successMessage = mocks.toast.success.mock.calls.at(-1)?.[0];
+    expect(successMessage).toContain("已保存 1 条项目自动化规则");
+    expect(successMessage).toContain("已定位到项目自动化总览");
+    expect(
+      screen
+        .getByTestId("project-automation-overview")
+        .getAttribute("data-focus-target")
+    ).toBe("true");
+
+    await waitFor(() => {
+      expect(mocks.scrolledElementIds).toContain("project-automation-overview");
+    });
+    expect(mocks.setLocation).not.toHaveBeenCalled();
+  });
+
+  it("opens the AI automation panel after saving bulk rules when requested", async () => {
+    render(<ProjectsHub />);
+
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "选择项目 项目目标页" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "生成规划规则" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "保存并打开 AI 自动化",
+      })
+    );
+
+    await waitFor(() => {
+      expect(mocks.saveRulesMutateAsync).toHaveBeenCalledTimes(1);
+      expect(mocks.setLocation).toHaveBeenCalledWith(
+        "/ai?section=ai-automation-panel"
+      );
+    });
+
+    const successMessage = mocks.toast.success.mock.calls.at(-1)?.[0];
+    expect(successMessage).toContain("已保存 1 条项目自动化规则");
+    expect(successMessage).toContain("正在打开 AI 自动化面板");
+  });
+
   it("surfaces hidden selected projects after filtering and lets the user keep only visible selections", () => {
     mocks.customRecords = [
       ...mocks.customRecords,
