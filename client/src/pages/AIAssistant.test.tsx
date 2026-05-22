@@ -16,7 +16,10 @@ import {
   AI_RUN_LOG_PRESETS_KEY,
   serializeAiRunLogPresets,
 } from "@/lib/aiRunLogPresets";
-import { AI_ASSISTANT_DRAFTS_KEY } from "@/lib/aiWorkspace";
+import {
+  AI_ASSISTANT_DRAFTS_KEY,
+  getDefaultAiWorkspaceAssets,
+} from "@/lib/aiWorkspace";
 import { serializeNotificationCenterState } from "@/lib/notificationCenter";
 import AIAssistant from "./AIAssistant";
 
@@ -351,6 +354,19 @@ vi.mock("@/components/ai/AiWorkspacePanel", () => ({
       cardId: string;
       rule: { id: string; label: string };
     }) => void;
+    onImportWorkspaceAssets?: (input: {
+      assets: ReturnType<typeof getDefaultAiWorkspaceAssets>;
+      selectedKinds: string[];
+      mode: "merge" | "replace";
+      fileName?: string;
+      source?: "workspace-bundle" | "workspace-assets" | "data-safety-export";
+    }) => void;
+    onSaveWorkspaceImportProfile?: (input: {
+      title: string;
+      selectedKinds: string[];
+      mode: "merge" | "replace";
+      profileId?: string;
+    }) => void;
   }) => (
     <div>
       <button
@@ -366,6 +382,43 @@ vi.mock("@/components/ai/AiWorkspacePanel", () => ({
         }
       >
         create-memory-automation-rule
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          props.onImportWorkspaceAssets?.({
+            assets: {
+              ...getDefaultAiWorkspaceAssets(),
+              runRecipes: [
+                {
+                  id: "run_recipe_1",
+                  title: "每周复盘配方",
+                  feature: "workflow",
+                  inputText: "week:整理工作流",
+                  createdAt: "2026-04-15T08:00:00.000Z",
+                },
+              ],
+            },
+            selectedKinds: ["runRecipes"],
+            mode: "merge",
+            fileName: "workspace-import.json",
+            source: "workspace-assets",
+          })
+        }
+      >
+        import-workspace-assets
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          props.onSaveWorkspaceImportProfile?.({
+            title: "运行配方方案",
+            selectedKinds: ["runRecipes"],
+            mode: "merge",
+          })
+        }
+      >
+        save-workspace-import-profile
       </button>
       workspace-panel
     </div>
@@ -1378,6 +1431,37 @@ describe("AIAssistant route hydration", () => {
       "已根据记忆卡片生成自动化规则，已定位到规则"
     );
     expect(mocks.scrolledElementIds).toContain("ai-automation-panel");
+  });
+
+  it("clarifies that the latest workspace import entry is focused after import", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "import-workspace-assets" })
+    );
+
+    await waitFor(() => {
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "AI 工作区已合并，共 1 项资产，已定位到最近导入"
+      );
+    });
+    expect(mocks.toast.info).toHaveBeenCalledWith(
+      "最近导入：合并 · 运行配方 · 导入 1 项 · 当前共 1 项"
+    );
+  });
+
+  it("clarifies that the saved workspace import profile is focused", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "save-workspace-import-profile" })
+    );
+
+    await waitFor(() => {
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "导入方案已保存，已定位到方案"
+      );
+    });
   });
 
   it("hydrates run log filter params into the run log panel and clears the URL", async () => {

@@ -3375,13 +3375,12 @@ export default function AIAssistant() {
       input.mode
     );
     const summary = summarizeAiWorkspaceAssets(nextAssets);
-
-    await persistWorkspaceAssets(
-      nextAssets,
+    const successMessage =
       input.mode === "replace"
         ? `AI 工作区已替换，共 ${summary.total} 项资产`
-        : `AI 工作区已合并，共 ${summary.total} 项资产`
-    );
+        : `AI 工作区已合并，共 ${summary.total} 项资产`;
+
+    await persistWorkspaceAssets(nextAssets);
 
     if (input.fileName && input.source) {
       try {
@@ -3395,6 +3394,7 @@ export default function AIAssistant() {
             resultTotal: summary.total,
           })
         );
+        toast.success(`${successMessage}，已定位到最近导入`);
         toast.info(
           `最近导入：${formatAiWorkspaceImportHistorySummary({
             mode: input.mode,
@@ -3404,9 +3404,13 @@ export default function AIAssistant() {
           })}`
         );
       } catch {
+        toast.success(successMessage);
         toast.error("导入已完成，但最近导入记录写入失败");
       }
+      return;
     }
+
+    toast.success(successMessage);
   };
 
   const handleSaveWorkspaceImportProfile = async (input: {
@@ -3417,7 +3421,9 @@ export default function AIAssistant() {
   }) => {
     await persistWorkspaceImportProfiles(
       upsertAiWorkspaceImportProfile(workspaceImportProfiles, input),
-      input.profileId ? "导入方案已更新" : "导入方案已保存"
+      input.profileId
+        ? "导入方案已更新，已定位到方案"
+        : "导入方案已保存，已定位到方案"
     );
   };
 
