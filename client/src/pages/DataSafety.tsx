@@ -1736,7 +1736,7 @@ export default function DataSafety() {
       setAttachmentImportConflictStrategy("skip_duplicates");
       setSelectedAttachmentCategoryKeys([]);
       setSelectedAttachmentImportKeys([]);
-      toast.success(`已恢复 ${restoredItems.length} 个附件`);
+      toast.success(`已恢复 ${restoredItems.length} 个附件，已定位到恢复历史`);
       return;
     }
 

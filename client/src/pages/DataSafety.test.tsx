@@ -1591,6 +1591,9 @@ describe("DataSafety backup preview integration", () => {
             .closest('[data-highlighted-history="true"]')
         ).toBeTruthy();
       });
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "已恢复 1 个附件，已定位到恢复历史"
+      );
       expect(scrollIntoView).toHaveBeenCalledWith({
         behavior: "smooth",
         block: "center",
