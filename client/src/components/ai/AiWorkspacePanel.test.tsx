@@ -431,6 +431,79 @@ describe("AiWorkspacePanel", () => {
     });
   });
 
+  it("focuses the newest import history item after an import completes", async () => {
+    const user = userEvent.setup();
+    const onImportWorkspaceAssets = vi.fn().mockResolvedValue(undefined);
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+    const props = createBaseProps({
+      onImportWorkspaceAssets,
+    });
+    const { container, rerender } = render(
+      React.createElement(AiWorkspacePanel, props)
+    );
+    const fileInput = container.querySelector(
+      'input[type="file"]'
+    ) as HTMLInputElement | null;
+
+    expect(fileInput).not.toBeNull();
+
+    const runRecipe = createRunRecipe();
+    const importFile = createImportFile("latest-history.json", {
+      runRecipes: [runRecipe],
+    });
+    fireEvent.change(fileInput!, {
+      target: { files: [importFile] },
+    });
+
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "开始导入" }));
+
+    await waitFor(() => {
+      expect(onImportWorkspaceAssets).toHaveBeenCalledWith({
+        assets: {
+          ...getDefaultAiWorkspaceAssets(),
+          runRecipes: [runRecipe],
+        },
+        mode: "merge",
+        selectedKinds: ["runRecipes"],
+        fileName: "latest-history.json",
+        source: "workspace-assets",
+      });
+    });
+
+    rerender(
+      React.createElement(
+        AiWorkspacePanel,
+        createBaseProps({
+          workspaceImportHistory: [
+            {
+              id: "history_new",
+              fileName: "latest-history.json",
+              source: "workspace-assets",
+              mode: "merge",
+              selectedKinds: ["runRecipes"],
+              importedTotal: 1,
+              resultTotal: 2,
+              createdAt: "2026-04-15T09:30:00.000Z",
+            },
+          ],
+          onImportWorkspaceAssets,
+        })
+      )
+    );
+
+    await waitFor(() => {
+      expect(scrollIntoView).toHaveBeenCalledWith({
+        behavior: "smooth",
+        block: "center",
+      });
+    });
+  });
+
   it("keeps declared empty kinds when a merge profile also selects non-empty kinds", async () => {
     const user = userEvent.setup();
     const onImportWorkspaceAssets = vi.fn().mockResolvedValue(undefined);

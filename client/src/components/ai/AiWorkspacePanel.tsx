@@ -423,6 +423,8 @@ export function AiWorkspacePanel({
     useState<string | null>(null);
   const [highlightWorkspaceImportProfileId, setHighlightWorkspaceImportProfileId] =
     useState<string | null>(null);
+  const [highlightWorkspaceImportHistoryId, setHighlightWorkspaceImportHistoryId] =
+    useState<string | null>(null);
   const [
     pendingWorkspaceImportProfileHighlight,
     setPendingWorkspaceImportProfileHighlight,
@@ -431,6 +433,15 @@ export function AiWorkspacePanel({
     title: string;
     selectedKinds: AiWorkspaceAssetKind[];
     mode: "merge" | "replace";
+  } | null>(null);
+  const [
+    pendingWorkspaceImportHistoryHighlight,
+    setPendingWorkspaceImportHistoryHighlight,
+  ] = useState<{
+    fileName: string;
+    source: "workspace-bundle" | "workspace-assets" | "data-safety-export";
+    mode: "merge" | "replace";
+    selectedKinds: AiWorkspaceAssetKind[];
   } | null>(null);
   const [showOnlyChangedImportDiffs, setShowOnlyChangedImportDiffs] =
     useState(true);
@@ -447,6 +458,9 @@ export function AiWorkspacePanel({
   } | null>(null);
   const [detailCardId, setDetailCardId] = useState<string | null>(null);
   const workspaceImportProfileRefs = useRef<
+    Record<string, HTMLDivElement | null>
+  >({});
+  const workspaceImportHistoryRefs = useRef<
     Record<string, HTMLDivElement | null>
   >({});
   const workspaceAssetSummary = useMemo(
@@ -840,8 +854,13 @@ export function AiWorkspacePanel({
       fileName: workspaceImportState.fileName,
       source: workspaceImportState.sourceKey,
     });
+    setPendingWorkspaceImportHistoryHighlight({
+      fileName: workspaceImportState.fileName,
+      source: workspaceImportState.sourceKey,
+      mode: workspaceImportMode,
+      selectedKinds: normalizedSelectedKinds,
+    });
 
-    setWorkspaceImportDialogOpen(false);
     workspaceImportReadSequenceRef.current += 1;
     resetWorkspaceImportSelection();
   };
@@ -924,6 +943,56 @@ export function AiWorkspacePanel({
 
     return () => window.clearTimeout(timeoutId);
   }, [highlightWorkspaceImportProfileId]);
+
+  useEffect(() => {
+    if (!pendingWorkspaceImportHistoryHighlight) return;
+
+    const matchedItem = workspaceImportHistory.find(item => {
+      if (item.fileName !== pendingWorkspaceImportHistoryHighlight.fileName) {
+        return false;
+      }
+      if (item.source !== pendingWorkspaceImportHistoryHighlight.source) {
+        return false;
+      }
+      if (item.mode !== pendingWorkspaceImportHistoryHighlight.mode) {
+        return false;
+      }
+      if (
+        item.selectedKinds.length !==
+        pendingWorkspaceImportHistoryHighlight.selectedKinds.length
+      ) {
+        return false;
+      }
+      return item.selectedKinds.every(
+        (kind, index) =>
+          kind === pendingWorkspaceImportHistoryHighlight.selectedKinds[index]
+      );
+    });
+
+    if (!matchedItem) return;
+
+    setHighlightWorkspaceImportHistoryId(matchedItem.id);
+    setPendingWorkspaceImportHistoryHighlight(null);
+  }, [pendingWorkspaceImportHistoryHighlight, workspaceImportHistory]);
+
+  useEffect(() => {
+    if (!highlightWorkspaceImportHistoryId) return;
+
+    workspaceImportHistoryRefs.current[highlightWorkspaceImportHistoryId]?.scrollIntoView(
+      {
+        behavior: "smooth",
+        block: "center",
+      }
+    );
+
+    const timeoutId = window.setTimeout(() => {
+      setHighlightWorkspaceImportHistoryId(current =>
+        current === highlightWorkspaceImportHistoryId ? null : current
+      );
+    }, 4_000);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [highlightWorkspaceImportHistoryId]);
 
   const handleApplyWorkspaceImportHistoryItem = (
     item: Pick<AiWorkspaceImportHistoryItem, "mode" | "selectedKinds">
@@ -2266,26 +2335,43 @@ export function AiWorkspacePanel({
                 {workspaceImportHistory.length > 0 ? (
                   <div className="space-y-2">
                     {workspaceImportHistory.slice(0, 4).map(item => (
-                      <AiWorkspaceSection
+                      <div
                         key={item.id}
-                        title={item.fileName}
-                        description={`${formatRunTime(item.createdAt)} · ${formatAiWorkspaceImportSourceLabel(item.source)}`}
-                        actions={
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() =>
-                              handleApplyWorkspaceImportHistoryItem(item)
-                            }
-                          >
-                            回填选择
-                          </Button>
+                        ref={node => {
+                          workspaceImportHistoryRefs.current[item.id] = node;
+                        }}
+                        data-workspace-import-history-id={item.id}
+                        data-highlighted-import-history={
+                          highlightWorkspaceImportHistoryId === item.id
+                            ? "true"
+                            : "false"
                         }
                       >
-                        <p className="text-xs text-muted-foreground">
-                          {formatAiWorkspaceImportHistorySummary(item)}
-                        </p>
-                      </AiWorkspaceSection>
+                        <AiWorkspaceSection
+                          className={`rounded-xl border p-4 ${
+                            highlightWorkspaceImportHistoryId === item.id
+                              ? "border-cyan-300/70 bg-cyan-50/60 dark:border-cyan-800/60 dark:bg-cyan-950/20"
+                              : "border-border/60 bg-background/30"
+                          }`}
+                          title={item.fileName}
+                          description={`${formatRunTime(item.createdAt)} · ${formatAiWorkspaceImportSourceLabel(item.source)}`}
+                          actions={
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                handleApplyWorkspaceImportHistoryItem(item)
+                              }
+                            >
+                              回填选择
+                            </Button>
+                          }
+                        >
+                          <p className="text-xs text-muted-foreground">
+                            {formatAiWorkspaceImportHistorySummary(item)}
+                          </p>
+                        </AiWorkspaceSection>
+                      </div>
                     ))}
                   </div>
                 ) : (
