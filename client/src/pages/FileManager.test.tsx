@@ -339,6 +339,9 @@ describe("FileManager", () => {
     await waitFor(() => {
       expect(mocks.setLocation).toHaveBeenCalled();
     });
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "文件工作流草稿已生成，正在打开草稿"
+    );
 
     const href = new URL(
       mocks.setLocation.mock.calls.at(-1)?.[0] ?? "/ai",

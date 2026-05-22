@@ -328,7 +328,7 @@ export default function FileManager() {
     onSuccess: async (run, input) => {
       await utils.ai.listRuns.invalidate();
       setWorkflowFileId(null);
-      toast.success("文件工作流草稿已生成");
+      toast.success("文件工作流草稿已生成，正在打开草稿");
       setLocation(
         buildAiAssistantHref({
           runId: run.id,
