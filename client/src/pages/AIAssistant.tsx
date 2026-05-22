@@ -383,7 +383,10 @@ function downloadTextFile(filename: string, content: string, type: string) {
 }
 
 function createClientIdempotencyKey(prefix: string) {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
     return `${prefix}-${crypto.randomUUID()}`;
   }
   return `${prefix}-${Date.now()}`;
@@ -562,9 +565,7 @@ export default function AIAssistant() {
   const [, setLocation] = useLocation();
   const routeSearch = useSearch();
   const { loading, user } = useAuth({ redirectOnUnauthenticated: true });
-  const learningObservabilityScopeKey = user
-    ? `user-${user.id}`
-    : null;
+  const learningObservabilityScopeKey = user ? `user-${user.id}` : null;
   const { registerScrollTarget, scrollToTarget } =
     useScrollTargetRegistry<string>();
   const utils = trpc.useUtils();
@@ -692,13 +693,14 @@ export default function AIAssistant() {
       refetchOnWindowFocus: false,
     }
   );
-  const aiRunLogPresetRecommendationDismissalsQuery = trpc.settings.get.useQuery(
-    { key: AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY },
-    {
-      retry: false,
-      refetchOnWindowFocus: false,
-    }
-  );
+  const aiRunLogPresetRecommendationDismissalsQuery =
+    trpc.settings.get.useQuery(
+      { key: AI_RUN_LOG_PRESET_RECOMMENDATION_DISMISSALS_KEY },
+      {
+        retry: false,
+        refetchOnWindowFocus: false,
+      }
+    );
   const automationRulesQuery = trpc.automation.listRules.useQuery(undefined, {
     retry: false,
     refetchOnWindowFocus: false,
@@ -780,7 +782,9 @@ export default function AIAssistant() {
     useState<AiProviderConfigImportPreview | null>(null);
   const [importConfigImpact, setImportConfigImpact] =
     useState<AiProviderConfigImportImpact | null>(null);
-  const [importConfigError, setImportConfigError] = useState<string | null>(null);
+  const [importConfigError, setImportConfigError] = useState<string | null>(
+    null
+  );
   const [routingPreferences, setRoutingPreferences] =
     useState<AiProviderRoutingPreferences>({
       configTest: null,
@@ -826,10 +830,8 @@ export default function AIAssistant() {
     useState<AiAutomationRouteSeed | null>(null);
   const [learningPlanRouteSeed, setLearningPlanRouteSeed] =
     useState<LearningObservabilityRouteSeed | null>(null);
-  const [
-    persistedLearningPlanRouteSeed,
-    setPersistedLearningPlanRouteSeed,
-  ] = useState<LearningObservabilityRouteSeed | null>(null);
+  const [persistedLearningPlanRouteSeed, setPersistedLearningPlanRouteSeed] =
+    useState<LearningObservabilityRouteSeed | null>(null);
   const [hasHydratedDrafts, setHasHydratedDrafts] = useState(false);
   const [aiPlaybookFavoriteIds, setAiPlaybookFavoriteIds] = useState<string[]>(
     []
@@ -876,9 +878,7 @@ export default function AIAssistant() {
 
   useEffect(() => {
     setPersistedLearningPlanRouteSeed(
-      readPersistedLearningObservabilityRouteSeed(
-        learningObservabilityScopeKey
-      )
+      readPersistedLearningObservabilityRouteSeed(learningObservabilityScopeKey)
     );
   }, [learningObservabilityScopeKey]);
 
@@ -945,7 +945,9 @@ export default function AIAssistant() {
     setSelectedFallbackProfileIds(
       Array.isArray(configQuery.data.fallbackProfileIds)
         ? configQuery.data.fallbackProfileIds
-        : profiles.filter(profile => profile.isFallback).map(profile => profile.id)
+        : profiles
+            .filter(profile => profile.isFallback)
+            .map(profile => profile.id)
     );
     setRoutingPreferences(prev => ({
       ...prev,
@@ -954,7 +956,7 @@ export default function AIAssistant() {
     setEditingProfileId(current =>
       current === NEW_AI_PROVIDER_PROFILE_ID
         ? current
-        : editingProfile?.id ?? activeProfileId
+        : (editingProfile?.id ?? activeProfileId)
     );
     setForm(
       toConfigForm({
@@ -1198,14 +1200,14 @@ export default function AIAssistant() {
         routeIntent.learningDraftId ||
         routeIntent.learningGovernanceActionId ||
         routeIntent.learningAuditEventId ||
-      routeIntent.learningAgentEnvelopeId ||
-      routeIntent.learningReceiptKey ||
-      routeIntent.learningObservabilitySearch ||
-      routeIntent.learningDraftStateFilter ||
-      routeIntent.learningGovernanceStatusFilter ||
-      routeIntent.learningAuditEventFilter ||
-      routeIntent.learningAgentStatusFilter ||
-      routeIntent.learningReceiptActionFilter
+        routeIntent.learningAgentEnvelopeId ||
+        routeIntent.learningReceiptKey ||
+        routeIntent.learningObservabilitySearch ||
+        routeIntent.learningDraftStateFilter ||
+        routeIntent.learningGovernanceStatusFilter ||
+        routeIntent.learningAuditEventFilter ||
+        routeIntent.learningAgentStatusFilter ||
+        routeIntent.learningReceiptActionFilter
     );
 
     if (hasLearningRouteFilters) {
@@ -1213,8 +1215,7 @@ export default function AIAssistant() {
         key: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         view: routeIntent.learningView ?? undefined,
         draftId: routeIntent.learningDraftId ?? undefined,
-        governanceActionId:
-          routeIntent.learningGovernanceActionId ?? undefined,
+        governanceActionId: routeIntent.learningGovernanceActionId ?? undefined,
         auditEventId: routeIntent.learningAuditEventId ?? undefined,
         agentEnvelopeId: routeIntent.learningAgentEnvelopeId ?? undefined,
         receiptKey: routeIntent.learningReceiptKey ?? undefined,
@@ -1249,9 +1250,9 @@ export default function AIAssistant() {
           ? "ai-automation-panel"
           : hasLearningRouteFilters
             ? "ai-learning-plan-center"
-          : routeIntent.action
-            ? getAiAssistantRouteActionSection(routeIntent.action)
-            : null);
+            : routeIntent.action
+              ? getAiAssistantRouteActionSection(routeIntent.action)
+              : null);
     if (sectionId) {
       window.setTimeout(() => {
         scrollToSection(sectionId, {
@@ -2258,6 +2259,40 @@ export default function AIAssistant() {
     },
     [scrollToTarget]
   );
+  const focusAutomationRule = useCallback(
+    (
+      ruleId: string,
+      input?: { sectionId?: AiAutomationRouteSeed["sectionId"] }
+    ) => {
+      setAutomationRouteSeed({
+        key: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        sectionId: input?.sectionId ?? "ai-automation-rules",
+        ruleView:
+          input?.sectionId === "ai-automation-jobs" ? undefined : "list",
+        ruleId,
+      });
+      scrollToSection("ai-automation-panel", {
+        remainingAttempts: 6,
+        retryMs: 80,
+      });
+    },
+    [scrollToSection]
+  );
+  const focusAutomationJob = useCallback(
+    (jobId: string, ruleId: string) => {
+      setAutomationRouteSeed({
+        key: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        sectionId: "ai-automation-jobs",
+        ruleId,
+        jobId,
+      });
+      scrollToSection("ai-automation-panel", {
+        remainingAttempts: 6,
+        retryMs: 80,
+      });
+    },
+    [scrollToSection]
+  );
   const automationRules = automationRulesQuery.data ?? [];
   const automationJobs = automationJobsQuery.data ?? [];
   const automationDiagnostics = automationDiagnosticsQuery.data ?? null;
@@ -2657,9 +2692,7 @@ export default function AIAssistant() {
     }
   };
 
-  const handleImportConfigModeChange = (
-    mode: AiProviderConfigImportMode
-  ) => {
+  const handleImportConfigModeChange = (mode: AiProviderConfigImportMode) => {
     setImportConfigMode(mode);
     const trimmed = importConfigJson.trim();
     if (!trimmed) return;
@@ -2733,7 +2766,9 @@ export default function AIAssistant() {
   };
 
   const handleClearProfileRouting = async (profileId: string) => {
-    await persistRoutingPreferences(clearProfileRouting(routingPreferences, profileId));
+    await persistRoutingPreferences(
+      clearProfileRouting(routingPreferences, profileId)
+    );
   };
 
   const handleApplyRoutingPreset = async (
@@ -3479,7 +3514,7 @@ export default function AIAssistant() {
     }
 
     await saveAutomationRulesMutation.mutateAsync([rule, ...automationRules]);
-    scrollToSection("ai-automation-panel");
+    focusAutomationRule(rule.id);
   };
 
   const handleOpenAutomationRuleEditor = (recipe: AiRunRecipe) => {
@@ -3512,8 +3547,16 @@ export default function AIAssistant() {
       input.rule,
       ...automationRules,
     ]);
-    scrollToSection("ai-automation-panel");
+    focusAutomationRule(input.rule.id);
     toast.success("已根据记忆卡片生成自动化规则");
+  };
+
+  const handleRunAutomationRuleNow = async (ruleId: string) => {
+    const job = await runAutomationRuleNowMutation.mutateAsync({ ruleId });
+    if (job?.id) {
+      focusAutomationJob(job.id, ruleId);
+    }
+    return job;
   };
 
   const handleOpenAutomationRuleEditorSeed = async (input: {
@@ -4092,7 +4135,9 @@ export default function AIAssistant() {
     });
 
     if (typeof savedRecord?.id === "number") {
-      toast.success(`步骤内容已保存到自定义记录：${payload.title}，正在打开记录`);
+      toast.success(
+        `步骤内容已保存到自定义记录：${payload.title}，正在打开记录`
+      );
       setLocation(buildCustomRecordsHref({ recordId: savedRecord.id }));
       return;
     }
@@ -4545,7 +4590,7 @@ export default function AIAssistant() {
   }) => {
     const existing =
       (input.presetId
-        ? aiRunLogPresets.find(preset => preset.id === input.presetId) ?? null
+        ? (aiRunLogPresets.find(preset => preset.id === input.presetId) ?? null)
         : null) ?? findMatchingAiRunLogPreset(aiRunLogPresets, input.state);
     persistAiRunLogPresets(
       upsertAiRunLogPreset(
@@ -4578,8 +4623,7 @@ export default function AIAssistant() {
   };
 
   const handleToggleAiRunLogPresetPinned = (presetId: string) => {
-    const preset =
-      aiRunLogPresets.find(item => item.id === presetId) ?? null;
+    const preset = aiRunLogPresets.find(item => item.id === presetId) ?? null;
     persistAiRunLogPresets(
       toggleAiRunLogPresetPinned(aiRunLogPresets, presetId),
       preset?.pinned ? "已取消固定运行日志预设" : "已固定运行日志预设"
@@ -4619,9 +4663,8 @@ export default function AIAssistant() {
     >[0]
   ) => {
     const previousSerialized = aiRunLogPresetRecommendationDismissalsQuery.data;
-    const serialized = serializeAiRunLogPresetRecommendationDismissals(
-      nextDismissals
-    );
+    const serialized =
+      serializeAiRunLogPresetRecommendationDismissals(nextDismissals);
     runLogPresetRecommendationDismissalsRollbackRef.current = {
       previousSerialized,
       pendingSerialized: serialized,
@@ -4812,13 +4855,15 @@ export default function AIAssistant() {
               onApproveLearningDraft={draftId =>
                 approveLearningPlanDraftMutation.mutateAsync({
                   draftId,
-                  idempotencyKey: createClientIdempotencyKey("learning-approve"),
+                  idempotencyKey:
+                    createClientIdempotencyKey("learning-approve"),
                 })
               }
               onActivateLearningDraft={draftId =>
                 activateLearningPlanDraftMutation.mutateAsync({
                   draftId,
-                  idempotencyKey: createClientIdempotencyKey("learning-activate"),
+                  idempotencyKey:
+                    createClientIdempotencyKey("learning-activate"),
                 })
               }
               onResolveLearningGovernanceAction={(actionId, outcome) =>
@@ -4886,8 +4931,12 @@ export default function AIAssistant() {
           handleResetRoutingPreferences={handleResetRoutingPreferences}
           handleCopyProviderSetupReport={handleCopyProviderSetupReport}
           handleCopyProviderSetupJson={handleCopyProviderSetupJson}
-          handleCopyProviderConnectionTestPlan={handleCopyProviderConnectionTestPlan}
-          handleCopyProviderTroubleshootingPrompt={handleCopyProviderTroubleshootingPrompt}
+          handleCopyProviderConnectionTestPlan={
+            handleCopyProviderConnectionTestPlan
+          }
+          handleCopyProviderTroubleshootingPrompt={
+            handleCopyProviderTroubleshootingPrompt
+          }
           handleConfigSubmit={handleConfigSubmit}
           handleTestConnection={handleTestConnection}
           runLogPresets={aiRunLogPresets}
@@ -5099,9 +5148,7 @@ export default function AIAssistant() {
               onSaveRules={rules =>
                 saveAutomationRulesMutation.mutateAsync(rules)
               }
-              onRunNow={ruleId =>
-                runAutomationRuleNowMutation.mutateAsync({ ruleId })
-              }
+              onRunNow={handleRunAutomationRuleNow}
               onTickNow={() => tickAutomationMutation.mutateAsync()}
               onViewRun={handleWorkbenchOpenRun}
               onOpenSourceRecord={recordId =>
@@ -5329,7 +5376,9 @@ export default function AIAssistant() {
                 setLocation("/ai", { replace: true });
               }}
               persistenceScopeKey={learningObservabilityScopeKey}
-              routeSeed={learningPlanRouteSeed ?? persistedLearningPlanRouteSeed}
+              routeSeed={
+                learningPlanRouteSeed ?? persistedLearningPlanRouteSeed
+              }
             />
           </Suspense>
         </div>
@@ -5514,13 +5563,13 @@ export default function AIAssistant() {
                 onOpenRunLogPreset={handleOpenAiRunLogPreset}
                 onToggleRunLogPresetPinned={handleToggleAiRunLogPresetPinned}
                 onDeleteRunLogPreset={handleDeleteAiRunLogPreset}
-                onCleanupStaleRunLogPresets={
-                  handleCleanupStaleAiRunLogPresets
-                }
+                onCleanupStaleRunLogPresets={handleCleanupStaleAiRunLogPresets}
                 onMergeDuplicateRunLogPresets={
                   handleMergeDuplicateAiRunLogPresets
                 }
-                isSavingRunLogPreset={saveRunLogPresetsSettingMutation.isPending}
+                isSavingRunLogPreset={
+                  saveRunLogPresetsSettingMutation.isPending
+                }
               />
             </Suspense>
           </DeferredSection>

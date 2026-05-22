@@ -89,6 +89,7 @@ const mocks = vi.hoisted(() => {
     runFileWorkflowMutateAsync: vi.fn(),
     generatePlanMutateAsync: vi.fn(),
     runWorkflowMutateAsync: vi.fn(),
+    runAutomationRuleNowMutateAsync: vi.fn(),
     saveRunAsRecordMutateAsync: vi.fn(),
     batchSaveRunsAsRecordsMutateAsync: vi.fn(),
     customRecordAddMutateAsync: vi.fn(),
@@ -418,7 +419,15 @@ vi.mock("@/lib/trpc", () => ({
       getDiagnostics: { useQuery: () => mocks.createQuery(null) },
       listEvaluations: { useQuery: () => mocks.createQuery([]) },
       saveRules: { useMutation: () => mocks.createMutation() },
-      runRuleNow: { useMutation: () => mocks.createMutation() },
+      runRuleNow: {
+        useMutation: (
+          options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
+        ) =>
+          mocks.createMutationWithAsyncSpy(
+            mocks.runAutomationRuleNowMutateAsync,
+            options
+          ),
+      },
       tickNow: { useMutation: () => mocks.createMutation() },
     },
     settings: {
@@ -493,6 +502,7 @@ describe("AIAssistant route hydration", () => {
     mocks.runFileWorkflowMutateAsync.mockReset();
     mocks.generatePlanMutateAsync.mockReset();
     mocks.runWorkflowMutateAsync.mockReset();
+    mocks.runAutomationRuleNowMutateAsync.mockReset();
     mocks.streamAiText.mockImplementation(
       async (
         _input: unknown,
@@ -520,6 +530,10 @@ describe("AIAssistant route hydration", () => {
     });
     mocks.runWorkflowMutateAsync.mockResolvedValue({
       id: "run_workflow_1",
+    });
+    mocks.runAutomationRuleNowMutateAsync.mockResolvedValue({
+      id: "job_manual_rule_1",
+      ruleId: "manual-rule-1",
     });
     mocks.saveRunAsRecordMutateAsync.mockReset();
     mocks.saveRunAsRecordMutateAsync.mockResolvedValue({
@@ -718,6 +732,35 @@ describe("AIAssistant route hydration", () => {
     expect(mocks.setLocation).toHaveBeenCalledWith("/ai", { replace: true });
   });
 
+  it("focuses the queued automation job after running a rule manually", async () => {
+    render(<AIAssistant />);
+
+    await waitFor(() => {
+      expect(mocks.aiAutomationPanel).toHaveBeenCalled();
+    });
+
+    const latestAutomationProps =
+      mocks.aiAutomationPanel.mock.calls.at(-1)?.[0] ?? null;
+
+    await act(async () => {
+      await latestAutomationProps?.onRunNow("manual-rule-1");
+    });
+
+    expect(mocks.runAutomationRuleNowMutateAsync).toHaveBeenCalledWith({
+      ruleId: "manual-rule-1",
+    });
+    await waitFor(() => {
+      const nextAutomationProps =
+        mocks.aiAutomationPanel.mock.calls.at(-1)?.[0] ?? null;
+      expect(nextAutomationProps?.routeSeed).toMatchObject({
+        sectionId: "ai-automation-jobs",
+        ruleId: "manual-rule-1",
+        jobId: "job_manual_rule_1",
+      });
+    });
+    expect(mocks.scrolledElementIds).toContain("ai-automation-panel");
+  });
+
   it("hydrates run log filter params into the run log panel and clears the URL", async () => {
     window.history.replaceState(
       {},
@@ -881,7 +924,9 @@ describe("AIAssistant route hydration", () => {
       expect(mocks.scrolledElementIds).toContain("ai-learning-plan-center");
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "clear-learning-route-seed" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "clear-learning-route-seed" })
+    );
     expect(mocks.setLocation).toHaveBeenCalledWith("/ai", { replace: true });
   });
 
@@ -929,14 +974,16 @@ describe("AIAssistant route hydration", () => {
     expect(banner.textContent).toContain("治理 pending");
     const resumeHref = new URL(
       String(
-        within(banner).getByRole("link", { name: "继续查看" }).getAttribute(
-          "href"
-        ) ?? ""
+        within(banner)
+          .getByRole("link", { name: "继续查看" })
+          .getAttribute("href") ?? ""
       ),
       "https://example.test"
     );
     expect(resumeHref.pathname).toBe("/ai");
-    expect(resumeHref.searchParams.get("section")).toBe("ai-learning-plan-center");
+    expect(resumeHref.searchParams.get("section")).toBe(
+      "ai-learning-plan-center"
+    );
     expect(resumeHref.searchParams.get("learningView")).toBe("receipts");
     expect(resumeHref.searchParams.get("learningReceiptKey")).toBe(
       "learning-generate-1"
@@ -1197,7 +1244,9 @@ describe("AIAssistant route hydration", () => {
 
     fireEvent.click(
       within(
-        screen.getByTestId("ai-playbook-action-quick-ai-governance-active-actions")
+        screen.getByTestId(
+          "ai-playbook-action-quick-ai-governance-active-actions"
+        )
       ).getByRole("button", {
         name: /收藏 查找可执行治理行动/,
       })
@@ -1281,9 +1330,9 @@ describe("AIAssistant route hydration", () => {
     expect(
       screen.queryByTestId("ai-playbook-recommendation-quick-ai-approvals")
     ).toBeNull();
-    expect(screen.getByTestId("ai-playbook-recommendations").textContent).toContain(
-      "已隐藏 1 个"
-    );
+    expect(
+      screen.getByTestId("ai-playbook-recommendations").textContent
+    ).toContain("已隐藏 1 个");
 
     fireEvent.click(screen.getByRole("button", { name: "恢复推荐" }));
 
@@ -1326,11 +1375,11 @@ describe("AIAssistant route hydration", () => {
     );
     expect(mocks.settingsSetMutate).toHaveBeenCalledWith({
       key: AI_PLAYBOOK_RECOMMENDATION_FEEDBACK_KEY,
-      value: expect.stringContaining("\"done\""),
+      value: expect.stringContaining('"done"'),
     });
-    expect(screen.getByTestId("ai-playbook-recommendations").textContent).toContain(
-      "已反馈 1 个"
-    );
+    expect(
+      screen.getByTestId("ai-playbook-recommendations").textContent
+    ).toContain("已反馈 1 个");
 
     fireEvent.click(screen.getByRole("button", { name: "重置反馈" }));
 
@@ -1396,9 +1445,9 @@ describe("AIAssistant route hydration", () => {
         )
       ).toBeTruthy();
     });
-    expect(screen.getByTestId("ai-playbook-recommendations").textContent).toContain(
-      "1 项可执行行动"
-    );
+    expect(
+      screen.getByTestId("ai-playbook-recommendations").textContent
+    ).toContain("1 项可执行行动");
   });
 
   it("keeps route file handoff state when saved drafts hydrate later", async () => {
@@ -2053,46 +2102,49 @@ describe("AIAssistant route hydration", () => {
   });
 
   it("cleans stale run-log presets through the assistant settings workflow", async () => {
-    mocks.settingsValuesByKey[AI_RUN_LOG_PRESETS_KEY] = serializeAiRunLogPresets([
-      {
-        id: "preset-stale",
-        label: "旧规划失败",
-        sourceLabel: "计划生成",
-        sourceType: "route-scope",
-        pinned: false,
-        usageCount: 1,
-        lastOpenedAt: "2026-04-01T00:00:00.000Z",
-        searchText: "timeout",
-        feature: "planning",
-        status: "failed",
-        providerType: "openai-responses",
-        routeScope: "planning",
-        scope: "has-error",
-        createdAt: "2026-04-01T00:00:00.000Z",
-        updatedAt: "2026-04-01T00:00:00.000Z",
-      },
-      {
-        id: "preset-provider",
-        label: "Provider 失败 · OpenAI",
-        sourceLabel: "OpenAI",
-        sourceType: "provider-health",
-        pinned: true,
-        usageCount: 5,
-        lastOpenedAt: "2026-05-04T08:05:00.000Z",
-        searchText: "供应商超时",
-        feature: "all",
-        status: "failed",
-        providerType: "openai-responses",
-        routeScope: "all",
-        scope: "all",
-        createdAt: "2026-05-04T08:00:00.000Z",
-        updatedAt: "2026-05-04T08:00:00.000Z",
-      },
-    ]);
+    mocks.settingsValuesByKey[AI_RUN_LOG_PRESETS_KEY] =
+      serializeAiRunLogPresets([
+        {
+          id: "preset-stale",
+          label: "旧规划失败",
+          sourceLabel: "计划生成",
+          sourceType: "route-scope",
+          pinned: false,
+          usageCount: 1,
+          lastOpenedAt: "2026-04-01T00:00:00.000Z",
+          searchText: "timeout",
+          feature: "planning",
+          status: "failed",
+          providerType: "openai-responses",
+          routeScope: "planning",
+          scope: "has-error",
+          createdAt: "2026-04-01T00:00:00.000Z",
+          updatedAt: "2026-04-01T00:00:00.000Z",
+        },
+        {
+          id: "preset-provider",
+          label: "Provider 失败 · OpenAI",
+          sourceLabel: "OpenAI",
+          sourceType: "provider-health",
+          pinned: true,
+          usageCount: 5,
+          lastOpenedAt: "2026-05-04T08:05:00.000Z",
+          searchText: "供应商超时",
+          feature: "all",
+          status: "failed",
+          providerType: "openai-responses",
+          routeScope: "all",
+          scope: "all",
+          createdAt: "2026-05-04T08:00:00.000Z",
+          updatedAt: "2026-05-04T08:00:00.000Z",
+        },
+      ]);
 
     render(<AIAssistant />);
 
-    fireEvent.click(screen.getByRole("button", { name: "cleanup-stale-run-log-presets" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "cleanup-stale-run-log-presets" })
+    );
 
     expect(mocks.settingsGetSetData).toHaveBeenLastCalledWith(
       { key: AI_RUN_LOG_PRESETS_KEY },
@@ -2105,54 +2157,57 @@ describe("AIAssistant route hydration", () => {
   });
 
   it("merges duplicate run-log presets through the assistant settings workflow", async () => {
-    mocks.settingsValuesByKey[AI_RUN_LOG_PRESETS_KEY] = serializeAiRunLogPresets([
-      {
-        id: "preset-provider",
-        label: "Provider 失败 · OpenAI",
-        sourceLabel: "OpenAI",
-        sourceType: "provider-health",
-        pinned: true,
-        usageCount: 5,
-        lastOpenedAt: "2026-05-04T08:05:00.000Z",
-        searchText: "供应商超时",
-        feature: "all",
-        status: "failed",
-        providerType: "openai-responses",
-        routeScope: "all",
-        scope: "all",
-        createdAt: "2026-05-04T08:00:00.000Z",
-        updatedAt: "2026-05-04T08:00:00.000Z",
-      },
-      {
-        id: "preset-provider-copy",
-        label: "OpenAI 失败副本",
-        sourceLabel: null,
-        sourceType: "manual",
-        pinned: false,
-        usageCount: 2,
-        lastOpenedAt: "2026-05-03T08:05:00.000Z",
-        searchText: "供应商超时",
-        feature: "all",
-        status: "failed",
-        providerType: "openai-responses",
-        routeScope: "all",
-        scope: "all",
-        createdAt: "2026-05-03T08:00:00.000Z",
-        updatedAt: "2026-05-03T08:00:00.000Z",
-      },
-    ]);
+    mocks.settingsValuesByKey[AI_RUN_LOG_PRESETS_KEY] =
+      serializeAiRunLogPresets([
+        {
+          id: "preset-provider",
+          label: "Provider 失败 · OpenAI",
+          sourceLabel: "OpenAI",
+          sourceType: "provider-health",
+          pinned: true,
+          usageCount: 5,
+          lastOpenedAt: "2026-05-04T08:05:00.000Z",
+          searchText: "供应商超时",
+          feature: "all",
+          status: "failed",
+          providerType: "openai-responses",
+          routeScope: "all",
+          scope: "all",
+          createdAt: "2026-05-04T08:00:00.000Z",
+          updatedAt: "2026-05-04T08:00:00.000Z",
+        },
+        {
+          id: "preset-provider-copy",
+          label: "OpenAI 失败副本",
+          sourceLabel: null,
+          sourceType: "manual",
+          pinned: false,
+          usageCount: 2,
+          lastOpenedAt: "2026-05-03T08:05:00.000Z",
+          searchText: "供应商超时",
+          feature: "all",
+          status: "failed",
+          providerType: "openai-responses",
+          routeScope: "all",
+          scope: "all",
+          createdAt: "2026-05-03T08:00:00.000Z",
+          updatedAt: "2026-05-03T08:00:00.000Z",
+        },
+      ]);
 
     render(<AIAssistant />);
 
-    fireEvent.click(screen.getByRole("button", { name: "merge-duplicate-run-log-presets" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "merge-duplicate-run-log-presets" })
+    );
 
     expect(mocks.settingsGetSetData).toHaveBeenLastCalledWith(
       { key: AI_RUN_LOG_PRESETS_KEY },
-      expect.stringContaining("\"usageCount\":7")
+      expect.stringContaining('"usageCount":7')
     );
     expect(mocks.settingsSetMutate).toHaveBeenLastCalledWith({
       key: AI_RUN_LOG_PRESETS_KEY,
-      value: expect.stringContaining("\"usageCount\":7"),
+      value: expect.stringContaining('"usageCount":7'),
     });
     const lastSerialized = String(
       mocks.settingsSetMutate.mock.calls.at(-1)?.[0]?.value ?? ""
@@ -2302,7 +2357,9 @@ describe("AIAssistant route hydration", () => {
     render(<AIAssistant />);
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "save-preview-run" })).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: "save-preview-run" })
+      ).toBeTruthy();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "save-preview-run" }));
