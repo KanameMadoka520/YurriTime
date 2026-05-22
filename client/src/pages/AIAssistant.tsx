@@ -1387,43 +1387,47 @@ export default function AIAssistant() {
     onError: error => toast.error(error.message),
   });
 
+  const revealPendingPreview = useCallback(
+    (runId: string, successMessage: string) => {
+      setActiveRunId(runId);
+      scrollToSection("ai-pending-preview");
+      toast.success(`${successMessage}，正在打开草稿`);
+    },
+    [scrollToSection]
+  );
+
   const previewMutation = trpc.ai.previewInbox.useMutation({
     onSuccess: async run => {
       await utils.ai.listRuns.invalidate();
-      setActiveRunId(run.id);
-      toast.success("已生成 AI 草稿");
+      revealPendingPreview(run.id, "已生成 AI 草稿");
     },
     onError: error => toast.error(error.message),
   });
   const previewFileMutation = trpc.ai.previewFileRecords.useMutation({
     onSuccess: async run => {
       await utils.ai.listRuns.invalidate();
-      setActiveRunId(run.id);
-      toast.success("已从文件生成记录草稿");
+      revealPendingPreview(run.id, "已从文件生成记录草稿");
     },
     onError: error => toast.error(error.message),
   });
   const fileWorkflowMutation = trpc.ai.runFileWorkflow.useMutation({
     onSuccess: async run => {
       await utils.ai.listRuns.invalidate();
-      setActiveRunId(run.id);
-      toast.success("文件工作流草稿已生成");
+      revealPendingPreview(run.id, "文件工作流草稿已生成");
     },
     onError: error => toast.error(error.message),
   });
   const planningMutation = trpc.ai.generatePlan.useMutation({
     onSuccess: async run => {
       await utils.ai.listRuns.invalidate();
-      setActiveRunId(run.id);
-      toast.success("AI 计划草稿已生成");
+      revealPendingPreview(run.id, "AI 计划草稿已生成");
     },
     onError: error => toast.error(error.message),
   });
   const workflowMutation = trpc.ai.runWorkflow.useMutation({
     onSuccess: async run => {
       await utils.ai.listRuns.invalidate();
-      setActiveRunId(run.id);
-      toast.success("Agent workflow 草稿已生成");
+      revealPendingPreview(run.id, "Agent workflow 草稿已生成");
     },
     onError: error => toast.error(error.message),
   });

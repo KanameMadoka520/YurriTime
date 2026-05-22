@@ -344,6 +344,8 @@ vi.mock("@/components/ai/AiMemoryFilePanels", () => ({
     fileQuestion?: string | null;
     latestMemoryRun?: { id: string } | null;
     onSaveStructuredRecord?: (run: { id: string }) => void;
+    onPreviewFileRecords?: () => void;
+    onRunFileWorkflow?: () => void;
   }) => (
     <div
       id="ai-memory-file"
@@ -359,17 +361,43 @@ vi.mock("@/components/ai/AiMemoryFilePanels", () => ({
           save-structured-memory-run
         </button>
       ) : null}
+      <button type="button" onClick={() => props.onPreviewFileRecords?.()}>
+        preview-file-records
+      </button>
+      <button type="button" onClick={() => props.onRunFileWorkflow?.()}>
+        run-file-workflow
+      </button>
       memory-file
     </div>
   ),
 }));
 
 vi.mock("@/components/ai/AiAlertsWorkflowPanels", () => ({
-  AiAlertsWorkflowPanels: () => <div>alerts-workflow</div>,
+  AiAlertsWorkflowPanels: (props: { onRunWorkflow?: () => void }) => (
+    <div>
+      <button type="button" onClick={() => props.onRunWorkflow?.()}>
+        run-agent-workflow
+      </button>
+      alerts-workflow
+    </div>
+  ),
 }));
 
 vi.mock("@/components/ai/AiReviewPlanningPanels", () => ({
-  AiReviewPlanningPanels: () => <div>review-planning</div>,
+  AiReviewPlanningPanels: (props: {
+    onGenerateReview?: () => void;
+    onGeneratePlan?: () => void;
+  }) => (
+    <div>
+      <button type="button" onClick={() => props.onGenerateReview?.()}>
+        generate-review-draft
+      </button>
+      <button type="button" onClick={() => props.onGeneratePlan?.()}>
+        generate-plan-draft
+      </button>
+      review-planning
+    </div>
+  ),
 }));
 
 vi.mock("@/components/ai/AiLearningPlanCenter", () => ({
@@ -1478,6 +1506,40 @@ describe("AIAssistant route hydration", () => {
     });
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "AI Provider 配置已导入，已定位到当前档案"
+    );
+  });
+
+  it("opens the pending preview after generating an AI plan draft", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(screen.getByRole("button", { name: "generate-plan-draft" }));
+
+    await waitFor(() => {
+      expect(mocks.generatePlanMutateAsync).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByText("run-log").getAttribute("data-active-run-id")
+      ).toBe("run_planning_1");
+    });
+    expect(mocks.scrolledElementIds).toContain("ai-pending-preview");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "AI 计划草稿已生成，正在打开草稿"
+    );
+  });
+
+  it("opens the pending preview after generating a file workflow draft", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(screen.getByRole("button", { name: "run-file-workflow" }));
+
+    await waitFor(() => {
+      expect(mocks.runFileWorkflowMutateAsync).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByText("run-log").getAttribute("data-active-run-id")
+      ).toBe("run_file_workflow_1");
+    });
+    expect(mocks.scrolledElementIds).toContain("ai-pending-preview");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "文件工作流草稿已生成，正在打开草稿"
     );
   });
 
