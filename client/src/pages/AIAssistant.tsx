@@ -1883,9 +1883,20 @@ export default function AIAssistant() {
     onSuccess: async result => {
       setActiveRunId(null);
       await invalidateProductData();
+      const targetHref =
+        result.confirmedRuns.length === 1
+          ? buildAppliedOperationHref(
+              result.confirmedRuns[0]?.firstAppliedOperation ?? null
+            )
+          : null;
       toast.success(
-        `已批量写入 ${result.confirmedCount} 份草稿，共 ${result.totalAppliedOperations} 条操作`
+        targetHref
+          ? `已批量写入 ${result.confirmedCount} 份草稿，共 ${result.totalAppliedOperations} 条操作，正在打开结果`
+          : `已批量写入 ${result.confirmedCount} 份草稿，共 ${result.totalAppliedOperations} 条操作`
       );
+      if (targetHref) {
+        setLocation(targetHref);
+      }
     },
     onError: error => toast.error(error.message),
   });

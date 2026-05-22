@@ -186,6 +186,7 @@ const mocks = vi.hoisted(() => {
     runWorkflowMutateAsync: vi.fn(),
     updatePreviewRunMutateAsync: vi.fn(),
     confirmRunMutateAsync: vi.fn(),
+    confirmRunsBatchMutateAsync: vi.fn(),
     saveConfigMutateAsync: vi.fn(),
     importConfigPackageMutateAsync: vi.fn(),
     testConnectionMutateAsync: vi.fn(),
@@ -547,6 +548,7 @@ vi.mock("@/components/ai/AiApprovalInboxPanel", () => ({
   AiApprovalInboxPanel: (props: {
     activeRunId?: string | null;
     onSaveRunsAsRecords?: (runIds: string[]) => Promise<unknown>;
+    onConfirmRuns?: (runIds: string[]) => Promise<unknown>;
     onApproveLearningDraft?: (draftId: string) => Promise<unknown>;
     onActivateLearningDraft?: (draftId: string) => Promise<unknown>;
     onResolveLearningGovernanceAction?: (
@@ -568,6 +570,12 @@ vi.mock("@/components/ai/AiApprovalInboxPanel", () => ({
         }
       >
         save-batch-runs-as-records
+      </button>
+      <button
+        type="button"
+        onClick={() => void props.onConfirmRuns?.(["run_preview_1"])}
+      >
+        confirm-batch-runs
       </button>
       <button
         type="button"
@@ -796,7 +804,15 @@ vi.mock("@/lib/trpc", () => ({
             options
           ),
       },
-      confirmRunsBatch: { useMutation: () => mocks.createMutation() },
+      confirmRunsBatch: {
+        useMutation: (
+          options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
+        ) =>
+          mocks.createMutationWithAsyncSpy(
+            mocks.confirmRunsBatchMutateAsync,
+            options
+          ),
+      },
       updatePreviewRun: { useMutation: () => mocks.createMutation() },
       undoRun: { useMutation: () => mocks.createMutation() },
     },
@@ -913,6 +929,7 @@ describe("AIAssistant route hydration", () => {
     mocks.runWorkflowMutateAsync.mockReset();
     mocks.updatePreviewRunMutateAsync.mockReset();
     mocks.confirmRunMutateAsync.mockReset();
+    mocks.confirmRunsBatchMutateAsync.mockReset();
     mocks.saveConfigMutateAsync.mockReset();
     mocks.importConfigPackageMutateAsync.mockReset();
     mocks.testConnectionMutateAsync.mockReset();
@@ -960,6 +977,22 @@ describe("AIAssistant route hydration", () => {
           entityId: 123,
           label: "保存项目节点",
           undoSnapshot: null,
+        },
+      ],
+    });
+    mocks.confirmRunsBatchMutateAsync.mockResolvedValue({
+      confirmedCount: 1,
+      totalAppliedOperations: 1,
+      confirmedRuns: [
+        {
+          runId: "run_preview_1",
+          appliedOperations: 1,
+          firstAppliedOperation: {
+            kind: "addCustomRecord",
+            entityId: 123,
+            label: "保存项目节点",
+            undoSnapshot: null,
+          },
         },
       ],
     });
@@ -3546,6 +3579,23 @@ describe("AIAssistant route hydration", () => {
     expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=123");
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "AI 草稿已写入系统，正在打开结果"
+    );
+  });
+
+  it("opens the written result after batch-confirming a single preview draft", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(screen.getByRole("button", { name: "confirm-batch-runs" }));
+
+    await waitFor(() => {
+      expect(mocks.confirmRunsBatchMutateAsync).toHaveBeenCalledWith({
+        runIds: ["run_preview_1"],
+      });
+    });
+
+    expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=123");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已批量写入 1 份草稿，共 1 条操作，正在打开结果"
     );
   });
 
