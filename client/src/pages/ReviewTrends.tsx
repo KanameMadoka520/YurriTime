@@ -1200,7 +1200,7 @@ export default function ReviewTrends() {
       await persistReviewPresets(upsertReviewPreset(reviewPresets, preset));
       setHighlightPresetId(preset.id);
       setReviewPresetLabelInput("");
-      toast.success("已保存复盘预设");
+      toast.success("已保存复盘预设，已定位到预设");
     } catch {
       replaceReviewLocation(previousHref);
       toast.error("保存复盘预设失败");

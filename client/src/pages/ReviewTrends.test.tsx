@@ -51,6 +51,10 @@ const mocks = vi.hoisted(() => ({
     }
   ),
   scrollIntoView: vi.fn(),
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+  },
 }));
 
 function omitMotionProps(
@@ -82,6 +86,10 @@ vi.mock("framer-motion", () => ({
           React.createElement(tag as string, omitMotionProps(props), children),
     }
   ),
+}));
+
+vi.mock("sonner", () => ({
+  toast: mocks.toast,
 }));
 
 vi.mock("wouter", () => ({
@@ -1494,6 +1502,9 @@ describe("ReviewTrends", () => {
         block: "center",
       });
     });
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已保存复盘预设，已定位到预设"
+    );
     const presetHref = String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? "");
     expect(presetHref).toContain("preset=review-preset-");
 
