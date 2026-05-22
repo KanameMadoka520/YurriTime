@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   BellRing,
@@ -224,6 +224,7 @@ export function DashboardAiGovernanceCard({
 }: DashboardAiGovernanceCardProps) {
   const [maintenanceResult, setMaintenanceResult] =
     useState<AiRunLogPresetMaintenanceActionResult | null>(null);
+  const maintenanceResultRef = useRef<HTMLDivElement | null>(null);
   const [routingPatchAppliedCount, setRoutingPatchAppliedCount] = useState<
     number | null
   >(null);
@@ -299,6 +300,14 @@ export function DashboardAiGovernanceCard({
       readPersistedLearningObservabilityRouteSeed(persistenceScopeKey)
     );
   }, [persistenceScopeKey]);
+
+  useEffect(() => {
+    if (!maintenanceResult) return;
+    maintenanceResultRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [maintenanceResult]);
 
   const handleCopyLearningObservabilityHref = async (
     label: string,
@@ -1385,6 +1394,7 @@ export function DashboardAiGovernanceCard({
                 ) : null}
                 {maintenanceResult ? (
                   <div
+                    ref={maintenanceResultRef}
                     className="mt-3 rounded-md border border-emerald-500/20 bg-emerald-500/10 p-3"
                     data-testid="dashboard-ai-governance-run-log-preset-maintenance-result"
                   >

@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
     success: vi.fn(),
     error: vi.fn(),
   },
+  scrollIntoView: vi.fn(),
+  scrolledElementIds: [] as string[],
 }));
 
 vi.mock("sonner", () => ({
@@ -27,6 +29,17 @@ beforeEach(() => {
   window.localStorage.clear();
   mocks.toast.success.mockReset();
   mocks.toast.error.mockReset();
+  mocks.scrollIntoView.mockReset();
+  mocks.scrolledElementIds = [];
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value: function scrollIntoView(this: HTMLElement) {
+      mocks.scrolledElementIds.push(
+        this.getAttribute("data-testid") ?? this.id ?? this.tagName
+      );
+      mocks.scrollIntoView();
+    },
+  });
 });
 
 const summary: DashboardAiGovernanceSummary = {
@@ -1044,6 +1057,10 @@ describe("DashboardAiGovernanceCard", () => {
     expect(result.textContent).toContain("维护结果");
     expect(result.textContent).toContain("已合并 1 个重复预设副本");
     expect(result.textContent).toContain("Provider 失败 · OpenAI");
+    expect(mocks.scrollIntoView).toHaveBeenCalled();
+    expect(mocks.scrolledElementIds).toContain(
+      "dashboard-ai-governance-run-log-preset-maintenance-result"
+    );
     expect(
       within(result).getByRole("link", { name: "打开保留预设" })
     ).toBeTruthy();
