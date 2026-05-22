@@ -429,4 +429,26 @@ describe("LocalBackupManagementSection", () => {
       3
     );
   });
+
+  it("scrolls the selected backup row into view", () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+
+    renderSection({
+      selectedBackupPreviewFilename: otherBackup.filename,
+    });
+
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: "smooth",
+      block: "center",
+    });
+    expect(
+      screen
+        .getByText(otherBackup.filename)
+        .closest('[data-selected-backup="true"]')
+    ).toBeTruthy();
+  });
 });

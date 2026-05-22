@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import {
   BackupAttachmentDiffPanel,
   type BackupAttachmentDiff,
@@ -131,9 +132,27 @@ export function LocalBackupListItem({
   const matchingInspection =
     inspection?.filename === backup.filename ? inspection : null;
   const hasInspection = matchingInspection != null;
+  const itemRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isSelected) return;
+    itemRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [isSelected]);
 
   return (
-    <div className="rounded-xl border border-border/60 bg-background/50 p-4">
+    <div
+      ref={itemRef}
+      data-backup-filename={backup.filename}
+      data-selected-backup={isSelected ? "true" : "false"}
+      className={`rounded-xl border p-4 ${
+        isSelected
+          ? "border-cyan-300/70 bg-cyan-50/60 dark:border-cyan-800/60 dark:bg-cyan-950/20"
+          : "border-border/60 bg-background/50"
+      }`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-sm font-medium">{backup.filename}</p>
