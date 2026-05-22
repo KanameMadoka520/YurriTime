@@ -1516,7 +1516,7 @@ export default function Dashboard() {
     const removedCount = aiRunLogPresets.length - nextPresets.length;
     if (removedCount <= 0) return;
     persistAiRunLogPresets(nextPresets);
-    toast.success(`已清理 ${removedCount} 个长期未用的运行日志预设`);
+    toast.success(`已清理 ${removedCount} 个长期未用的运行日志预设，已定位到维护结果`);
   };
 
   const handleMergeDuplicateAiRunLogPresets = () => {
@@ -1524,7 +1524,7 @@ export default function Dashboard() {
     const mergedCount = aiRunLogPresets.length - nextPresets.length;
     if (mergedCount <= 0) return;
     persistAiRunLogPresets(nextPresets);
-    toast.success(`已合并 ${mergedCount} 个重复运行日志预设`);
+    toast.success(`已合并 ${mergedCount} 个重复运行日志预设，已定位到维护结果`);
   };
 
   const persistAiRunLogPresetRecommendationDismissals = (

@@ -1683,6 +1683,9 @@ describe("Dashboard", () => {
       key: AI_RUN_LOG_PRESETS_KEY,
       value: expect.not.stringContaining("旧规划失败"),
     });
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已清理 1 个长期未用的运行日志预设，已定位到维护结果"
+    );
 
     fireEvent.click(
       within(maintenance).getByRole("button", { name: "合并重复筛选" })
@@ -1694,6 +1697,9 @@ describe("Dashboard", () => {
     expect(
       String(mocks.settingsSetMutate.mock.calls.at(-1)?.[0]?.value ?? "")
     ).not.toContain("OpenAI 失败副本");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已合并 1 个重复运行日志预设，已定位到维护结果"
+    );
   });
 
   it("surfaces provider routing diagnostics on the governance card", async () => {
