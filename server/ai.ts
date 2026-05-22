@@ -5886,6 +5886,7 @@ export async function confirmAiRunsBatch(
   const confirmedRuns: Array<{
     runId: string;
     appliedOperations: number;
+    firstAppliedOperation: AiAppliedOperation | null;
   }> = [];
 
   for (const runId of uniqueRunIds) {
@@ -5893,6 +5894,7 @@ export async function confirmAiRunsBatch(
     confirmedRuns.push({
       runId: appliedRun.id,
       appliedOperations: appliedRun.appliedOperations.length,
+      firstAppliedOperation: appliedRun.appliedOperations[0] ?? null,
     });
   }
 

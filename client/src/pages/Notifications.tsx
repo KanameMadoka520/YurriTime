@@ -83,8 +83,10 @@ function buildProjectAutomationTriageAction(input: {
 }
 
 function buildAppliedOperationHref(
-  operation: Pick<AiAppliedOperation, "kind" | "entityId">
+  operation: Pick<AiAppliedOperation, "kind" | "entityId"> | null
 ) {
+  if (!operation) return null;
+
   switch (operation.kind) {
     case "addContest":
       return buildAlgorithmTrainingHref({ contestId: operation.entityId });
@@ -498,10 +500,16 @@ export default function Notifications() {
 
   const handleBatchConfirmApprovals = async () => {
     if (selectedApprovalRunIds.length === 0) return;
+    let targetHref: string | null = null;
     try {
-      await batchConfirmApprovalRunsMutation.mutateAsync({
+      const result = await batchConfirmApprovalRunsMutation.mutateAsync({
         runIds: selectedApprovalRunIds,
       });
+      if (result.confirmedRuns.length === 1) {
+        targetHref = buildAppliedOperationHref(
+          result.confirmedRuns[0]!.firstAppliedOperation ?? null
+        );
+      }
     } catch {
       return;
     }
@@ -518,6 +526,10 @@ export default function Notifications() {
           ? `批量审批已写入系统，但保存已读状态失败：${error.message}`
           : "批量审批已写入系统，但保存已读状态失败"
       );
+    }
+
+    if (targetHref) {
+      setLocation(targetHref);
     }
     returnToAllScopeWhenUnread();
     clearSelection();

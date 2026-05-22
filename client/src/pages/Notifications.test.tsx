@@ -111,6 +111,23 @@ vi.mock("@/lib/trpc", () => ({
             result: {
               confirmedCount: number;
               totalAppliedOperations: number;
+              confirmedRuns: Array<{
+                runId: string;
+                appliedOperations: number;
+                firstAppliedOperation: {
+                  kind:
+                    | "addContest"
+                    | "addProblem"
+                    | "addPomodoroSession"
+                    | "addSleepRecord"
+                    | "addCustomRecord"
+                    | "addScheduleBlock"
+                    | "setDailyGoal";
+                  entityId: number;
+                  label: string;
+                  undoSnapshot: null;
+                } | null;
+              }>;
             }
           ) => void | Promise<void>;
           onError?: (error: Error) => void;
@@ -183,6 +200,19 @@ describe("Notifications", () => {
     });
     mocks.confirmRunsBatchMutateAsync.mockResolvedValue({
       confirmedCount: 1,
+      totalAppliedOperations: 1,
+      confirmedRuns: [
+        {
+          runId: "run_1",
+          appliedOperations: 1,
+          firstAppliedOperation: {
+            kind: "addCustomRecord",
+            entityId: 21,
+            label: "保存项目节点",
+            undoSnapshot: null,
+          },
+        },
+      ],
     });
     mocks.useNotificationCenter.mockReturnValue({
       items: [
@@ -465,6 +495,18 @@ describe("Notifications", () => {
     mocks.confirmRunsBatchMutateAsync.mockResolvedValueOnce({
       confirmedCount: 1,
       totalAppliedOperations: 2,
+      confirmedRuns: [
+        {
+          runId: "run_1",
+          appliedOperations: 2,
+          firstAppliedOperation: {
+            kind: "addCustomRecord",
+            entityId: 21,
+            label: "保存项目节点",
+            undoSnapshot: null,
+          },
+        },
+      ],
     });
     mocks.useNotificationCenter.mockReturnValue({
       items: [
@@ -508,9 +550,8 @@ describe("Notifications", () => {
         "批量审批已写入系统，但保存已读状态失败：save failed"
       );
       expect(screen.getByText("已选 0 条通知")).toBeTruthy();
+      expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=21");
     });
-
-    expect(mocks.setLocation).not.toHaveBeenCalled();
   });
 
   it("marks only the currently filtered unread notifications as read", async () => {
