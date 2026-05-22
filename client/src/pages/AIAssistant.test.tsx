@@ -384,6 +384,7 @@ vi.mock("@/components/ai/AiRunLogPanel", () => ({
 
 vi.mock("@/components/ai/AiMemoryFilePanels", () => ({
   AiMemoryFilePanels: (props: {
+    memoryQuestion?: string;
     selectedFileId?: string | null;
     filePrompt?: string | null;
     fileQuestion?: string | null;
@@ -397,6 +398,7 @@ vi.mock("@/components/ai/AiMemoryFilePanels", () => ({
   }) => (
     <div
       id="ai-memory-file"
+      data-memory-question={props.memoryQuestion ?? ""}
       data-selected-file-id={props.selectedFileId ?? ""}
       data-file-prompt={props.filePrompt ?? ""}
       data-file-question={props.fileQuestion ?? ""}
@@ -482,6 +484,18 @@ vi.mock("@/components/ai/AiLearningPlanCenter", () => ({
 
 vi.mock("@/components/ai/AiWorkspacePanel", () => ({
   AiWorkspacePanel: (props: {
+    onApplyMemoryCard?: (card: {
+      title: string;
+      summary: string;
+      content: string;
+    }) => void;
+    onReviewMemoryCard?: (card: {
+      id?: string;
+      title: string;
+      summary: string;
+      content: string;
+      lastReviewedAt?: string | null;
+    }) => void;
     onApplyMemoryToPlanning?: (card: {
       id: string;
       title: string;
@@ -512,6 +526,32 @@ vi.mock("@/components/ai/AiWorkspacePanel", () => ({
     }) => void;
   }) => (
     <div>
+      <button
+        type="button"
+        onClick={() =>
+          props.onApplyMemoryCard?.({
+            title: "睡眠恢复",
+            summary: "先稳定作息，再推进本周计划。",
+            content: "记忆内容",
+          })
+        }
+      >
+        apply-memory-card
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          props.onReviewMemoryCard?.({
+            id: "memory_card_1",
+            title: "睡眠恢复",
+            summary: "先稳定作息，再推进本周计划。",
+            content: "记忆内容",
+            lastReviewedAt: "2026-05-01T08:00:00.000Z",
+          })
+        }
+      >
+        review-memory-card
+      </button>
       <button
         type="button"
         onClick={() =>
@@ -1878,6 +1918,34 @@ describe("AIAssistant route hydration", () => {
     expect(mocks.scrolledElementIds).toContain("ai-alerts-workflow");
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "已把记忆卡片转成工作流目标：睡眠恢复，已定位到工作流区"
+    );
+  });
+
+  it("loads a memory card into the Q&A section and focuses it", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(screen.getByRole("button", { name: "apply-memory-card" }));
+
+    expect(
+      screen.getByText("memory-file").getAttribute("data-memory-question")
+    ).toContain("围绕记忆卡片「睡眠恢复」继续分析");
+    expect(mocks.scrolledElementIds).toContain("ai-memory-file");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已载入记忆卡片：睡眠恢复，已定位到问答区"
+    );
+  });
+
+  it("loads a memory review question into the Q&A section and focuses it", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(screen.getByRole("button", { name: "review-memory-card" }));
+
+    expect(
+      screen.getByText("memory-file").getAttribute("data-memory-question")
+    ).toContain("请复查记忆卡片「睡眠恢复」");
+    expect(mocks.scrolledElementIds).toContain("ai-memory-file");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已载入复查问题：睡眠恢复，已定位到问答区"
     );
   });
 

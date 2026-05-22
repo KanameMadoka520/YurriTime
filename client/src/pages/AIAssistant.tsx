@@ -3774,7 +3774,7 @@ export default function AIAssistant() {
       `围绕记忆卡片「${card.title}」继续分析：${card.summary}\n请结合我最近的数据，说明这条记忆是否仍然成立，以及接下来最值得关注的变化。`
     );
     scrollToSection("ai-memory-file");
-    toast.success(`已载入记忆卡片：${card.title}`);
+    toast.success(`已载入记忆卡片：${card.title}，已定位到问答区`);
   };
 
   const handleReviewMemoryCard = (card: {
@@ -3791,7 +3791,7 @@ export default function AIAssistant() {
       `请复查记忆卡片「${card.title}」：${card.summary}\n结合我最近的数据，判断这条记忆现在是否仍成立；如果不再成立，请指出变化原因，并给出新的观察结论。${card.lastReviewedAt ? `\n上次复查时间：${card.lastReviewedAt}` : ""}`
     );
     scrollToSection("ai-memory-file");
-    toast.success(`已载入复查问题：${card.title}`);
+    toast.success(`已载入复查问题：${card.title}，已定位到问答区`);
   };
 
   const handleClearMemoryReviewTarget = () => {
