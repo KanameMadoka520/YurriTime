@@ -152,6 +152,7 @@ const mocks = vi.hoisted(() => {
     runAutomationRuleNowMutateAsync: vi.fn(),
     saveRunAsRecordMutateAsync: vi.fn(),
     batchSaveRunsAsRecordsMutateAsync: vi.fn(),
+    fileUploadMutateAsync: vi.fn(),
     customRecordAddMutateAsync: vi.fn(),
     toast: {
       success: vi.fn(),
@@ -243,6 +244,7 @@ vi.mock("@/components/ai/AiRunLogPanel", () => ({
     };
     onCleanupStaleRunLogPresets?: () => void;
     onMergeDuplicateRunLogPresets?: () => void;
+    onSaveArtifactFile?: (run: any, title: string, content: string) => void;
   }) => (
     <div
       id="ai-run-log"
@@ -265,6 +267,28 @@ vi.mock("@/components/ai/AiRunLogPanel", () => ({
         onClick={() => props.onMergeDuplicateRunLogPresets?.()}
       >
         merge-duplicate-run-log-presets
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          props.onSaveArtifactFile?.(
+            {
+              id: "run_log_artifact_1",
+              feature: "workflow",
+              inputText: "week:整理工作流",
+              provider: {
+                providerType: "openai-responses",
+                providerLabel: "OpenAI",
+                baseUrl: "https://api.openai.com/v1",
+                model: "gpt-4o-mini",
+              },
+            },
+            "步骤草稿",
+            "整理步骤内容"
+          )
+        }
+      >
+        save-run-log-artifact-file
       </button>
       run-log
     </div>
@@ -603,7 +627,12 @@ vi.mock("@/lib/trpc", () => ({
     },
     file: {
       list: { useQuery: () => mocks.createQuery(mocks.files) },
-      upload: { useMutation: () => mocks.createMutation() },
+      upload: {
+        useMutation: (
+          options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
+        ) =>
+          mocks.createMutationWithAsyncSpy(mocks.fileUploadMutateAsync, options),
+      },
     },
     customRecord: {
       list: {
@@ -746,6 +775,12 @@ describe("AIAssistant route hydration", () => {
     mocks.runAutomationRuleNowMutateAsync.mockResolvedValue({
       id: "job_manual_rule_1",
       ruleId: "manual-rule-1",
+    });
+    mocks.fileUploadMutateAsync.mockReset();
+    mocks.fileUploadMutateAsync.mockResolvedValue({
+      id: 91,
+      url: "https://example.test/files/91",
+      fileKey: "1-files/91.txt",
     });
     mocks.saveRunAsRecordMutateAsync.mockReset();
     mocks.saveRunAsRecordMutateAsync.mockResolvedValue({
@@ -2966,6 +3001,23 @@ describe("AIAssistant route hydration", () => {
     expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=88");
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "步骤内容已保存到自定义记录：AI 规划 · 步骤草稿，正在打开记录"
+    );
+  });
+
+  it("opens the saved file after saving run log artifact content as an attachment", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "save-run-log-artifact-file" })
+    );
+
+    await waitFor(() => {
+      expect(mocks.fileUploadMutateAsync).toHaveBeenCalledTimes(1);
+    });
+
+    expect(mocks.setLocation).toHaveBeenCalledWith("/files?fileId=91");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "步骤内容已保存为文件附件，正在打开文件"
     );
   });
 

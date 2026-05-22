@@ -4209,7 +4209,7 @@ export default function AIAssistant() {
     const result = await saveArtifactFileMutation.mutateAsync(
       artifactFile.input
     );
-    toast.success("步骤内容已保存为文件附件");
+    toast.success("步骤内容已保存为文件附件，正在打开文件");
     setLocation(`/files?fileId=${result.id}`);
   };
 
