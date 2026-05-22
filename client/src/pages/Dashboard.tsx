@@ -794,7 +794,7 @@ export default function Dashboard() {
       if (variables.action !== "set-routing") return;
       aiConfigRollbackRef.current = null;
       await utils.ai.getConfig.invalidate();
-      toast.success("已应用建议路由补丁");
+      toast.success("已应用建议路由补丁，正在打开路由配置");
       setLocation(buildAiAssistantHref({ sectionId: "ai-provider-config" }));
     },
   });

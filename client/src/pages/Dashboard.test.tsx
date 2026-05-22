@@ -52,6 +52,11 @@ const mocks = vi.hoisted(() => ({
       variables: { key: string; value: string }
     ) => void;
   }>,
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+  },
 }));
 
 vi.mock("@/_core/hooks/useAuth", () => ({
@@ -81,6 +86,10 @@ vi.mock("framer-motion", () => ({
           React.createElement("div", props, children),
     }
   ),
+}));
+
+vi.mock("sonner", () => ({
+  toast: mocks.toast,
 }));
 
 vi.mock("@/components/DeferredSection", () => ({
@@ -1822,6 +1831,9 @@ describe("Dashboard", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(mocks.aiConfigInvalidate).toHaveBeenCalled();
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已应用建议路由补丁，正在打开路由配置"
+    );
     expect(mocks.setLocation).toHaveBeenCalledWith(
       "/ai?section=ai-provider-config"
     );
