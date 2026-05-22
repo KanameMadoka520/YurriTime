@@ -30,6 +30,49 @@ const mocks = vi.hoisted(() => {
       <div data-route-seed={JSON.stringify(props.routeSeed ?? null)} />
     </div>
   ));
+  const aiProviderConfigPanel = vi.fn((props: any) => (
+    <div
+      data-testid="provider-config-panel"
+      data-editing-profile-id={props.editingProfileId ?? ""}
+      data-is-new-draft={props.isNewDraft ? "true" : "false"}
+    >
+      <button
+        type="button"
+        onClick={() => void props.handleTestConnection?.()}
+      >
+        trigger-provider-test-connection
+      </button>
+      <button
+        type="button"
+        onClick={() => props.handleCreateNewProviderDraft?.()}
+      >
+        trigger-create-provider-draft
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          props.setForm?.((prev: any) => ({
+            ...prev,
+            enabled: true,
+            providerType: "openai-compatible-chat",
+            providerLabel: "Fresh Provider",
+            baseUrl: "https://api.example.test/v1",
+            model: "gpt-4o-mini",
+            anthropicVersion: "2023-06-01",
+            extraHeadersJson: "",
+            systemPrompt: "",
+            temperature: "0.2",
+          }))
+        }
+      >
+        apply-valid-provider-form
+      </button>
+      <button type="button" onClick={() => void props.handleConfigSubmit?.()}>
+        trigger-provider-config-submit
+      </button>
+      provider-config-panel
+    </div>
+  ));
 
   const createMutation = () => ({
     mutate: vi.fn(),
@@ -40,18 +83,18 @@ const mocks = vi.hoisted(() => {
   const createMutationWithAsyncSpy = (
     mutateAsyncSpy: ReturnType<typeof vi.fn>,
     options?: {
-      onSuccess?: (result: any) => void | Promise<void>;
-      onError?: (error: any) => void | Promise<void>;
+      onSuccess?: (...args: any[]) => void | Promise<void>;
+      onError?: (...args: any[]) => void | Promise<void>;
     }
   ) => ({
     mutate: vi.fn(),
     mutateAsync: vi.fn(async (...args: unknown[]) => {
       try {
         const result = await mutateAsyncSpy(...args);
-        await options?.onSuccess?.(result);
+        await options?.onSuccess?.(result, ...args);
         return result;
       } catch (error) {
-        await options?.onError?.(error);
+        await options?.onError?.(error, ...args);
         throw error;
       }
     }),
@@ -68,6 +111,7 @@ const mocks = vi.hoisted(() => {
 
   return {
     aiAutomationPanel,
+    aiProviderConfigPanel,
     setLocation: vi.fn(),
     scrollIntoView: vi.fn(),
     scrolledElementIds: [] as string[],
@@ -90,6 +134,7 @@ const mocks = vi.hoisted(() => {
     runFileWorkflowMutateAsync: vi.fn(),
     generatePlanMutateAsync: vi.fn(),
     runWorkflowMutateAsync: vi.fn(),
+    saveConfigMutateAsync: vi.fn(),
     testConnectionMutateAsync: vi.fn(),
     approveLearningPlanDraftMutateAsync: vi.fn(),
     activateLearningPlanDraftMutateAsync: vi.fn(),
@@ -143,16 +188,7 @@ vi.mock("@/components/ai/AiAutomationPanel", () => ({
 }));
 
 vi.mock("@/components/ai/AiProviderConfigPanel", () => ({
-  AiProviderConfigPanel: (props: {
-    handleTestConnection?: () => Promise<void>;
-  }) => (
-    <div data-testid="provider-config-panel">
-      <button type="button" onClick={() => void props.handleTestConnection?.()}>
-        trigger-provider-test-connection
-      </button>
-      provider-config-panel
-    </div>
-  ),
+  AiProviderConfigPanel: (props: any) => mocks.aiProviderConfigPanel(props),
 }));
 
 vi.mock("@/components/ai/AiPreviewCard", () => ({
@@ -389,7 +425,15 @@ vi.mock("@/lib/trpc", () => ({
       listRuns: {
         useQuery: () => mocks.createQuery(mocks.runs),
       },
-      setConfig: { useMutation: () => mocks.createMutation() },
+      setConfig: {
+        useMutation: (
+          options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
+        ) =>
+          mocks.createMutationWithAsyncSpy(
+            mocks.saveConfigMutateAsync,
+            options
+          ),
+      },
       testConnection: {
         useMutation: (
           options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
@@ -582,6 +626,7 @@ describe("AIAssistant route hydration", () => {
     window.history.replaceState({}, "", "/ai");
     window.localStorage.clear();
     mocks.aiAutomationPanel.mockClear();
+    mocks.aiProviderConfigPanel.mockClear();
     mocks.setLocation.mockClear();
     mocks.scrollIntoView.mockReset();
     mocks.scrolledElementIds = [];
@@ -613,6 +658,7 @@ describe("AIAssistant route hydration", () => {
     mocks.runFileWorkflowMutateAsync.mockReset();
     mocks.generatePlanMutateAsync.mockReset();
     mocks.runWorkflowMutateAsync.mockReset();
+    mocks.saveConfigMutateAsync.mockReset();
     mocks.testConnectionMutateAsync.mockReset();
     mocks.approveLearningPlanDraftMutateAsync.mockReset();
     mocks.activateLearningPlanDraftMutateAsync.mockReset();
@@ -646,6 +692,23 @@ describe("AIAssistant route hydration", () => {
     });
     mocks.runWorkflowMutateAsync.mockResolvedValue({
       id: "run_workflow_1",
+    });
+    mocks.saveConfigMutateAsync.mockResolvedValue({
+      activeProfileId: "profile_created_1",
+      profiles: [],
+      fallbackProfileIds: [],
+      routingPreferences: {},
+      config: {
+        enabled: true,
+        providerType: "openai-compatible-chat",
+        providerLabel: "Fresh Provider",
+        baseUrl: "https://api.example.test/v1",
+        model: "gpt-4o-mini",
+        anthropicVersion: "2023-06-01",
+        extraHeadersJson: "",
+        systemPrompt: "",
+        temperature: 0.2,
+      },
     });
     mocks.testConnectionMutateAsync.mockResolvedValue({
       ok: true,
@@ -1021,6 +1084,52 @@ describe("AIAssistant route hydration", () => {
     expect(mocks.toast.error).toHaveBeenCalledWith(
       "连接超时，正在打开运行日志"
     );
+  });
+
+  it("leaves new-provider draft mode after a successful provider save", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "trigger-create-provider-draft" })
+    );
+
+    expect(
+      screen.getByTestId("provider-config-panel").getAttribute(
+        "data-is-new-draft"
+      )
+    ).toBe("true");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "apply-valid-provider-form" })
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "trigger-provider-config-submit" })
+    );
+
+    await waitFor(() => {
+      expect(mocks.saveConfigMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "upsert",
+          providerLabel: "Fresh Provider",
+          baseUrl: "https://api.example.test/v1",
+          model: "gpt-4o-mini",
+        })
+      );
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("provider-config-panel").getAttribute(
+          "data-editing-profile-id"
+        )
+      ).toBe("profile_created_1");
+      expect(
+        screen.getByTestId("provider-config-panel").getAttribute(
+          "data-is-new-draft"
+        )
+      ).toBe("false");
+    });
+    expect(mocks.toast.success).toHaveBeenCalledWith("AI 配置已保存");
   });
 
   it("focuses the applied automation rule after accepting a learning recommendation", async () => {

@@ -1331,8 +1331,11 @@ export default function AIAssistant() {
   };
 
   const saveConfigMutation = trpc.ai.setConfig.useMutation({
-    onSuccess: async () => {
+    onSuccess: async (result, variables) => {
       await utils.ai.getConfig.invalidate();
+      if (variables?.action === "upsert") {
+        setEditingProfileId(result.activeProfileId ?? null);
+      }
       setForm(prev => ({ ...prev, apiKey: "" }));
       toast.success("AI 配置已保存");
     },
