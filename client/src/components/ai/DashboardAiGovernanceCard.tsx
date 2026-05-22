@@ -225,6 +225,10 @@ export function DashboardAiGovernanceCard({
   const [maintenanceResult, setMaintenanceResult] =
     useState<AiRunLogPresetMaintenanceActionResult | null>(null);
   const maintenanceResultRef = useRef<HTMLDivElement | null>(null);
+  const runLogPresetsSectionRef = useRef<HTMLDivElement | null>(null);
+  const [pendingRunLogPresetReveal, setPendingRunLogPresetReveal] =
+    useState(false);
+  const [highlightRunLogPresets, setHighlightRunLogPresets] = useState(false);
   const [routingPatchAppliedCount, setRoutingPatchAppliedCount] = useState<
     number | null
   >(null);
@@ -309,6 +313,24 @@ export function DashboardAiGovernanceCard({
     });
   }, [maintenanceResult]);
 
+  useEffect(() => {
+    if (!pendingRunLogPresetReveal || runLogPresets.length === 0) return;
+    runLogPresetsSectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+    setHighlightRunLogPresets(true);
+    setPendingRunLogPresetReveal(false);
+  }, [pendingRunLogPresetReveal, runLogPresets.length]);
+
+  useEffect(() => {
+    if (!highlightRunLogPresets) return;
+    const timerId = window.setTimeout(() => {
+      setHighlightRunLogPresets(false);
+    }, 4_000);
+    return () => window.clearTimeout(timerId);
+  }, [highlightRunLogPresets]);
+
   const handleCopyLearningObservabilityHref = async (
     label: string,
     href: string
@@ -351,6 +373,18 @@ export function DashboardAiGovernanceCard({
     if (!onApplyProviderRoutingPatch) return;
     await onApplyProviderRoutingPatch();
     setRoutingPatchAppliedCount(summary.providerRoutingPatchSuggestions.length);
+  };
+
+  const handleSaveRunLogPreset = async (input: {
+    label: string;
+    presetId: string | null;
+    sourceType?: AiRunLogPresetSourceType;
+    sourceLabel?: string | null;
+    state: AiRunLogPresetState;
+  }) => {
+    if (!onSaveRunLogPreset) return;
+    await onSaveRunLogPreset(input);
+    setPendingRunLogPresetReveal(true);
   };
   const metrics = [
     {
@@ -963,8 +997,7 @@ export function DashboardAiGovernanceCard({
                         disabled={!onSaveRunLogPreset || isSavingRunLogPreset}
                         aria-label={`${matchingPreset ? "更新" : "保存"} ${provider.label} 失败预设`}
                         onClick={() => {
-                          if (!onSaveRunLogPreset) return;
-                          void onSaveRunLogPreset({
+                          void handleSaveRunLogPreset({
                             label: matchingPreset?.label ?? presetDraft.label,
                             presetId: matchingPreset?.id ?? null,
                             sourceType:
@@ -1285,12 +1318,23 @@ export function DashboardAiGovernanceCard({
 
         {runLogPresets.length > 0 ? (
           <div
-            className="rounded-xl border border-border/60 bg-background/35 p-4"
+            ref={runLogPresetsSectionRef}
+            data-focus-target={highlightRunLogPresets ? "true" : "false"}
+            className={
+              highlightRunLogPresets
+                ? "rounded-xl border border-amber-300 bg-amber-50/80 p-4 dark:border-amber-700 dark:bg-amber-950/20"
+                : "rounded-xl border border-border/60 bg-background/35 p-4"
+            }
             data-testid="dashboard-ai-governance-run-log-presets"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-medium">运行日志预设</p>
+                {highlightRunLogPresets ? (
+                  <p className="text-xs font-medium text-amber-800 dark:text-amber-200">
+                    已定位到运行日志预设，可继续打开或管理这些筛选。
+                  </p>
+                ) : null}
                 <p className="text-xs leading-5 text-muted-foreground">
                   首页直接打开你沉淀过的失败复盘、能力域排障和 Provider 诊断视图。
                 </p>

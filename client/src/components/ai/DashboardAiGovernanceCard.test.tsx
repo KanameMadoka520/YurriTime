@@ -775,16 +775,21 @@ describe("DashboardAiGovernanceCard", () => {
       name: "更新 OpenAI 失败预设",
     });
     fireEvent.click(savePresetButton);
-    expect(onSaveRunLogPreset).toHaveBeenCalledWith({
-      label: "Provider 失败 · OpenAI",
-      presetId: "preset-openai-failed",
-      sourceLabel: "OpenAI",
-      sourceType: "provider-health",
-      state: expect.objectContaining({
-        searchText: "供应商超时",
-        status: "failed",
-        providerType: "openai-responses",
-      }),
+    await waitFor(() => {
+      expect(onSaveRunLogPreset).toHaveBeenCalledWith({
+        label: "Provider 失败 · OpenAI",
+        presetId: "preset-openai-failed",
+        sourceLabel: "OpenAI",
+        sourceType: "provider-health",
+        state: expect.objectContaining({
+          searchText: "供应商超时",
+          status: "failed",
+          providerType: "openai-responses",
+        }),
+      });
+      expect(mocks.scrolledElementIds).toContain(
+        "dashboard-ai-governance-run-log-presets"
+      );
     });
     const providerReviewLink = within(providerHealth).getByRole("link", {
       name: /AI 复盘 Provider/,
@@ -805,7 +810,9 @@ describe("DashboardAiGovernanceCard", () => {
     const presetPanel = screen.getByTestId(
       "dashboard-ai-governance-run-log-presets"
     );
+    expect(presetPanel.getAttribute("data-focus-target")).toBe("true");
     expect(presetPanel.textContent).toContain("运行日志预设");
+    expect(presetPanel.textContent).toContain("已定位到运行日志预设");
     expect(presetPanel.textContent).toContain("固定 · Provider 失败 · OpenAI");
     expect(presetPanel.textContent).toContain("推荐打开的预设");
     const presetHref = new URL(
