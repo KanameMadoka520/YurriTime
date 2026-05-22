@@ -165,9 +165,9 @@ describe("AiProviderConfigPanel", () => {
     expect(screen.getByText(/回退档案：1/)).toBeTruthy();
     expect(screen.getByText(/路由覆盖：9\/9/)).toBeTruthy();
     expect(screen.getByText(/当前 1 个档案，导入后 2 个/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "导入" }).hasAttribute("disabled")).toBe(
-      false
-    );
+    expect(
+      screen.getByRole("button", { name: "导入" }).hasAttribute("disabled")
+    ).toBe(false);
   });
 
   it("supports native provider config import form submission", async () => {
@@ -205,9 +205,9 @@ describe("AiProviderConfigPanel", () => {
     expect(
       screen.getByText("配置包结构无效，请确认是完整的 AI Provider 配置包")
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "导入" }).hasAttribute("disabled")).toBe(
-      true
-    );
+    expect(
+      screen.getByRole("button", { name: "导入" }).hasAttribute("disabled")
+    ).toBe(true);
   });
 
   it("exposes run log links for provider profiles and routing diagnostics", () => {
@@ -332,6 +332,57 @@ describe("AiProviderConfigPanel", () => {
           scope: "has-error",
         }),
       });
+    });
+  });
+
+  it("scrolls the currently edited provider profile into view", async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+
+    render(
+      <AiProviderConfigPanel
+        {...baseProps}
+        importDialogOpen={false}
+        editingProfileId="profile-2"
+        profiles={[
+          ...baseProps.profiles,
+          {
+            id: "profile-2",
+            enabled: true,
+            providerType: "openai-compatible-chat",
+            providerLabel: "Backup",
+            baseUrl: "http://127.0.0.1:1234/v1",
+            apiKey: "",
+            model: "local-model",
+            anthropicVersion: "2023-06-01",
+            extraHeadersJson: "",
+            systemPrompt: "",
+            temperature: 0.2,
+            createdAt: "2026-05-09T12:05:00.000Z",
+            updatedAt: "2026-05-09T12:05:00.000Z",
+            hasApiKey: false,
+            isActive: false,
+            isFallback: true,
+            latestTestedAt: null,
+            latestRunAt: null,
+            latestRunStatus: null,
+            latestError: null,
+          },
+        ]}
+      />
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Backup").closest('[data-highlighted-profile="true"]')
+      ).toBeTruthy();
+    });
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: "smooth",
+      block: "center",
     });
   });
 });
