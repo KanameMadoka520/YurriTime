@@ -367,6 +367,8 @@ export default function DataSafety() {
   const [importMode, setImportMode] = useState<UserImportMode>("merge");
   const [lastImportReceipt, setLastImportReceipt] =
     useState<UserImportReceipt | null>(null);
+  const [highlightedImportReceipt, setHighlightedImportReceipt] =
+    useState(false);
   const [attachmentImportFile, setAttachmentImportFile] = useState<File | null>(
     null
   );
@@ -1293,6 +1295,7 @@ export default function DataSafety() {
       warnings: result.warnings,
       preview: currentImportPreview,
     });
+    setHighlightedImportReceipt(true);
     toast.success(importMode === "merge" ? "已合并导入" : "已替换导入");
     if (result.warnings.length > 0) {
       toast.info(result.warnings[0]);
@@ -1482,6 +1485,14 @@ export default function DataSafety() {
     await persistAttachmentRestoreHistory(clearAttachmentRestoreHistory());
     toast.success("附件恢复历史已清空");
   };
+
+  useEffect(() => {
+    if (!highlightedImportReceipt) return;
+    const timeoutId = window.setTimeout(() => {
+      setHighlightedImportReceipt(false);
+    }, 4_000);
+    return () => window.clearTimeout(timeoutId);
+  }, [highlightedImportReceipt]);
 
   useEffect(() => {
     if (!highlightedAttachmentRestoreHistoryId) return;
@@ -2462,6 +2473,7 @@ export default function DataSafety() {
           isImportBlocked={importBlocked}
           importBlockReason={importBlockReason}
           lastImportReceipt={lastImportReceipt}
+          highlightedImportReceipt={highlightedImportReceipt}
           onExport={() => void handleExport()}
           onImportFileChange={file => void handleImportFileChange(file)}
           onImportModeChange={setImportMode}

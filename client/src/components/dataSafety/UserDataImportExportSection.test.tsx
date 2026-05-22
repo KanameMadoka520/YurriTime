@@ -1,5 +1,5 @@
 import * as React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   UserDataImportExportSection,
@@ -486,6 +486,32 @@ describe("UserDataImportExportSection", () => {
 
     expect(callbacks.onCopyImportReceipt).toHaveBeenCalledTimes(1);
     expect(callbacks.onDownloadImportReceiptJson).toHaveBeenCalledTimes(1);
+  });
+
+  it("scrolls the highlighted import receipt into view", async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
+
+    renderSection({
+      lastImportReceipt,
+      highlightedImportReceipt: true,
+      isImportBlocked: true,
+    });
+
+    await waitFor(() => {
+      expect(
+        screen
+          .getByText("最近导入回执")
+          .closest('[data-highlighted-import-receipt="true"]')
+      ).toBeTruthy();
+    });
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: "smooth",
+      block: "center",
+    });
   });
 
   it("hides the last import receipt while a new preview is active", () => {

@@ -1618,6 +1618,11 @@ describe("DataSafety user import integration", () => {
   });
 
   it("parses, previews, imports, invalidates, and clears a user export file", async () => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      configurable: true,
+      value: scrollIntoView,
+    });
     const userExportPayload = {
       version: 2,
       exportedAt: "2026-04-26T08:00:00.000Z",
@@ -1729,6 +1734,11 @@ describe("DataSafety user import integration", () => {
     });
 
     expect(screen.getByText("最近导入回执")).toBeTruthy();
+    expect(
+      screen
+        .getByText("最近导入回执")
+        .closest('[data-highlighted-import-receipt="true"]')
+    ).toBeTruthy();
     expect(container.textContent).toContain("alice-export.json 已完成替换导入");
     expect(container.textContent).toContain(
       "写入 4 条结构化记录、1 项设置和 1 个文件记录。"
@@ -1736,6 +1746,10 @@ describe("DataSafety user import integration", () => {
     expect(container.textContent).toContain(
       "2026-05-05T09-59-59-000Z-pre-import.json"
     );
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: "smooth",
+      block: "center",
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "下载回执 JSON" }));
 

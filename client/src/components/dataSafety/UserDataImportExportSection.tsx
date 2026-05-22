@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,6 +23,7 @@ export type UserDataImportExportSectionProps = {
   importPreview: UserImportPreview | null;
   importImpactPreview?: UserImportImpactPreview | null;
   lastImportReceipt?: UserImportReceipt | null;
+  highlightedImportReceipt?: boolean;
   isExporting: boolean;
   isImporting: boolean;
   isImportBlocked: boolean;
@@ -130,6 +132,7 @@ export function UserDataImportExportSection({
   importPreview,
   importImpactPreview,
   lastImportReceipt,
+  highlightedImportReceipt = false,
   isExporting,
   isImporting,
   isImportBlocked,
@@ -146,6 +149,16 @@ export function UserDataImportExportSection({
   onDownloadImportReceiptJson,
   onImport,
 }: UserDataImportExportSectionProps) {
+  const importReceiptRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!highlightedImportReceipt) return;
+    importReceiptRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [highlightedImportReceipt]);
+
   return (
     <>
       <Card className="glass-card border-0">
@@ -466,7 +479,17 @@ export function UserDataImportExportSection({
           ) : null}
 
           {!importPreview && lastImportReceipt ? (
-            <div className="rounded-xl border border-emerald-300/60 bg-emerald-50/70 p-4 text-sm text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/20 dark:text-emerald-100">
+            <div
+              ref={importReceiptRef}
+              data-highlighted-import-receipt={
+                highlightedImportReceipt ? "true" : "false"
+              }
+              className={`rounded-xl border p-4 text-sm text-emerald-950 dark:text-emerald-100 ${
+                highlightedImportReceipt
+                  ? "border-cyan-300/70 bg-cyan-50/60 dark:border-cyan-800/60 dark:bg-cyan-950/20"
+                  : "border-emerald-300/60 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/20"
+              }`}
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className="flex items-center gap-2 font-medium">
