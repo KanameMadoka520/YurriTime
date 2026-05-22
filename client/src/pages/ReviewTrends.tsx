@@ -3,6 +3,7 @@ import {
   Suspense,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ChangeEvent,
 } from "react";
@@ -257,6 +258,10 @@ export default function ReviewTrends() {
     useState<string>(routeState.fieldTrend);
   const [reviewPresetLabelInput, setReviewPresetLabelInput] = useState("");
   const [reviewPresets, setReviewPresets] = useState<ReviewPreset[]>([]);
+  const [highlightPresetId, setHighlightPresetId] = useState<string | null>(
+    null
+  );
+  const presetRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const contests =
     trpc.contest.list.useQuery(undefined, queryOptions).data ?? [];
@@ -278,10 +283,8 @@ export default function ReviewTrends() {
       queryOptions
     ).data ?? null;
   const reviewPresetsRaw =
-    trpc.settings.get.useQuery(
-      { key: REVIEW_TRENDS_PRESETS_KEY },
-      queryOptions
-    ).data ?? null;
+    trpc.settings.get.useQuery({ key: REVIEW_TRENDS_PRESETS_KEY }, queryOptions)
+      .data ?? null;
   const saveReviewPresetsMutation = trpc.settings.set.useMutation({
     onError: error => toast.error(error.message),
   });
@@ -317,6 +320,20 @@ export default function ReviewTrends() {
       }
     }
   }, [recordTypes, requestedRecordType, selectedRecordType]);
+
+  useEffect(() => {
+    if (!highlightPresetId) return;
+    presetRefs.current[highlightPresetId]?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+    const timeoutId = window.setTimeout(() => {
+      setHighlightPresetId(current =>
+        current === highlightPresetId ? null : current
+      );
+    }, 4_000);
+    return () => window.clearTimeout(timeoutId);
+  }, [highlightPresetId]);
 
   useEffect(() => {
     if (selectedRecordType === "all") return;
@@ -453,8 +470,7 @@ export default function ReviewTrends() {
   }) =>
     buildReviewHref({
       ...nextState,
-      preset:
-        findMatchingReviewPreset(reviewPresets, nextState)?.id ?? "",
+      preset: findMatchingReviewPreset(reviewPresets, nextState)?.id ?? "",
     });
 
   const handlePeriodChange = (nextPeriod: ReviewPeriod) => {
@@ -806,23 +822,20 @@ export default function ReviewTrends() {
       }),
     [customRecordTemplates, templateQualitySummary.reports]
   );
-  const weakestTemplate = useMemo(
-    () => {
-      const lowestReviewableReport =
-        reviewableTemplateReports.length === 0
-          ? null
-          : reviewableTemplateReports.reduce((lowest, report) =>
-              report.score < lowest.score ? report : lowest
-            );
+  const weakestTemplate = useMemo(() => {
+    const lowestReviewableReport =
+      reviewableTemplateReports.length === 0
+        ? null
+        : reviewableTemplateReports.reduce((lowest, report) =>
+            report.score < lowest.score ? report : lowest
+          );
 
-      return (
-        customRecordTemplates.find(
-          template => template.id === lowestReviewableReport?.templateId
-        ) ?? null
-      );
-    },
-    [customRecordTemplates, reviewableTemplateReports]
-  );
+    return (
+      customRecordTemplates.find(
+        template => template.id === lowestReviewableReport?.templateId
+      ) ?? null
+    );
+  }, [customRecordTemplates, reviewableTemplateReports]);
   const weakestTemplateOptimizationHref = useMemo(
     () =>
       weakestTemplate
@@ -1136,10 +1149,7 @@ export default function ReviewTrends() {
     flushSync(() => {
       setReviewPresets(nextRawPresets);
     });
-    utils.settings.get.setData(
-      { key: REVIEW_TRENDS_PRESETS_KEY },
-      serialized
-    );
+    utils.settings.get.setData({ key: REVIEW_TRENDS_PRESETS_KEY }, serialized);
     try {
       await saveReviewPresetsMutation.mutateAsync({
         key: REVIEW_TRENDS_PRESETS_KEY,
@@ -1188,6 +1198,7 @@ export default function ReviewTrends() {
     try {
       replaceReviewLocation(nextHref);
       await persistReviewPresets(upsertReviewPreset(reviewPresets, preset));
+      setHighlightPresetId(preset.id);
       setReviewPresetLabelInput("");
       toast.success("已保存复盘预设");
     } catch {
@@ -1196,8 +1207,7 @@ export default function ReviewTrends() {
     }
   };
   const handleOpenReviewPreset = (presetId: string) => {
-    const preset =
-      reviewPresets.find(item => item.id === presetId) ?? null;
+    const preset = reviewPresets.find(item => item.id === presetId) ?? null;
     if (!preset) return;
 
     replaceReviewLocation(
@@ -1220,11 +1230,11 @@ export default function ReviewTrends() {
       requestedPresetId === presetId || activeReviewPreset?.id === presetId;
     const previousHref = currentReviewHref;
     const nextPresetId = shouldClearPresetRoute
-      ? findMatchingReviewPreset(nextReviewPresets, {
+      ? (findMatchingReviewPreset(nextReviewPresets, {
           period,
           recordType: selectedRecordType,
           fieldTrend: selectedCustomFieldTrendId,
-        })?.id ?? ""
+        })?.id ?? "")
       : requestedPresetId;
     const nextHref = buildReviewHref({
       period,
@@ -1448,12 +1458,12 @@ export default function ReviewTrends() {
                 </p>
                 <div className="mt-3 space-y-2">
                   <Label htmlFor="review-preset-label">预设名称</Label>
-                    <Input
-                      id="review-preset-label"
-                      value={reviewPresetLabelInput}
-                      onChange={(event: ChangeEvent<HTMLInputElement>) =>
-                        setReviewPresetLabelInput(event.target.value)
-                      }
+                  <Input
+                    id="review-preset-label"
+                    value={reviewPresetLabelInput}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      setReviewPresetLabelInput(event.target.value)
+                    }
                     placeholder={
                       activeReviewPreset?.label ||
                       buildReviewPresetLabel({
@@ -1504,7 +1514,17 @@ export default function ReviewTrends() {
                     reviewPresets.map(preset => (
                       <div
                         key={preset.id}
-                        className="flex items-center gap-2 rounded-lg border border-border/60 bg-background/60 px-2 py-2"
+                        ref={node => {
+                          presetRefs.current[preset.id] = node;
+                        }}
+                        data-highlighted-review-preset={
+                          highlightPresetId === preset.id ? "true" : "false"
+                        }
+                        className={`flex items-center gap-2 rounded-lg border px-2 py-2 ${
+                          highlightPresetId === preset.id
+                            ? "border-cyan-400 bg-cyan-50/70 dark:border-cyan-700 dark:bg-cyan-950/20"
+                            : "border-border/60 bg-background/60"
+                        }`}
                       >
                         <Button
                           type="button"
@@ -1591,9 +1611,7 @@ export default function ReviewTrends() {
               </Button>
               {customFieldTrendBackfillHref ? (
                 <Button asChild size="sm" variant="outline">
-                  <Link href={customFieldTrendBackfillHref}>
-                    补录趋势字段
-                  </Link>
+                  <Link href={customFieldTrendBackfillHref}>补录趋势字段</Link>
                 </Button>
               ) : null}
               {weakestTemplateOptimizationHref ? (

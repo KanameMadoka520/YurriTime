@@ -14,9 +14,7 @@ import {
   serializeCustomRecordTemplates,
   CUSTOM_RECORD_TEMPLATES_KEY,
 } from "@/lib/customRecordTemplates";
-import {
-  REVIEW_TRENDS_PRESETS_KEY,
-} from "@/lib/reviewPresets";
+import { REVIEW_TRENDS_PRESETS_KEY } from "@/lib/reviewPresets";
 import type ReviewTrendsCharts from "@/components/charts/ReviewTrendsCharts";
 import ReviewTrends from "./ReviewTrends";
 
@@ -52,6 +50,7 @@ const mocks = vi.hoisted(() => ({
       }
     }
   ),
+  scrollIntoView: vi.fn(),
 }));
 
 function omitMotionProps(
@@ -193,7 +192,7 @@ vi.mock("@/lib/trpc", () => ({
               ? serializeCustomRecordTemplates(mocks.customRecordTemplates)
               : key === REVIEW_TRENDS_PRESETS_KEY
                 ? mocks.reviewPresetsRaw
-              : null,
+                : null,
         }),
       },
       set: {
@@ -489,6 +488,10 @@ describe("ReviewTrends", () => {
     window.history.pushState({}, "", "/review");
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText: mocks.clipboardWriteText },
+      configurable: true,
+    });
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+      value: mocks.scrollIntoView,
       configurable: true,
     });
     resetReviewMocks();
@@ -1471,19 +1474,32 @@ describe("ReviewTrends", () => {
     fireEvent.change(screen.getByLabelText("预设名称"), {
       target: { value: "每周情绪回顾" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: "保存当前为预设" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "保存当前为预设" }));
     await Promise.resolve();
 
     expect(mocks.mutateAsync).toHaveBeenCalled();
     expect(screen.getByTestId("review-preset-panel").textContent).toContain(
       "每周情绪回顾"
     );
+    await waitFor(() => {
+      expect(
+        screen
+          .getByText("每周情绪回顾")
+          .closest('[data-highlighted-review-preset="true"]')
+      ).toBeTruthy();
+    });
+    await waitFor(() => {
+      expect(mocks.scrollIntoView).toHaveBeenCalledWith({
+        behavior: "smooth",
+        block: "center",
+      });
+    });
     const presetHref = String(mocks.setLocation.mock.calls.at(-1)?.[0] ?? "");
     expect(presetHref).toContain("preset=review-preset-");
 
-    fireEvent.click(screen.getByRole("button", { name: "filter workout records" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "filter workout records" })
+    );
     await waitFor(() => {
       expect(latestChartProps().selectedRecordType).toBe("workout");
     });
@@ -1499,25 +1515,21 @@ describe("ReviewTrends", () => {
     expect(latestChartProps().selectedCustomFieldTrendId).toBe(
       "template_mood::mood"
     );
-    expect(
-      screen.getByRole("button", { name: "更新当前预设" })
-    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "更新当前预设" })).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("预设名称"), {
       target: { value: "每周情绪复盘" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: "更新当前预设" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "更新当前预设" }));
     await Promise.resolve();
     expect(screen.getByTestId("review-preset-panel").textContent).toContain(
       "每周情绪复盘"
     );
 
     fireEvent.click(screen.getByRole("button", { name: "使用默认命名" }));
-    expect(
-      (screen.getByLabelText("预设名称") as HTMLInputElement).value
-    ).toBe("");
+    expect((screen.getByLabelText("预设名称") as HTMLInputElement).value).toBe(
+      ""
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "复制预设链接" }));
     await Promise.resolve();
@@ -1548,9 +1560,7 @@ describe("ReviewTrends", () => {
     fireEvent.change(screen.getByLabelText("预设名称"), {
       target: { value: "失败保存预设" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: "保存当前为预设" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "保存当前为预设" }));
     await Promise.resolve();
     await Promise.resolve();
 
@@ -1558,9 +1568,7 @@ describe("ReviewTrends", () => {
       "还没有保存任何复盘预设"
     );
     expect(
-      JSON.stringify(
-        mocks.settingsSetData.mock.calls.at(-1)?.[1] ?? null
-      )
+      JSON.stringify(mocks.settingsSetData.mock.calls.at(-1)?.[1] ?? null)
     ).not.toContain("失败保存预设");
   });
 
