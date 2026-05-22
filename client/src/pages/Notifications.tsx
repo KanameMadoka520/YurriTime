@@ -392,7 +392,17 @@ export default function Notifications() {
     notificationId: string;
     ruleId: string;
   }) => {
-    await retryAutomationRuleMutation.mutateAsync({ ruleId: input.ruleId });
+    const result = await retryAutomationRuleMutation.mutateAsync({
+      ruleId: input.ruleId,
+    });
+    const targetHref =
+      result?.id != null
+        ? buildAiAssistantHref({
+            sectionId: "ai-automation-jobs",
+            automationRuleId: input.ruleId,
+            automationJobId: result.id,
+          })
+        : null;
     toast.success("自动化任务已重新加入执行队列");
     const notificationIdsToMarkRead =
       getLatestVisibleFailureNotificationIdsForRules([input.ruleId]);
@@ -406,6 +416,9 @@ export default function Notifications() {
             : "重试已加入执行队列，但保存已读状态失败"
         );
       }
+      if (targetHref) {
+        setLocation(targetHref);
+      }
       return;
     }
     try {
@@ -416,6 +429,9 @@ export default function Notifications() {
           ? `重试已加入执行队列，但保存已读状态失败：${error.message}`
           : "重试已加入执行队列，但保存已读状态失败"
       );
+    }
+    if (targetHref) {
+      setLocation(targetHref);
     }
   };
 
@@ -537,8 +553,16 @@ export default function Notifications() {
 
   const handleBatchRetryFailed = async () => {
     if (selectedFailedRuleIds.length === 0) return;
+    let targetHref: string | null = null;
     for (const ruleId of selectedFailedRuleIds) {
-      await retryAutomationRuleMutation.mutateAsync({ ruleId });
+      const result = await retryAutomationRuleMutation.mutateAsync({ ruleId });
+      if (selectedFailedRuleIds.length === 1 && result?.id != null) {
+        targetHref = buildAiAssistantHref({
+          sectionId: "ai-automation-jobs",
+          automationRuleId: ruleId,
+          automationJobId: result.id,
+        });
+      }
     }
     toast.success(`已将${selectedFailedRuleIds.length}条规则重新加入执行队列`);
     try {
@@ -549,6 +573,9 @@ export default function Notifications() {
           ? `批量重试已加入执行队列，但保存已读状态失败：${error.message}`
           : "批量重试已加入执行队列，但保存已读状态失败"
       );
+    }
+    if (targetHref) {
+      setLocation(targetHref);
     }
     returnToAllScopeWhenUnread();
     clearSelection();
@@ -677,13 +704,13 @@ export default function Notifications() {
                 >
                   已跳过
                 </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void handleMarkAllFilteredRead()}
-                    disabled={filteredUnreadItemIds.length === 0 || isSaving}
-                  >
-                    <CheckCheck />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleMarkAllFilteredRead()}
+                  disabled={filteredUnreadItemIds.length === 0 || isSaving}
+                >
+                  <CheckCheck />
                   当前列表全已读
                 </Button>
               </div>

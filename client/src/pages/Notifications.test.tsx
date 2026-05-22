@@ -1,5 +1,12 @@
 import * as React from "react";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Notifications from "./Notifications";
 
@@ -107,29 +114,27 @@ vi.mock("@/lib/trpc", () => ({
       },
       confirmRunsBatch: {
         useMutation: (options: {
-          onSuccess?: (
-            result: {
-              confirmedCount: number;
-              totalAppliedOperations: number;
-              confirmedRuns: Array<{
-                runId: string;
-                appliedOperations: number;
-                firstAppliedOperation: {
-                  kind:
-                    | "addContest"
-                    | "addProblem"
-                    | "addPomodoroSession"
-                    | "addSleepRecord"
-                    | "addCustomRecord"
-                    | "addScheduleBlock"
-                    | "setDailyGoal";
-                  entityId: number;
-                  label: string;
-                  undoSnapshot: null;
-                } | null;
-              }>;
-            }
-          ) => void | Promise<void>;
+          onSuccess?: (result: {
+            confirmedCount: number;
+            totalAppliedOperations: number;
+            confirmedRuns: Array<{
+              runId: string;
+              appliedOperations: number;
+              firstAppliedOperation: {
+                kind:
+                  | "addContest"
+                  | "addProblem"
+                  | "addPomodoroSession"
+                  | "addSleepRecord"
+                  | "addCustomRecord"
+                  | "addScheduleBlock"
+                  | "setDailyGoal";
+                entityId: number;
+                label: string;
+                undoSnapshot: null;
+              } | null;
+            }>;
+          }) => void | Promise<void>;
           onError?: (error: Error) => void;
         }) => ({
           isPending: false,
@@ -140,7 +145,9 @@ vi.mock("@/lib/trpc", () => ({
               return result;
             } catch (error) {
               options.onError?.(
-                error instanceof Error ? error : new Error("batch confirm failed")
+                error instanceof Error
+                  ? error
+                  : new Error("batch confirm failed")
               );
               throw error;
             }
@@ -186,7 +193,10 @@ describe("Notifications", () => {
     mocks.markRead.mockResolvedValue(undefined);
     mocks.markAllRead.mockResolvedValue(undefined);
     mocks.markManyRead.mockResolvedValue(undefined);
-    mocks.retryRuleMutateAsync.mockResolvedValue(undefined);
+    mocks.retryRuleMutateAsync.mockResolvedValue({
+      id: "job_retry_1",
+      ruleId: "rule_1",
+    });
     mocks.confirmRunMutateAsync.mockResolvedValue({
       id: "run_1",
       appliedOperations: [
@@ -305,9 +315,9 @@ describe("Notifications", () => {
     fireEvent.click(
       within(emptyState).getByRole("button", { name: "查看全部通知" })
     );
-    expect(screen.getByTestId("notifications-empty-state").textContent).toContain(
-      "当前没有通知。"
-    );
+    expect(
+      screen.getByTestId("notifications-empty-state").textContent
+    ).toContain("当前没有通知。");
 
     fireEvent.click(
       within(screen.getByTestId("notifications-empty-state")).getByRole(
@@ -376,7 +386,9 @@ describe("Notifications", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "快速确认" }));
 
-    expect(mocks.confirmRunMutateAsync).toHaveBeenCalledWith({ runId: "run_1" });
+    expect(mocks.confirmRunMutateAsync).toHaveBeenCalledWith({
+      runId: "run_1",
+    });
     expect(mocks.markRead).not.toHaveBeenCalled();
     expect(mocks.setLocation).not.toHaveBeenCalled();
 
@@ -396,7 +408,9 @@ describe("Notifications", () => {
       expect(mocks.invalidateCustomRecords).toHaveBeenCalled();
       expect(mocks.invalidateRuns).toHaveBeenCalled();
       expect(mocks.invalidateAutomationJobs).toHaveBeenCalled();
-      expect(mocks.toast.success).toHaveBeenCalledWith("审批草稿已直接写入系统");
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "审批草稿已直接写入系统"
+      );
       expect(mocks.markRead).toHaveBeenCalledWith("approval:run_1");
       expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=21");
     });
@@ -435,7 +449,9 @@ describe("Notifications", () => {
     fireEvent.click(screen.getByRole("button", { name: "快速确认" }));
 
     await waitFor(() => {
-      expect(mocks.confirmRunMutateAsync).toHaveBeenCalledWith({ runId: "run_1" });
+      expect(mocks.confirmRunMutateAsync).toHaveBeenCalledWith({
+        runId: "run_1",
+      });
       expect(mocks.toast.error).toHaveBeenCalledWith("confirm failed");
     });
 
@@ -477,11 +493,15 @@ describe("Notifications", () => {
     fireEvent.click(screen.getByRole("button", { name: "快速确认" }));
 
     await waitFor(() => {
-      expect(mocks.confirmRunMutateAsync).toHaveBeenCalledWith({ runId: "run_1" });
+      expect(mocks.confirmRunMutateAsync).toHaveBeenCalledWith({
+        runId: "run_1",
+      });
       expect(mocks.invalidateCustomRecords).toHaveBeenCalled();
       expect(mocks.invalidateRuns).toHaveBeenCalled();
       expect(mocks.invalidateAutomationJobs).toHaveBeenCalled();
-      expect(mocks.toast.success).toHaveBeenCalledWith("审批草稿已直接写入系统");
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "审批草稿已直接写入系统"
+      );
       expect(mocks.markRead).toHaveBeenCalledWith("approval:run_1");
       expect(mocks.toast.error).toHaveBeenCalledWith(
         "审批已写入系统，但保存已读状态失败：save failed"
@@ -544,7 +564,9 @@ describe("Notifications", () => {
       expect(mocks.invalidateCustomRecords).toHaveBeenCalled();
       expect(mocks.invalidateRuns).toHaveBeenCalled();
       expect(mocks.invalidateAutomationJobs).toHaveBeenCalled();
-      expect(mocks.toast.success).toHaveBeenCalledWith("已批量确认 1 份审批草稿");
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "已批量确认 1 份审批草稿"
+      );
       expect(mocks.markManyRead).toHaveBeenCalledWith(["approval:run_1"]);
       expect(mocks.toast.error).toHaveBeenCalledWith(
         "批量审批已写入系统，但保存已读状态失败：save failed"
@@ -596,9 +618,7 @@ describe("Notifications", () => {
       expect(mocks.markManyRead).toHaveBeenCalledWith([
         "automation-failed:job_1",
       ]);
-      expect(mocks.toast.success).toHaveBeenCalledWith(
-        "已将1条通知标记为已读"
-      );
+      expect(mocks.toast.success).toHaveBeenCalledWith("已将1条通知标记为已读");
       expect(screen.getByText("已选 0 条通知")).toBeTruthy();
     });
   });
@@ -665,8 +685,12 @@ describe("Notifications", () => {
     expect(
       screen.getByText("当前选择涉及 2 个项目，可直接进入 AI 逐个分诊。")
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "分诊 项目目标页" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "分诊 睡眠守护项目" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "分诊 项目目标页" })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "分诊 睡眠守护项目" })
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "分诊 睡眠守护项目" }));
 
@@ -812,14 +836,20 @@ describe("Notifications", () => {
     expect(screen.getByText("项目 21 失败")).toBeTruthy();
     expect(screen.queryByText("项目 22 跳过")).toBeNull();
 
-    window.history.pushState({}, "", "/notifications?scope=skipped&projectId=22");
+    window.history.pushState(
+      {},
+      "",
+      "/notifications?scope=skipped&projectId=22"
+    );
     window.dispatchEvent(new PopStateEvent("popstate"));
 
     await waitFor(() => {
       expect(screen.getByText("项目 22 跳过")).toBeTruthy();
     });
     expect(screen.queryByText("项目 21 失败")).toBeNull();
-    expect(screen.getByText("当前仅显示睡眠守护项目 (#22) 的通知")).toBeTruthy();
+    expect(
+      screen.getByText("当前仅显示睡眠守护项目 (#22) 的通知")
+    ).toBeTruthy();
     expect(screen.getByText("当前筛选未读 1")).toBeTruthy();
   });
 
@@ -836,12 +866,16 @@ describe("Notifications", () => {
       render(<Notifications />);
 
       expect(window.location.search).toBe("?scope=failed&projectId=21");
-      expect(screen.getByText("当前仅显示项目目标页 (#21) 的通知")).toBeTruthy();
+      expect(
+        screen.getByText("当前仅显示项目目标页 (#21) 的通知")
+      ).toBeTruthy();
 
       const notificationElement = screen.getByTestId(
         "notification-item-automation-failed:job_1"
       );
-      expect(notificationElement?.getAttribute("data-highlighted")).toBe("true");
+      expect(notificationElement?.getAttribute("data-highlighted")).toBe(
+        "true"
+      );
 
       act(() => {
         vi.advanceTimersByTime(150);
@@ -855,7 +889,9 @@ describe("Notifications", () => {
         vi.advanceTimersByTime(4_100);
       });
 
-      expect(notificationElement?.getAttribute("data-highlighted")).toBe("false");
+      expect(notificationElement?.getAttribute("data-highlighted")).toBe(
+        "false"
+      );
     } finally {
       vi.useRealTimers();
     }
@@ -917,7 +953,9 @@ describe("Notifications", () => {
       const notificationElement = screen.getByTestId(
         "notification-item-automation-failed:job_late"
       );
-      expect(notificationElement?.getAttribute("data-highlighted")).toBe("true");
+      expect(notificationElement?.getAttribute("data-highlighted")).toBe(
+        "true"
+      );
 
       act(() => {
         vi.advanceTimersByTime(150);
@@ -950,7 +988,9 @@ describe("Notifications", () => {
       const notificationElement = screen.getByTestId(
         "notification-item-automation-failed:job_1"
       );
-      expect(notificationElement?.getAttribute("data-highlighted")).toBe("true");
+      expect(notificationElement?.getAttribute("data-highlighted")).toBe(
+        "true"
+      );
       const initialScrollCount = mocks.scrolledElementIds.length;
 
       fireEvent.click(screen.getByRole("button", { name: "已跳过" }));
@@ -1038,6 +1078,9 @@ describe("Notifications", () => {
       expect(mocks.markManyRead).toHaveBeenCalledWith([
         "automation-failed:job_new",
       ]);
+      expect(mocks.setLocation).toHaveBeenCalledWith(
+        "/ai?section=ai-automation-jobs&automationRuleId=rule_1&automationJobId=job_retry_1"
+      );
     });
   });
 
@@ -1215,6 +1258,9 @@ describe("Notifications", () => {
         "automation-failed:job_new",
       ]);
       expect(mocks.markRead).not.toHaveBeenCalled();
+      expect(mocks.setLocation).toHaveBeenCalledWith(
+        "/ai?section=ai-automation-jobs&automationRuleId=rule_1&automationJobId=job_retry_1"
+      );
     });
   });
 
