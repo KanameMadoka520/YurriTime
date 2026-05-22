@@ -88,7 +88,9 @@ export function normalizeAiLearningPlanEvidenceRecordTags(
     return tags.map(tag => tag.trim()).filter(Boolean);
   }
 
-  const trimmed = tags?.trim();
+  if (typeof tags !== "string") return [];
+
+  const trimmed = tags.trim();
   if (!trimmed) return [];
 
   if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
@@ -106,7 +108,7 @@ export function normalizeAiLearningPlanEvidenceRecordTags(
 
   return trimmed
     .split(/[,\n，、]+/)
-    .map(tag => tag.trim())
+    .map((tag: string) => tag.trim())
     .filter(Boolean);
 }
 
