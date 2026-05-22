@@ -1,5 +1,12 @@
 import * as React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import Schedule from "./Schedule";
 
@@ -47,16 +54,13 @@ vi.mock("framer-motion", () => ({
   motion: new Proxy(
     {},
     {
-      get: (_target, tag) =>
+      get:
+        (_target, tag) =>
         ({
           children,
           ...props
         }: React.HTMLAttributes<HTMLElement> & Record<string, unknown>) =>
-          React.createElement(
-            tag as string,
-            omitMotionProps(props),
-            children
-          ),
+          React.createElement(tag as string, omitMotionProps(props), children),
     }
   ),
 }));
@@ -167,9 +171,9 @@ describe("Schedule route hydration", () => {
       });
 
       expect(
-        screen.getByTestId("schedule-block-mobile-7").getAttribute(
-          "data-highlighted"
-        )
+        screen
+          .getByTestId("schedule-block-mobile-7")
+          .getAttribute("data-highlighted")
       ).toBe("false");
     } finally {
       vi.useRealTimers();
@@ -243,12 +247,57 @@ describe("Schedule route hydration", () => {
     });
 
     expect(
-      screen.getByTestId("schedule-block-mobile-19").getAttribute(
-        "data-highlighted"
-      )
+      screen
+        .getByTestId("schedule-block-mobile-19")
+        .getAttribute("data-highlighted")
     ).toBe("true");
     expect(mocks.toast.success).toHaveBeenCalledWith(
       `日程已添加，已切换到${dayLabels[targetDay]}并定位到新日程`
+    );
+  });
+
+  it("reveals an updated block after saving", async () => {
+    mocks.updateScheduleMutateAsync.mockImplementationOnce(async input => {
+      mocks.scheduleBlocks = mocks.scheduleBlocks.map(block =>
+        block.id === input.id
+          ? {
+              ...block,
+              title: input.title,
+              category: input.category,
+              dayOfWeek: input.dayOfWeek,
+              startHour: input.startHour,
+              startMinute: input.startMinute,
+              endHour: input.endHour,
+              endMinute: input.endMinute,
+              color: input.color,
+            }
+          : block
+      );
+      return undefined;
+    });
+
+    window.history.replaceState({}, "", "/schedule?blockId=7");
+
+    render(<Schedule />);
+
+    fireEvent.click(
+      within(screen.getByTestId("schedule-block-mobile-7")).getAllByRole(
+        "button"
+      )[0]!
+    );
+    fireEvent.submit(screen.getByTestId("schedule-form"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("schedule-block-mobile-7")).toBeTruthy();
+    });
+
+    expect(
+      screen
+        .getByTestId("schedule-block-mobile-7")
+        .getAttribute("data-highlighted")
+    ).toBe("true");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "日程已更新，已定位到日程"
     );
   });
 });

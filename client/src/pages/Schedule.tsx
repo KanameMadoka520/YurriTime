@@ -153,6 +153,26 @@ export default function Schedule() {
     );
   };
 
+  const revealUpdatedBlock = (
+    blockId: number | null | undefined,
+    dayOfWeek: number,
+    successMessage: string
+  ) => {
+    if (typeof blockId !== "number") {
+      toast.success(successMessage);
+      return;
+    }
+
+    const switchedDay = selectedDay !== dayOfWeek;
+    setSelectedDay(dayOfWeek);
+    setHighlightBlockId(blockId);
+    toast.success(
+      switchedDay
+        ? `${successMessage}，已切换到${DAYS[dayOfWeek]}并定位到日程`
+        : `${successMessage}，已定位到日程`
+    );
+  };
+
   const handleSubmit = async () => {
     if (!form.title) {
       toast.error("请输入活动名称");
@@ -172,7 +192,7 @@ export default function Schedule() {
         id: editingId,
         ...payload,
       });
-      toast.success("日程已更新");
+      revealUpdatedBlock(editingId, payload.dayOfWeek, "日程已更新");
     }
 
     setDialogOpen(false);
@@ -226,7 +246,7 @@ export default function Schedule() {
   const highlightedBlockTarget =
     highlightBlockId == null
       ? null
-      : scheduleBlocks.find(block => block.id === highlightBlockId) ?? null;
+      : (scheduleBlocks.find(block => block.id === highlightBlockId) ?? null);
   const highlightedBlockReady =
     highlightedBlockTarget != null &&
     highlightedBlockTarget.dayOfWeek === selectedDay;
@@ -483,10 +503,7 @@ export default function Schedule() {
                       </div>
                     </div>
                   </div>
-                  <Button
-                    type="submit"
-                    className="w-full"
-                  >
+                  <Button type="submit" className="w-full">
                     {editingId == null ? "添加日程" : "保存修改"}
                   </Button>
                 </form>
