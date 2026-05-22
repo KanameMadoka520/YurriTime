@@ -89,6 +89,10 @@ const mocks = vi.hoisted(() => {
     runFileWorkflowMutateAsync: vi.fn(),
     generatePlanMutateAsync: vi.fn(),
     runWorkflowMutateAsync: vi.fn(),
+    approveLearningPlanDraftMutateAsync: vi.fn(),
+    activateLearningPlanDraftMutateAsync: vi.fn(),
+    resolveLearningGovernanceActionMutateAsync: vi.fn(),
+    applyLearningAutomationRecommendationMutateAsync: vi.fn(),
     runAutomationRuleNowMutateAsync: vi.fn(),
     saveRunAsRecordMutateAsync: vi.fn(),
     batchSaveRunsAsRecordsMutateAsync: vi.fn(),
@@ -269,6 +273,15 @@ vi.mock("@/components/ai/AiApprovalInboxPanel", () => ({
   AiApprovalInboxPanel: (props: {
     activeRunId?: string | null;
     onSaveRunsAsRecords?: (runIds: string[]) => Promise<unknown>;
+    onApproveLearningDraft?: (draftId: string) => Promise<unknown>;
+    onActivateLearningDraft?: (draftId: string) => Promise<unknown>;
+    onResolveLearningGovernanceAction?: (
+      actionId: string,
+      outcome: "approved" | "rejected"
+    ) => Promise<unknown>;
+    onApplyLearningAutomationRecommendation?: (
+      recommendationId: string
+    ) => Promise<unknown>;
   }) => (
     <div
       data-testid="approval-inbox"
@@ -281,6 +294,37 @@ vi.mock("@/components/ai/AiApprovalInboxPanel", () => ({
         }
       >
         save-batch-runs-as-records
+      </button>
+      <button
+        type="button"
+        onClick={() => void props.onApproveLearningDraft?.("draft_approve_1")}
+      >
+        approve-learning-draft
+      </button>
+      <button
+        type="button"
+        onClick={() => void props.onActivateLearningDraft?.("draft_activate_1")}
+      >
+        activate-learning-draft
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          void props.onResolveLearningGovernanceAction?.(
+            "gov_resolve_1",
+            "approved"
+          )
+        }
+      >
+        resolve-learning-governance
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          void props.onApplyLearningAutomationRecommendation?.("rec_apply_1")
+        }
+      >
+        apply-learning-automation
       </button>
       approval-inbox
     </div>
@@ -379,13 +423,41 @@ vi.mock("@/lib/trpc", () => ({
             options
           ),
       },
-      approveLearningPlanDraft: { useMutation: () => mocks.createMutation() },
-      activateLearningPlanDraft: { useMutation: () => mocks.createMutation() },
+      approveLearningPlanDraft: {
+        useMutation: (
+          options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
+        ) =>
+          mocks.createMutationWithAsyncSpy(
+            mocks.approveLearningPlanDraftMutateAsync,
+            options
+          ),
+      },
+      activateLearningPlanDraft: {
+        useMutation: (
+          options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
+        ) =>
+          mocks.createMutationWithAsyncSpy(
+            mocks.activateLearningPlanDraftMutateAsync,
+            options
+          ),
+      },
       resolveLearningGovernanceAction: {
-        useMutation: () => mocks.createMutation(),
+        useMutation: (
+          options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
+        ) =>
+          mocks.createMutationWithAsyncSpy(
+            mocks.resolveLearningGovernanceActionMutateAsync,
+            options
+          ),
       },
       applyLearningAutomationRecommendation: {
-        useMutation: () => mocks.createMutation(),
+        useMutation: (
+          options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
+        ) =>
+          mocks.createMutationWithAsyncSpy(
+            mocks.applyLearningAutomationRecommendationMutateAsync,
+            options
+          ),
       },
       undoLearningAutomationRecommendation: {
         useMutation: () => mocks.createMutation(),
@@ -502,6 +574,10 @@ describe("AIAssistant route hydration", () => {
     mocks.runFileWorkflowMutateAsync.mockReset();
     mocks.generatePlanMutateAsync.mockReset();
     mocks.runWorkflowMutateAsync.mockReset();
+    mocks.approveLearningPlanDraftMutateAsync.mockReset();
+    mocks.activateLearningPlanDraftMutateAsync.mockReset();
+    mocks.resolveLearningGovernanceActionMutateAsync.mockReset();
+    mocks.applyLearningAutomationRecommendationMutateAsync.mockReset();
     mocks.runAutomationRuleNowMutateAsync.mockReset();
     mocks.streamAiText.mockImplementation(
       async (
@@ -530,6 +606,23 @@ describe("AIAssistant route hydration", () => {
     });
     mocks.runWorkflowMutateAsync.mockResolvedValue({
       id: "run_workflow_1",
+    });
+    mocks.approveLearningPlanDraftMutateAsync.mockResolvedValue({
+      draft: { id: "draft_approve_1" },
+      governanceAction: { id: "gov_approve_1" },
+    });
+    mocks.activateLearningPlanDraftMutateAsync.mockResolvedValue({
+      draft: { id: "draft_activate_1" },
+      governanceAction: { id: "gov_activate_1" },
+      plan: { id: "plan_activate_1" },
+    });
+    mocks.resolveLearningGovernanceActionMutateAsync.mockResolvedValue({
+      governanceAction: { id: "gov_resolve_1" },
+    });
+    mocks.applyLearningAutomationRecommendationMutateAsync.mockResolvedValue({
+      automationRuleId: "rule_applied_1",
+      recommendation: { id: "rec_apply_1" },
+      governanceAction: { id: "gov_apply_1" },
     });
     mocks.runAutomationRuleNowMutateAsync.mockResolvedValue({
       id: "job_manual_rule_1",
@@ -756,6 +849,56 @@ describe("AIAssistant route hydration", () => {
         sectionId: "ai-automation-jobs",
         ruleId: "manual-rule-1",
         jobId: "job_manual_rule_1",
+      });
+    });
+    expect(mocks.scrolledElementIds).toContain("ai-automation-panel");
+  });
+
+  it("focuses the learning governance result after activating a learning draft", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "activate-learning-draft" })
+    );
+
+    expect(mocks.activateLearningPlanDraftMutateAsync).toHaveBeenCalledWith({
+      draftId: "draft_activate_1",
+      idempotencyKey: expect.stringMatching(/^learning-activate-/),
+    });
+    await waitFor(() => {
+      const routeSeedPayload = screen
+        .getByTestId("learning-plan-center")
+        .querySelector("[data-route-seed]")
+        ?.getAttribute("data-route-seed");
+      expect(JSON.parse(routeSeedPayload ?? "null")).toMatchObject({
+        view: "governance",
+        draftId: "draft_activate_1",
+        governanceActionId: "gov_activate_1",
+      });
+    });
+    expect(mocks.scrolledElementIds).toContain("ai-learning-plan-center");
+  });
+
+  it("focuses the applied automation rule after accepting a learning recommendation", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "apply-learning-automation" })
+    );
+
+    expect(
+      mocks.applyLearningAutomationRecommendationMutateAsync
+    ).toHaveBeenCalledWith({
+      recommendationId: "rec_apply_1",
+      idempotencyKey: expect.stringMatching(/^learning-apply-automation-/),
+    });
+    await waitFor(() => {
+      const latestAutomationProps =
+        mocks.aiAutomationPanel.mock.calls.at(-1)?.[0] ?? null;
+      expect(latestAutomationProps?.routeSeed).toMatchObject({
+        sectionId: "ai-automation-rules",
+        ruleView: "list",
+        ruleId: "rule_applied_1",
       });
     });
     expect(mocks.scrolledElementIds).toContain("ai-automation-panel");

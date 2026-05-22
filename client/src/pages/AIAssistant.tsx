@@ -1404,39 +1404,54 @@ export default function AIAssistant() {
   });
   const approveLearningPlanDraftMutation =
     trpc.ai.approveLearningPlanDraft.useMutation({
-      onSuccess: async () => {
+      onSuccess: async result => {
         await utils.ai.getLearningCenter.invalidate();
-        toast.success("学习计划草稿已审批");
+        focusLearningObservability({
+          view: "governance",
+          draftId: result.draft.id,
+          governanceActionId: result.governanceAction.id,
+        });
+        toast.success("学习计划草稿已审批，正在打开治理结果");
       },
       onError: error => toast.error(error.message),
     });
   const activateLearningPlanDraftMutation =
     trpc.ai.activateLearningPlanDraft.useMutation({
-      onSuccess: async () => {
+      onSuccess: async result => {
         await Promise.all([
           utils.ai.getLearningCenter.invalidate(),
           utils.automation.listRules.invalidate(),
         ]);
-        toast.success("学习计划已执行");
+        focusLearningObservability({
+          view: "governance",
+          draftId: result.draft.id,
+          governanceActionId: result.governanceAction.id,
+        });
+        toast.success("学习计划已执行，正在打开治理结果");
       },
       onError: error => toast.error(error.message),
     });
   const resolveLearningGovernanceActionMutation =
     trpc.ai.resolveLearningGovernanceAction.useMutation({
-      onSuccess: async () => {
+      onSuccess: async result => {
         await utils.ai.getLearningCenter.invalidate();
-        toast.success("治理动作已更新");
+        focusLearningObservability({
+          view: "governance",
+          governanceActionId: result.governanceAction.id,
+        });
+        toast.success("治理动作已更新，正在打开治理结果");
       },
       onError: error => toast.error(error.message),
     });
   const applyLearningAutomationRecommendationMutation =
     trpc.ai.applyLearningAutomationRecommendation.useMutation({
-      onSuccess: async () => {
+      onSuccess: async result => {
         await Promise.all([
           utils.ai.getLearningCenter.invalidate(),
           utils.automation.listRules.invalidate(),
         ]);
-        toast.success("自动化推荐已应用");
+        focusAutomationRule(result.automationRuleId);
+        toast.success("自动化推荐已应用，正在打开规则");
       },
       onError: error => toast.error(error.message),
     });
@@ -2287,6 +2302,19 @@ export default function AIAssistant() {
         jobId,
       });
       scrollToSection("ai-automation-panel", {
+        remainingAttempts: 6,
+        retryMs: 80,
+      });
+    },
+    [scrollToSection]
+  );
+  const focusLearningObservability = useCallback(
+    (seed: Omit<LearningObservabilityRouteSeed, "key">) => {
+      setLearningPlanRouteSeed({
+        key: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        ...seed,
+      });
+      scrollToSection("ai-learning-plan-center", {
         remainingAttempts: 6,
         retryMs: 80,
       });
