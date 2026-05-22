@@ -1296,7 +1296,11 @@ export default function DataSafety() {
       preview: currentImportPreview,
     });
     setHighlightedImportReceipt(true);
-    toast.success(importMode === "merge" ? "已合并导入" : "已替换导入");
+    toast.success(
+      importMode === "merge"
+        ? "已合并导入，已定位到最近导入回执"
+        : "已替换导入，已定位到最近导入回执"
+    );
     if (result.warnings.length > 0) {
       toast.info(result.warnings[0]);
     }

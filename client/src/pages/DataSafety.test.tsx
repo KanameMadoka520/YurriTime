@@ -1730,7 +1730,9 @@ describe("DataSafety user import integration", () => {
     });
 
     await waitFor(() => {
-      expect(mocks.toast.success).toHaveBeenCalledWith("已替换导入");
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "已替换导入，已定位到最近导入回执"
+      );
       expect(mocks.toast.info).toHaveBeenCalledWith("服务端导入提醒");
       expect(screen.queryByText("当前文件：alice-export.json")).toBeNull();
       expect(screen.queryByText("导入预检")).toBeNull();
