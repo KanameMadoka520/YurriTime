@@ -1,5 +1,12 @@
 import * as React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SleepHealth from "./SleepHealth";
 
@@ -44,16 +51,13 @@ vi.mock("framer-motion", () => ({
   motion: new Proxy(
     {},
     {
-      get: (_target, tag) =>
+      get:
+        (_target, tag) =>
         ({
           children,
           ...props
         }: React.HTMLAttributes<HTMLElement> & Record<string, unknown>) =>
-          React.createElement(
-            tag as string,
-            omitMotionProps(props),
-            children
-          ),
+          React.createElement(tag as string, omitMotionProps(props), children),
     }
   ),
 }));
@@ -213,13 +217,15 @@ describe("SleepHealth route hydration", () => {
 
     expect(window.location.search).toBe("");
     expect(screen.getByText("添加睡眠记录")).toBeTruthy();
-    expect((screen.getByLabelText("日期") as HTMLInputElement).value).toBeTruthy();
     expect(
-      (screen.getByLabelText("入睡时间") as HTMLInputElement).value
-    ).toBe("23:00");
-    expect(
-      (screen.getByLabelText("起床时间") as HTMLInputElement).value
-    ).toBe("07:00");
+      (screen.getByLabelText("日期") as HTMLInputElement).value
+    ).toBeTruthy();
+    expect((screen.getByLabelText("入睡时间") as HTMLInputElement).value).toBe(
+      "23:00"
+    );
+    expect((screen.getByLabelText("起床时间") as HTMLInputElement).value).toBe(
+      "07:00"
+    );
     expect(
       (screen.getByLabelText("午睡时长（分钟）") as HTMLInputElement).value
     ).toBe("0");
@@ -240,6 +246,44 @@ describe("SleepHealth route hydration", () => {
     ).toBe("true");
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "睡眠记录已添加，已定位到新记录"
+    );
+  });
+
+  it("reveals an updated sleep record after saving", async () => {
+    mocks.updateSleepMutateAsync.mockImplementationOnce(async input => {
+      mocks.sleepRecords = mocks.sleepRecords.map(record =>
+        record.id === input.id
+          ? {
+              ...record,
+              date: input.date,
+              bedTime: input.bedTime,
+              wakeTime: input.wakeTime,
+              napMinutes: input.napMinutes,
+              quality: input.quality,
+            }
+          : record
+      );
+      return undefined;
+    });
+
+    window.history.replaceState({}, "", "/sleep?sleepId=7");
+
+    render(<SleepHealth />);
+
+    fireEvent.click(
+      within(screen.getByTestId("sleep-record-7")).getAllByRole("button")[0]!
+    );
+    fireEvent.submit(screen.getByTestId("sleep-record-form"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("sleep-record-7")).toBeTruthy();
+    });
+
+    expect(
+      screen.getByTestId("sleep-record-7").getAttribute("data-highlighted")
+    ).toBe("true");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "睡眠记录已更新，已定位到记录"
     );
   });
 });

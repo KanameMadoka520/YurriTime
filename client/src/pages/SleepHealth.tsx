@@ -124,6 +124,19 @@ export default function SleepHealth() {
     toast.success(`${successMessage}，已定位到新记录`);
   };
 
+  const revealUpdatedSleepRecord = (
+    sleepId: number | null | undefined,
+    successMessage: string
+  ) => {
+    if (typeof sleepId !== "number") {
+      toast.success(successMessage);
+      return;
+    }
+
+    setHighlightSleepId(sleepId);
+    toast.success(`${successMessage}，已定位到记录`);
+  };
+
   const handleSubmit = async () => {
     if (editingId == null) {
       const createdRecord = await addSleepRecordMutation.mutateAsync(form);
@@ -133,7 +146,7 @@ export default function SleepHealth() {
         id: editingId,
         ...form,
       });
-      toast.success("睡眠记录已更新");
+      revealUpdatedSleepRecord(editingId, "睡眠记录已更新");
     }
 
     setDialogOpen(false);
@@ -354,10 +367,7 @@ export default function SleepHealth() {
                       </span>
                     </div>
                   </div>
-                  <Button
-                    type="submit"
-                    className="w-full"
-                  >
+                  <Button type="submit" className="w-full">
                     {editingId == null ? "添加记录" : "保存修改"}
                   </Button>
                 </form>
