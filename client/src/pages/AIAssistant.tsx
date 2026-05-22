@@ -1333,7 +1333,11 @@ export default function AIAssistant() {
   const saveConfigMutation = trpc.ai.setConfig.useMutation({
     onSuccess: async (result, variables) => {
       await utils.ai.getConfig.invalidate();
-      if (variables?.action === "upsert") {
+      if (
+        variables?.action === "upsert" ||
+        variables?.action === "clone-profile" ||
+        variables?.action === "set-primary"
+      ) {
         setEditingProfileId(result.activeProfileId ?? null);
       }
       setForm(prev => ({ ...prev, apiKey: "" }));

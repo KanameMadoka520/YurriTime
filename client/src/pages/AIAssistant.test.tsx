@@ -36,10 +36,7 @@ const mocks = vi.hoisted(() => {
       data-editing-profile-id={props.editingProfileId ?? ""}
       data-is-new-draft={props.isNewDraft ? "true" : "false"}
     >
-      <button
-        type="button"
-        onClick={() => void props.handleTestConnection?.()}
-      >
+      <button type="button" onClick={() => void props.handleTestConnection?.()}>
         trigger-provider-test-connection
       </button>
       <button
@@ -69,6 +66,18 @@ const mocks = vi.hoisted(() => {
       </button>
       <button type="button" onClick={() => void props.handleConfigSubmit?.()}>
         trigger-provider-config-submit
+      </button>
+      <button
+        type="button"
+        onClick={() => void props.handleCloneProviderProfile?.("profile-1")}
+      >
+        trigger-clone-provider-profile
+      </button>
+      <button
+        type="button"
+        onClick={() => void props.handleSetPrimaryProvider?.("profile-2")}
+      >
+        trigger-set-primary-provider
       </button>
       provider-config-panel
     </div>
@@ -1094,9 +1103,9 @@ describe("AIAssistant route hydration", () => {
     );
 
     expect(
-      screen.getByTestId("provider-config-panel").getAttribute(
-        "data-is-new-draft"
-      )
+      screen
+        .getByTestId("provider-config-panel")
+        .getAttribute("data-is-new-draft")
     ).toBe("true");
 
     fireEvent.click(
@@ -1119,17 +1128,148 @@ describe("AIAssistant route hydration", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByTestId("provider-config-panel").getAttribute(
-          "data-editing-profile-id"
-        )
+        screen
+          .getByTestId("provider-config-panel")
+          .getAttribute("data-editing-profile-id")
       ).toBe("profile_created_1");
       expect(
-        screen.getByTestId("provider-config-panel").getAttribute(
-          "data-is-new-draft"
-        )
+        screen
+          .getByTestId("provider-config-panel")
+          .getAttribute("data-is-new-draft")
       ).toBe("false");
     });
     expect(mocks.toast.success).toHaveBeenCalledWith("AI 配置已保存");
+  });
+
+  it("switches the edited provider to the new clone after cloning a profile", async () => {
+    mocks.aiConfigData = {
+      ...mocks.aiConfigData,
+      activeProfileId: "profile-1",
+      profiles: [
+        {
+          id: "profile-1",
+          enabled: true,
+          providerType: "openai-compatible-chat",
+          providerLabel: "Primary",
+          baseUrl: "https://api.example.test/v1",
+          model: "gpt-4o-mini",
+          anthropicVersion: "2023-06-01",
+          extraHeadersJson: "",
+          systemPrompt: "",
+          temperature: 0.2,
+          createdAt: "2026-05-09T12:00:00.000Z",
+          updatedAt: "2026-05-09T12:00:00.000Z",
+          hasApiKey: false,
+          isActive: true,
+          isFallback: false,
+          latestTestedAt: null,
+          latestRunAt: null,
+          latestRunStatus: null,
+          latestError: null,
+        },
+      ],
+    };
+    mocks.saveConfigMutateAsync.mockResolvedValueOnce({
+      activeProfileId: "profile_clone_1",
+      profiles: [],
+      fallbackProfileIds: [],
+      routingPreferences: {},
+      config: (mocks.aiConfigData as any).config,
+    });
+
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "trigger-clone-provider-profile" })
+    );
+
+    expect(mocks.saveConfigMutateAsync).toHaveBeenCalledWith({
+      action: "clone-profile",
+      profileId: "profile-1",
+    });
+    await waitFor(() => {
+      expect(
+        screen
+          .getByTestId("provider-config-panel")
+          .getAttribute("data-editing-profile-id")
+      ).toBe("profile_clone_1");
+    });
+  });
+
+  it("switches the edited provider to the new primary after setting it", async () => {
+    mocks.aiConfigData = {
+      ...mocks.aiConfigData,
+      activeProfileId: "profile-1",
+      profiles: [
+        {
+          id: "profile-1",
+          enabled: true,
+          providerType: "openai-compatible-chat",
+          providerLabel: "Primary",
+          baseUrl: "https://api.example.test/v1",
+          model: "gpt-4o-mini",
+          anthropicVersion: "2023-06-01",
+          extraHeadersJson: "",
+          systemPrompt: "",
+          temperature: 0.2,
+          createdAt: "2026-05-09T12:00:00.000Z",
+          updatedAt: "2026-05-09T12:00:00.000Z",
+          hasApiKey: false,
+          isActive: true,
+          isFallback: false,
+          latestTestedAt: null,
+          latestRunAt: null,
+          latestRunStatus: null,
+          latestError: null,
+        },
+        {
+          id: "profile-2",
+          enabled: true,
+          providerType: "openai-compatible-chat",
+          providerLabel: "Secondary",
+          baseUrl: "https://api.backup.test/v1",
+          model: "gpt-4.1-mini",
+          anthropicVersion: "2023-06-01",
+          extraHeadersJson: "",
+          systemPrompt: "",
+          temperature: 0.2,
+          createdAt: "2026-05-09T12:05:00.000Z",
+          updatedAt: "2026-05-09T12:05:00.000Z",
+          hasApiKey: false,
+          isActive: false,
+          isFallback: false,
+          latestTestedAt: null,
+          latestRunAt: null,
+          latestRunStatus: null,
+          latestError: null,
+        },
+      ],
+    };
+    mocks.saveConfigMutateAsync.mockResolvedValueOnce({
+      activeProfileId: "profile-2",
+      profiles: [],
+      fallbackProfileIds: [],
+      routingPreferences: {},
+      config: (mocks.aiConfigData as any).config,
+    });
+
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "trigger-set-primary-provider" })
+    );
+
+    expect(mocks.saveConfigMutateAsync).toHaveBeenCalledWith({
+      action: "set-primary",
+      profileId: "profile-2",
+    });
+    await waitFor(() => {
+      expect(
+        screen
+          .getByTestId("provider-config-panel")
+          .getAttribute("data-editing-profile-id")
+      ).toBe("profile-2");
+    });
   });
 
   it("focuses the applied automation rule after accepting a learning recommendation", async () => {
