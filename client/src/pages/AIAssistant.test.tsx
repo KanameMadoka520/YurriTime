@@ -89,6 +89,12 @@ const mocks = vi.hoisted(() => {
     runFileWorkflowMutateAsync: vi.fn(),
     generatePlanMutateAsync: vi.fn(),
     runWorkflowMutateAsync: vi.fn(),
+    customRecordAddMutateAsync: vi.fn(),
+    toast: {
+      success: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+    },
   };
 });
 
@@ -116,11 +122,7 @@ vi.mock("framer-motion", () => ({
 }));
 
 vi.mock("sonner", () => ({
-  toast: {
-    success: vi.fn(),
-    error: vi.fn(),
-    info: vi.fn(),
-  },
+  toast: mocks.toast,
 }));
 
 vi.mock("@/components/DeferredSection", () => ({
@@ -181,6 +183,8 @@ vi.mock("@/components/ai/AiMemoryFilePanels", () => ({
     selectedFileId?: string | null;
     filePrompt?: string | null;
     fileQuestion?: string | null;
+    latestMemoryRun?: { id: string } | null;
+    onSaveStructuredRecord?: (run: { id: string }) => void;
   }) => (
     <div
       id="ai-memory-file"
@@ -188,6 +192,14 @@ vi.mock("@/components/ai/AiMemoryFilePanels", () => ({
       data-file-prompt={props.filePrompt ?? ""}
       data-file-question={props.fileQuestion ?? ""}
     >
+      {props.latestMemoryRun ? (
+        <button
+          type="button"
+          onClick={() => props.onSaveStructuredRecord?.(props.latestMemoryRun!)}
+        >
+          save-structured-memory-run
+        </button>
+      ) : null}
       memory-file
     </div>
   ),
@@ -385,7 +397,15 @@ vi.mock("@/lib/trpc", () => ({
       list: {
         useQuery: () => mocks.createQuery(mocks.customRecords),
       },
-      add: { useMutation: () => mocks.createMutation() },
+      add: {
+        useMutation: (
+          options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
+        ) =>
+          mocks.createMutationWithAsyncSpy(
+            mocks.customRecordAddMutateAsync,
+            options
+          ),
+      },
     },
   },
 }));
@@ -446,6 +466,8 @@ describe("AIAssistant route hydration", () => {
     mocks.runWorkflowMutateAsync.mockResolvedValue({
       id: "run_workflow_1",
     });
+    mocks.customRecordAddMutateAsync.mockReset();
+    mocks.customRecordAddMutateAsync.mockResolvedValue({ id: 77 });
     mocks.notificationStateRaw = null;
     mocks.runs = [
       {
@@ -2116,5 +2138,63 @@ describe("AIAssistant route hydration", () => {
 
     expect(mocks.settingsGetSetData).not.toHaveBeenCalled();
     expect(mocks.settingsSetMutate).not.toHaveBeenCalled();
+  });
+
+  it("opens the saved custom record after persisting a structured AI memory run", async () => {
+    mocks.runs = [
+      {
+        id: "run_memory_followup_1",
+        feature: "memory-query",
+        status: "completed",
+        createdAt: "2026-05-01T09:30:00.000Z",
+        updatedAt: "2026-05-01T09:31:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: [
+          "请复查我最近 AI 计划的执行证据，判断计划是否真的被推进，并给出下一步修正建议。",
+          "计划：AI 周计划（2026-05-01）",
+          "执行状态：active",
+          "证据质量：partial，评分 70，对齐率 50%。",
+          "后续记录：2 条，其中对齐 1 条，未匹配 1 条。",
+          "计划信号：project、backend",
+          "匹配信号：project",
+        ].join("\n"),
+        summary: "计划执行证据部分对齐。",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: "今天先补一条后端验证记录。",
+        error: null,
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "OpenAI",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+        },
+      },
+    ];
+
+    render(<AIAssistant />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "save-structured-memory-run" })
+      ).toBeTruthy();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "save-structured-memory-run" })
+    );
+
+    await waitFor(() => {
+      expect(mocks.customRecordAddMutateAsync).toHaveBeenCalledTimes(1);
+    });
+
+    expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=77");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已保存结构化记录：AI 计划复查 2026-05-01，正在打开记录"
+    );
   });
 });

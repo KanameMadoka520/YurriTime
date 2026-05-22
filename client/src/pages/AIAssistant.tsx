@@ -117,6 +117,7 @@ import {
   parseAiAssistantRoute,
   type AiAssistantRouteIntent,
 } from "@/lib/aiAssistantRoute";
+import { buildCustomRecordsHref } from "@/lib/recordsRoute";
 import {
   buildLearningObservabilityHref,
   clearPersistedLearningObservabilityRouteSeed,
@@ -3167,12 +3168,18 @@ export default function AIAssistant() {
       return;
     }
 
-    await saveStructuredRecordMutation.mutateAsync(payload);
+    const savedRecord = await saveStructuredRecordMutation.mutateAsync(payload);
     setLocallyCapturedStructuredRunIds(current => {
       const next = new Set(current);
       next.add(run.id);
       return next;
     });
+    if (typeof savedRecord?.id === "number") {
+      toast.success(`已保存结构化记录：${payload.title}，正在打开记录`);
+      setLocation(buildCustomRecordsHref({ recordId: savedRecord.id }));
+      return;
+    }
+
     toast.success(`已保存结构化记录：${payload.title}`);
   };
 
