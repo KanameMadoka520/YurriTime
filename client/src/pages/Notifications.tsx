@@ -150,7 +150,6 @@ export default function Notifications() {
         utils.ai.listRuns.invalidate(),
         utils.automation.listJobs.invalidate(),
       ]);
-      toast.success("审批草稿已直接写入系统");
     },
     onError: error => toast.error(error.message),
   });
@@ -164,11 +163,10 @@ export default function Notifications() {
           utils.pomodoro.list.invalidate(),
           utils.sleep.list.invalidate(),
           utils.schedule.list.invalidate(),
-          utils.dailyGoal.list.invalidate(),
-          utils.ai.listRuns.invalidate(),
-          utils.automation.listJobs.invalidate(),
-        ]);
-        toast.success(`已批量确认 ${result.confirmedCount} 份审批草稿`);
+        utils.dailyGoal.list.invalidate(),
+        utils.ai.listRuns.invalidate(),
+        utils.automation.listJobs.invalidate(),
+      ]);
       },
       onError: error => toast.error(error.message),
     }
@@ -403,7 +401,11 @@ export default function Notifications() {
             automationJobId: result.id,
           })
         : null;
-    toast.success("自动化任务已重新加入执行队列");
+    toast.success(
+      targetHref
+        ? "自动化任务已重新加入执行队列，正在打开任务"
+        : "自动化任务已重新加入执行队列"
+    );
     const notificationIdsToMarkRead =
       getLatestVisibleFailureNotificationIdsForRules([input.ruleId]);
     if (notificationIdsToMarkRead.length > 0) {
@@ -461,6 +463,11 @@ export default function Notifications() {
       );
     }
 
+    toast.success(
+      targetHref
+        ? "审批草稿已直接写入系统，正在打开结果"
+        : "审批草稿已直接写入系统"
+    );
     if (targetHref) {
       setLocation(targetHref);
     }
@@ -544,6 +551,11 @@ export default function Notifications() {
       );
     }
 
+    toast.success(
+      targetHref
+        ? `已批量确认 ${selectedApprovalRunIds.length} 份审批草稿，正在打开结果`
+        : `已批量确认 ${selectedApprovalRunIds.length} 份审批草稿`
+    );
     if (targetHref) {
       setLocation(targetHref);
     }
@@ -564,7 +576,11 @@ export default function Notifications() {
         });
       }
     }
-    toast.success(`已将${selectedFailedRuleIds.length}条规则重新加入执行队列`);
+    toast.success(
+      targetHref
+        ? `已将${selectedFailedRuleIds.length}条规则重新加入执行队列，正在打开任务`
+        : `已将${selectedFailedRuleIds.length}条规则重新加入执行队列`
+    );
     try {
       await markManyRead(selectedFailedNotificationIdsToMarkRead);
     } catch (error) {

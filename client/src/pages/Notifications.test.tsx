@@ -409,7 +409,7 @@ describe("Notifications", () => {
       expect(mocks.invalidateRuns).toHaveBeenCalled();
       expect(mocks.invalidateAutomationJobs).toHaveBeenCalled();
       expect(mocks.toast.success).toHaveBeenCalledWith(
-        "审批草稿已直接写入系统"
+        "审批草稿已直接写入系统，正在打开结果"
       );
       expect(mocks.markRead).toHaveBeenCalledWith("approval:run_1");
       expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=21");
@@ -500,7 +500,7 @@ describe("Notifications", () => {
       expect(mocks.invalidateRuns).toHaveBeenCalled();
       expect(mocks.invalidateAutomationJobs).toHaveBeenCalled();
       expect(mocks.toast.success).toHaveBeenCalledWith(
-        "审批草稿已直接写入系统"
+        "审批草稿已直接写入系统，正在打开结果"
       );
       expect(mocks.markRead).toHaveBeenCalledWith("approval:run_1");
       expect(mocks.toast.error).toHaveBeenCalledWith(
@@ -565,7 +565,7 @@ describe("Notifications", () => {
       expect(mocks.invalidateRuns).toHaveBeenCalled();
       expect(mocks.invalidateAutomationJobs).toHaveBeenCalled();
       expect(mocks.toast.success).toHaveBeenCalledWith(
-        "已批量确认 1 份审批草稿"
+        "已批量确认 1 份审批草稿，正在打开结果"
       );
       expect(mocks.markManyRead).toHaveBeenCalledWith(["approval:run_1"]);
       expect(mocks.toast.error).toHaveBeenCalledWith(
@@ -1073,7 +1073,7 @@ describe("Notifications", () => {
         ruleId: "rule_1",
       });
       expect(mocks.toast.success).toHaveBeenCalledWith(
-        "已将1条规则重新加入执行队列"
+        "已将1条规则重新加入执行队列，正在打开任务"
       );
       expect(mocks.markManyRead).toHaveBeenCalledWith([
         "automation-failed:job_new",
@@ -1252,7 +1252,7 @@ describe("Notifications", () => {
         ruleId: "rule_1",
       });
       expect(mocks.toast.success).toHaveBeenCalledWith(
-        "自动化任务已重新加入执行队列"
+        "自动化任务已重新加入执行队列，正在打开任务"
       );
       expect(mocks.markManyRead).toHaveBeenCalledWith([
         "automation-failed:job_new",
