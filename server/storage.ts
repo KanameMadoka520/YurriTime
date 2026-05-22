@@ -1,12 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import {
-  DeleteObjectCommand,
-  GetObjectCommand,
-  PutObjectCommand,
-  S3Client,
-} from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { ENV } from "./_core/env";
 import {
   systemStorageHealthSchema,
@@ -26,6 +19,16 @@ type S3StorageConfig = {
 };
 
 type StorageDriver = "forge" | "local" | "s3";
+
+type S3Sdk = {
+  DeleteObjectCommand: typeof import("@aws-sdk/client-s3").DeleteObjectCommand;
+  GetObjectCommand: typeof import("@aws-sdk/client-s3").GetObjectCommand;
+  PutObjectCommand: typeof import("@aws-sdk/client-s3").PutObjectCommand;
+  S3Client: typeof import("@aws-sdk/client-s3").S3Client;
+  getSignedUrl: typeof import("@aws-sdk/s3-request-presigner").getSignedUrl;
+};
+
+let s3SdkPromise: Promise<S3Sdk> | null = null;
 
 function getStorageConfig(): StorageConfig {
   const baseUrl = ENV.forgeApiUrl;
@@ -69,7 +72,24 @@ function getS3StorageConfig(): S3StorageConfig {
   };
 }
 
-function createS3Client(config: S3StorageConfig) {
+async function getS3Sdk(): Promise<S3Sdk> {
+  if (!s3SdkPromise) {
+    s3SdkPromise = Promise.all([
+      import("@aws-sdk/client-s3"),
+      import("@aws-sdk/s3-request-presigner"),
+    ]).then(([clientS3, presigner]) => ({
+      DeleteObjectCommand: clientS3.DeleteObjectCommand,
+      GetObjectCommand: clientS3.GetObjectCommand,
+      PutObjectCommand: clientS3.PutObjectCommand,
+      S3Client: clientS3.S3Client,
+      getSignedUrl: presigner.getSignedUrl,
+    }));
+  }
+  return s3SdkPromise;
+}
+
+async function createS3Client(config: S3StorageConfig) {
+  const { S3Client } = await getS3Sdk();
   return new S3Client({
     region: config.region,
     endpoint: config.endpoint ?? undefined,
@@ -203,7 +223,8 @@ async function storagePutS3(
   contentType: string
 ) {
   const config = getS3StorageConfig();
-  const client = createS3Client(config);
+  const { PutObjectCommand } = await getS3Sdk();
+  const client = await createS3Client(config);
   const key = assertSafeKey(relKey);
   const body =
     typeof data === "string" ? Buffer.from(data) : Buffer.from(data as Uint8Array);
@@ -262,7 +283,8 @@ async function storageGetS3(
     };
   }
 
-  const client = createS3Client(config);
+  const { GetObjectCommand, getSignedUrl } = await getS3Sdk();
+  const client = await createS3Client(config);
   const url = await getSignedUrl(
     client,
     new GetObjectCommand({
@@ -296,7 +318,8 @@ async function storageDeleteS3(
   relKey: string
 ): Promise<{ key: string; deleted: boolean }> {
   const config = getS3StorageConfig();
-  const client = createS3Client(config);
+  const { DeleteObjectCommand } = await getS3Sdk();
+  const client = await createS3Client(config);
   const key = assertSafeKey(relKey);
   await client.send(
     new DeleteObjectCommand({

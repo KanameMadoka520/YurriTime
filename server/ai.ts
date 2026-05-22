@@ -2,8 +2,6 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { PDFParse } from "pdf-parse";
-import { createWorker } from "tesseract.js";
 import { z } from "zod";
 import type {
   InsertContest,
@@ -142,6 +140,24 @@ import {
   getUploadsPublicRoot,
   storageGet,
 } from "./storage";
+
+let pdfParseModulePromise: Promise<typeof import("pdf-parse")> | null = null;
+let tesseractModulePromise: Promise<typeof import("tesseract.js")> | null =
+  null;
+
+async function getPdfParseModule() {
+  if (!pdfParseModulePromise) {
+    pdfParseModulePromise = import("pdf-parse");
+  }
+  return pdfParseModulePromise;
+}
+
+async function getTesseractModule() {
+  if (!tesseractModulePromise) {
+    tesseractModulePromise = import("tesseract.js");
+  }
+  return tesseractModulePromise;
+}
 
 const AI_CONFIG_SETTING_KEY = "ai-config-v1";
 const AI_CONFIG_PROFILES_SETTING_KEY = "ai-config-profiles-v2";
@@ -2489,6 +2505,7 @@ async function extractPdfText(data: Buffer, fileSize: number) {
     throw new Error("当前仅支持 8MB 以内的 PDF 文本提取");
   }
 
+  const { PDFParse } = await getPdfParseModule();
   const parser = new PDFParse({ data });
   try {
     const result = await parser.getText();
@@ -2527,6 +2544,7 @@ async function extractImageText(
   }
 
   return withTempFileFromBuffer(data, filename, async absPath => {
+    const { createWorker } = await getTesseractModule();
     const worker = await createWorker("eng+chi_sim");
     try {
       const result = await worker.recognize(absPath);
