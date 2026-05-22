@@ -472,6 +472,78 @@ describe("CustomRecords", () => {
     );
   });
 
+  it("clears active filters and highlights an updated manual record when edits would hide it", async () => {
+    mocks.customRecordUpdateMutateAsync.mockImplementationOnce(async input => {
+      mocks.customRecords = mocks.customRecords.map(record =>
+        (record as { id: number }).id === input.id
+          ? {
+              ...record,
+              date: input.date,
+              title: input.title,
+              recordType: input.recordType,
+              value: input.value ?? null,
+              unit: input.unit ?? "",
+              tags: input.tags ?? [],
+              notes: input.notes ?? "",
+            }
+          : record
+      );
+      return {};
+    });
+
+    render(<CustomRecords />);
+
+    const recordSearchInput = screen.getByPlaceholderText(
+      /搜索记录标题、类型、标签、备注/
+    ) as HTMLInputElement;
+    fireEvent.change(recordSearchInput, {
+      target: { value: "目标页" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "project" }));
+
+    const recordItem = screen.getByTestId("custom-record-item-21");
+    fireEvent.click(within(recordItem).getAllByRole("button")[1]!);
+
+    fireEvent.change(screen.getByLabelText("记录类型"), {
+      target: { value: "reading" },
+    });
+    fireEvent.change(screen.getByLabelText("标题"), {
+      target: { value: "晨间复盘" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "更新记录" }));
+
+    await waitFor(() => {
+      expect(mocks.customRecordUpdateMutateAsync).toHaveBeenCalledWith({
+        id: 21,
+        date: "2026-04-17",
+        recordType: "reading",
+        title: "晨间复盘",
+        value: null,
+        unit: undefined,
+        tags: ["project"],
+        notes: undefined,
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("custom-record-item-21").textContent).toContain(
+        "晨间复盘"
+      );
+    });
+
+    expect(recordSearchInput.value).toBe("");
+    expect(screen.getByTestId("custom-record-item-22")).toBeTruthy();
+    expect(
+      screen
+        .getByTestId("custom-record-item-21")
+        .getAttribute("data-highlighted")
+    ).toBe("true");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "自定义记录已更新，已清空当前筛选并定位到记录"
+    );
+  });
+
   it("shows required template progress and locates missing fields before saving", async () => {
     window.history.replaceState({}, "", "/records?templateId=starter_project");
 
@@ -1452,7 +1524,9 @@ describe("CustomRecords", () => {
       defaultUnit: "hours",
       defaultTags: ["sleep", "health"],
     });
-    expect(mocks.toast.success).toHaveBeenCalledWith("模板已创建");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "模板已创建，已清空当前筛选并定位到模板"
+    );
     await waitFor(() => {
       expect(templateSearchInput.value).toBe("");
     });
@@ -1597,7 +1671,9 @@ describe("CustomRecords", () => {
       defaultUnit: "step",
       defaultTags: ["project", "focus"],
     });
-    expect(mocks.toast.success).toHaveBeenCalledWith("模板已更新");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "模板已更新，已清空当前筛选并定位到模板"
+    );
     await waitFor(() => {
       expect(templateSearchInput.value).toBe("");
     });
@@ -1634,7 +1710,9 @@ describe("CustomRecords", () => {
     fireEvent.click(screen.getByRole("button", { name: "更新模板" }));
 
     await waitFor(() => {
-      expect(mocks.toast.success).toHaveBeenCalledWith("模板已更新");
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "模板已更新，已定位到模板"
+      );
     });
 
     mocks.settingsSetMutateAsync.mockClear();

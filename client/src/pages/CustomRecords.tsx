@@ -831,7 +831,7 @@ export default function CustomRecords() {
     highlightRecordId != null &&
     filteredRecords.some(record => record.id === highlightRecordId);
 
-  const revealCreatedRecord = (
+  const revealRecord = (
     recordId: number | null | undefined,
     payload: Pick<
       CustomRecordActionRecord,
@@ -841,7 +841,8 @@ export default function CustomRecords() {
       tags: string[];
       notes?: string;
     },
-    successMessage: string
+    successMessage: string,
+    mode: "created" | "updated"
   ) => {
     if (typeof recordId !== "number") {
       toast.success(successMessage);
@@ -872,15 +873,45 @@ export default function CustomRecords() {
     setHighlightRecordId(recordId);
     toast.success(
       isVisibleWithinCurrentView
-        ? `${successMessage}，已定位到新记录`
-        : `${successMessage}，已清空当前筛选并定位到新记录`
+        ? `${successMessage}，已定位到${mode === "created" ? "新记录" : "记录"}`
+        : `${successMessage}，已清空当前筛选并定位到${mode === "created" ? "新记录" : "记录"}`
     );
   };
 
-  const revealImportedTemplate = (
+  const revealCreatedRecord = (
+    recordId: number | null | undefined,
+    payload: Pick<
+      CustomRecordActionRecord,
+      "date" | "recordType" | "title" | "value"
+    > & {
+      unit?: string;
+      tags: string[];
+      notes?: string;
+    },
+    successMessage: string
+  ) => {
+    revealRecord(recordId, payload, successMessage, "created");
+  };
+
+  const revealUpdatedRecord = (
+    recordId: number | null | undefined,
+    payload: Pick<
+      CustomRecordActionRecord,
+      "date" | "recordType" | "title" | "value"
+    > & {
+      unit?: string;
+      tags: string[];
+      notes?: string;
+    },
+    successMessage: string
+  ) => {
+    revealRecord(recordId, payload, successMessage, "updated");
+  };
+
+  const revealTemplateCard = (
     template: CustomRecordTemplate | null | undefined
   ) => {
-    if (!template) return;
+    if (!template) return false;
 
     const category = inferCustomRecordTemplateCategory(template);
     const usageStats = templateUsageStatsById.get(template.id);
@@ -910,6 +941,24 @@ export default function CustomRecords() {
     }
 
     setHighlightTemplateCardId(template.id);
+    return isVisibleWithinCurrentLibrary;
+  };
+
+  const revealSavedTemplate = (
+    template: CustomRecordTemplate | null | undefined,
+    successMessage: string
+  ) => {
+    const isVisibleWithinCurrentLibrary = revealTemplateCard(template);
+    if (!template) {
+      toast.success(successMessage);
+      return;
+    }
+
+    toast.success(
+      isVisibleWithinCurrentLibrary
+        ? `${successMessage}，已定位到模板`
+        : `${successMessage}，已清空当前筛选并定位到模板`
+    );
   };
 
   const summary = useMemo(() => {
@@ -1183,7 +1232,7 @@ export default function CustomRecords() {
         id: editingId,
         ...payload,
       });
-      toast.success("自定义记录已更新");
+      revealUpdatedRecord(editingId, payload, "自定义记录已更新");
     }
 
     setDialogOpen(false);
@@ -1264,7 +1313,7 @@ export default function CustomRecords() {
         id: templateEntryEditingId,
         ...payload,
       });
-      toast.success("模板记录已更新");
+      revealUpdatedRecord(templateEntryEditingId, payload, "模板记录已更新");
     }
 
     setTemplateEntryOpen(false);
@@ -1310,11 +1359,13 @@ export default function CustomRecords() {
 
     try {
       await persistTemplates(nextTemplates);
-      revealImportedTemplate(normalizedTemplate);
+      revealSavedTemplate(
+        normalizedTemplate,
+        editingTemplateId == null ? "模板已创建" : "模板已更新"
+      );
       setTemplateEditorOpen(false);
       setEditingTemplateId(null);
       setTemplateForm(createDefaultTemplate());
-      toast.success(editingTemplateId == null ? "模板已创建" : "模板已更新");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "模板保存失败");
     }
@@ -1428,7 +1479,7 @@ export default function CustomRecords() {
         return;
       }
       if (importedPackage.templates.length === 1) {
-        revealImportedTemplate(
+        revealTemplateCard(
           nextTemplates.find(
             template => template.id === importedPackage.templates[0]?.id
           ) ?? importedPackage.templates[0]
