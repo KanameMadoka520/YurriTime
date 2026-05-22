@@ -1333,6 +1333,11 @@ export default function AIAssistant() {
   const saveConfigMutation = trpc.ai.setConfig.useMutation({
     onSuccess: async (result, variables) => {
       await utils.ai.getConfig.invalidate();
+      const revealsSavedProfile =
+        (variables?.action === "upsert" ||
+          variables?.action === "clone-profile" ||
+          variables?.action === "set-primary") &&
+        Boolean(result.activeProfileId);
       if (
         variables?.action === "upsert" ||
         variables?.action === "clone-profile" ||
@@ -1341,7 +1346,9 @@ export default function AIAssistant() {
         setEditingProfileId(result.activeProfileId ?? null);
       }
       setForm(prev => ({ ...prev, apiKey: "" }));
-      toast.success("AI 配置已保存");
+      toast.success(
+        revealsSavedProfile ? "AI 配置已保存，已定位到当前档案" : "AI 配置已保存"
+      );
     },
     onError: error => toast.error(error.message),
   });

@@ -1252,7 +1252,9 @@ describe("AIAssistant route hydration", () => {
           .getAttribute("data-is-new-draft")
       ).toBe("false");
     });
-    expect(mocks.toast.success).toHaveBeenCalledWith("AI 配置已保存");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "AI 配置已保存，已定位到当前档案"
+    );
   });
 
   it("switches the edited provider to the new clone after cloning a profile", async () => {
@@ -1308,6 +1310,9 @@ describe("AIAssistant route hydration", () => {
           .getAttribute("data-editing-profile-id")
       ).toBe("profile_clone_1");
     });
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "AI 配置已保存，已定位到当前档案"
+    );
   });
 
   it("switches the edited provider to the new primary after setting it", async () => {
@@ -1384,6 +1389,9 @@ describe("AIAssistant route hydration", () => {
           .getAttribute("data-editing-profile-id")
       ).toBe("profile-2");
     });
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "AI 配置已保存，已定位到当前档案"
+    );
   });
 
   it("focuses the applied automation rule after accepting a learning recommendation", async () => {
