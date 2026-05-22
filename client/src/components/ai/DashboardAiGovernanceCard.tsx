@@ -232,6 +232,7 @@ export function DashboardAiGovernanceCard({
   const [routingPatchAppliedCount, setRoutingPatchAppliedCount] = useState<
     number | null
   >(null);
+  const routingPatchResultRef = useRef<HTMLDivElement | null>(null);
   const [persistedObservabilitySeed, setPersistedObservabilitySeed] =
     useState<LearningObservabilityRouteSeed | null>(null);
   const exportActionState = {
@@ -330,6 +331,14 @@ export function DashboardAiGovernanceCard({
     }, 4_000);
     return () => window.clearTimeout(timerId);
   }, [highlightRunLogPresets]);
+
+  useEffect(() => {
+    if (!routingPatchAppliedCount) return;
+    routingPatchResultRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [routingPatchAppliedCount]);
 
   const handleCopyLearningObservabilityHref = async (
     label: string,
@@ -841,6 +850,7 @@ export function DashboardAiGovernanceCard({
                 </div>
                 {routingPatchAppliedCount ? (
                   <div
+                    ref={routingPatchResultRef}
                     className="mt-3 rounded-md border border-emerald-500/20 bg-emerald-500/10 p-3"
                     data-testid="dashboard-ai-governance-routing-patch-result"
                   >

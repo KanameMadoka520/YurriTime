@@ -593,6 +593,14 @@ describe("DashboardAiGovernanceCard", () => {
       })
     );
     expect(onApplyProviderRoutingPatch).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("dashboard-ai-governance-routing-patch-result")
+      ).toBeTruthy();
+    });
+    expect(mocks.scrolledElementIds).toContain(
+      "dashboard-ai-governance-routing-patch-result"
+    );
 
     const actionQueue = screen.getByTestId(
       "dashboard-ai-governance-action-queue"
