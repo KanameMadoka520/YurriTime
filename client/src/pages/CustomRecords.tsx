@@ -1310,6 +1310,7 @@ export default function CustomRecords() {
 
     try {
       await persistTemplates(nextTemplates);
+      revealImportedTemplate(normalizedTemplate);
       setTemplateEditorOpen(false);
       setEditingTemplateId(null);
       setTemplateForm(createDefaultTemplate());

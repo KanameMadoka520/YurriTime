@@ -1397,6 +1397,18 @@ describe("CustomRecords", () => {
   it("creates a new template from the template editor and persists it", async () => {
     render(<CustomRecords />);
 
+    const templateFilterPanel = screen.getByTestId(
+      "custom-record-template-library-filters"
+    );
+    const templateSearchInput = within(
+      templateFilterPanel
+    ).getByPlaceholderText(
+      "搜索模板、记录类型、字段、标签，例如：阅读 摘录 / 健康 恢复 / AI 证据"
+    ) as HTMLInputElement;
+    fireEvent.change(templateSearchInput, {
+      target: { value: "隐藏新模板的查询" },
+    });
+
     fireEvent.click(screen.getByRole("button", { name: "新建模板" }));
 
     fireEvent.change(screen.getByLabelText("模板名称"), {
@@ -1441,6 +1453,22 @@ describe("CustomRecords", () => {
       defaultTags: ["sleep", "health"],
     });
     expect(mocks.toast.success).toHaveBeenCalledWith("模板已创建");
+    await waitFor(() => {
+      expect(templateSearchInput.value).toBe("");
+    });
+    await waitFor(() => {
+      expect(
+        screen
+          .getByTestId(`custom-record-template-card-${createdTemplate?.id}`)
+          .getAttribute("data-highlighted-template-card")
+      ).toBe("true");
+    });
+    await waitFor(() => {
+      expect(mocks.scrollIntoView).toHaveBeenCalled();
+    });
+    expect(mocks.scrolledElementIds).toContain(
+      `custom-record-template-card-${createdTemplate?.id}`
+    );
   });
 
   it("adds preset template fields with unique keys from the editor", async () => {
@@ -1519,6 +1547,18 @@ describe("CustomRecords", () => {
       screen.getByTestId("custom-record-template-edit-button-starter_project")
     );
 
+    const templateFilterPanel = screen.getByTestId(
+      "custom-record-template-library-filters"
+    );
+    const templateSearchInput = within(
+      templateFilterPanel
+    ).getByPlaceholderText(
+      "搜索模板、记录类型、字段、标签，例如：阅读 摘录 / 健康 恢复 / AI 证据"
+    ) as HTMLInputElement;
+    fireEvent.change(templateSearchInput, {
+      target: { value: "隐藏已编辑模板的查询" },
+    });
+
     expect((screen.getByLabelText("模板名称") as HTMLInputElement).value).toBe(
       "项目节点"
     );
@@ -1558,6 +1598,22 @@ describe("CustomRecords", () => {
       defaultTags: ["project", "focus"],
     });
     expect(mocks.toast.success).toHaveBeenCalledWith("模板已更新");
+    await waitFor(() => {
+      expect(templateSearchInput.value).toBe("");
+    });
+    await waitFor(() => {
+      expect(
+        screen
+          .getByTestId("custom-record-template-card-starter_project")
+          .getAttribute("data-highlighted-template-card")
+      ).toBe("true");
+    });
+    await waitFor(() => {
+      expect(mocks.scrollIntoView).toHaveBeenCalled();
+    });
+    expect(mocks.scrolledElementIds).toContain(
+      "custom-record-template-card-starter_project"
+    );
   });
 
   it("restores a starter template to its default definition instead of deleting it", async () => {
