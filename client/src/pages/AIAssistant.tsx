@@ -1857,7 +1857,8 @@ export default function AIAssistant() {
     onSuccess: async run => {
       await utils.ai.listRuns.invalidate();
       setActiveRunId(run.id);
-      toast.success("草稿已更新");
+      scrollToSection("ai-pending-preview");
+      toast.success("草稿已更新，已定位到草稿");
     },
     onError: error => toast.error(error.message),
   });
