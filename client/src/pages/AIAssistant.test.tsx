@@ -78,6 +78,7 @@ const mocks = vi.hoisted(() => {
     learningCenterState: null as unknown,
     files: [] as unknown[],
     customRecords: [] as unknown[],
+    aiConfigData: null as unknown,
     notificationStateRaw: null as string | null,
     settingsValuesByKey: {} as Record<string, string | null | undefined>,
     settingsSuccessByKey: {} as Record<string, boolean | undefined>,
@@ -89,6 +90,7 @@ const mocks = vi.hoisted(() => {
     runFileWorkflowMutateAsync: vi.fn(),
     generatePlanMutateAsync: vi.fn(),
     runWorkflowMutateAsync: vi.fn(),
+    testConnectionMutateAsync: vi.fn(),
     approveLearningPlanDraftMutateAsync: vi.fn(),
     activateLearningPlanDraftMutateAsync: vi.fn(),
     resolveLearningGovernanceActionMutateAsync: vi.fn(),
@@ -138,6 +140,19 @@ vi.mock("@/components/DeferredSection", () => ({
 
 vi.mock("@/components/ai/AiAutomationPanel", () => ({
   AiAutomationPanel: (props: any) => mocks.aiAutomationPanel(props),
+}));
+
+vi.mock("@/components/ai/AiProviderConfigPanel", () => ({
+  AiProviderConfigPanel: (props: {
+    handleTestConnection?: () => Promise<void>;
+  }) => (
+    <div data-testid="provider-config-panel">
+      <button type="button" onClick={() => void props.handleTestConnection?.()}>
+        trigger-provider-test-connection
+      </button>
+      provider-config-panel
+    </div>
+  ),
 }));
 
 vi.mock("@/components/ai/AiPreviewCard", () => ({
@@ -367,7 +382,7 @@ vi.mock("@/lib/trpc", () => ({
       },
     }),
     ai: {
-      getConfig: { useQuery: () => mocks.createQuery() },
+      getConfig: { useQuery: () => mocks.createQuery(mocks.aiConfigData) },
       getLearningCenter: {
         useQuery: () => mocks.createQuery(mocks.learningCenterState),
       },
@@ -375,7 +390,15 @@ vi.mock("@/lib/trpc", () => ({
         useQuery: () => mocks.createQuery(mocks.runs),
       },
       setConfig: { useMutation: () => mocks.createMutation() },
-      testConnection: { useMutation: () => mocks.createMutation() },
+      testConnection: {
+        useMutation: (
+          options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
+        ) =>
+          mocks.createMutationWithAsyncSpy(
+            mocks.testConnectionMutateAsync,
+            options
+          ),
+      },
       exportConfigPackage: { useMutation: () => mocks.createMutation() },
       importConfigPackage: { useMutation: () => mocks.createMutation() },
       previewInbox: {
@@ -562,6 +585,22 @@ describe("AIAssistant route hydration", () => {
     mocks.setLocation.mockClear();
     mocks.scrollIntoView.mockReset();
     mocks.scrolledElementIds = [];
+    mocks.aiConfigData = {
+      config: {
+        enabled: true,
+        providerType: "openai-compatible-chat",
+        providerLabel: "OpenAI Compatible",
+        baseUrl: "https://api.example.test/v1",
+        model: "gpt-4o-mini",
+        anthropicVersion: "2023-06-01",
+        extraHeadersJson: "",
+        systemPrompt: "",
+        temperature: 0.2,
+      },
+      profiles: [],
+      fallbackProfileIds: [],
+      routingPreferences: {},
+    };
     mocks.learningCenterState = null;
     mocks.settingsGetSetData.mockReset();
     mocks.settingsSetMutate.mockReset();
@@ -574,6 +613,7 @@ describe("AIAssistant route hydration", () => {
     mocks.runFileWorkflowMutateAsync.mockReset();
     mocks.generatePlanMutateAsync.mockReset();
     mocks.runWorkflowMutateAsync.mockReset();
+    mocks.testConnectionMutateAsync.mockReset();
     mocks.approveLearningPlanDraftMutateAsync.mockReset();
     mocks.activateLearningPlanDraftMutateAsync.mockReset();
     mocks.resolveLearningGovernanceActionMutateAsync.mockReset();
@@ -606,6 +646,13 @@ describe("AIAssistant route hydration", () => {
     });
     mocks.runWorkflowMutateAsync.mockResolvedValue({
       id: "run_workflow_1",
+    });
+    mocks.testConnectionMutateAsync.mockResolvedValue({
+      ok: true,
+      message: "READY",
+      run: {
+        id: "run_config_test_1",
+      },
     });
     mocks.approveLearningPlanDraftMutateAsync.mockResolvedValue({
       draft: { id: "draft_approve_1" },
@@ -911,13 +958,13 @@ describe("AIAssistant route hydration", () => {
       screen.getByRole("button", { name: "resolve-learning-governance" })
     );
 
-    expect(mocks.resolveLearningGovernanceActionMutateAsync).toHaveBeenCalledWith(
-      {
-        actionId: "gov_resolve_1",
-        outcome: "approved",
-        idempotencyKey: expect.stringMatching(/^learning-governance-/),
-      }
-    );
+    expect(
+      mocks.resolveLearningGovernanceActionMutateAsync
+    ).toHaveBeenCalledWith({
+      actionId: "gov_resolve_1",
+      outcome: "approved",
+      idempotencyKey: expect.stringMatching(/^learning-governance-/),
+    });
     await waitFor(() => {
       const routeSeedPayload = screen
         .getByTestId("learning-plan-center")
@@ -929,6 +976,51 @@ describe("AIAssistant route hydration", () => {
       });
     });
     expect(mocks.scrolledElementIds).toContain("ai-learning-plan-center");
+  });
+
+  it("opens the run log after a successful provider connection test", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "trigger-provider-test-connection" })
+    );
+
+    expect(mocks.testConnectionMutateAsync).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(
+        screen.getByText("run-log").getAttribute("data-active-run-id")
+      ).toBe("run_config_test_1");
+    });
+    expect(mocks.scrolledElementIds).toContain("ai-run-log");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "连接测试成功，正在打开运行日志"
+    );
+  });
+
+  it("opens the run log after a failed provider connection test", async () => {
+    mocks.testConnectionMutateAsync.mockResolvedValueOnce({
+      ok: false,
+      message: "连接超时",
+      run: {
+        id: "run_config_test_fail_1",
+      },
+    });
+
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "trigger-provider-test-connection" })
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("run-log").getAttribute("data-active-run-id")
+      ).toBe("run_config_test_fail_1");
+    });
+    expect(mocks.scrolledElementIds).toContain("ai-run-log");
+    expect(mocks.toast.error).toHaveBeenCalledWith(
+      "连接超时，正在打开运行日志"
+    );
   });
 
   it("focuses the applied automation rule after accepting a learning recommendation", async () => {

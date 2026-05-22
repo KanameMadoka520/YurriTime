@@ -1353,10 +1353,17 @@ export default function AIAssistant() {
   const testConnectionMutation = trpc.ai.testConnection.useMutation({
     onSuccess: async result => {
       await utils.ai.listRuns.invalidate();
+      if (result.run?.id) {
+        setActiveRunId(result.run.id);
+        scrollToSection("ai-run-log", {
+          remainingAttempts: 6,
+          retryMs: 80,
+        });
+      }
       if (result.ok) {
-        toast.success("连接测试成功");
+        toast.success("连接测试成功，正在打开运行日志");
       } else {
-        toast.error(result.message);
+        toast.error(`${result.message}，正在打开运行日志`);
       }
     },
     onError: error => toast.error(error.message),
