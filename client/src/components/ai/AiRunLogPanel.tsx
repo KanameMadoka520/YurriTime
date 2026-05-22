@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   buildAiCopyInteraction,
   buildAiExportInteractions,
@@ -238,6 +238,11 @@ export function AiRunLogPanel({
   const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
   const [maintenanceResult, setMaintenanceResult] =
     useState<AiRunLogPresetMaintenanceActionResult | null>(null);
+  const maintenanceResultRef = useRef<HTMLDivElement | null>(null);
+  const runLogPresetsSectionRef = useRef<HTMLDivElement | null>(null);
+  const [pendingRunLogPresetReveal, setPendingRunLogPresetReveal] =
+    useState(false);
+  const [highlightRunLogPresets, setHighlightRunLogPresets] = useState(false);
 
   useEffect(() => {
     if (initialFilters?.searchText != null) {
@@ -483,6 +488,32 @@ export function AiRunLogPanel({
   }, [editingPresetId, runLogPresets]);
 
   useEffect(() => {
+    if (!maintenanceResult) return;
+    maintenanceResultRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [maintenanceResult]);
+
+  useEffect(() => {
+    if (!pendingRunLogPresetReveal || runLogPresets.length === 0) return;
+    runLogPresetsSectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+    setHighlightRunLogPresets(true);
+    setPendingRunLogPresetReveal(false);
+  }, [pendingRunLogPresetReveal, runLogPresets.length]);
+
+  useEffect(() => {
+    if (!highlightRunLogPresets) return;
+    const timerId = window.setTimeout(() => {
+      setHighlightRunLogPresets(false);
+    }, 4_000);
+    return () => window.clearTimeout(timerId);
+  }, [highlightRunLogPresets]);
+
+  useEffect(() => {
     setExpandedDateGroups(current => {
       const allowed = new Set(groupedRuns.map(group => group.dateKey));
       const next = current.filter(dateKey => allowed.has(dateKey));
@@ -541,6 +572,7 @@ export function AiRunLogPanel({
       state: currentPresetState,
     });
     setPresetLabelInput("");
+    setPendingRunLogPresetReveal(true);
   };
 
   const handleCleanupStaleRunLogPresets = async () => {
@@ -986,7 +1018,13 @@ export function AiRunLogPanel({
               }
             >
               <div
-                className="rounded-xl border border-border/50 bg-background/40 p-3"
+                ref={runLogPresetsSectionRef}
+                className={
+                  highlightRunLogPresets
+                    ? "rounded-xl border border-amber-300 bg-amber-50/80 p-3 dark:border-amber-700 dark:bg-amber-950/20"
+                    : "rounded-xl border border-border/50 bg-background/40 p-3"
+                }
+                data-focus-target={highlightRunLogPresets ? "true" : "false"}
                 data-testid="ai-run-log-presets"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -994,6 +1032,11 @@ export function AiRunLogPanel({
                     <p className="text-sm font-medium text-foreground">
                       日志视图预设
                     </p>
+                    {highlightRunLogPresets ? (
+                      <p className="text-xs font-medium text-amber-800 dark:text-amber-200">
+                        已定位到日志视图预设，可继续打开、固定或整理这些筛选。
+                      </p>
+                    ) : null}
                     <p className="text-xs text-muted-foreground">
                       把当前筛选保存下来，后续一键回到同一类日志诊断视图。
                     </p>
@@ -1110,6 +1153,7 @@ export function AiRunLogPanel({
                     ) : null}
                     {maintenanceResult ? (
                       <div
+                        ref={maintenanceResultRef}
                         className="mt-3 rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3"
                         data-testid="ai-run-log-preset-maintenance-result"
                       >

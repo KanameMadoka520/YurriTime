@@ -1,5 +1,6 @@
 import * as React from "react";
 import {
+  beforeEach,
   fireEvent,
   render,
   screen,
@@ -18,6 +19,25 @@ const provider: AiRunRecord["provider"] = {
   model: "gpt-4.1-mini",
   configFingerprint: "test",
 };
+
+const scrollState = {
+  scrollIntoView: vi.fn(),
+  scrolledElementIds: [] as string[],
+};
+
+beforeEach(() => {
+  scrollState.scrollIntoView.mockReset();
+  scrollState.scrolledElementIds = [];
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    configurable: true,
+    value: function scrollIntoView(this: HTMLElement) {
+      scrollState.scrolledElementIds.push(
+        this.getAttribute("data-testid") ?? this.id ?? this.tagName
+      );
+      scrollState.scrollIntoView();
+    },
+  });
+});
 
 function createRun(overrides: Partial<AiRunRecord>): AiRunRecord {
   return {
@@ -351,7 +371,11 @@ describe("AiRunLogPanel", () => {
           scope: "has-error",
         }),
       });
+      expect(scrollState.scrolledElementIds).toContain("ai-run-log-presets");
     });
+    const presetPanel = screen.getByTestId("ai-run-log-presets");
+    expect(presetPanel.getAttribute("data-focus-target")).toBe("true");
+    expect(presetPanel.textContent).toContain("已定位到日志视图预设");
 
     fireEvent.click(
       screen.getByRole("button", { name: "固定日志预设 规划失败" })
@@ -534,6 +558,9 @@ describe("AiRunLogPanel", () => {
     expect(cleanupResult.textContent).toContain("维护结果");
     expect(cleanupResult.textContent).toContain("已移除 1 个长期未用预设");
     expect(cleanupResult.textContent).toContain("旧规划失败");
+    expect(scrollState.scrolledElementIds).toContain(
+      "ai-run-log-preset-maintenance-result"
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "合并重复筛选" }));
     expect(onMergeDuplicateRunLogPresets).toHaveBeenCalledTimes(1);
