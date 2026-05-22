@@ -970,6 +970,9 @@ describe("AIAssistant route hydration", () => {
         jobId: "job_manual_rule_1",
       });
     });
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "自动化任务已加入执行队列，正在打开任务"
+    );
     expect(mocks.scrolledElementIds).toContain("ai-automation-panel");
   });
 

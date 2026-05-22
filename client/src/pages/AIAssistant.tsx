@@ -1699,7 +1699,7 @@ export default function AIAssistant() {
     onError: error => toast.error(error.message),
   });
   const runAutomationRuleNowMutation = trpc.automation.runRuleNow.useMutation({
-    onSuccess: async () => {
+    onSuccess: async job => {
       await Promise.all([
         utils.automation.listJobs.invalidate(),
         utils.automation.listEvaluations.invalidate(),
@@ -1709,7 +1709,11 @@ export default function AIAssistant() {
       ]);
       const latestAssets = await aiAssetsQuery.refetch();
       setWorkspaceAssets(parseAiWorkspaceAssets(latestAssets.data));
-      toast.success("自动化任务已加入执行队列");
+      toast.success(
+        job?.id
+          ? "自动化任务已加入执行队列，正在打开任务"
+          : "自动化任务已加入执行队列"
+      );
     },
     onError: error => toast.error(error.message),
   });
