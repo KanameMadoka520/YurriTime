@@ -87,14 +87,14 @@ vi.mock("@/lib/trpc", () => ({
     ai: {
       confirmRun: {
         useMutation: (options: {
-          onSuccess?: () => void | Promise<void>;
+          onSuccess?: (result: any) => void | Promise<void>;
           onError?: (error: Error) => void;
         }) => ({
           isPending: false,
           mutateAsync: async (input: { runId: string }) => {
             try {
               const result = await mocks.confirmRunMutateAsync(input);
-              await options.onSuccess?.();
+              await options.onSuccess?.(result);
               return result;
             } catch (error) {
               options.onError?.(
@@ -170,7 +170,17 @@ describe("Notifications", () => {
     mocks.markAllRead.mockResolvedValue(undefined);
     mocks.markManyRead.mockResolvedValue(undefined);
     mocks.retryRuleMutateAsync.mockResolvedValue(undefined);
-    mocks.confirmRunMutateAsync.mockResolvedValue(undefined);
+    mocks.confirmRunMutateAsync.mockResolvedValue({
+      id: "run_1",
+      appliedOperations: [
+        {
+          kind: "addCustomRecord",
+          entityId: 21,
+          label: "保存项目节点",
+          undoSnapshot: null,
+        },
+      ],
+    });
     mocks.confirmRunsBatchMutateAsync.mockResolvedValue({
       confirmedCount: 1,
     });
@@ -298,7 +308,15 @@ describe("Notifications", () => {
   });
 
   it("quick confirms an approval, refreshes dependent data, and only then marks it read", async () => {
-    const deferred = createDeferred<void>();
+    const deferred = createDeferred<{
+      id: string;
+      appliedOperations: Array<{
+        kind: "addCustomRecord";
+        entityId: number;
+        label: string;
+        undoSnapshot: null;
+      }>;
+    }>();
     mocks.confirmRunMutateAsync.mockImplementationOnce(() => deferred.promise);
     mocks.useNotificationCenter.mockReturnValue({
       items: [
@@ -332,7 +350,17 @@ describe("Notifications", () => {
     expect(mocks.markRead).not.toHaveBeenCalled();
     expect(mocks.setLocation).not.toHaveBeenCalled();
 
-    deferred.resolve();
+    deferred.resolve({
+      id: "run_1",
+      appliedOperations: [
+        {
+          kind: "addCustomRecord",
+          entityId: 21,
+          label: "保存项目节点",
+          undoSnapshot: null,
+        },
+      ],
+    });
 
     await waitFor(() => {
       expect(mocks.invalidateCustomRecords).toHaveBeenCalled();
@@ -340,6 +368,7 @@ describe("Notifications", () => {
       expect(mocks.invalidateAutomationJobs).toHaveBeenCalled();
       expect(mocks.toast.success).toHaveBeenCalledWith("审批草稿已直接写入系统");
       expect(mocks.markRead).toHaveBeenCalledWith("approval:run_1");
+      expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=21");
     });
   });
 
@@ -427,9 +456,8 @@ describe("Notifications", () => {
       expect(mocks.toast.error).toHaveBeenCalledWith(
         "审批已写入系统，但保存已读状态失败：save failed"
       );
+      expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=21");
     });
-
-    expect(mocks.setLocation).not.toHaveBeenCalled();
   });
 
   it("shows a toast when batch confirm succeeds but saving read state fails", async () => {

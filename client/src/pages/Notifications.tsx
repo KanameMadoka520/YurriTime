@@ -10,13 +10,16 @@ import { useScrollTargetRegistry } from "@/hooks/useScrollTargetRegistry";
 import { useNotificationCenter } from "@/hooks/useNotificationCenter";
 import { formatRunTime } from "@/lib/aiDisplay";
 import { buildAiAssistantHref } from "@/lib/aiAssistantRoute";
+import { buildAlgorithmTrainingHref } from "@/lib/algorithmRoute";
 import { buildProjectsHubHref } from "@/lib/projectsRoute";
+import { buildCustomRecordsHref } from "@/lib/recordsRoute";
 import {
   buildNotificationCenterDigestGroups,
   buildNotificationCenterProjectDigestGroups,
   buildNotificationCenterTriageSummary,
 } from "@/lib/notificationCenter";
 import { trpc } from "@/lib/trpc";
+import type { AiAppliedOperation, AiRunRecord } from "@shared/ai";
 import {
   BellRing,
   CheckCheck,
@@ -77,6 +80,29 @@ function buildProjectAutomationTriageAction(input: {
       automationSourceRecordId: input.projectId,
     }),
   };
+}
+
+function buildAppliedOperationHref(
+  operation: Pick<AiAppliedOperation, "kind" | "entityId">
+) {
+  switch (operation.kind) {
+    case "addContest":
+      return buildAlgorithmTrainingHref({ contestId: operation.entityId });
+    case "addProblem":
+      return buildAlgorithmTrainingHref({ problemId: operation.entityId });
+    case "addCustomRecord":
+      return buildCustomRecordsHref({ recordId: operation.entityId });
+    case "addPomodoroSession":
+      return `/pomodoro?sessionId=${operation.entityId}`;
+    case "addSleepRecord":
+      return `/sleep?sleepId=${operation.entityId}`;
+    case "addScheduleBlock":
+      return `/schedule?blockId=${operation.entityId}`;
+    case "setDailyGoal":
+      return buildAlgorithmTrainingHref({ tab: "overview" });
+    default:
+      return null;
+  }
 }
 
 export default function Notifications() {
@@ -395,8 +421,14 @@ export default function Notifications() {
     notificationId: string;
     runId: string;
   }) => {
+    let targetHref: string | null = null;
     try {
-      await confirmApprovalRunMutation.mutateAsync({ runId: input.runId });
+      const result = await confirmApprovalRunMutation.mutateAsync({
+        runId: input.runId,
+      });
+      if (result.appliedOperations.length === 1) {
+        targetHref = buildAppliedOperationHref(result.appliedOperations[0]!);
+      }
     } catch {
       return;
     }
@@ -409,6 +441,10 @@ export default function Notifications() {
           ? `审批已写入系统，但保存已读状态失败：${error.message}`
           : "审批已写入系统，但保存已读状态失败"
       );
+    }
+
+    if (targetHref) {
+      setLocation(targetHref);
     }
   };
 
