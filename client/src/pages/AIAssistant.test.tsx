@@ -82,6 +82,44 @@ const mocks = vi.hoisted(() => {
       >
         trigger-set-primary-provider
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          props.handleImportJsonChange?.(
+            JSON.stringify({
+              type: "yurritime-ai-provider-config",
+              version: 1,
+              exportedAt: "2026-05-10T12:00:00.000Z",
+              activeProfileId: "profile_imported_1",
+              fallbackProfileIds: [],
+              routingPreferences: {},
+              profiles: [
+                {
+                  id: "profile_imported_1",
+                  enabled: true,
+                  providerType: "openai-compatible-chat",
+                  providerLabel: "Imported Provider",
+                  baseUrl: "https://api.imported.test/v1",
+                  model: "gpt-4.1-mini",
+                  apiKey: "",
+                  anthropicVersion: "2023-06-01",
+                  extraHeadersJson: "",
+                  systemPrompt: "",
+                  temperature: 0.2,
+                },
+              ],
+            })
+          )
+        }
+      >
+        apply-import-provider-config-json
+      </button>
+      <button
+        type="button"
+        onClick={() => void props.handleImportProviderConfigPackage?.()}
+      >
+        trigger-import-provider-config
+      </button>
       provider-config-panel
     </div>
   ));
@@ -147,6 +185,7 @@ const mocks = vi.hoisted(() => {
     generatePlanMutateAsync: vi.fn(),
     runWorkflowMutateAsync: vi.fn(),
     saveConfigMutateAsync: vi.fn(),
+    importConfigPackageMutateAsync: vi.fn(),
     testConnectionMutateAsync: vi.fn(),
     approveLearningPlanDraftMutateAsync: vi.fn(),
     activateLearningPlanDraftMutateAsync: vi.fn(),
@@ -553,7 +592,15 @@ vi.mock("@/lib/trpc", () => ({
           ),
       },
       exportConfigPackage: { useMutation: () => mocks.createMutation() },
-      importConfigPackage: { useMutation: () => mocks.createMutation() },
+      importConfigPackage: {
+        useMutation: (
+          options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
+        ) =>
+          mocks.createMutationWithAsyncSpy(
+            mocks.importConfigPackageMutateAsync,
+            options
+          ),
+      },
       previewInbox: {
         useMutation: (
           options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
@@ -773,6 +820,7 @@ describe("AIAssistant route hydration", () => {
     mocks.generatePlanMutateAsync.mockReset();
     mocks.runWorkflowMutateAsync.mockReset();
     mocks.saveConfigMutateAsync.mockReset();
+    mocks.importConfigPackageMutateAsync.mockReset();
     mocks.testConnectionMutateAsync.mockReset();
     mocks.approveLearningPlanDraftMutateAsync.mockReset();
     mocks.activateLearningPlanDraftMutateAsync.mockReset();
@@ -830,6 +878,13 @@ describe("AIAssistant route hydration", () => {
       run: {
         id: "run_config_test_1",
       },
+    });
+    mocks.importConfigPackageMutateAsync.mockResolvedValue({
+      activeProfileId: "profile_imported_1",
+      profiles: [],
+      fallbackProfileIds: [],
+      routingPreferences: {},
+      config: (mocks.aiConfigData as any)?.config ?? null,
     });
     mocks.approveLearningPlanDraftMutateAsync.mockResolvedValue({
       draft: { id: "draft_approve_1" },
@@ -1391,6 +1446,38 @@ describe("AIAssistant route hydration", () => {
     });
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "AI 配置已保存，已定位到当前档案"
+    );
+  });
+
+  it("focuses the imported provider profile after importing a config package", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "apply-import-provider-config-json" })
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "trigger-import-provider-config" })
+    );
+
+    await waitFor(() => {
+      expect(mocks.importConfigPackageMutateAsync).toHaveBeenCalledWith({
+        payload: expect.objectContaining({
+          type: "yurritime-ai-provider-config",
+          activeProfileId: "profile_imported_1",
+        }),
+        mode: "merge",
+      });
+    });
+
+    await waitFor(() => {
+      expect(
+        screen
+          .getByTestId("provider-config-panel")
+          .getAttribute("data-editing-profile-id")
+      ).toBe("profile_imported_1");
+    });
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "AI Provider 配置已导入，已定位到当前档案"
     );
   });
 

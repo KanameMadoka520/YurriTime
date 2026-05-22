@@ -1359,7 +1359,11 @@ export default function AIAssistant() {
     onSuccess: async result => {
       await utils.ai.getConfig.invalidate();
       setEditingProfileId(result.activeProfileId ?? null);
-      toast.success("AI Provider 配置已导入");
+      toast.success(
+        result.activeProfileId
+          ? "AI Provider 配置已导入，已定位到当前档案"
+          : "AI Provider 配置已导入"
+      );
     },
     onError: error => toast.error(error.message),
   });
