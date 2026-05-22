@@ -3816,7 +3816,7 @@ export default function AIAssistant() {
       })
     );
     scrollToSection("ai-review-planning");
-    toast.success(`已把记忆卡片转成规划目标：${card.title}`);
+    toast.success(`已把记忆卡片转成规划目标：${card.title}，已定位到规划区`);
   };
 
   const handleApplyMemoryToWorkflow = async (card: {
@@ -3848,7 +3848,9 @@ export default function AIAssistant() {
       })
     );
     scrollToSection("ai-alerts-workflow");
-    toast.success(`已把记忆卡片转成工作流目标：${card.title}`);
+    toast.success(
+      `已把记忆卡片转成工作流目标：${card.title}，已定位到工作流区`
+    );
   };
 
   const handleApplyMemoryToRecordPreview = async (card: {

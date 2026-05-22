@@ -433,8 +433,9 @@ vi.mock("@/components/ai/AiAlertsWorkflowPanels", () => ({
   AiAlertsWorkflowPanels: (props: {
     onGenerateAlerts?: () => void;
     onRunWorkflow?: () => void;
+    workflowObjective?: string;
   }) => (
-    <div>
+    <div data-workflow-objective={props.workflowObjective ?? ""}>
       <button type="button" onClick={() => props.onGenerateAlerts?.()}>
         generate-alerts
       </button>
@@ -450,8 +451,9 @@ vi.mock("@/components/ai/AiReviewPlanningPanels", () => ({
   AiReviewPlanningPanels: (props: {
     onGenerateReview?: () => void;
     onGeneratePlan?: () => void;
+    planGoal?: string;
   }) => (
-    <div>
+    <div data-plan-goal={props.planGoal ?? ""}>
       <button type="button" onClick={() => props.onGenerateReview?.()}>
         generate-review-draft
       </button>
@@ -480,6 +482,17 @@ vi.mock("@/components/ai/AiLearningPlanCenter", () => ({
 
 vi.mock("@/components/ai/AiWorkspacePanel", () => ({
   AiWorkspacePanel: (props: {
+    onApplyMemoryToPlanning?: (card: {
+      id: string;
+      title: string;
+      summary: string;
+    }) => void;
+    onApplyMemoryToWorkflow?: (card: {
+      id: string;
+      title: string;
+      summary: string;
+      tags?: string[];
+    }) => void;
     onCreateMemoryAutomationRule?: (input: {
       cardId: string;
       rule: { id: string; label: string };
@@ -499,6 +512,31 @@ vi.mock("@/components/ai/AiWorkspacePanel", () => ({
     }) => void;
   }) => (
     <div>
+      <button
+        type="button"
+        onClick={() =>
+          props.onApplyMemoryToPlanning?.({
+            id: "memory_card_1",
+            title: "睡眠恢复",
+            summary: "先稳定作息，再推进本周计划。",
+          })
+        }
+      >
+        apply-memory-to-planning
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          props.onApplyMemoryToWorkflow?.({
+            id: "memory_card_1",
+            title: "睡眠恢复",
+            summary: "先稳定作息，再推进本周计划。",
+            tags: ["workflow"],
+          })
+        }
+      >
+        apply-memory-to-workflow
+      </button>
       <button
         type="button"
         onClick={() =>
@@ -1809,6 +1847,38 @@ describe("AIAssistant route hydration", () => {
         "导入方案已保存，已定位到方案"
       );
     });
+  });
+
+  it("moves memory card content into planning and focuses the planning section", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "apply-memory-to-planning" })
+    );
+
+    expect(
+      screen.getByText("review-planning").getAttribute("data-plan-goal")
+    ).toContain("围绕记忆卡片「睡眠恢复」的最新复查结论制定下一周计划");
+    expect(mocks.scrolledElementIds).toContain("ai-review-planning");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已把记忆卡片转成规划目标：睡眠恢复，已定位到规划区"
+    );
+  });
+
+  it("moves memory card content into workflow and focuses the workflow section", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "apply-memory-to-workflow" })
+    );
+
+    expect(
+      screen.getByText("alerts-workflow").getAttribute("data-workflow-objective")
+    ).toContain("围绕记忆卡片「睡眠恢复」执行下一步动作");
+    expect(mocks.scrolledElementIds).toContain("ai-alerts-workflow");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已把记忆卡片转成工作流目标：睡眠恢复，已定位到工作流区"
+    );
   });
 
   it("hydrates run log filter params into the run log panel and clears the URL", async () => {
