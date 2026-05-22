@@ -4695,7 +4695,7 @@ export default function AIAssistant() {
     if (removedCount <= 0) return;
     persistAiRunLogPresets(
       nextPresets,
-      `已清理 ${removedCount} 个长期未用的运行日志预设`
+      `已清理 ${removedCount} 个长期未用的运行日志预设，已定位到维护结果`
     );
   };
 
@@ -4705,7 +4705,7 @@ export default function AIAssistant() {
     if (mergedCount <= 0) return;
     persistAiRunLogPresets(
       nextPresets,
-      `已合并 ${mergedCount} 个重复运行日志预设`
+      `已合并 ${mergedCount} 个重复运行日志预设，已定位到维护结果`
     );
   };
 

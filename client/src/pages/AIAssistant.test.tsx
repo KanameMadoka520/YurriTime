@@ -2857,6 +2857,9 @@ describe("AIAssistant route hydration", () => {
       key: AI_RUN_LOG_PRESETS_KEY,
       value: expect.not.stringContaining("旧规划失败"),
     });
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已清理 1 个长期未用的运行日志预设，已定位到维护结果"
+    );
   });
 
   it("merges duplicate run-log presets through the assistant settings workflow", async () => {
@@ -2916,6 +2919,9 @@ describe("AIAssistant route hydration", () => {
       mocks.settingsSetMutate.mock.calls.at(-1)?.[0]?.value ?? ""
     );
     expect(lastSerialized).not.toContain("OpenAI 失败副本");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已合并 1 个重复运行日志预设，已定位到维护结果"
+    );
   });
 
   it("does not rewrite notification state when the active approval preview is already read", async () => {
