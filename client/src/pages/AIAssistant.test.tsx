@@ -256,6 +256,10 @@ vi.mock("@/components/ai/AiPreviewCard", () => ({
       runId: string;
       selectedOperationIndexes: number[];
     }) => void;
+    onConfirmAndOpenNext?: (input: {
+      runId: string;
+      selectedOperationIndexes: number[];
+    }) => void;
   }) => (
     <div>
       {props.run ? (
@@ -270,6 +274,17 @@ vi.mock("@/components/ai/AiPreviewCard", () => ({
             }
           >
             confirm-preview-run
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              props.onConfirmAndOpenNext?.({
+                runId: props.run.id,
+                selectedOperationIndexes: [0],
+              })
+            }
+          >
+            confirm-preview-and-open-next
           </button>
           <button
             type="button"
@@ -3579,6 +3594,93 @@ describe("AIAssistant route hydration", () => {
     expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=123");
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "AI 草稿已写入系统，正在打开结果"
+    );
+  });
+
+  it("keeps the next preview in view when confirming and opening the next draft", async () => {
+    mocks.runs = [
+      {
+        id: "run_preview_1",
+        feature: "planning",
+        status: "preview_ready",
+        createdAt: "2026-05-02T10:00:00.000Z",
+        updatedAt: "2026-05-02T10:00:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "规划目标：推进项目目标页",
+        summary: "待审批项目规划",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: "整理本周目标页收口动作。",
+        error: null,
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "OpenAI",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+        },
+      },
+      {
+        id: "run_preview_2",
+        feature: "planning",
+        status: "preview_ready",
+        createdAt: "2026-05-02T10:01:00.000Z",
+        updatedAt: "2026-05-02T10:01:00.000Z",
+        confirmedAt: null,
+        undoneAt: null,
+        inputText: "规划目标：补测试",
+        summary: "第二份待审批草稿",
+        warnings: [],
+        followUpQuestions: [],
+        artifacts: [],
+        operations: [],
+        appliedOperations: [],
+        responseText: "继续整理后续测试。",
+        error: null,
+        provider: {
+          providerType: "openai-responses",
+          providerLabel: "OpenAI",
+          baseUrl: "https://api.openai.com/v1",
+          model: "gpt-4o-mini",
+        },
+      },
+    ];
+    window.history.replaceState(
+      {},
+      "",
+      "/ai?section=ai-approval-inbox&runId=run_preview_1"
+    );
+
+    render(<AIAssistant />);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "confirm-preview-and-open-next" })
+      ).toBeTruthy();
+    });
+
+    mocks.setLocation.mockClear();
+    fireEvent.click(
+      screen.getByRole("button", { name: "confirm-preview-and-open-next" })
+    );
+
+    await waitFor(() => {
+      expect(mocks.confirmRunMutateAsync).toHaveBeenCalledWith({
+        runId: "run_preview_1",
+        selectedOperationIndexes: [0],
+      });
+      expect(
+        screen.getByTestId("approval-inbox").getAttribute("data-active-run-id")
+      ).toBe("run_preview_2");
+    });
+
+    expect(mocks.setLocation).not.toHaveBeenCalled();
+    expect(mocks.scrolledElementIds).toContain("ai-pending-preview");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "AI 草稿已写入系统，已打开下一份草稿"
     );
   });
 

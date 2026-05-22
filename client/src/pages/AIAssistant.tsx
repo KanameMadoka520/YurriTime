@@ -775,6 +775,9 @@ export default function AIAssistant() {
   const [form, setForm] = useState<AiConfigForm>(createDefaultConfigForm);
   const [draftText, setDraftText] = useState("");
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const confirmPreviewSuccessModeRef = useRef<"default" | "next-preview">(
+    "default"
+  );
   const [reviewPeriod, setReviewPeriod] = useState<"week" | "month">("week");
   const [reviewFocus, setReviewFocus] = useState("");
   const [planHorizon, setPlanHorizon] = useState<"day" | "week">("week");
@@ -1864,8 +1867,14 @@ export default function AIAssistant() {
 
   const confirmMutation = trpc.ai.confirmRun.useMutation({
     onSuccess: async result => {
+      const successMode = confirmPreviewSuccessModeRef.current;
+      confirmPreviewSuccessModeRef.current = "default";
       setActiveRunId(null);
       await invalidateProductData();
+      if (successMode === "next-preview") {
+        toast.success("AI 草稿已写入系统，已打开下一份草稿");
+        return;
+      }
       const targetHref =
         result.appliedOperations.length === 1
           ? buildAppliedOperationHref(result.appliedOperations[0] ?? null)
@@ -2561,7 +2570,12 @@ export default function AIAssistant() {
     selectedOperationIndexes: number[];
   }) => {
     const nextRun = getAiPreviewQueueState(runs, input.runId).nextPreview;
-    await confirmMutation.mutateAsync(input);
+    confirmPreviewSuccessModeRef.current = nextRun ? "next-preview" : "default";
+    try {
+      await confirmMutation.mutateAsync(input);
+    } finally {
+      confirmPreviewSuccessModeRef.current = "default";
+    }
     if (nextRun) {
       setActiveRunId(nextRun.id);
       scrollToSection("ai-pending-preview");
