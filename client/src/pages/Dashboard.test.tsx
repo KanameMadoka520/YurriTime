@@ -1,11 +1,6 @@
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { AI_PLAYBOOK_FAVORITES_KEY } from "@/lib/aiPlaybookFavorites";
 import {
   AI_PLAYBOOK_ROUTINE_PROGRESS_KEY,
@@ -43,6 +38,7 @@ const mocks = vi.hoisted(() => ({
   aiConfigSetData: vi.fn(),
   aiConfigInvalidate: vi.fn(async () => undefined),
   aiConfigSetMutateAsync: vi.fn(async (_variables?: any) => undefined),
+  setLocation: vi.fn(),
   settingsSetData: vi.fn(),
   settingsSetMutate: vi.fn(),
   aiConfigSetOptions: null as null | {
@@ -63,6 +59,7 @@ vi.mock("@/_core/hooks/useAuth", () => ({
 }));
 
 vi.mock("wouter", () => ({
+  useLocation: () => ["/dashboard", mocks.setLocation] as const,
   Link: ({
     href,
     children,
@@ -477,19 +474,18 @@ describe("Dashboard", () => {
         size: 4096,
       },
     ];
-    mocks.settingsValuesByKey[DATA_SAFETY_LOCAL_SETUP_GUIDE_KEY] = JSON.stringify({
-      completedStepIds: ["export-user-data"],
-      updatedAt: "2026-04-20T09:00:00.000Z",
-    });
+    mocks.settingsValuesByKey[DATA_SAFETY_LOCAL_SETUP_GUIDE_KEY] =
+      JSON.stringify({
+        completedStepIds: ["export-user-data"],
+        updatedAt: "2026-04-20T09:00:00.000Z",
+      });
 
     render(<Dashboard />);
 
     const baseline = screen.getByTestId("local-backup-baseline");
     expect(baseline.textContent).toContain("本地安全基线已建立");
     expect(baseline.textContent).toContain("双恢复路径");
-    expect(baseline.textContent).toContain(
-      "本地快照 + 用户导出”的双恢复路径"
-    );
+    expect(baseline.textContent).toContain("本地快照 + 用户导出”的双恢复路径");
     expect(
       screen.getByRole("link", { name: "查看数据安全" }).getAttribute("href")
     ).toBe("/data");
@@ -759,9 +755,7 @@ describe("Dashboard", () => {
       "dashboard-ai-recommendation-analysis"
     );
     expect(analysisPanel.textContent).toContain("推荐分析");
-    expect(analysisPanel.textContent).toContain(
-      "当前推荐和推荐诊断两种视角"
-    );
+    expect(analysisPanel.textContent).toContain("当前推荐和推荐诊断两种视角");
     const exportPanel = within(analysisPanel).getByTestId(
       "dashboard-ai-recommendations-export"
     );
@@ -819,9 +813,7 @@ describe("Dashboard", () => {
       "https://example.test"
     );
     expect(diagnosticsAiHref.pathname).toBe("/ai");
-    expect(diagnosticsAiHref.searchParams.get("action")).toBe(
-      "inbox-preview"
-    );
+    expect(diagnosticsAiHref.searchParams.get("action")).toBe("inbox-preview");
     expect(diagnosticsAiHref.searchParams.get("draftText")).toContain(
       "AI 推荐诊断"
     );
@@ -1615,59 +1607,60 @@ describe("Dashboard", () => {
         },
       },
     ];
-    mocks.settingsValuesByKey[AI_RUN_LOG_PRESETS_KEY] = serializeAiRunLogPresets([
-      {
-        id: "preset-stale",
-        label: "旧规划失败",
-        sourceLabel: "计划生成",
-        sourceType: "route-scope",
-        pinned: false,
-        usageCount: 1,
-        lastOpenedAt: "2026-03-01T00:00:00.000Z",
-        searchText: "timeout",
-        feature: "planning",
-        status: "failed",
-        providerType: "openai-responses",
-        routeScope: "planning",
-        scope: "has-error",
-        createdAt: "2026-03-01T00:00:00.000Z",
-        updatedAt: "2026-03-01T00:00:00.000Z",
-      },
-      {
-        id: "preset-provider",
-        label: "Provider 失败 · OpenAI",
-        sourceLabel: "OpenAI",
-        sourceType: "provider-health",
-        pinned: true,
-        usageCount: 5,
-        lastOpenedAt: "2026-05-04T08:05:00.000Z",
-        searchText: "供应商超时",
-        feature: "all",
-        status: "failed",
-        providerType: "openai-responses",
-        routeScope: "all",
-        scope: "all",
-        createdAt: "2026-05-04T08:00:00.000Z",
-        updatedAt: "2026-05-04T08:00:00.000Z",
-      },
-      {
-        id: "preset-provider-copy",
-        label: "OpenAI 失败副本",
-        sourceLabel: null,
-        sourceType: "manual",
-        pinned: false,
-        usageCount: 2,
-        lastOpenedAt: "2026-05-03T08:05:00.000Z",
-        searchText: "供应商超时",
-        feature: "all",
-        status: "failed",
-        providerType: "openai-responses",
-        routeScope: "all",
-        scope: "all",
-        createdAt: "2026-05-03T08:00:00.000Z",
-        updatedAt: "2026-05-03T08:00:00.000Z",
-      },
-    ]);
+    mocks.settingsValuesByKey[AI_RUN_LOG_PRESETS_KEY] =
+      serializeAiRunLogPresets([
+        {
+          id: "preset-stale",
+          label: "旧规划失败",
+          sourceLabel: "计划生成",
+          sourceType: "route-scope",
+          pinned: false,
+          usageCount: 1,
+          lastOpenedAt: "2026-03-01T00:00:00.000Z",
+          searchText: "timeout",
+          feature: "planning",
+          status: "failed",
+          providerType: "openai-responses",
+          routeScope: "planning",
+          scope: "has-error",
+          createdAt: "2026-03-01T00:00:00.000Z",
+          updatedAt: "2026-03-01T00:00:00.000Z",
+        },
+        {
+          id: "preset-provider",
+          label: "Provider 失败 · OpenAI",
+          sourceLabel: "OpenAI",
+          sourceType: "provider-health",
+          pinned: true,
+          usageCount: 5,
+          lastOpenedAt: "2026-05-04T08:05:00.000Z",
+          searchText: "供应商超时",
+          feature: "all",
+          status: "failed",
+          providerType: "openai-responses",
+          routeScope: "all",
+          scope: "all",
+          createdAt: "2026-05-04T08:00:00.000Z",
+          updatedAt: "2026-05-04T08:00:00.000Z",
+        },
+        {
+          id: "preset-provider-copy",
+          label: "OpenAI 失败副本",
+          sourceLabel: null,
+          sourceType: "manual",
+          pinned: false,
+          usageCount: 2,
+          lastOpenedAt: "2026-05-03T08:05:00.000Z",
+          searchText: "供应商超时",
+          feature: "all",
+          status: "failed",
+          providerType: "openai-responses",
+          routeScope: "all",
+          scope: "all",
+          createdAt: "2026-05-03T08:00:00.000Z",
+          updatedAt: "2026-05-03T08:00:00.000Z",
+        },
+      ]);
 
     render(<Dashboard />);
 
@@ -1687,7 +1680,7 @@ describe("Dashboard", () => {
     );
     expect(mocks.settingsSetMutate).toHaveBeenLastCalledWith({
       key: AI_RUN_LOG_PRESETS_KEY,
-      value: expect.stringContaining("\"usageCount\":7"),
+      value: expect.stringContaining('"usageCount":7'),
     });
     expect(
       String(mocks.settingsSetMutate.mock.calls.at(-1)?.[0]?.value ?? "")
@@ -1829,6 +1822,9 @@ describe("Dashboard", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(mocks.aiConfigInvalidate).toHaveBeenCalled();
+    expect(mocks.setLocation).toHaveBeenCalledWith(
+      "/ai?section=ai-provider-config"
+    );
   });
 
   it("can snooze and restore governance actions from the action queue", () => {
@@ -1935,8 +1931,9 @@ describe("Dashboard", () => {
     view.rerender(<Dashboard />);
 
     fireEvent.click(
-      within(screen.getByTestId("dashboard-ai-governance-action-queue"))
-        .getByRole("button", { name: "恢复全部 (1)" })
+      within(
+        screen.getByTestId("dashboard-ai-governance-action-queue")
+      ).getByRole("button", { name: "恢复全部 (1)" })
     );
     expect(mocks.settingsSetMutate).toHaveBeenLastCalledWith({
       key: AI_GOVERNANCE_ACTION_DISMISSALS_KEY,
@@ -2029,10 +2026,11 @@ describe("Dashboard", () => {
     const view = render(<Dashboard />);
 
     fireEvent.click(
-      within(screen.getByTestId("dashboard-ai-governance-action-queue"))
-        .getByRole("button", {
-          name: "隐藏 7 天 复盘 2 次失败运行",
-        })
+      within(
+        screen.getByTestId("dashboard-ai-governance-action-queue")
+      ).getByRole("button", {
+        name: "隐藏 7 天 复盘 2 次失败运行",
+      })
     );
     const dismissedValue = String(
       mocks.settingsSetMutate.mock.calls.at(-1)?.[0]?.value ?? ""
@@ -2161,10 +2159,11 @@ describe("Dashboard", () => {
     const view = render(<Dashboard />);
 
     fireEvent.click(
-      within(screen.getByTestId("dashboard-ai-governance-action-queue"))
-        .getByRole("button", {
-          name: "标记已处理 复盘 2 次失败运行",
-        })
+      within(
+        screen.getByTestId("dashboard-ai-governance-action-queue")
+      ).getByRole("button", {
+        name: "标记已处理 复盘 2 次失败运行",
+      })
     );
     expect(mocks.settingsSetMutate).toHaveBeenCalledWith({
       key: AI_GOVERNANCE_ACTION_COMPLETIONS_KEY,

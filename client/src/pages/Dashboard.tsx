@@ -151,7 +151,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import {
   buildAiInsightSeries,
   buildCurrentAiFocusDistribution,
@@ -333,6 +333,7 @@ function AnimatedNumber({
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const [, setLocation] = useLocation();
   const utils = trpc.useUtils();
   const recommendationDismissalsRollbackRef = useRef<{
     previousSerialized: string;
@@ -794,6 +795,7 @@ export default function Dashboard() {
       aiConfigRollbackRef.current = null;
       await utils.ai.getConfig.invalidate();
       toast.success("已应用建议路由补丁");
+      setLocation(buildAiAssistantHref({ sectionId: "ai-provider-config" }));
     },
   });
   const aiInsightBuckets = useMemo(() => createTimeBuckets("week"), []);
@@ -991,9 +993,12 @@ export default function Dashboard() {
   );
   const aiGovernanceActionDismissals = useMemo(
     () =>
-      parseDashboardAiGovernanceActionDismissals(governanceActionDismissalsRaw, {
-        actions: aiGovernanceSummary.actionQueue,
-      }),
+      parseDashboardAiGovernanceActionDismissals(
+        governanceActionDismissalsRaw,
+        {
+          actions: aiGovernanceSummary.actionQueue,
+        }
+      ),
     [
       aiGovernanceSummary.actionQueue,
       governanceActionDismissalsRaw,
@@ -1281,7 +1286,9 @@ export default function Dashboard() {
   };
 
   const persistGovernanceActionDismissals = (
-    nextDismissals: ReturnType<typeof parseDashboardAiGovernanceActionDismissals>
+    nextDismissals: ReturnType<
+      typeof parseDashboardAiGovernanceActionDismissals
+    >
   ) => {
     const previousSerialized = serializeDashboardAiGovernanceActionDismissals(
       aiGovernanceActionDismissals,
@@ -1311,7 +1318,8 @@ export default function Dashboard() {
     preset: DashboardAiGovernanceActionDismissalPreset
   ) => {
     const action =
-      aiGovernanceSummary.actionQueue.find(item => item.id === actionId) ?? null;
+      aiGovernanceSummary.actionQueue.find(item => item.id === actionId) ??
+      null;
     persistGovernanceActionDismissals(
       dismissDashboardAiGovernanceAction(
         aiGovernanceActionDismissals,
@@ -1342,7 +1350,9 @@ export default function Dashboard() {
   };
 
   const persistGovernanceActionCompletions = (
-    nextCompletions: ReturnType<typeof parseDashboardAiGovernanceActionCompletions>
+    nextCompletions: ReturnType<
+      typeof parseDashboardAiGovernanceActionCompletions
+    >
   ) => {
     const previousSerialized = serializeDashboardAiGovernanceActionCompletions(
       aiGovernanceActionCompletions,
@@ -1369,7 +1379,8 @@ export default function Dashboard() {
 
   const handleCompleteGovernanceAction = (actionId: string) => {
     const action =
-      aiGovernanceSummary.actionQueue.find(item => item.id === actionId) ?? null;
+      aiGovernanceSummary.actionQueue.find(item => item.id === actionId) ??
+      null;
     if (!action) return;
 
     persistGovernanceActionDismissals(
@@ -1434,7 +1445,7 @@ export default function Dashboard() {
   }) => {
     const existing =
       (input.presetId
-        ? aiRunLogPresets.find(preset => preset.id === input.presetId) ?? null
+        ? (aiRunLogPresets.find(preset => preset.id === input.presetId) ?? null)
         : null) ?? findMatchingAiRunLogPreset(aiRunLogPresets, input.state);
     persistAiRunLogPresets(
       upsertAiRunLogPreset(
@@ -1462,14 +1473,13 @@ export default function Dashboard() {
   };
 
   const handleOpenAiRunLogPreset = (presetId: string) => {
-    persistAiRunLogPresets(
-      markAiRunLogPresetOpened(aiRunLogPresets, presetId)
-    );
+    persistAiRunLogPresets(markAiRunLogPresetOpened(aiRunLogPresets, presetId));
   };
 
   const handleApplySuggestedProviderRoutingPatch = async () => {
     if (!aiConfigState) return;
-    if (aiGovernanceSummary.providerRoutingPatchSuggestions.length === 0) return;
+    if (aiGovernanceSummary.providerRoutingPatchSuggestions.length === 0)
+      return;
 
     const currentRoutingPreferences = {
       configTest: aiConfigState.routingPreferences?.configTest ?? null,
@@ -1523,9 +1533,8 @@ export default function Dashboard() {
     >[0]
   ) => {
     const previousSerialized = aiRunLogPresetRecommendationDismissalsRaw;
-    const serialized = serializeAiRunLogPresetRecommendationDismissals(
-      nextDismissals
-    );
+    const serialized =
+      serializeAiRunLogPresetRecommendationDismissals(nextDismissals);
     runLogPresetRecommendationDismissalsRollbackRef.current = {
       previousSerialized,
       pendingSerialized: serialized,
@@ -1809,11 +1818,13 @@ export default function Dashboard() {
   const localBackupCount = localBackupsQuery.data?.length ?? 0;
   const latestLocalBackup = useMemo(() => {
     if (localBackupCount === 0) return null;
-    return [...(localBackupsQuery.data ?? [])].sort((a, b) => {
-      return (
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
-    })[0] ?? null;
+    return (
+      [...(localBackupsQuery.data ?? [])].sort((a, b) => {
+        return (
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+      })[0] ?? null
+    );
   }, [localBackupCount, localBackupsQuery.data]);
   const localSetupGuideState = useMemo(
     () => parseLocalSetupGuideState(localSetupGuideStateRaw),
@@ -1872,7 +1883,8 @@ export default function Dashboard() {
                   <div className="flex items-center gap-2 text-amber-900 dark:text-amber-100">
                     <ShieldCheck size={18} />
                     <p className="text-sm font-semibold">
-                      本地模式首次使用建议：{LOCAL_SAFETY_BASELINE_FIRST_STEP_LABEL}
+                      本地模式首次使用建议：
+                      {LOCAL_SAFETY_BASELINE_FIRST_STEP_LABEL}
                     </p>
                   </div>
                   <p className="mt-2 text-sm leading-relaxed text-amber-900/80 dark:text-amber-100/80">
@@ -2348,9 +2360,7 @@ export default function Dashboard() {
                 runLogPresets={aiRunLogPresets}
                 onSaveRunLogPreset={handleSaveAiRunLogPreset}
                 onOpenRunLogPreset={handleOpenAiRunLogPreset}
-                onCleanupStaleRunLogPresets={
-                  handleCleanupStaleAiRunLogPresets
-                }
+                onCleanupStaleRunLogPresets={handleCleanupStaleAiRunLogPresets}
                 onMergeDuplicateRunLogPresets={
                   handleMergeDuplicateAiRunLogPresets
                 }
@@ -2385,7 +2395,9 @@ export default function Dashboard() {
                 onDismissRunLogPresetRecommendation={
                   handleDismissAiRunLogPresetRecommendation
                 }
-                isSavingRunLogPreset={saveRunLogPresetsSettingMutation.isPending}
+                isSavingRunLogPreset={
+                  saveRunLogPresetsSettingMutation.isPending
+                }
               />
             </motion.div>
 
