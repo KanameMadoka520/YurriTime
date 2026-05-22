@@ -1,5 +1,12 @@
 import * as React from "react";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AlgorithmTraining from "./AlgorithmTraining";
 
@@ -330,6 +337,86 @@ describe("AlgorithmTraining", () => {
     ).toBe("true");
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "刷题记录已添加，已切换到刷题列表并定位到新记录"
+    );
+  });
+
+  it("reveals an updated contest when editing a focused contest", async () => {
+    vi.useRealTimers();
+
+    mocks.updateContestMutateAsync.mockImplementationOnce(async input => {
+      mocks.contests = mocks.contests.map(contest =>
+        (contest as any).id === input.id
+          ? { ...(contest as any), ...input }
+          : contest
+      );
+      return undefined;
+    });
+
+    window.history.replaceState({}, "", "/algorithm?contestId=7");
+    render(<AlgorithmTraining />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("algorithm-contest-7")).toBeTruthy();
+    });
+    fireEvent.click(
+      within(screen.getByTestId("algorithm-contest-7")).getAllByRole("button")[0]!
+    );
+
+    fireEvent.change(screen.getByLabelText("备注"), {
+      target: { value: "更新后的比赛备注" },
+    });
+    fireEvent.submit(screen.getByTestId("algorithm-contest-form"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("algorithm-contest-7")).toBeTruthy();
+    });
+
+    expect(
+      screen.getByTestId("algorithm-contest-7").getAttribute("data-highlighted")
+    ).toBe("true");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "比赛记录已更新，已定位到记录"
+    );
+  });
+
+  it("reveals an updated problem when editing a focused problem", async () => {
+    vi.useRealTimers();
+
+    mocks.updateProblemMutateAsync.mockImplementationOnce(async input => {
+      mocks.problems = mocks.problems.map(problem =>
+        (problem as any).id === input.id
+          ? { ...(problem as any), ...input }
+          : problem
+      );
+      return undefined;
+    });
+
+    window.history.replaceState({}, "", "/algorithm?problemId=8");
+    render(<AlgorithmTraining />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("algorithm-problem-8")).toBeTruthy();
+    });
+    fireEvent.click(
+      within(screen.getByTestId("algorithm-problem-8")).getAllByRole(
+        "button"
+      )[0]!
+    );
+
+    fireEvent.change(screen.getByLabelText("备注"), {
+      target: { value: "更新后的刷题备注" },
+    });
+    fireEvent.submit(screen.getByTestId("algorithm-problem-form"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("algorithm-problem-8")).toBeTruthy();
+    });
+
+    expect(
+      screen.getByTestId("algorithm-problem-8").getAttribute("data-highlighted")
+    ).toBe("true");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "刷题记录已更新，已定位到记录"
     );
   });
 });

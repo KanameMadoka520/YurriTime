@@ -214,6 +214,25 @@ export default function AlgorithmTraining() {
     );
   };
 
+  const revealUpdatedContest = (
+    contestId: number | null | undefined,
+    successMessage: string
+  ) => {
+    if (typeof contestId !== "number") {
+      toast.success(successMessage);
+      return;
+    }
+
+    const switchedTab = activeTab !== "contests";
+    setActiveTab("contests");
+    setHighlightContestId(contestId);
+    toast.success(
+      switchedTab
+        ? `${successMessage}，已切换到比赛列表并定位到记录`
+        : `${successMessage}，已定位到记录`
+    );
+  };
+
   const revealCreatedProblem = (
     problemId: number | null | undefined,
     successMessage: string
@@ -233,6 +252,25 @@ export default function AlgorithmTraining() {
     );
   };
 
+  const revealUpdatedProblem = (
+    problemId: number | null | undefined,
+    successMessage: string
+  ) => {
+    if (typeof problemId !== "number") {
+      toast.success(successMessage);
+      return;
+    }
+
+    const switchedTab = activeTab !== "problems";
+    setActiveTab("problems");
+    setHighlightProblemId(problemId);
+    toast.success(
+      switchedTab
+        ? `${successMessage}，已切换到刷题列表并定位到记录`
+        : `${successMessage}，已定位到记录`
+    );
+  };
+
   const handleSubmitContest = async () => {
     const change = contestForm.ratingAfter - contestForm.ratingBefore;
     const payload = {
@@ -248,7 +286,7 @@ export default function AlgorithmTraining() {
         id: editingContestId,
         ...payload,
       });
-      toast.success("比赛记录已更新");
+      revealUpdatedContest(editingContestId, "比赛记录已更新");
     }
 
     setContestDialogOpen(false);
@@ -270,7 +308,7 @@ export default function AlgorithmTraining() {
         id: editingProblemId,
         ...problemForm,
       });
-      toast.success("刷题记录已更新");
+      revealUpdatedProblem(editingProblemId, "刷题记录已更新");
     }
 
     setProblemDialogOpen(false);
