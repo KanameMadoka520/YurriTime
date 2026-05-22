@@ -879,6 +879,58 @@ describe("AIAssistant route hydration", () => {
     expect(mocks.scrolledElementIds).toContain("ai-learning-plan-center");
   });
 
+  it("focuses the learning governance result after approving a learning draft", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "approve-learning-draft" })
+    );
+
+    expect(mocks.approveLearningPlanDraftMutateAsync).toHaveBeenCalledWith({
+      draftId: "draft_approve_1",
+      idempotencyKey: expect.stringMatching(/^learning-approve-/),
+    });
+    await waitFor(() => {
+      const routeSeedPayload = screen
+        .getByTestId("learning-plan-center")
+        .querySelector("[data-route-seed]")
+        ?.getAttribute("data-route-seed");
+      expect(JSON.parse(routeSeedPayload ?? "null")).toMatchObject({
+        view: "governance",
+        draftId: "draft_approve_1",
+        governanceActionId: "gov_approve_1",
+      });
+    });
+    expect(mocks.scrolledElementIds).toContain("ai-learning-plan-center");
+  });
+
+  it("focuses the updated governance action after resolving it", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "resolve-learning-governance" })
+    );
+
+    expect(mocks.resolveLearningGovernanceActionMutateAsync).toHaveBeenCalledWith(
+      {
+        actionId: "gov_resolve_1",
+        outcome: "approved",
+        idempotencyKey: expect.stringMatching(/^learning-governance-/),
+      }
+    );
+    await waitFor(() => {
+      const routeSeedPayload = screen
+        .getByTestId("learning-plan-center")
+        .querySelector("[data-route-seed]")
+        ?.getAttribute("data-route-seed");
+      expect(JSON.parse(routeSeedPayload ?? "null")).toMatchObject({
+        view: "governance",
+        governanceActionId: "gov_resolve_1",
+      });
+    });
+    expect(mocks.scrolledElementIds).toContain("ai-learning-plan-center");
+  });
+
   it("focuses the applied automation rule after accepting a learning recommendation", async () => {
     render(<AIAssistant />);
 
