@@ -786,6 +786,26 @@ describe("FileManager", () => {
       configurable: true,
       value: async () => packageJson,
     });
+    mocks.uploadMutateAsync.mockImplementationOnce(async input => {
+      mocks.files = [
+        ...mocks.files,
+        {
+          id: 99,
+          filename: input.filename,
+          mimeType: input.mimeType,
+          category: input.category ?? "notes",
+          notes: input.notes ?? "",
+          size: input.size,
+          createdAt: "2026-04-20T10:00:00.000Z",
+          url: "https://example.test/imported-note.md",
+        },
+      ];
+      return {
+        id: 99,
+        url: "https://example.test/imported-note.md",
+        fileKey: "1-files/imported-note.md",
+      };
+    });
 
     render(<FileManager />);
 
@@ -813,7 +833,12 @@ describe("FileManager", () => {
         notes: "from backup",
       });
     });
-    expect(mocks.toast.success).toHaveBeenCalledWith("已恢复 1 个文件");
+    expect(
+      screen.getByTestId("file-row-99").getAttribute("data-highlighted")
+    ).toBe("true");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已恢复 1 个文件，已定位到恢复的文件"
+    );
   });
 
   it("ignores stale package reads after a newer backup package is selected", async () => {
@@ -1016,6 +1041,26 @@ describe("FileManager", () => {
       configurable: true,
       value: async () => packageJson,
     });
+    mocks.uploadMutateAsync.mockImplementationOnce(async input => {
+      mocks.files = [
+        ...mocks.files,
+        {
+          id: 99,
+          filename: input.filename,
+          mimeType: input.mimeType,
+          category: input.category ?? "notes",
+          notes: input.notes ?? "",
+          size: input.size,
+          createdAt: "2026-04-20T13:00:00.000Z",
+          url: "https://example.test/single-note.md",
+        },
+      ];
+      return {
+        id: 99,
+        url: "https://example.test/single-note.md",
+        fileKey: "1-files/single-note.md",
+      };
+    });
 
     render(<FileManager />);
 
@@ -1044,7 +1089,12 @@ describe("FileManager", () => {
         notes: "single backup",
       });
     });
-    expect(mocks.toast.success).toHaveBeenCalledWith("已恢复 1 个文件");
+    expect(
+      screen.getByTestId("file-row-99").getAttribute("data-highlighted")
+    ).toBe("true");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已恢复 1 个文件，已定位到恢复的文件"
+    );
   });
 
   it("skips duplicate attachments during import and reports both restored and skipped counts", async () => {
@@ -1078,6 +1128,26 @@ describe("FileManager", () => {
       configurable: true,
       value: async () => packageJson,
     });
+    mocks.uploadMutateAsync.mockImplementationOnce(async input => {
+      mocks.files = [
+        ...mocks.files,
+        {
+          id: 99,
+          filename: input.filename,
+          mimeType: input.mimeType,
+          category: input.category ?? "notes",
+          notes: input.notes ?? "",
+          size: input.size,
+          createdAt: "2026-04-20T10:05:00.000Z",
+          url: "https://example.test/imported-plan.md",
+        },
+      ];
+      return {
+        id: 99,
+        url: "https://example.test/imported-plan.md",
+        fileKey: "1-files/imported-plan.md",
+      };
+    });
 
     render(<FileManager />);
 
@@ -1107,8 +1177,11 @@ describe("FileManager", () => {
         notes: "fresh import",
       });
     });
+    expect(
+      screen.getByTestId("file-row-99").getAttribute("data-highlighted")
+    ).toBe("true");
     expect(mocks.toast.success).toHaveBeenCalledWith(
-      "已恢复 1 个文件，跳过 1 个重复项"
+      "已恢复 1 个文件，跳过 1 个重复项；已定位到恢复的文件"
     );
   });
 

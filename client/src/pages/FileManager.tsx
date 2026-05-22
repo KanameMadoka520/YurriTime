@@ -859,9 +859,10 @@ export default function FileManager() {
     }
 
     let restoredCount = 0;
+    let highlightedRestoredFileId: number | null = null;
     try {
       for (const file of filesToImport) {
-        await uploadMutation.mutateAsync({
+        const restoredFile = await uploadMutation.mutateAsync({
           filename: file.filename,
           base64Data: file.contentBase64,
           mimeType: file.mimeType ?? "application/octet-stream",
@@ -870,6 +871,12 @@ export default function FileManager() {
           notes: buildUserFilePackageRestoreNotes(file) ?? undefined,
         });
         restoredCount += 1;
+        if (
+          filesToImport.length === 1 &&
+          typeof restoredFile?.id === "number"
+        ) {
+          highlightedRestoredFileId = restoredFile.id;
+        }
       }
     } catch (error: unknown) {
       toast.error(
@@ -886,6 +893,25 @@ export default function FileManager() {
     setImportPackagePreview(null);
     setImportOpen(false);
     setSelectedImportKeys([]);
+    const hadActiveFilter =
+      fileScopeFilter !== "all" || fileSearchQuery.trim().length > 0;
+    if (hadActiveFilter) {
+      setFileScopeFilter("all");
+      setFileSearchQuery("");
+    }
+    if (highlightedRestoredFileId != null) {
+      setHighlightFileId(highlightedRestoredFileId);
+      toast.success(
+        skipDuplicateImports && importPlan.duplicateCount > 0
+          ? hadActiveFilter
+            ? `已恢复 ${filesToImport.length} 个文件，跳过 ${importPlan.duplicateCount} 个重复项；已清空当前筛选并定位到恢复的文件`
+            : `已恢复 ${filesToImport.length} 个文件，跳过 ${importPlan.duplicateCount} 个重复项；已定位到恢复的文件`
+          : hadActiveFilter
+            ? `已恢复 ${filesToImport.length} 个文件，已清空当前筛选并定位到恢复的文件`
+            : `已恢复 ${filesToImport.length} 个文件，已定位到恢复的文件`
+      );
+      return;
+    }
     toast.success(
       skipDuplicateImports && importPlan.duplicateCount > 0
         ? `已恢复 ${filesToImport.length} 个文件，跳过 ${importPlan.duplicateCount} 个重复项`
