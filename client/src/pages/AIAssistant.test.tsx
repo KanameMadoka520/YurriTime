@@ -344,8 +344,11 @@ vi.mock("@/components/ai/AiMemoryFilePanels", () => ({
     fileQuestion?: string | null;
     latestMemoryRun?: { id: string } | null;
     onSaveStructuredRecord?: (run: { id: string }) => void;
+    onAskMemory?: () => void;
+    onAnalyzeFile?: () => void;
     onPreviewFileRecords?: () => void;
     onRunFileWorkflow?: () => void;
+    onAskFileQuestion?: () => void;
   }) => (
     <div
       id="ai-memory-file"
@@ -361,11 +364,20 @@ vi.mock("@/components/ai/AiMemoryFilePanels", () => ({
           save-structured-memory-run
         </button>
       ) : null}
+      <button type="button" onClick={() => props.onAskMemory?.()}>
+        ask-memory-question
+      </button>
+      <button type="button" onClick={() => props.onAnalyzeFile?.()}>
+        analyze-file
+      </button>
       <button type="button" onClick={() => props.onPreviewFileRecords?.()}>
         preview-file-records
       </button>
       <button type="button" onClick={() => props.onRunFileWorkflow?.()}>
         run-file-workflow
+      </button>
+      <button type="button" onClick={() => props.onAskFileQuestion?.()}>
+        ask-file-question
       </button>
       memory-file
     </div>
@@ -373,8 +385,14 @@ vi.mock("@/components/ai/AiMemoryFilePanels", () => ({
 }));
 
 vi.mock("@/components/ai/AiAlertsWorkflowPanels", () => ({
-  AiAlertsWorkflowPanels: (props: { onRunWorkflow?: () => void }) => (
+  AiAlertsWorkflowPanels: (props: {
+    onGenerateAlerts?: () => void;
+    onRunWorkflow?: () => void;
+  }) => (
     <div>
+      <button type="button" onClick={() => props.onGenerateAlerts?.()}>
+        generate-alerts
+      </button>
       <button type="button" onClick={() => props.onRunWorkflow?.()}>
         run-agent-workflow
       </button>
@@ -1540,6 +1558,68 @@ describe("AIAssistant route hydration", () => {
     expect(mocks.scrolledElementIds).toContain("ai-pending-preview");
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "文件工作流草稿已生成，正在打开草稿"
+    );
+  });
+
+  it("opens the run log after generating an AI review", async () => {
+    mocks.streamAiText.mockImplementationOnce(
+      async (
+        _input: unknown,
+        callbacks?: {
+          onDone?: (payload: { runId: string; summary: string }) => void;
+        }
+      ) => {
+        callbacks?.onDone?.({
+          runId: "run_review_generated_1",
+          summary: "review done",
+        });
+      }
+    );
+
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "generate-review-draft" })
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("run-log").getAttribute("data-active-run-id")
+      ).toBe("run_review_generated_1");
+    });
+    expect(mocks.scrolledElementIds).toContain("ai-run-log");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "AI 复盘已生成，正在打开运行日志"
+    );
+  });
+
+  it("opens the run log after generating AI alerts", async () => {
+    mocks.streamAiText.mockImplementationOnce(
+      async (
+        _input: unknown,
+        callbacks?: {
+          onDone?: (payload: { runId: string; summary: string }) => void;
+        }
+      ) => {
+        callbacks?.onDone?.({
+          runId: "run_alerts_generated_1",
+          summary: "alerts done",
+        });
+      }
+    );
+
+    render(<AIAssistant />);
+
+    fireEvent.click(screen.getByRole("button", { name: "generate-alerts" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("run-log").getAttribute("data-active-run-id")
+      ).toBe("run_alerts_generated_1");
+    });
+    expect(mocks.scrolledElementIds).toContain("ai-run-log");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "AI Alerts 已生成，正在打开运行日志"
     );
   });
 

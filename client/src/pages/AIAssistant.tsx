@@ -1396,6 +1396,15 @@ export default function AIAssistant() {
     [scrollToSection]
   );
 
+  const revealRunLogResult = useCallback(
+    (runId: string, successMessage: string) => {
+      setActiveRunId(runId);
+      scrollToSection("ai-run-log");
+      toast.success(`${successMessage}，正在打开运行日志`);
+    },
+    [scrollToSection]
+  );
+
   const previewMutation = trpc.ai.previewInbox.useMutation({
     onSuccess: async run => {
       await utils.ai.listRuns.invalidate();
@@ -2924,8 +2933,7 @@ export default function AIAssistant() {
           onDelta: text => setStreamingReviewText(prev => prev + text),
           onDone: async payload => {
             await utils.ai.listRuns.invalidate();
-            setActiveRunId(payload.runId);
-            toast.success("AI 复盘已生成");
+            revealRunLogResult(payload.runId, "AI 复盘已生成");
           },
           onError: message => {
             toast.error(message);
@@ -3006,8 +3014,7 @@ export default function AIAssistant() {
               await utils.ai.listRuns.invalidate();
             }
 
-            setActiveRunId(payload.runId);
-            toast.success("已生成数据问答结果");
+            revealRunLogResult(payload.runId, "已生成数据问答结果");
           },
           onError: message => toast.error(message),
         }
@@ -3039,8 +3046,7 @@ export default function AIAssistant() {
           onDelta: text => setStreamingFileText(prev => prev + text),
           onDone: async payload => {
             await utils.ai.listRuns.invalidate();
-            setActiveRunId(payload.runId);
-            toast.success("文件分析完成");
+            revealRunLogResult(payload.runId, "文件分析完成");
           },
           onError: message => toast.error(message),
         }
@@ -3101,8 +3107,7 @@ export default function AIAssistant() {
           onDelta: text => setStreamingFileQuestionText(prev => prev + text),
           onDone: async payload => {
             await utils.ai.listRuns.invalidate();
-            setActiveRunId(payload.runId);
-            toast.success("文件问答完成");
+            revealRunLogResult(payload.runId, "文件问答完成");
           },
           onError: message => toast.error(message),
         }
@@ -3152,8 +3157,7 @@ export default function AIAssistant() {
           onDelta: text => setStreamingAlertsText(prev => prev + text),
           onDone: async payload => {
             await utils.ai.listRuns.invalidate();
-            setActiveRunId(payload.runId);
-            toast.success("AI Alerts 已生成");
+            revealRunLogResult(payload.runId, "AI Alerts 已生成");
           },
           onError: message => toast.error(message),
         }
