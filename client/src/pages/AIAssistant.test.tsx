@@ -90,6 +90,7 @@ const mocks = vi.hoisted(() => {
     generatePlanMutateAsync: vi.fn(),
     runWorkflowMutateAsync: vi.fn(),
     saveRunAsRecordMutateAsync: vi.fn(),
+    batchSaveRunsAsRecordsMutateAsync: vi.fn(),
     customRecordAddMutateAsync: vi.fn(),
     toast: {
       success: vi.fn(),
@@ -264,11 +265,22 @@ vi.mock("@/components/ai/AiWorkbenchPanel", () => ({
 }));
 
 vi.mock("@/components/ai/AiApprovalInboxPanel", () => ({
-  AiApprovalInboxPanel: (props: { activeRunId?: string | null }) => (
+  AiApprovalInboxPanel: (props: {
+    activeRunId?: string | null;
+    onSaveRunsAsRecords?: (runIds: string[]) => Promise<unknown>;
+  }) => (
     <div
       data-testid="approval-inbox"
       data-active-run-id={props.activeRunId ?? ""}
     >
+      <button
+        type="button"
+        onClick={() =>
+          void props.onSaveRunsAsRecords?.(["run_preview_1", "run_job_1"])
+        }
+      >
+        save-batch-runs-as-records
+      </button>
       approval-inbox
     </div>
   ),
@@ -386,7 +398,15 @@ vi.mock("@/lib/trpc", () => ({
             options
           ),
       },
-      saveRunsAsRecordsBatch: { useMutation: () => mocks.createMutation() },
+      saveRunsAsRecordsBatch: {
+        useMutation: (
+          options?: Parameters<typeof mocks.createMutationWithAsyncSpy>[1]
+        ) =>
+          mocks.createMutationWithAsyncSpy(
+            mocks.batchSaveRunsAsRecordsMutateAsync,
+            options
+          ),
+      },
       confirmRun: { useMutation: () => mocks.createMutation() },
       confirmRunsBatch: { useMutation: () => mocks.createMutation() },
       updatePreviewRun: { useMutation: () => mocks.createMutation() },
@@ -505,6 +525,14 @@ describe("AIAssistant route hydration", () => {
     mocks.saveRunAsRecordMutateAsync.mockResolvedValue({
       id: 78,
       title: "AI 草稿存档",
+    });
+    mocks.batchSaveRunsAsRecordsMutateAsync.mockReset();
+    mocks.batchSaveRunsAsRecordsMutateAsync.mockResolvedValue({
+      savedCount: 2,
+      savedRecords: [
+        { runId: "run_preview_1", id: 91, title: "批量记录 1" },
+        { runId: "run_job_1", id: 92, title: "批量记录 2" },
+      ],
     });
     mocks.customRecordAddMutateAsync.mockReset();
     mocks.customRecordAddMutateAsync.mockResolvedValue({ id: 77 });
@@ -2342,6 +2370,23 @@ describe("AIAssistant route hydration", () => {
     expect(mocks.setLocation).toHaveBeenCalledWith("/records?recordId=88");
     expect(mocks.toast.success).toHaveBeenCalledWith(
       "步骤内容已保存到自定义记录：AI 规划 · 步骤草稿，正在打开记录"
+    );
+  });
+
+  it("opens the records list after batch-saving assistant runs as records", async () => {
+    render(<AIAssistant />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "save-batch-runs-as-records" })
+    );
+
+    await waitFor(() => {
+      expect(mocks.batchSaveRunsAsRecordsMutateAsync).toHaveBeenCalledTimes(1);
+    });
+
+    expect(mocks.setLocation).toHaveBeenCalledWith("/records");
+    expect(mocks.toast.success).toHaveBeenCalledWith(
+      "已批量保存 2 份记录，正在打开记录列表"
     );
   });
 });

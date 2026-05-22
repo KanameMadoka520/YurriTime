@@ -1707,7 +1707,6 @@ export default function AIAssistant() {
   const batchSaveRunsMutation = trpc.ai.saveRunsAsRecordsBatch.useMutation({
     onSuccess: async result => {
       await utils.customRecord.list.invalidate();
-      toast.success(`已批量保存 ${result.savedCount} 份记录`);
     },
     onError: error => toast.error(error.message),
   });
@@ -2423,7 +2422,18 @@ export default function AIAssistant() {
   };
 
   const handleBatchSaveRunsAsRecords = async (runIds: string[]) => {
-    await batchSaveRunsMutation.mutateAsync({ runIds });
+    const result = await batchSaveRunsMutation.mutateAsync({ runIds });
+
+    if (result.savedCount === 1 && result.savedRecords[0]?.id) {
+      toast.success(`已批量保存 1 份记录，正在打开记录`);
+      setLocation(
+        buildCustomRecordsHref({ recordId: result.savedRecords[0].id })
+      );
+      return;
+    }
+
+    toast.success(`已批量保存 ${result.savedCount} 份记录，正在打开记录列表`);
+    setLocation(buildCustomRecordsHref());
   };
 
   const handleBatchSaveRunsAsRecipes = async (runIds: string[]) => {
