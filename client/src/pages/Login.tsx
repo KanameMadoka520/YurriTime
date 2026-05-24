@@ -111,8 +111,8 @@ export default function Login() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
           >
-            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight flex items-center gap-2">
-              <KeyRound className="text-indigo-500" size={22} />
+            <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight flex items-center gap-2">
+              <KeyRound className="text-muted-foreground" size={22} />
               登录
             </h1>
             <p className="text-muted-foreground mt-1 text-sm lg:text-base max-w-2xl">
@@ -128,22 +128,22 @@ export default function Login() {
         {localMode ? (
           <div className="grid gap-4 lg:grid-cols-2 max-w-5xl">
             <Card
-              className="lg:col-span-2 border-amber-300/60 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/20"
+              className="lg:col-span-2 bg-muted/40 border-border"
               data-testid="local-mode-guidance"
             >
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <ShieldCheck size={18} className="text-amber-600" />
+                  <ShieldCheck size={18} className="text-muted-foreground" />
                   {localFirstRun ? "首次使用建议" : "登录后建议"}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="pb-5 space-y-2 text-sm leading-relaxed text-amber-950 dark:text-amber-100">
+              <CardContent className="pb-5 space-y-2 text-sm leading-relaxed text-foreground/85">
                 {localFirstRun ? (
                   <>
                     <p>
                       当前机器上还没有本地账户。创建第一个本地账户后，它会自动成为管理员，并获得完整本地快照管理能力。
                     </p>
-                    <p className="text-xs text-amber-900/80 dark:text-amber-100/80">
+                    <p className="text-xs text-muted-foreground">
                       建议顺序：先创建第一个账户并登录，然后
                       {LOCAL_SAFETY_BASELINE_FIRST_STEP_LABEL}：
                       {LOCAL_SAFETY_BASELINE_FIRST_STEP_DESCRIPTION}
@@ -154,7 +154,7 @@ export default function Login() {
                     <p>
                       当前已经存在 {localAccountCount} 个本地账户。登录后如果你是管理员，建议先前往“数据安全”检查本地路径与快照状态。
                     </p>
-                    <p className="text-xs text-amber-900/80 dark:text-amber-100/80">
+                    <p className="text-xs text-muted-foreground">
                       本地模式下，结构化数据、附件和快照都依赖服务器本机文件；建议继续维护好当前
                       {LOCAL_SAFETY_BASELINE_LABEL}
                       ，再进行导入、恢复或长期积累记录。
@@ -167,7 +167,7 @@ export default function Login() {
             <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <ShieldCheck size={18} className="text-emerald-500" />
+                  <ShieldCheck size={18} className="text-muted-foreground" />
                   本地账户登录
                 </CardTitle>
               </CardHeader>
@@ -230,7 +230,7 @@ export default function Login() {
             <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <UserPlus size={18} className="text-indigo-500" />
+                  <UserPlus size={18} className="text-muted-foreground" />
                   创建新账户
                 </CardTitle>
               </CardHeader>
@@ -309,7 +309,7 @@ export default function Login() {
             <Card className="lg:col-span-2">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <Users size={18} className="text-violet-500" />
+                  <Users size={18} className="text-muted-foreground" />
                   已有本地账户
                 </CardTitle>
               </CardHeader>
@@ -342,21 +342,21 @@ export default function Login() {
         ) : (
           <div className="grid gap-4 max-w-xl">
             <Card
-              className="border-sky-300/60 bg-sky-50/70 dark:border-sky-900/60 dark:bg-sky-950/20"
+              className="bg-muted/40 border-border"
               data-testid="server-mode-guidance"
             >
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <ShieldCheck size={18} className="text-sky-600" />
+                  <ShieldCheck size={18} className="text-muted-foreground" />
                   服务端模式说明
                 </CardTitle>
               </CardHeader>
-              <CardContent className="pb-5 space-y-2 text-sm leading-relaxed text-sky-950 dark:text-sky-100">
+              <CardContent className="pb-5 space-y-2 text-sm leading-relaxed text-foreground/85">
                 <p>
                   当前不是本地多用户模式，而是服务端登录模式。通常应优先通过 OAuth 登录；如果按钮不可用，说明前端 OAuth 入口还没有配置完成。
                 </p>
-                <p className="text-xs text-sky-900/80 dark:text-sky-100/80">
-                  开发环境下也可以使用“本地开发登录”快速进入，但它依赖 `DATABASE_URL` 与 `JWT_SECRET`，不适合作为正式登录方式。
+                <p className="text-xs text-muted-foreground">
+                  开发环境下也可以使用"本地开发登录"快速进入，但它依赖 `DATABASE_URL` 与 `JWT_SECRET`，不适合作为正式登录方式。
                 </p>
               </CardContent>
             </Card>
@@ -364,7 +364,7 @@ export default function Login() {
             <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <ShieldCheck size={18} className="text-emerald-500" />
+                  <ShieldCheck size={18} className="text-muted-foreground" />
                   选择登录方式
                 </CardTitle>
               </CardHeader>
