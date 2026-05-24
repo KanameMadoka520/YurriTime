@@ -1,7 +1,13 @@
 /**
- * AppLayout: Spatial Interface layout
- * Desktop: Left sidebar nav + main content area
- * Mobile: Bottom tab nav + top header
+ * AppLayout — calm, archival app shell.
+ *
+ * Source: .planning/phases/01-frontend-experience-rebuild-docker-runtime/01-UI-SPEC.md §3, §4.
+ *
+ * - Persistent left sidebar at ≥lg, collapsed state persisted to localStorage.
+ * - Below lg, drawer-style mobile menu (no bottom tab bar).
+ * - 6 primary entries + 1 "更多 · ADVANCED" disclosure folding 6 demoted routes.
+ * - No per-item accent colors. Single ink-blue accent only on active state.
+ * - Page transition is opacity-only (180ms).
  */
 import { useLocation, Link } from "wouter";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -15,23 +21,24 @@ import { usePwaInstallPrompt } from "@/hooks/usePwaInstallPrompt";
 import GlobalCommandPalette from "@/components/GlobalCommandPalette";
 import {
   Activity,
-  LayoutDashboard,
-  Search,
-  Code2,
-  Calendar,
-  Timer,
   Bot,
-  TrendingUp,
-  Moon,
-  Sun,
-  BedDouble,
-  ShieldCheck,
+  ChevronDown,
+  ChevronsLeft,
+  ChevronsRight,
+  Clock3,
+  Code2,
+  Download,
   FileText,
   Files,
-  BellRing,
-  Download,
   GitBranchPlus,
+  LayoutDashboard,
   Menu,
+  Moon,
+  BellRing,
+  Search,
+  ShieldCheck,
+  Sun,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -41,95 +48,63 @@ interface NavItem {
   path: string;
   label: string;
   icon: ReactNode;
-  color: string;
+  /** Additional paths that should mark this item active (e.g. cluster pages). */
+  match?: string[];
 }
 
-const navItems: NavItem[] = [
-  {
-    path: "/",
-    label: "仪表盘",
-    icon: <LayoutDashboard size={20} />,
-    color: "text-indigo-500",
-  },
-  {
-    path: "/search",
-    label: "搜索中心",
-    icon: <Search size={20} />,
-    color: "text-sky-500",
-  },
-  {
-    path: "/algorithm",
-    label: "算法训练",
-    icon: <Code2 size={20} />,
-    color: "text-blue-500",
-  },
-  {
-    path: "/schedule",
-    label: "日程管理",
-    icon: <Calendar size={20} />,
-    color: "text-amber-500",
-  },
+const PRIMARY_NAV: NavItem[] = [
+  { path: "/", label: "仪表盘", icon: <LayoutDashboard size={18} /> },
+  { path: "/records", label: "记录", icon: <FileText size={18} /> },
   {
     path: "/pomodoro",
-    label: "番茄钟",
-    icon: <Timer size={20} />,
-    color: "text-rose-500",
+    label: "时间",
+    icon: <Clock3 size={18} />,
+    match: ["/pomodoro", "/schedule", "/sleep"],
   },
-  {
-    path: "/sleep",
-    label: "睡眠健康",
-    icon: <BedDouble size={20} />,
-    color: "text-emerald-500",
-  },
-  {
-    path: "/records",
-    label: "自定义记录",
-    icon: <FileText size={20} />,
-    color: "text-cyan-500",
-  },
-  {
-    path: "/projects",
-    label: "项目目标",
-    icon: <GitBranchPlus size={20} />,
-    color: "text-emerald-500",
-  },
-  {
-    path: "/ai",
-    label: "AI Agent",
-    icon: <Bot size={20} />,
-    color: "text-sky-500",
-  },
-  {
-    path: "/operations",
-    label: "运行健康",
-    icon: <Activity size={20} />,
-    color: "text-amber-500",
-  },
-  {
-    path: "/notifications",
-    label: "通知中心",
-    icon: <BellRing size={20} />,
-    color: "text-amber-500",
-  },
-  {
-    path: "/review",
-    label: "统计复盘",
-    icon: <TrendingUp size={20} />,
-    color: "text-indigo-500",
-  },
-  {
-    path: "/data",
-    label: "数据安全",
-    icon: <ShieldCheck size={20} />,
-    color: "text-amber-600",
-  },
-  {
-    path: "/files",
-    label: "文件管理",
-    icon: <Files size={20} />,
-    color: "text-violet-500",
-  },
+  { path: "/files", label: "文件", icon: <Files size={18} /> },
+  { path: "/ai", label: "AI 工作台", icon: <Bot size={18} /> },
+  { path: "/data", label: "数据安全", icon: <ShieldCheck size={18} /> },
 ];
+
+const ADVANCED_NAV: NavItem[] = [
+  { path: "/notifications", label: "通知中心", icon: <BellRing size={16} /> },
+  { path: "/operations", label: "运行健康", icon: <Activity size={16} /> },
+  { path: "/review", label: "统计复盘", icon: <TrendingUp size={16} /> },
+  { path: "/projects", label: "项目目标", icon: <GitBranchPlus size={16} /> },
+  { path: "/algorithm", label: "算法训练", icon: <Code2 size={16} /> },
+  { path: "/search", label: "搜索中心", icon: <Search size={16} /> },
+];
+
+const ALL_NAV: NavItem[] = [...PRIMARY_NAV, ...ADVANCED_NAV];
+
+const SIDEBAR_COLLAPSED_KEY = "yurri.sidebar.collapsed";
+const ADVANCED_OPEN_KEY = "yurri.sidebar.advancedOpen";
+
+function isItemActive(item: NavItem, path: string) {
+  if (item.path === path) return true;
+  return Boolean(item.match?.includes(path));
+}
+
+function loadBoolean(key: string, fallback: boolean): boolean {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const value = window.localStorage.getItem(key);
+    if (value === "true") return true;
+    if (value === "false") return false;
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveBoolean(key: string, value: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(key, value ? "true" : "false");
+  } catch {
+    /* swallow quota / privacy-mode failures */
+  }
+}
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
@@ -138,6 +113,26 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    loadBoolean(SIDEBAR_COLLAPSED_KEY, false)
+  );
+  const isPathInAdvanced = useMemo(
+    () => ADVANCED_NAV.some(item => isItemActive(item, locationPath)),
+    [locationPath]
+  );
+  const [advancedOpen, setAdvancedOpen] = useState(() =>
+    loadBoolean(ADVANCED_OPEN_KEY, false)
+  );
+  useEffect(() => {
+    if (isPathInAdvanced) setAdvancedOpen(true);
+  }, [isPathInAdvanced]);
+  useEffect(() => {
+    saveBoolean(SIDEBAR_COLLAPSED_KEY, sidebarCollapsed);
+  }, [sidebarCollapsed]);
+  useEffect(() => {
+    saveBoolean(ADVANCED_OPEN_KEY, advancedOpen);
+  }, [advancedOpen]);
+
   const {
     items: notificationItems,
     unreadCount: notificationUnreadCount,
@@ -151,7 +146,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       retry: false,
       refetchOnWindowFocus: true,
       refetchInterval: 60_000,
-  }).data ?? [];
+    }).data ?? [];
   const systemHealthQuery = trpc.system.health.useQuery(undefined, {
     enabled: Boolean(user) && locationPath !== "/login",
     retry: false,
@@ -172,21 +167,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const currentNav =
     locationPath === "/login"
       ? { label: "登录" }
-      : navItems.find(n => n.path === locationPath) || navItems[0];
-
-  const mobileTabItems = navItems.filter(
-    item =>
-      ![
-        "/files",
-        "/data",
-        "/review",
-        "/projects",
-        "/ai",
-        "/operations",
-        "/notifications",
-        "/search",
-      ].includes(item.path)
-  );
+      : ALL_NAV.find(n => isItemActive(n, locationPath)) || PRIMARY_NAV[0];
 
   useEffect(() => {
     if (locationPath === "/login") return;
@@ -203,183 +184,333 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [locationPath]);
 
+  const renderBadge = (item: NavItem, compact: boolean) => {
+    if (item.path === "/ai" && aiPendingCount > 0) {
+      return (
+        <span
+          className={`ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary ${
+            compact ? "ml-0" : ""
+          }`}
+        >
+          {aiPendingCount > 99 ? "99+" : aiPendingCount}
+        </span>
+      );
+    }
+    if (item.path === "/notifications" && notificationUnreadCount > 0) {
+      return (
+        <span
+          className={`ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-semibold text-warning ${
+            compact ? "ml-0" : ""
+          }`}
+        >
+          {notificationUnreadCount > 99 ? "99+" : notificationUnreadCount}
+        </span>
+      );
+    }
+    return null;
+  };
+
+  const sidebarWidth = sidebarCollapsed ? "w-16" : "w-60";
+
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-background">
+    <div className="min-h-screen flex flex-col lg:flex-row bg-background text-foreground">
       <GlobalCommandPalette
         open={commandPaletteOpen}
         onOpenChange={setCommandPaletteOpen}
       />
 
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex flex-col w-[240px] shrink-0 border-r border-border bg-sidebar h-screen sticky top-0">
-        {/* Logo */}
-        <div className="px-5 py-6 flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-            <Timer size={18} className="text-primary-foreground" />
+      <aside
+        data-collapsed={sidebarCollapsed}
+        className={`hidden lg:flex flex-col ${sidebarWidth} shrink-0 border-r border-sidebar-border bg-sidebar text-sidebar-foreground h-screen sticky top-0 transition-[width] duration-150`}
+      >
+        <div
+          className={`flex items-center gap-3 px-4 py-5 ${
+            sidebarCollapsed ? "justify-center px-3" : ""
+          }`}
+        >
+          <div className="w-8 h-8 rounded-md bg-primary flex items-center justify-center shrink-0">
+            <Clock3 size={18} className="text-primary-foreground" />
           </div>
-          <div className="min-w-0 flex items-center gap-2">
-            <span className="font-semibold text-lg tracking-tight text-foreground truncate">
-              YurriTime
-            </span>
-            {user ? (
-              <AutomationHealthBadge
-                compact
-                health={automationSystemHealth}
-                isLoading={systemHealthQuery.isPending}
-                href="/operations"
-              />
-            ) : null}
-          </div>
+          {!sidebarCollapsed && (
+            <div className="min-w-0 flex items-center gap-2">
+              <span className="font-semibold text-base tracking-tight text-foreground truncate">
+                YurriTime
+              </span>
+              {user ? (
+                <AutomationHealthBadge
+                  compact
+                  health={automationSystemHealth}
+                  isLoading={systemHealthQuery.isPending}
+                  href="/operations"
+                />
+              ) : null}
+            </div>
+          )}
         </div>
 
-        {/* Nav Items */}
-        <nav className="flex-1 px-3 py-2 space-y-1">
-          {navItems.map(item => {
-            const isActive = locationPath === item.path;
+        <nav className="flex-1 px-2 space-y-0.5 overflow-y-auto scrollbar-thin">
+          {PRIMARY_NAV.map(item => {
+            const active = isItemActive(item, locationPath);
             return (
               <Link key={item.path} href={item.path}>
                 <div
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
-                    isActive
-                      ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/50"
-                  }`}
+                  title={sidebarCollapsed ? item.label : undefined}
+                  className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors duration-120 ${
+                    active
+                      ? "bg-sidebar-accent text-foreground"
+                      : "text-sidebar-foreground/80 hover:text-foreground hover:bg-sidebar-accent/60"
+                  } ${sidebarCollapsed ? "justify-center" : ""}`}
                 >
-                  <span className={isActive ? item.color : ""}>
+                  <span className={active ? "text-primary" : "text-current"}>
                     {item.icon}
                   </span>
-                  <span>{item.label}</span>
-                  {item.path === "/ai" && aiPendingCount > 0 ? (
-                    <span className="ml-auto inline-flex min-w-6 items-center justify-center rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-semibold text-sky-600 dark:text-sky-300">
-                      {aiPendingCount > 99 ? "99+" : aiPendingCount}
-                    </span>
-                  ) : null}
-                  {item.path === "/notifications" &&
-                  notificationUnreadCount > 0 ? (
-                    <span className="ml-auto inline-flex min-w-6 items-center justify-center rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
-                      {notificationUnreadCount > 99
-                        ? "99+"
-                        : notificationUnreadCount}
-                    </span>
-                  ) : null}
-                  {isActive && (
-                    <motion.div
-                      layoutId="sidebar-indicator"
-                      className={
-                        item.path === "/ai" && aiPendingCount > 0
-                          ? "w-1.5 h-1.5 rounded-full bg-primary"
-                          : "ml-auto w-1.5 h-1.5 rounded-full bg-primary"
-                      }
-                    />
+                  {!sidebarCollapsed && (
+                    <>
+                      <span className="truncate">{item.label}</span>
+                      {renderBadge(item, false)}
+                    </>
                   )}
                 </div>
               </Link>
             );
           })}
+
+          {/* Advanced disclosure */}
+          <div className="pt-2 mt-2 border-t border-sidebar-border">
+            {sidebarCollapsed ? (
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(false)}
+                title="更多"
+                className="w-full flex justify-center px-3 py-2 rounded-md text-sidebar-foreground/60 hover:text-foreground hover:bg-sidebar-accent/60"
+                aria-label="展开侧边栏并查看高级"
+              >
+                <ChevronDown size={16} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAdvancedOpen(open => !open)}
+                aria-expanded={advancedOpen}
+                className="w-full flex items-center gap-2 px-3 py-1.5 rounded-md text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/40 transition-colors"
+              >
+                <ChevronDown
+                  size={12}
+                  className={`transition-transform duration-150 ${
+                    advancedOpen ? "rotate-0" : "-rotate-90"
+                  }`}
+                />
+                <span>更多 · ADVANCED</span>
+              </button>
+            )}
+            {!sidebarCollapsed && advancedOpen && (
+              <div className="mt-1 space-y-0.5">
+                {ADVANCED_NAV.map(item => {
+                  const active = isItemActive(item, locationPath);
+                  return (
+                    <Link key={item.path} href={item.path}>
+                      <div
+                        className={`flex items-center gap-3 px-3 py-1.5 rounded-md text-sm transition-colors duration-120 ${
+                          active
+                            ? "bg-sidebar-accent text-foreground"
+                            : "text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/60"
+                        }`}
+                      >
+                        <span className={active ? "text-primary" : "text-current"}>
+                          {item.icon}
+                        </span>
+                        <span className="truncate">{item.label}</span>
+                        {renderBadge(item, false)}
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </nav>
 
-        {/* Theme Toggle */}
-        <div className="space-y-1 px-3 py-4 border-t border-border">
+        <div className="px-2 py-3 border-t border-sidebar-border space-y-0.5">
           {pwaInstall.canInstall ? (
             <button
               type="button"
               onClick={() => void pwaInstall.install()}
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent/50 hover:text-foreground"
+              className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground ${
+                sidebarCollapsed ? "justify-center" : ""
+              }`}
+              title={sidebarCollapsed ? "安装本地应用" : undefined}
             >
-              <Download size={18} className="text-teal-600" />
-              <span>安装本地应用</span>
+              <Download size={16} />
+              {!sidebarCollapsed && <span>安装本地应用</span>}
             </button>
-          ) : pwaInstall.isInstalled ? (
-            <div className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground">
-              <Download size={18} className="text-teal-600" />
-              <span>已安装应用模式</span>
-            </div>
           ) : null}
           <button
+            type="button"
             onClick={toggleTheme}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/50 transition-colors w-full"
+            className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground ${
+              sidebarCollapsed ? "justify-center" : ""
+            }`}
+            title={sidebarCollapsed ? (theme === "dark" ? "浅色模式" : "深色模式") : undefined}
           >
-            {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-            <span>{theme === "dark" ? "浅色模式" : "深色模式"}</span>
+            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+            {!sidebarCollapsed && (
+              <span>{theme === "dark" ? "浅色模式" : "深色模式"}</span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed(c => !c)}
+            className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground ${
+              sidebarCollapsed ? "justify-center" : ""
+            }`}
+            title={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
+            aria-label={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
+          >
+            {sidebarCollapsed ? (
+              <ChevronsRight size={16} />
+            ) : (
+              <ChevronsLeft size={16} />
+            )}
+            {!sidebarCollapsed && <span>收起侧边栏</span>}
           </button>
         </div>
       </aside>
 
       {/* Mobile Header */}
-      <header className="lg:hidden sticky top-0 z-50 flex items-center justify-between px-4 py-3 border-b border-border bg-background/80 backdrop-blur-xl">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-md bg-primary flex items-center justify-center">
-            <Timer size={14} className="text-primary-foreground" />
-          </div>
-          <div className="min-w-0 flex items-center gap-2">
-            <span className="font-semibold text-base truncate">
-              {currentNav.label}
-            </span>
-            {user ? (
-              <AutomationHealthBadge
-                compact
-                health={automationSystemHealth}
-                isLoading={systemHealthQuery.isPending}
-                href="/operations"
-              />
-            ) : null}
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {pwaInstall.canInstall ? (
-            <button
-              type="button"
-              aria-label="安装本地应用"
-              title="安装本地应用"
-              onClick={() => void pwaInstall.install()}
-              className="p-2 rounded-lg hover:bg-accent transition-colors"
-            >
-              <Download size={18} className="text-teal-600" />
-            </button>
+      <header className="lg:hidden sticky top-0 z-50 flex items-center justify-between px-4 py-3 border-b border-border bg-background">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className="p-2 -ml-2 rounded-md hover:bg-accent transition-colors"
+            aria-label="打开导航"
+          >
+            <Menu size={18} />
+          </button>
+          <span className="font-semibold text-base truncate">
+            {currentNav.label}
+          </span>
+          {user ? (
+            <AutomationHealthBadge
+              compact
+              health={automationSystemHealth}
+              isLoading={systemHealthQuery.isPending}
+              href="/operations"
+            />
           ) : null}
+        </div>
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => setCommandPaletteOpen(true)}
-            className="p-2 rounded-lg hover:bg-accent transition-colors"
+            className="p-2 rounded-md hover:bg-accent transition-colors"
+            aria-label="打开命令面板"
           >
-            <Search size={18} className="text-sky-500" />
+            <Search size={18} />
           </button>
           {notificationUnreadCount > 0 ? (
             <Link href="/notifications">
-              <div className="relative p-2 rounded-lg hover:bg-accent transition-colors">
-                <BellRing size={18} className="text-sky-500" />
-                <span className="absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-sky-500 px-1 text-[10px] font-semibold text-white">
+              <div className="relative p-2 rounded-md hover:bg-accent transition-colors">
+                <BellRing size={18} />
+                <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-warning px-1 text-[10px] font-semibold text-warning-foreground">
                   {notificationUnreadCount > 9 ? "9+" : notificationUnreadCount}
                 </span>
               </div>
             </Link>
           ) : null}
           <button
+            type="button"
             onClick={toggleTheme}
-            className="p-2 rounded-lg hover:bg-accent transition-colors"
+            className="p-2 rounded-md hover:bg-accent transition-colors"
+            aria-label="切换主题"
           >
             {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
-          <button
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-lg hover:bg-accent transition-colors"
-          >
-            {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
       </header>
 
-      {/* Mobile Menu Overlay */}
+      {/* Mobile Drawer */}
       <AnimatePresence>
         {mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.2 }}
-            className="lg:hidden fixed inset-x-0 top-[53px] z-40 bg-background/95 backdrop-blur-xl border-b border-border shadow-lg"
-          >
-            <nav className="p-3 space-y-1">
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => setMobileMenuOpen(false)}
+              className="lg:hidden fixed inset-0 z-50 bg-foreground/30"
+              aria-hidden
+            />
+            <motion.nav
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={{ duration: 0.26, ease: [0.2, 0.8, 0.2, 1] }}
+              className="lg:hidden fixed left-0 top-0 bottom-0 z-50 w-72 bg-sidebar border-r border-sidebar-border flex flex-col"
+              aria-label="主导航"
+            >
+              <div className="flex items-center justify-between px-4 py-4 border-b border-sidebar-border">
+                <span className="font-semibold text-base">YurriTime</span>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="p-2 -mr-2 rounded-md hover:bg-accent"
+                  aria-label="关闭导航"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <div className="flex-1 px-2 py-2 overflow-y-auto scrollbar-thin">
+                {PRIMARY_NAV.map(item => {
+                  const active = isItemActive(item, locationPath);
+                  return (
+                    <Link key={item.path} href={item.path}>
+                      <div
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={`flex items-center gap-3 px-3 py-3 rounded-md text-sm font-medium ${
+                          active
+                            ? "bg-sidebar-accent text-foreground"
+                            : "text-sidebar-foreground/80"
+                        }`}
+                      >
+                        <span className={active ? "text-primary" : ""}>
+                          {item.icon}
+                        </span>
+                        <span>{item.label}</span>
+                        {renderBadge(item, false)}
+                      </div>
+                    </Link>
+                  );
+                })}
+                <div className="mt-3 pt-3 border-t border-sidebar-border">
+                  <div className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    更多 · ADVANCED
+                  </div>
+                  {ADVANCED_NAV.map(item => {
+                    const active = isItemActive(item, locationPath);
+                    return (
+                      <Link key={item.path} href={item.path}>
+                        <div
+                          onClick={() => setMobileMenuOpen(false)}
+                          className={`flex items-center gap-3 px-3 py-2 rounded-md text-sm ${
+                            active
+                              ? "bg-sidebar-accent text-foreground"
+                              : "text-muted-foreground"
+                          }`}
+                        >
+                          <span className={active ? "text-primary" : ""}>
+                            {item.icon}
+                          </span>
+                          <span>{item.label}</span>
+                          {renderBadge(item, false)}
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
               {pwaInstall.canInstall ? (
                 <button
                   type="button"
@@ -387,102 +518,32 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     setMobileMenuOpen(false);
                     void pwaInstall.install();
                   }}
-                  className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left text-sm font-medium text-muted-foreground"
+                  className="flex items-center gap-3 px-4 py-3 border-t border-sidebar-border text-sm text-muted-foreground hover:text-foreground"
                 >
-                  <Download size={20} className="text-teal-600" />
+                  <Download size={16} />
                   <span>安装本地应用</span>
                 </button>
               ) : null}
-              {navItems.map(item => {
-                const isActive = locationPath === item.path;
-                return (
-                  <Link key={item.path} href={item.path}>
-                    <div
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium ${
-                        isActive
-                          ? "bg-accent text-accent-foreground"
-                          : "text-muted-foreground"
-                      }`}
-                    >
-                      <span className={isActive ? item.color : ""}>
-                        {item.icon}
-                      </span>
-                      <span>{item.label}</span>
-                      {item.path === "/ai" && aiPendingCount > 0 ? (
-                        <span className="ml-auto inline-flex min-w-6 items-center justify-center rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-semibold text-sky-600 dark:text-sky-300">
-                          {aiPendingCount > 99 ? "99+" : aiPendingCount}
-                        </span>
-                      ) : null}
-                      {item.path === "/notifications" &&
-                      notificationUnreadCount > 0 ? (
-                        <span className="ml-auto inline-flex min-w-6 items-center justify-center rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
-                          {notificationUnreadCount > 99
-                            ? "99+"
-                            : notificationUnreadCount}
-                        </span>
-                      ) : null}
-                    </div>
-                  </Link>
-                );
-              })}
-            </nav>
-          </motion.div>
+            </motion.nav>
+          </>
         )}
       </AnimatePresence>
 
       {/* Main Content */}
-      <main className="flex-1 min-h-screen lg:min-h-0">
+      <main className="flex-1 min-w-0 min-h-screen lg:min-h-0">
         <AnimatePresence mode="wait">
           <motion.div
             key={location}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{
-              duration: 0.25,
-              ease: [0, 0, 0.2, 1] as [number, number, number, number],
-            }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
             className="h-full"
           >
             {children}
           </motion.div>
         </AnimatePresence>
       </main>
-
-      {/* Mobile Bottom Tab Bar */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-background/90 backdrop-blur-xl border-t border-border">
-        <div className="flex items-center justify-around py-2 px-1">
-          {mobileTabItems.map(item => {
-            const isActive = location === item.path;
-            return (
-              <Link key={item.path} href={item.path}>
-                <div className="flex flex-col items-center gap-0.5 px-3 py-1">
-                  <span
-                    className={`transition-colors ${
-                      isActive ? item.color : "text-muted-foreground"
-                    }`}
-                  >
-                    {item.icon}
-                  </span>
-                  <span
-                    className={`text-[10px] font-medium ${
-                      isActive ? "text-foreground" : "text-muted-foreground"
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                  {item.path === "/ai" && aiPendingCount > 0 ? (
-                    <span className="absolute right-1 top-0 inline-flex min-w-5 items-center justify-center rounded-full bg-sky-500 px-1 text-[10px] font-semibold text-white">
-                      {aiPendingCount > 9 ? "9+" : aiPendingCount}
-                    </span>
-                  ) : null}
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
     </div>
   );
 }
