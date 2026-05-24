@@ -444,8 +444,8 @@ export default function AlgorithmTraining() {
         <div className="relative px-6 lg:px-8 pt-8 pb-6">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl lg:text-3xl font-bold tracking-tight flex items-center gap-3">
-                <Code2 className="text-indigo-500" size={28} />
+              <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight flex items-center gap-3">
+                <Code2 className="text-muted-foreground" size={28} />
                 算法竞赛训练
               </h1>
               <p className="text-muted-foreground mt-1 text-sm">
@@ -745,7 +745,7 @@ export default function AlgorithmTraining() {
             <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <Target size={18} className="text-amber-500" />
+                  <Target size={18} className="text-muted-foreground" />
                   今日刷题目标
                 </CardTitle>
               </CardHeader>

@@ -929,8 +929,8 @@ export default function FileManager() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
           >
-            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight flex items-center gap-2">
-              <Files className="text-violet-500" size={22} />
+            <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight flex items-center gap-2">
+              <Files className="text-muted-foreground" size={22} />
               文件管理
             </h1>
             <p className="text-muted-foreground mt-1 text-sm lg:text-base max-w-2xl">
@@ -946,7 +946,7 @@ export default function FileManager() {
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between gap-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <Upload size={18} className="text-indigo-500" />
+                <Upload size={18} className="text-muted-foreground" />
                 上传与概览
               </CardTitle>
               <div className="flex flex-wrap gap-2">
@@ -1506,7 +1506,7 @@ export default function FileManager() {
         <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <Files size={18} className="text-violet-500" />
+              <Files size={18} className="text-muted-foreground" />
               文件列表
             </CardTitle>
           </CardHeader>

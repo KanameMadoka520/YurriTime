@@ -1843,8 +1843,8 @@ export default function DataSafety() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
           >
-            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight flex items-center gap-2">
-              <ShieldCheck className="text-amber-600" size={22} />
+            <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight flex items-center gap-2">
+              <ShieldCheck className="text-muted-foreground" size={22} />
               数据安全
             </h1>
             <p className="text-muted-foreground mt-1 text-sm lg:text-base max-w-2xl">

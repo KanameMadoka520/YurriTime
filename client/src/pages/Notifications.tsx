@@ -643,8 +643,8 @@ export default function Notifications() {
     <div className="pb-24 lg:pb-8">
       <div className="relative overflow-hidden">
         <div className="relative px-6 lg:px-8 pt-8 pb-6">
-          <h1 className="text-2xl lg:text-3xl font-bold tracking-tight flex items-center gap-2">
-            <BellRing className="text-sky-500" size={24} />
+          <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight flex items-center gap-2">
+            <BellRing className="text-muted-foreground" size={24} />
             通知中心
           </h1>
           <p className="text-muted-foreground mt-1 text-sm lg:text-base max-w-2xl">
@@ -658,7 +658,7 @@ export default function Notifications() {
           <CardHeader className="pb-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <Filter size={18} className="text-violet-500" />
+                <Filter size={18} className="text-muted-foreground" />
                 通知总览
               </CardTitle>
               <div className="flex flex-wrap gap-2">
