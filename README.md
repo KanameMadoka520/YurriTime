@@ -2,7 +2,7 @@
 
 YurriTime 是一个面向个人学习、健康、项目节奏和 AI 辅助复盘的本地优先工具。
 
-它不是只服务于“算法训练”的单一应用，而是一个可扩展的个人记录与行动系统，支持：
+它不是只服务于"算法训练"的单一应用，而是一个可扩展的个人记录与行动系统，支持：
 
 - 学习与竞赛：算法训练、比赛记录、题目记录、每日目标。
 - 时间与健康：番茄钟、日程时间块、睡眠记录。
@@ -10,9 +10,44 @@ YurriTime 是一个面向个人学习、健康、项目节奏和 AI 辅助复盘
 - AI / Agentic：AI 复盘、AI 规划、AI Alerts、Memory Q&A、文件分析、文件问答、自动化规则、审批流、可撤销写入。
 - 数据安全：本地多用户、导出 / 导入、整库备份、附件随导出与备份一起归档。
 
+## 快速开始
+
+最快路径（Docker，推荐本地优先用户）：
+
+```bash
+cp .env.example .env       # 至少把 JWT_SECRET 改成你自己的随机字符串
+docker compose up -d
+# 浏览器打开 http://localhost:3000
+```
+
+完整 Docker 用法、持久化、备份恢复参见 [DOCKER.md](./DOCKER.md)。
+
+或者本机直接跑（需要 Node 22 + pnpm 10）：
+
+```bash
+pnpm install
+pnpm build
+pnpm start:built
+```
+
+## 信息架构
+
+主导航收敛为 6 个核心入口 + 1 个高级折叠区：
+
+| 主导航 | 范围 |
+|---|---|
+| 仪表盘 | 今日概览、AI 草稿待审批、快速捕获、最近活动 |
+| 记录 | 自定义记录、算法训练（作为模板形态） |
+| 时间 | 番茄钟 / 日程 / 睡眠 三联 |
+| 文件 | 上传、文件→记录、AI 文件分析入口 |
+| AI 工作台 | 默认简化闭环（输入 → 草稿 → 审批 → 运行记录），高级能力折叠 |
+| 数据安全 | 导出 / 导入 / 备份 / 恢复，附 4 步信任流程 |
+
+折叠到 **更多 · ADVANCED**：通知中心、运行健康、统计复盘、项目目标、搜索中心。
+
 YurriTime 采用单仓库结构：
 
-- 前端：React 19 + TypeScript + Vite + Tailwind
+- 前端：React 19 + TypeScript + Vite + Tailwind 4 + shadcn (Radix)
 - 后端：Express + tRPC
 - 数据层：本地 JSON Store 或 MySQL + Drizzle
 - AI：本地模型与远程模型统一接入
@@ -24,6 +59,7 @@ YurriTime 采用单仓库结构：
 - AI 使用指南：[AI_GUIDE.md](./AI_GUIDE.md)
 - API 说明：[API.md](./API.md)
 - 部署指南：[DEPLOYMENT.md](./DEPLOYMENT.md)
+- Docker 部署：[DOCKER.md](./DOCKER.md)
 - 运维手册：[OPERATIONS.md](./OPERATIONS.md)
 - MySQL owner 演练：[MYSQL_OWNERSHIP_REHEARSAL.md](./MYSQL_OWNERSHIP_REHEARSAL.md)
 - 常见问题：[FAQ.md](./FAQ.md)
