@@ -222,22 +222,20 @@ YurriTime/
 - `AIAssistant.tsx`
 - `CustomRecords.tsx`
 - `DataSafety.tsx`
-- `FileManager.tsx`
+- `Files.tsx`
+- `Time.tsx`（番茄钟 / 日程 / 睡眠 三联标签外壳）
 
 ### `client/src/components/`
 
 职责：
 
-- 通用 UI
-- 页面局部复合组件
-- AI 专项组件
-- 图表组件
+- 通用 UI primitives（`components/ui/`，shadcn new-york + neutral，已 vendored 53 件）
+- 应用 shell：`AppLayout.tsx`（侧边栏 + 移动 drawer + 命令面板挂载点）
+- AI 专项组件：`components/ai/`
+- 图表组件：`components/charts/`
+- 其他领域组件：`components/dataSafety/`、`components/operations/` 等
 
-重要子目录：
-
-- `components/ai/`
-- `components/charts/`
-- `components/ui/`
+`AppLayout.tsx` 是前端的唯一应用骨架；6+1 信息架构与可折叠 sidebar 的状态机都在这里。
 
 ### `client/src/lib/`
 
@@ -263,6 +261,20 @@ YurriTime/
 - AI Run 结构
 - 自动化规则 / 任务 / 触发评估结构
 - 常量与错误消息
+
+## UI 设计系统
+
+YurriTime 前端有一份成文的设计合同，所有视觉决策都从那里派生：
+
+- 设计 token 与色板：`client/src/index.css` 顶部 `@theme inline` + `:root` / `.dark` 块（warm-neutral 60/30/10 + 单 ink-blue accent + 三档语义色 success/warning/destructive）。
+- 字体：Inter（自托管，`@fontsource-variable/inter`）+ Noto Sans SC + JetBrains Mono；4 档 type scale，仅允许 400/500/600 三种字重。
+- Primitives：仅使用 `client/src/components/ui/` 下已 vendored 的 shadcn new-york (neutral) 53 件，禁止引入第三方 block 库或替换 UI 框架。
+- 主题切换：`contexts/ThemeContext.tsx` 提供 `system | light | dark` 三态，per-user trpc settings 持久化；`<html>` 同步 `class="dark"` 与 `data-theme`。
+- 应用 shell：`components/AppLayout.tsx` 6 主入口 + Advanced disclosure 折叠 6 项；移动端通过 framer-motion drawer 复用同一导航。
+- 命令面板：`components/GlobalCommandPalette.tsx`，`Cmd/Ctrl+K` 全局触发。
+- 反模式（禁止）：玻璃态（glassmorphism / backdrop-blur）、per-section 多彩 accent、渐变光晕、emoji 装饰。
+
+完整合同与可执行清单见 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)，更详细的 token / 组件 / 拷贝规范见 `.planning/phases/01-frontend-experience-rebuild-docker-runtime/01-UI-SPEC.md`（设计阶段产物，可作为下一轮 UI 工作的输入）。
 
 ## 关键数据流
 

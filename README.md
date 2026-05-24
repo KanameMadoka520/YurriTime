@@ -56,6 +56,7 @@ YurriTime 采用单仓库结构：
 
 - 总览：当前文件 [README.md](./README.md)
 - 架构说明：[ARCHITECTURE.md](./ARCHITECTURE.md)
+- 设计系统速查：[DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)
 - AI 使用指南：[AI_GUIDE.md](./AI_GUIDE.md)
 - API 说明：[API.md](./API.md)
 - 部署指南：[DEPLOYMENT.md](./DEPLOYMENT.md)
