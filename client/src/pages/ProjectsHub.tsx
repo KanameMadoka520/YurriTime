@@ -637,8 +637,8 @@ export default function ProjectsHub() {
             className="space-y-4"
           >
             <div>
-              <h1 className="text-2xl lg:text-3xl font-bold tracking-tight flex items-center gap-2">
-                <GitBranchPlus className="text-emerald-500" size={22} />
+              <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight flex items-center gap-2">
+                <GitBranchPlus className="text-muted-foreground" size={22} />
                 项目目标
               </h1>
               <p className="text-muted-foreground mt-1 text-sm lg:text-base max-w-3xl">
@@ -778,7 +778,7 @@ export default function ProjectsHub() {
           <Card className="">
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <Bot size={18} className="text-amber-500" />
+                <Bot size={18} className="text-muted-foreground" />
                 项目停滞恢复建议
               </CardTitle>
             </CardHeader>
@@ -827,7 +827,7 @@ export default function ProjectsHub() {
           <Card className="">
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <Target size={18} className="text-indigo-500" />
+                <Target size={18} className="text-muted-foreground" />
                 今日算法目标节奏
               </CardTitle>
             </CardHeader>
@@ -929,7 +929,7 @@ export default function ProjectsHub() {
           <Card className="">
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <ArrowRight size={18} className="text-emerald-500" />
+                <ArrowRight size={18} className="text-muted-foreground" />
                 下一步动作
               </CardTitle>
             </CardHeader>
@@ -1038,7 +1038,7 @@ export default function ProjectsHub() {
         <Card className="">
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <Bot size={18} className="text-sky-500" />
+              <Bot size={18} className="text-muted-foreground" />
               AI 计划归档
             </CardTitle>
           </CardHeader>
@@ -1114,7 +1114,7 @@ export default function ProjectsHub() {
         <Card className="">
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <Calendar size={18} className="text-amber-500" />
+              <Calendar size={18} className="text-muted-foreground" />
               文件转项目
             </CardTitle>
           </CardHeader>
@@ -1206,7 +1206,7 @@ export default function ProjectsHub() {
           <CardHeader className="pb-3 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <GitBranchPlus size={18} className="text-emerald-500" />
+                <GitBranchPlus size={18} className="text-muted-foreground" />
                 项目状态看板
               </CardTitle>
               <div className="flex flex-wrap gap-2">
