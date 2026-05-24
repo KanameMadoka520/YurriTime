@@ -4,19 +4,24 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * YurriTime Design System: "Spatial Interface"
- * Glassmorphism + Spatial Computing aesthetic
- * Color mapping: indigo=学习, emerald=健康, amber=提醒, violet=科研
- * Font: DM Sans (EN) + Noto Sans SC (CN) + JetBrains Mono (code)
+ * YurriTime Design System v1
+ * Source of truth: .planning/phases/01-frontend-experience-rebuild-docker-runtime/01-UI-SPEC.md
+ *
+ * Personality: calm, archival, instrument-like, locally trustworthy.
+ * Color: warm-neutral 60/30/10 + single ink-blue accent + restrained semantic.
+ * Type: Inter (sans) + Noto Sans SC (CJK) + JetBrains Mono (mono). 4 sizes, weights 400/500/600.
+ * Motion: 120 / 180 / 260 ms; opacity-only page transitions; respects prefers-reduced-motion.
  */
 
 @theme inline {
-  --font-sans: "DM Sans", "Noto Sans SC", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-sans: "Inter Variable", "Inter", "Noto Sans SC", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -33,6 +38,10 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -51,93 +60,129 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* ===== Light Theme (Warm Stone) ===== */
+/* ===== Light Theme — Warm Stone, ink-blue accent ===== */
 :root {
-  --radius: 0.75rem;
-  /* Warm stone palette */
-  --background: oklch(0.985 0.002 75);
-  --foreground: oklch(0.16 0.012 75);
-  --card: oklch(1 0 0 / 80%);
-  --card-foreground: oklch(0.16 0.012 75);
-  --popover: oklch(0.99 0.001 75);
-  --popover-foreground: oklch(0.16 0.012 75);
-  /* Indigo primary */
-  --primary: oklch(0.49 0.17 270);
-  --primary-foreground: oklch(0.98 0.005 270);
-  /* Stone secondary */
-  --secondary: oklch(0.96 0.004 75);
-  --secondary-foreground: oklch(0.35 0.012 75);
-  --muted: oklch(0.94 0.004 75);
-  --muted-foreground: oklch(0.50 0.012 75);
-  --accent: oklch(0.95 0.005 75);
-  --accent-foreground: oklch(0.16 0.012 75);
-  --destructive: oklch(0.58 0.22 27);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.90 0.005 75);
-  --input: oklch(0.90 0.005 75);
-  --ring: oklch(0.49 0.17 270);
-  /* Charts: indigo spectrum + emerald + amber */
-  --chart-1: oklch(0.55 0.18 270);
-  --chart-2: oklch(0.60 0.17 160);
-  --chart-3: oklch(0.70 0.15 85);
-  --chart-4: oklch(0.55 0.15 300);
-  --chart-5: oklch(0.65 0.14 30);
-  /* Sidebar */
-  --sidebar: oklch(0.97 0.003 75);
-  --sidebar-foreground: oklch(0.16 0.012 75);
-  --sidebar-primary: oklch(0.49 0.17 270);
-  --sidebar-primary-foreground: oklch(0.98 0.005 270);
-  --sidebar-accent: oklch(0.94 0.008 270);
-  --sidebar-accent-foreground: oklch(0.16 0.012 75);
-  --sidebar-border: oklch(0.90 0.005 75);
-  --sidebar-ring: oklch(0.49 0.17 270);
+  --radius: 0.5rem;
+
+  --background: oklch(0.985 0.003 75);
+  --foreground: oklch(0.18 0.010 75);
+
+  --card: oklch(1.000 0 0);
+  --card-foreground: oklch(0.18 0.010 75);
+
+  --popover: oklch(1.000 0 0);
+  --popover-foreground: oklch(0.18 0.010 75);
+
+  --primary: oklch(0.42 0.13 256);
+  --primary-foreground: oklch(0.985 0.003 75);
+
+  --secondary: oklch(0.955 0.004 75);
+  --secondary-foreground: oklch(0.28 0.012 75);
+
+  --muted: oklch(0.955 0.004 75);
+  --muted-foreground: oklch(0.48 0.010 75);
+
+  --accent: oklch(0.945 0.006 75);
+  --accent-foreground: oklch(0.18 0.010 75);
+
+  --destructive: oklch(0.50 0.18 27);
+  --destructive-foreground: oklch(0.985 0.003 75);
+
+  --success: oklch(0.52 0.12 155);
+  --success-foreground: oklch(0.985 0.003 75);
+
+  --warning: oklch(0.62 0.13 75);
+  --warning-foreground: oklch(0.18 0.010 75);
+
+  --border: oklch(0.905 0.005 75);
+  --input: oklch(0.905 0.005 75);
+  --ring: oklch(0.42 0.13 256);
+
+  /* Charts: mono-tints of the accent + one warm-neutral */
+  --chart-1: oklch(0.42 0.13 256);
+  --chart-2: oklch(0.55 0.10 256);
+  --chart-3: oklch(0.68 0.07 256);
+  --chart-4: oklch(0.78 0.04 256);
+  --chart-5: oklch(0.50 0.010 75);
+
+  --sidebar: oklch(0.97 0.004 75);
+  --sidebar-foreground: oklch(0.28 0.010 75);
+  --sidebar-primary: oklch(0.42 0.13 256);
+  --sidebar-primary-foreground: oklch(0.985 0.003 75);
+  --sidebar-accent: oklch(0.93 0.005 75);
+  --sidebar-accent-foreground: oklch(0.18 0.010 75);
+  --sidebar-border: oklch(0.905 0.005 75);
+  --sidebar-ring: oklch(0.42 0.13 256);
 }
 
-/* ===== Dark Theme (Deep Stone) ===== */
+/* ===== Dark Theme ===== */
 .dark {
-  --background: oklch(0.14 0.008 270);
-  --foreground: oklch(0.90 0.005 75);
-  --card: oklch(0.20 0.010 270 / 70%);
-  --card-foreground: oklch(0.90 0.005 75);
-  --popover: oklch(0.20 0.010 270);
-  --popover-foreground: oklch(0.90 0.005 75);
-  /* Sky blue primary for dark */
-  --primary: oklch(0.68 0.14 230);
-  --primary-foreground: oklch(0.14 0.008 270);
-  /* Dark secondary */
-  --secondary: oklch(0.22 0.010 270);
-  --secondary-foreground: oklch(0.75 0.005 75);
-  --muted: oklch(0.25 0.010 270);
-  --muted-foreground: oklch(0.60 0.010 270);
-  --accent: oklch(0.25 0.012 270);
-  --accent-foreground: oklch(0.92 0.005 75);
-  --destructive: oklch(0.65 0.20 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.68 0.14 230);
-  --chart-1: oklch(0.68 0.14 230);
-  --chart-2: oklch(0.72 0.16 160);
-  --chart-3: oklch(0.78 0.14 85);
-  --chart-4: oklch(0.65 0.15 300);
-  --chart-5: oklch(0.72 0.14 30);
-  --sidebar: oklch(0.18 0.010 270);
-  --sidebar-foreground: oklch(0.90 0.005 75);
-  --sidebar-primary: oklch(0.68 0.14 230);
-  --sidebar-primary-foreground: oklch(0.14 0.008 270);
-  --sidebar-accent: oklch(0.25 0.012 270);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.68 0.14 230);
+  --background: oklch(0.16 0.008 75);
+  --foreground: oklch(0.93 0.004 75);
+
+  --card: oklch(0.20 0.008 75);
+  --card-foreground: oklch(0.93 0.004 75);
+
+  --popover: oklch(0.20 0.008 75);
+  --popover-foreground: oklch(0.93 0.004 75);
+
+  --primary: oklch(0.68 0.12 256);
+  --primary-foreground: oklch(0.16 0.008 75);
+
+  --secondary: oklch(0.24 0.008 75);
+  --secondary-foreground: oklch(0.85 0.004 75);
+
+  --muted: oklch(0.24 0.008 75);
+  --muted-foreground: oklch(0.66 0.008 75);
+
+  --accent: oklch(0.27 0.010 75);
+  --accent-foreground: oklch(0.93 0.004 75);
+
+  --destructive: oklch(0.62 0.18 27);
+  --destructive-foreground: oklch(0.985 0.003 75);
+
+  --success: oklch(0.65 0.12 155);
+  --success-foreground: oklch(0.16 0.008 75);
+
+  --warning: oklch(0.74 0.13 75);
+  --warning-foreground: oklch(0.16 0.008 75);
+
+  --border: oklch(1 0 0 / 0.10);
+  --input: oklch(1 0 0 / 0.12);
+  --ring: oklch(0.68 0.12 256);
+
+  --chart-1: oklch(0.68 0.12 256);
+  --chart-2: oklch(0.74 0.10 256);
+  --chart-3: oklch(0.80 0.07 256);
+  --chart-4: oklch(0.86 0.04 256);
+  --chart-5: oklch(0.66 0.010 75);
+
+  --sidebar: oklch(0.18 0.008 75);
+  --sidebar-foreground: oklch(0.85 0.004 75);
+  --sidebar-primary: oklch(0.68 0.12 256);
+  --sidebar-primary-foreground: oklch(0.16 0.008 75);
+  --sidebar-accent: oklch(0.24 0.008 75);
+  --sidebar-accent-foreground: oklch(0.93 0.004 75);
+  --sidebar-border: oklch(1 0 0 / 0.08);
+  --sidebar-ring: oklch(0.68 0.12 256);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+
   body {
     @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "tnum" 0;
   }
+
+  /* Tabular numerals for hero numbers, time displays, sizes, counts */
+  .tabular-nums,
+  [data-numeric="true"] {
+    font-feature-settings: "tnum" 1;
+  }
+
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]),
   [type="button"]:not(:disabled),
@@ -148,6 +193,17 @@
   input[type="checkbox"]:not(:disabled),
   input[type="radio"]:not(:disabled) {
     @apply cursor-pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
@@ -179,56 +235,14 @@
       max-width: 1280px;
     }
   }
-
-  /* Glass card effect */
-  .glass-card {
-    background: oklch(1 0 0 / 60%);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid oklch(1 0 0 / 20%);
-    box-shadow: 0 4px 24px oklch(0 0 0 / 5%), 0 1px 2px oklch(0 0 0 / 3%);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-  }
-
-  .dark .glass-card {
-    background: oklch(0.20 0.010 270 / 50%);
-    border-color: oklch(1 0 0 / 8%);
-    box-shadow: 0 4px 24px oklch(0 0 0 / 20%), 0 1px 2px oklch(0 0 0 / 10%);
-  }
-
-  .glass-card:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 8px 32px oklch(0 0 0 / 8%), 0 2px 4px oklch(0 0 0 / 4%);
-  }
-
-  .dark .glass-card:hover {
-    box-shadow: 0 8px 32px oklch(0 0 0 / 30%), 0 2px 4px oklch(0 0 0 / 15%);
-  }
-
-  /* Gradient glow for page headers */
-  .glow-indigo {
-    background: radial-gradient(ellipse 60% 40% at 50% 0%, oklch(0.49 0.17 270 / 12%) 0%, transparent 70%);
-  }
-  .dark .glow-indigo {
-    background: radial-gradient(ellipse 60% 40% at 50% 0%, oklch(0.68 0.14 230 / 15%) 0%, transparent 70%);
-  }
-
-  .glow-emerald {
-    background: radial-gradient(ellipse 60% 40% at 50% 0%, oklch(0.60 0.17 160 / 12%) 0%, transparent 70%);
-  }
-
-  .glow-amber {
-    background: radial-gradient(ellipse 60% 40% at 50% 0%, oklch(0.70 0.15 85 / 12%) 0%, transparent 70%);
-  }
 }
 
 @layer utilities {
-  /* Scrollbar styling */
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: oklch(0.80 0.005 75) transparent;
   }
   .dark .scrollbar-thin {
-    scrollbar-color: oklch(0.30 0.010 270) transparent;
+    scrollbar-color: oklch(0.40 0.008 75) transparent;
   }
 }
