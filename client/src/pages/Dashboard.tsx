@@ -2123,7 +2123,7 @@ export default function Dashboard() {
             <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <Calendar size={18} className="text-amber-500" />
+                  <Calendar size={18} className="text-muted-foreground" />
                   今日工作台
                 </CardTitle>
               </CardHeader>
@@ -2243,7 +2243,7 @@ export default function Dashboard() {
             <Card className="h-full">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <CirclePlay size={18} className="text-indigo-500" />
+                  <CirclePlay size={18} className="text-muted-foreground" />
                   快捷动作
                 </CardTitle>
               </CardHeader>
@@ -2476,7 +2476,7 @@ export default function Dashboard() {
                 <Card className="h-full">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-base font-semibold flex items-center gap-2">
-                      <Bot size={18} className="text-sky-500" />
+                      <Bot size={18} className="text-muted-foreground" />
                       AI 沉淀
                     </CardTitle>
                   </CardHeader>
@@ -2932,7 +2932,7 @@ export default function Dashboard() {
           <Card className="">
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
-                <Target size={18} className="text-amber-500" />
+                <Target size={18} className="text-muted-foreground" />
                 今日目标
               </CardTitle>
             </CardHeader>
