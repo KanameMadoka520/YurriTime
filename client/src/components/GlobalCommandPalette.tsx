@@ -1058,7 +1058,7 @@ export default function GlobalCommandPalette({
                     handleNavigate(action.href, action.runLogPresetId)
                   }
                 >
-                  <action.icon className="text-amber-500" />
+                  <action.icon className="text-muted-foreground" />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span>{action.label}</span>
                     <span className="text-xs text-muted-foreground">
@@ -1084,7 +1084,7 @@ export default function GlobalCommandPalette({
                     handleNavigate(action.href, action.runLogPresetId)
                   }
                 >
-                  <action.icon className="text-emerald-500" />
+                  <action.icon className="text-muted-foreground" />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span>{action.label}</span>
                     <span className="text-xs text-muted-foreground">
@@ -1108,7 +1108,7 @@ export default function GlobalCommandPalette({
                 handleNavigate(action.href, action.runLogPresetId)
               }
             >
-              <action.icon className="text-sky-500" />
+              <action.icon className="text-muted-foreground" />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span>{action.label}</span>
                 <span className="text-xs text-muted-foreground">
@@ -1137,7 +1137,7 @@ export default function GlobalCommandPalette({
                     handleNavigate(action.href, action.runLogPresetId)
                   }
                 >
-                  <action.icon className="text-cyan-500" />
+                  <action.icon className="text-muted-foreground" />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span>{action.label}</span>
                     <span className="text-xs text-muted-foreground">
