@@ -2017,7 +2017,7 @@ export default function DataSafety() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <ListChecks size={18} className="text-cyan-600" />
+                  <ListChecks size={18} className="text-muted-foreground" />
                   本地上手与恢复演练
                 </CardTitle>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -2137,7 +2137,7 @@ export default function DataSafety() {
         <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <HardDrive size={18} className="text-sky-600" />
+              <HardDrive size={18} className="text-muted-foreground" />
               当前本地路径
             </CardTitle>
           </CardHeader>
@@ -2222,7 +2222,7 @@ export default function DataSafety() {
         <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <Network size={18} className="text-teal-600" />
+              <Network size={18} className="text-muted-foreground" />
               本地 / 局域网访问助手
             </CardTitle>
           </CardHeader>
@@ -2396,7 +2396,7 @@ export default function DataSafety() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
-                  <Archive size={18} className="text-violet-500" />
+                  <Archive size={18} className="text-muted-foreground" />
                   附件清单与备份计划
                 </CardTitle>
                 <p className="mt-1 text-sm text-muted-foreground">
@@ -2539,7 +2539,7 @@ export default function DataSafety() {
         <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <Upload size={18} className="text-violet-500" />
+              <Upload size={18} className="text-muted-foreground" />
               附件包恢复
             </CardTitle>
           </CardHeader>
@@ -3011,7 +3011,7 @@ export default function DataSafety() {
         <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <Archive size={18} className="text-rose-500" />
+              <Archive size={18} className="text-muted-foreground" />
               本地快照
             </CardTitle>
           </CardHeader>

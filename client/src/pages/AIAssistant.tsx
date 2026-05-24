@@ -4851,8 +4851,8 @@ export default function AIAssistant() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35 }}
           >
-            <h1 className="text-2xl lg:text-3xl font-bold tracking-tight flex items-center gap-2">
-              <Bot className="text-sky-500" size={24} />
+            <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight flex items-center gap-2">
+              <Bot className="text-muted-foreground" size={24} />
               AI Agent
             </h1>
             <p className="text-muted-foreground mt-1 text-sm lg:text-base max-w-2xl">
@@ -5096,7 +5096,7 @@ export default function AIAssistant() {
         >
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <Wand2 size={18} className="text-indigo-500" />
+              <Wand2 size={18} className="text-muted-foreground" />
               自然语言草稿
             </CardTitle>
           </CardHeader>

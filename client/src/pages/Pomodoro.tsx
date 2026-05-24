@@ -332,8 +332,8 @@ export default function Pomodoro() {
     <div className="pb-24 lg:pb-8">
       {/* Header */}
       <div className="px-6 lg:px-8 pt-8 pb-4">
-        <h1 className="text-2xl lg:text-3xl font-bold tracking-tight flex items-center gap-3">
-          <Timer className="text-rose-500" size={28} />
+        <h1 className="text-2xl lg:text-3xl font-semibold tracking-tight flex items-center gap-3">
+          <Timer className="text-muted-foreground" size={28} />
           番茄钟
         </h1>
         <p className="text-muted-foreground mt-1 text-sm">
