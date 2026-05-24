@@ -12,7 +12,7 @@ import {
   serializeUserFilePackage,
   serializeUserFilesPackage,
 } from "@/lib/filePackages";
-import FileManager from "./FileManager";
+import FileManager from "./Files";
 
 const mocks = vi.hoisted(() => ({
   files: [] as unknown[],

@@ -19,7 +19,7 @@ const AIAssistant = lazy(() => import("./pages/AIAssistant"));
 const OperationsHealth = lazy(() => import("./pages/OperationsHealth"));
 const ReviewTrends = lazy(() => import("./pages/ReviewTrends"));
 const DataSafety = lazy(() => import("./pages/DataSafety"));
-const FileManager = lazy(() => import("./pages/FileManager"));
+const FileManager = lazy(() => import("./pages/Files"));
 const Notifications = lazy(() => import("./pages/Notifications"));
 const Login = lazy(() => import("./pages/Login"));
 const NotFound = lazy(() => import("./pages/NotFound"));
