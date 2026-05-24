@@ -595,6 +595,37 @@ export default function AIAssistant() {
   const learningObservabilityScopeKey = user ? `user-${user.id}` : null;
   const { registerScrollTarget, scrollToTarget } =
     useScrollTargetRegistry<string>();
+  const scrollToSection = useCallback(
+    (
+      sectionId: string,
+      input?: {
+        remainingAttempts?: number;
+        retryMs?: number;
+      }
+    ) => {
+      if (typeof window === "undefined") return;
+
+      const targetId = getAiAssistantScrollTargetId(sectionId);
+      window.requestAnimationFrame(() => {
+        const didScroll = scrollToTarget(targetId, {
+          behavior: "smooth",
+          block: "start",
+        });
+        if (didScroll) return;
+
+        const remainingAttempts = input?.remainingAttempts ?? 0;
+        if (remainingAttempts <= 0) return;
+
+        window.setTimeout(() => {
+          scrollToSection(sectionId, {
+            remainingAttempts: remainingAttempts - 1,
+            retryMs: input?.retryMs,
+          });
+        }, input?.retryMs ?? 80);
+      });
+    },
+    [scrollToTarget]
+  );
   const utils = trpc.useUtils();
   const configQuery = trpc.ai.getConfig.useQuery(undefined, {
     retry: false,
@@ -2349,37 +2380,6 @@ export default function AIAssistant() {
   const latestAlertsRun = useMemo(
     () => runs.find(run => run.feature === "alerts" && run.status !== "failed"),
     [runs]
-  );
-  const scrollToSection = useCallback(
-    (
-      sectionId: string,
-      input?: {
-        remainingAttempts?: number;
-        retryMs?: number;
-      }
-    ) => {
-      if (typeof window === "undefined") return;
-
-      const targetId = getAiAssistantScrollTargetId(sectionId);
-      window.requestAnimationFrame(() => {
-        const didScroll = scrollToTarget(targetId, {
-          behavior: "smooth",
-          block: "start",
-        });
-        if (didScroll) return;
-
-        const remainingAttempts = input?.remainingAttempts ?? 0;
-        if (remainingAttempts <= 0) return;
-
-        window.setTimeout(() => {
-          scrollToSection(sectionId, {
-            remainingAttempts: remainingAttempts - 1,
-            retryMs: input?.retryMs,
-          });
-        }, input?.retryMs ?? 80);
-      });
-    },
-    [scrollToTarget]
   );
   const focusAutomationRule = useCallback(
     (
