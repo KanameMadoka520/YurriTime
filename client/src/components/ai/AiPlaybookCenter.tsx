@@ -317,7 +317,7 @@ export function AiPlaybookCenter({
         <div className="flex h-full flex-col gap-4">
           <div className="flex items-start gap-3">
             <div className="rounded-lg border border-border/60 bg-background/60 p-2">
-              <Icon size={17} className="text-sky-500" />
+              <Icon size={17} className="text-muted-foreground" />
             </div>
             <div className="min-w-0 flex-1 space-y-1">
               <h3 className="text-sm font-semibold">{action.label}</h3>
@@ -384,7 +384,7 @@ export function AiPlaybookCenter({
     <Card className="" data-testid="ai-playbook-center">
       <CardHeader className="pb-2">
         <CardTitle className="text-base font-semibold flex items-center gap-2">
-          <Bot size={18} className="text-cyan-500" />
+          <Bot size={18} className="text-muted-foreground" />
           智能行动中心
         </CardTitle>
         <p className="text-sm text-muted-foreground">

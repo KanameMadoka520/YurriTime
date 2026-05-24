@@ -925,7 +925,7 @@ export function AiLearningPlanCenter({
         >
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <ScrollText size={18} className="text-rose-500" />
+              <ScrollText size={18} className="text-muted-foreground" />
               路由焦点
             </CardTitle>
           </CardHeader>
@@ -1045,7 +1045,7 @@ export function AiLearningPlanCenter({
       <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <GraduationCap size={18} className="text-rose-500" />
+            <GraduationCap size={18} className="text-muted-foreground" />
             学习计划中心
           </CardTitle>
         </CardHeader>
@@ -1197,7 +1197,7 @@ export function AiLearningPlanCenter({
       >
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <FileClock size={18} className="text-rose-500" />
+            <FileClock size={18} className="text-muted-foreground" />
             激活计划步骤证据
           </CardTitle>
         </CardHeader>
@@ -1299,7 +1299,7 @@ export function AiLearningPlanCenter({
       <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <RefreshCcw size={18} className="text-rose-500" />
+            <RefreshCcw size={18} className="text-muted-foreground" />
             最新草稿与治理
           </CardTitle>
         </CardHeader>
@@ -1794,7 +1794,7 @@ export function AiLearningPlanCenter({
         >
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <GraduationCap size={18} className="text-rose-500" />
+              <GraduationCap size={18} className="text-muted-foreground" />
               草稿快照
             </CardTitle>
           </CardHeader>
@@ -1886,7 +1886,7 @@ export function AiLearningPlanCenter({
         >
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <ShieldCheck size={18} className="text-rose-500" />
+              <ShieldCheck size={18} className="text-muted-foreground" />
               治理动作
             </CardTitle>
           </CardHeader>
@@ -1978,7 +1978,7 @@ export function AiLearningPlanCenter({
         >
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <ScrollText size={18} className="text-rose-500" />
+              <ScrollText size={18} className="text-muted-foreground" />
               审计日志
             </CardTitle>
           </CardHeader>
@@ -2063,7 +2063,7 @@ export function AiLearningPlanCenter({
         <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <Bot size={18} className="text-rose-500" />
+              <Bot size={18} className="text-muted-foreground" />
               Agent Envelope
             </CardTitle>
           </CardHeader>
@@ -2188,7 +2188,7 @@ export function AiLearningPlanCenter({
         <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
-              <FileClock size={18} className="text-rose-500" />
+              <FileClock size={18} className="text-muted-foreground" />
               幂等回执
             </CardTitle>
           </CardHeader>
