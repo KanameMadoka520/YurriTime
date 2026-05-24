@@ -66,6 +66,7 @@ vi.mock("wouter", () => ({
     children: React.ReactNode;
   }) => <a href={href}>{children}</a>,
   useSearch: () => window.location.search,
+  useLocation: () => [window.location.pathname, vi.fn()] as const,
 }));
 
 vi.mock("framer-motion", () => ({
@@ -240,6 +241,16 @@ vi.mock("@/lib/trpc", () => ({
     system: {
       health: {
         useQuery: () => ({ data: mocks.systemHealth, isPending: false }),
+      },
+    },
+    auth: {
+      mode: {
+        useQuery: () => ({ data: { mode: "local" } }),
+      },
+    },
+    dataSafety: {
+      listBackups: {
+        useQuery: () => ({ data: [] }),
       },
     },
     settings: {

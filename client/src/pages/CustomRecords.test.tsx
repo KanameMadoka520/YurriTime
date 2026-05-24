@@ -78,6 +78,7 @@ vi.mock("framer-motion", () => ({
 
 vi.mock("wouter", () => ({
   useSearch: () => window.location.search,
+  useLocation: () => [window.location.pathname, vi.fn()] as const,
 }));
 
 vi.mock("@/components/DeferredSection", () => ({
