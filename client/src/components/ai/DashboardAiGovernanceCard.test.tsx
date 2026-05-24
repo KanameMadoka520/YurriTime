@@ -434,7 +434,7 @@ const summary: DashboardAiGovernanceSummary = {
 };
 
 describe("DashboardAiGovernanceCard", () => {
-  it("renders governance metrics, exports and approval-first AI action", () => {
+  it("renders governance metrics, exports and approval-first AI action", async () => {
     const onSaveRunLogPreset = vi.fn();
     const onApplyProviderRoutingPatch = vi.fn();
     const onDismissGovernanceAction = vi.fn();

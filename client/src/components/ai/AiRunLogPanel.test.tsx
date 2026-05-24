@@ -1,13 +1,12 @@
 import * as React from "react";
 import {
-  beforeEach,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AiRunRecord } from "@shared/ai";
 import { AiRunLogPanel } from "./AiRunLogPanel";
 import type { AiRunLogPreset } from "@/lib/aiRunLogPresets";
