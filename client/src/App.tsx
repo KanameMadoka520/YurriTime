@@ -9,9 +9,7 @@ import AppLayout from "./components/AppLayout";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const AlgorithmTraining = lazy(() => import("./pages/AlgorithmTraining"));
-const Schedule = lazy(() => import("./pages/Schedule"));
-const Pomodoro = lazy(() => import("./pages/Pomodoro"));
-const SleepHealth = lazy(() => import("./pages/SleepHealth"));
+const TimeShell = lazy(() => import("./pages/Time"));
 const CustomRecords = lazy(() => import("./pages/CustomRecords"));
 const ProjectsHub = lazy(() => import("./pages/ProjectsHub"));
 const SearchCenter = lazy(() => import("./pages/SearchCenter"));
@@ -38,9 +36,9 @@ function Router() {
       <Switch>
         <Route path="/">{() => <Dashboard />}</Route>
         <Route path="/algorithm">{() => <AlgorithmTraining />}</Route>
-        <Route path="/schedule">{() => <Schedule />}</Route>
-        <Route path="/pomodoro">{() => <Pomodoro />}</Route>
-        <Route path="/sleep">{() => <SleepHealth />}</Route>
+        <Route path="/schedule">{() => <TimeShell />}</Route>
+        <Route path="/pomodoro">{() => <TimeShell />}</Route>
+        <Route path="/sleep">{() => <TimeShell />}</Route>
         <Route path="/records">{() => <CustomRecords />}</Route>
         <Route path="/projects">{() => <ProjectsHub />}</Route>
         <Route path="/search">{() => <SearchCenter />}</Route>
