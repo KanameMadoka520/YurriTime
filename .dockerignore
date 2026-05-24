@@ -1,0 +1,83 @@
+# YurriTime Dockerfile + compose 构建上下文裁剪
+# 目标：只把源码送进构建阶段，避免把宿主的 node_modules / dist / 用户数据 / 计划文档送进去
+
+# Node / pnpm 元数据
+node_modules
+**/node_modules
+.pnpm-store
+
+# 已有产物（构建阶段会重新生成）
+dist
+build
+client/dist
+client/build
+server/dist
+
+# 用户运行时数据（永远不进镜像）
+data
+uploads
+backups
+exports
+imports
+
+# 计划与代理工作区（gsd-style 工作流，不属于产品）
+.planning
+.codex
+.claude
+.cursor
+.webdev
+
+# Git
+.git
+.gitignore
+.gitattributes
+
+# 工具/编辑器
+.vscode
+.idea
+*.swp
+*.swo
+
+# 测试 & 覆盖率产物
+coverage
+test-results
+playwright-report
+blob-report
+.nyc_output
+
+# 缓存
+.cache
+**/.cache
+.turbo
+.vercel
+.netlify
+.vite
+**/.vite
+.eslintcache
+
+# 日志 & 临时文件
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+tmp
+temp
+.tmp
+
+# 本地环境变量
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Phase 1 & local 启动器（不需要进容器）
+start.bat
+start.ps1
+start.log
+
+# Manus version stamp (会被构建覆写)
+client/public/__manus__/version.json

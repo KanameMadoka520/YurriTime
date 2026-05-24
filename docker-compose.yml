@@ -1,0 +1,35 @@
+# YurriTime — 本地优先单容器部署
+#
+# 一卷一服务设计：所有运行时持久数据（JSON store + uploads + backups）
+# 都收敛在 yurri-data 命名卷里，宿主备份只需备份这一个卷。
+#
+# 用法：
+#   1) cp .env.example .env  并填入 JWT_SECRET（任意随机字符串即可）
+#   2) docker compose up -d
+#   3) 浏览器访问 http://localhost:3000
+
+services:
+  yurri:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: yurri-time:latest
+    container_name: yurri-time
+    restart: unless-stopped
+    ports:
+      - "${YURRI_HOST_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # JWT_SECRET：本地模式可选，但强烈建议设置以提升 cookie 强度
+      JWT_SECRET: ${JWT_SECRET:-yurri-local-dev-secret-please-change}
+      # 默认走本地 JSON 存储（不设 DATABASE_URL）
+      LOCAL_SERVER_DATA_FILE: /app/data/local-server-data.json
+      # 自动化调度内嵌（本地模式默认 true）
+      AUTOMATION_SCHEDULER_EMBEDDED: "true"
+    volumes:
+      - yurri-data:/app/data
+
+volumes:
+  yurri-data:
+    name: yurri-data
