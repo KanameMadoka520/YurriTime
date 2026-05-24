@@ -161,7 +161,7 @@ export function UserDataImportExportSection({
 
   return (
     <>
-      <Card className="glass-card border-0">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base font-semibold">
             <Download size={18} className="text-indigo-500" />
@@ -185,7 +185,7 @@ export function UserDataImportExportSection({
         </CardContent>
       </Card>
 
-      <Card className="glass-card border-0">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base font-semibold">
             <Upload size={18} className="text-cyan-500" />

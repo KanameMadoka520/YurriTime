@@ -742,7 +742,7 @@ export default function AlgorithmTraining() {
 
           <TabsContent value="overview" className="space-y-4 mt-4">
             {/* Today's Goal Card */}
-            <Card className="glass-card border-0">
+            <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
                   <Target size={18} className="text-amber-500" />
@@ -788,7 +788,7 @@ export default function AlgorithmTraining() {
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {["rating", "difficulty"].map((item) => (
-                      <Card key={item} className="glass-card border-0">
+                      <Card key={item} className="">
                         <CardContent className="h-[308px] flex items-center justify-center text-sm text-muted-foreground">
                           图表加载中...
                         </CardContent>
@@ -796,7 +796,7 @@ export default function AlgorithmTraining() {
                     ))}
                   </div>
                   {radarData.length > 2 ? (
-                    <Card className="glass-card border-0">
+                    <Card className="">
                       <CardContent className="h-[348px] flex items-center justify-center text-sm text-muted-foreground">
                         图表加载中...
                       </CardContent>
@@ -810,7 +810,7 @@ export default function AlgorithmTraining() {
                   <div className="space-y-4">
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       {["rating", "difficulty"].map((item) => (
-                        <Card key={item} className="glass-card border-0">
+                        <Card key={item} className="">
                           <CardContent className="h-[308px] flex items-center justify-center text-sm text-muted-foreground">
                             图表加载中...
                           </CardContent>
@@ -818,7 +818,7 @@ export default function AlgorithmTraining() {
                       ))}
                     </div>
                     {radarData.length > 2 ? (
-                      <Card className="glass-card border-0">
+                      <Card className="">
                         <CardContent className="h-[348px] flex items-center justify-center text-sm text-muted-foreground">
                           图表加载中...
                         </CardContent>
@@ -837,7 +837,7 @@ export default function AlgorithmTraining() {
           </TabsContent>
 
           <TabsContent value="contests" className="mt-4">
-            <Card className="glass-card border-0">
+            <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold">比赛记录</CardTitle>
               </CardHeader>
@@ -914,7 +914,7 @@ export default function AlgorithmTraining() {
           </TabsContent>
 
           <TabsContent value="problems" className="mt-4">
-            <Card className="glass-card border-0">
+            <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold">刷题记录</CardTitle>
               </CardHeader>

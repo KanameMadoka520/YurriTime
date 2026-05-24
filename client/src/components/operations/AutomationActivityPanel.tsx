@@ -481,7 +481,7 @@ export function AutomationActivityPanel({
 
   return (
     <section className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
-      <Card className="glass-card border-0">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="flex items-center gap-2 text-base font-semibold">
             <Activity size={18} className="text-sky-500" />
@@ -635,7 +635,7 @@ export function AutomationActivityPanel({
       </Card>
 
       <div ref={timelineRef}>
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base font-semibold">
               <History size={18} className="text-amber-500" />

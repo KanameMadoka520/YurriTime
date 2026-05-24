@@ -24,7 +24,7 @@ export default function DashboardCharts({
 }: DashboardChartsProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <Card className="glass-card border-0">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <TrendingUp size={18} className="text-indigo-500" />
@@ -88,7 +88,7 @@ export default function DashboardCharts({
         </CardContent>
       </Card>
 
-      <Card className="glass-card border-0">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <Code2 size={18} className="text-blue-500" />

@@ -920,7 +920,7 @@ export function AiLearningPlanCenter({
     <div className="space-y-6">
       {hasFocusedRouteSeed ? (
         <Card
-          className="glass-card border-0"
+          className=""
           data-testid="learning-observability-agents"
         >
           <CardHeader className="pb-2">
@@ -1042,7 +1042,7 @@ export function AiLearningPlanCenter({
         </Card>
       ) : null}
 
-      <Card className="glass-card border-0">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <GraduationCap size={18} className="text-rose-500" />
@@ -1124,7 +1124,7 @@ export function AiLearningPlanCenter({
 
       <div className="grid gap-4 xl:grid-cols-4">
         <Card
-          className="glass-card border-0"
+          className=""
           data-testid="learning-observability-receipts"
         >
           <CardHeader className="pb-2">
@@ -1143,7 +1143,7 @@ export function AiLearningPlanCenter({
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold">待治理动作</CardTitle>
           </CardHeader>
@@ -1160,7 +1160,7 @@ export function AiLearningPlanCenter({
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold">风险清单</CardTitle>
           </CardHeader>
@@ -1175,7 +1175,7 @@ export function AiLearningPlanCenter({
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold">记忆与推荐</CardTitle>
           </CardHeader>
@@ -1192,7 +1192,7 @@ export function AiLearningPlanCenter({
       </div>
 
       <Card
-        className="glass-card border-0"
+        className=""
         data-testid="learning-plan-step-evidence"
       >
         <CardHeader className="pb-2">
@@ -1296,7 +1296,7 @@ export function AiLearningPlanCenter({
         </CardContent>
       </Card>
 
-      <Card className="glass-card border-0">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <RefreshCcw size={18} className="text-rose-500" />
@@ -1789,7 +1789,7 @@ export function AiLearningPlanCenter({
         </AiExportPanel>
 
         <Card
-          className="glass-card border-0"
+          className=""
           data-testid="learning-observability-drafts"
         >
           <CardHeader className="pb-2">
@@ -1881,7 +1881,7 @@ export function AiLearningPlanCenter({
         </Card>
 
         <Card
-          className="glass-card border-0"
+          className=""
           data-testid="learning-observability-governance"
         >
           <CardHeader className="pb-2">
@@ -1973,7 +1973,7 @@ export function AiLearningPlanCenter({
         </Card>
 
         <Card
-          className="glass-card border-0"
+          className=""
           data-testid="learning-observability-audit"
         >
           <CardHeader className="pb-2">
@@ -2060,7 +2060,7 @@ export function AiLearningPlanCenter({
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Bot size={18} className="text-rose-500" />
@@ -2185,7 +2185,7 @@ export function AiLearningPlanCenter({
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <FileClock size={18} className="text-rose-500" />

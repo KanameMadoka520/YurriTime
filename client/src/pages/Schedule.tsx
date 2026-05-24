@@ -550,7 +550,7 @@ export default function Schedule() {
         </div>
 
         {/* Weekly Calendar - Desktop */}
-        <Card className="glass-card border-0 hidden lg:block">
+        <Card className="hidden lg:block">
           <CardContent className="p-4">
             <div className="flex">
               {/* Time labels */}
@@ -654,7 +654,7 @@ export default function Schedule() {
         </Card>
 
         {/* Mobile Day View */}
-        <Card className="glass-card border-0 lg:hidden">
+        <Card className="lg:hidden">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Clock size={18} className="text-amber-500" />

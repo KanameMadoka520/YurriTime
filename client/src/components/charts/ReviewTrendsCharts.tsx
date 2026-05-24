@@ -602,7 +602,7 @@ function SummaryCard(props: {
   bgClassName: string;
 }) {
   return (
-    <Card className="glass-card border-0">
+    <Card className="">
       <CardContent className="p-4">
         <div className="flex items-center gap-2 mb-3">
           <span className={`rounded-xl p-2 ${props.bgClassName}`}>
@@ -910,7 +910,7 @@ export default function ReviewTrendsCharts({
       </div>
 
       <Card
-        className="glass-card border-0"
+        className=""
         data-testid="cross-module-trend-diagnostics"
       >
         <CardContent className="p-4">
@@ -969,7 +969,7 @@ export default function ReviewTrendsCharts({
         </CardContent>
       </Card>
 
-      <Card className="glass-card border-0">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <TrendingUp size={18} className="text-indigo-500" />
@@ -1054,7 +1054,7 @@ export default function ReviewTrendsCharts({
         </CardContent>
       </Card>
 
-      <Card className="glass-card border-0" data-testid="goal-trend-card">
+      <Card className="" data-testid="goal-trend-card">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <Target size={18} className="text-amber-500" />
@@ -1186,7 +1186,7 @@ export default function ReviewTrendsCharts({
         </CardContent>
       </Card>
 
-      <Card className="glass-card border-0">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <Calendar size={18} className="text-sky-500" />
@@ -1265,7 +1265,7 @@ export default function ReviewTrendsCharts({
       </Card>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Code2 size={18} className="text-indigo-500" />
@@ -1372,7 +1372,7 @@ export default function ReviewTrendsCharts({
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Timer size={18} className="text-rose-500" />
@@ -1468,7 +1468,7 @@ export default function ReviewTrendsCharts({
         </Card>
       </div>
 
-      <Card className="glass-card border-0">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
             <Bot size={18} className="text-sky-500" />
@@ -1900,7 +1900,7 @@ export default function ReviewTrendsCharts({
       </Card>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <BedDouble size={18} className="text-emerald-500" />
@@ -2003,7 +2003,7 @@ export default function ReviewTrendsCharts({
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
@@ -2680,7 +2680,7 @@ export default function ReviewTrendsCharts({
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Calendar size={18} className="text-amber-500" />
@@ -2815,7 +2815,7 @@ export default function ReviewTrendsCharts({
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Target size={18} className="text-amber-500" />

@@ -628,7 +628,7 @@ export default function ProjectsHub() {
 
   return (
     <div className="pb-24 lg:pb-8">
-      <div className="relative overflow-hidden glow-indigo">
+      <div className="relative overflow-hidden">
         <div className="relative px-6 lg:px-8 pt-8 pb-6">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
@@ -685,7 +685,7 @@ export default function ProjectsHub() {
 
       <div className="px-4 lg:px-8 space-y-6">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardContent className="pt-6">
               <p className="text-sm text-muted-foreground">活跃项目节点</p>
               <p className="mt-2 text-3xl font-semibold">{summary.active}</p>
@@ -694,7 +694,7 @@ export default function ProjectsHub() {
               </p>
             </CardContent>
           </Card>
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardContent className="pt-6">
               <p className="text-sm text-muted-foreground">阻塞节点</p>
               <p className="mt-2 text-3xl font-semibold">{summary.blocked}</p>
@@ -703,7 +703,7 @@ export default function ProjectsHub() {
               </p>
             </CardContent>
           </Card>
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardContent className="pt-6">
               <p className="text-sm text-muted-foreground">近 7 天完成节点</p>
               <p className="mt-2 text-3xl font-semibold">
@@ -714,7 +714,7 @@ export default function ProjectsHub() {
               </p>
             </CardContent>
           </Card>
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardContent className="pt-6">
               <p className="text-sm text-muted-foreground">近 7 天 AI 计划</p>
               <p className="mt-2 text-3xl font-semibold">
@@ -727,7 +727,7 @@ export default function ProjectsHub() {
           </Card>
         </div>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardContent className="pt-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -775,7 +775,7 @@ export default function ProjectsHub() {
         </Card>
 
         {projectAgingInsights.length > 0 ? (
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <Bot size={18} className="text-amber-500" />
@@ -824,7 +824,7 @@ export default function ProjectsHub() {
         ) : null}
 
         <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <Target size={18} className="text-indigo-500" />
@@ -926,7 +926,7 @@ export default function ProjectsHub() {
             </CardContent>
           </Card>
 
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardHeader className="pb-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <ArrowRight size={18} className="text-emerald-500" />
@@ -1035,7 +1035,7 @@ export default function ProjectsHub() {
           </Card>
         </div>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Bot size={18} className="text-sky-500" />
@@ -1111,7 +1111,7 @@ export default function ProjectsHub() {
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-3">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Calendar size={18} className="text-amber-500" />
@@ -1202,7 +1202,7 @@ export default function ProjectsHub() {
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-3 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">

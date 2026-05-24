@@ -31,7 +31,7 @@ export default function AlgorithmOverviewCharts({
   return (
     <>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">Rating 曲线</CardTitle>
           </CardHeader>
@@ -52,7 +52,7 @@ export default function AlgorithmOverviewCharts({
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">难度分布</CardTitle>
           </CardHeader>
@@ -73,7 +73,7 @@ export default function AlgorithmOverviewCharts({
       </div>
 
       {radarData.length > 2 && (
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">知识点掌握度雷达图</CardTitle>
           </CardHeader>

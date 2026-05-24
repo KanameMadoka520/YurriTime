@@ -1369,7 +1369,7 @@ export default function ReviewTrends() {
 
   return (
     <div className="pb-24 lg:pb-8">
-      <div className="relative overflow-hidden glow-indigo">
+      <div className="relative overflow-hidden">
         <div className="relative px-6 lg:px-8 pt-8 pb-6">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
@@ -1409,7 +1409,7 @@ export default function ReviewTrends() {
 
       <div className="px-4 lg:px-8 mb-6">
         <Card
-          className="glass-card border-0"
+          className=""
           data-testid="review-export-actions"
         >
           <CardHeader className="pb-2">
@@ -1629,7 +1629,7 @@ export default function ReviewTrends() {
       {aiGovernanceReview.totalRecords > 0 ? (
         <div className="px-4 lg:px-8 mb-6">
           <Card
-            className="glass-card border-0 border-l-4 border-l-sky-500"
+            className="border-l-4 border-l-sky-500"
             data-testid="review-ai-governance-card"
           >
             <CardContent className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
@@ -1766,7 +1766,7 @@ export default function ReviewTrends() {
       nextAiPlanEvidenceGap ? (
         <div className="px-4 lg:px-8">
           <Card
-            className="glass-card border-0 border-l-4 border-l-amber-500"
+            className="border-l-4 border-l-amber-500"
             data-testid="review-ai-plan-evidence-gap-card"
           >
             <CardContent className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
@@ -1917,7 +1917,7 @@ export default function ReviewTrends() {
       <DeferredSection
         fallback={
           <div className="px-4 lg:px-8">
-            <Card className="glass-card border-0">
+            <Card className="">
               <CardContent className="h-[720px] flex items-center justify-center text-sm text-muted-foreground">
                 统计图表加载中...
               </CardContent>
@@ -1928,7 +1928,7 @@ export default function ReviewTrends() {
         <Suspense
           fallback={
             <div className="px-4 lg:px-8">
-              <Card className="glass-card border-0">
+              <Card className="">
                 <CardContent className="h-[720px] flex items-center justify-center text-sm text-muted-foreground">
                   统计图表加载中...
                 </CardContent>

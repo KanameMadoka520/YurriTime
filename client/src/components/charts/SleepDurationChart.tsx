@@ -16,7 +16,7 @@ type SleepDurationChartProps = {
 
 export default function SleepDurationChart({ chartData }: SleepDurationChartProps) {
   return (
-    <Card className="glass-card border-0">
+    <Card className="">
       <CardHeader className="pb-2">
         <CardTitle className="text-base font-semibold">每日睡眠时长</CardTitle>
       </CardHeader>

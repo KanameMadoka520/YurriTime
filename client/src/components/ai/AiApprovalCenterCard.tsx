@@ -57,7 +57,7 @@ export function AiApprovalCenterCard({
   }
 
   return (
-    <Card className="glass-card border-0">
+    <Card className="">
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="text-base font-semibold flex items-center gap-2">

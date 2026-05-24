@@ -111,7 +111,7 @@ export function DashboardAiRoutinesCard({
     routineScheduleItems.find(item => item.nextAction);
 
   return (
-    <Card className="glass-card border-0" data-testid="dashboard-ai-routines">
+    <Card className="" data-testid="dashboard-ai-routines">
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">

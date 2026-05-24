@@ -381,7 +381,7 @@ export function AiPlaybookCenter({
   };
 
   return (
-    <Card className="glass-card border-0" data-testid="ai-playbook-center">
+    <Card className="" data-testid="ai-playbook-center">
       <CardHeader className="pb-2">
         <CardTitle className="text-base font-semibold flex items-center gap-2">
           <Bot size={18} className="text-cyan-500" />

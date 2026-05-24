@@ -1874,7 +1874,7 @@ export default function Dashboard() {
       <div className="px-4 lg:px-8 space-y-6">
         {showLocalBackupPrompt ? (
           <Card
-            className="glass-card border-0 border-amber-300/60 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/20"
+            className="border-amber-300/60 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/20"
             data-testid="local-backup-callout"
           >
             <CardContent className="p-4 lg:p-5">
@@ -1906,7 +1906,7 @@ export default function Dashboard() {
 
         {showLocalBackupBaseline ? (
           <Card
-            className="glass-card border-0 border-emerald-300/60 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/20"
+            className="border-emerald-300/60 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/20"
             data-testid="local-backup-baseline"
           >
             <CardContent className="p-4 lg:p-5">
@@ -1991,7 +1991,7 @@ export default function Dashboard() {
               animate="visible"
               variants={cardVariants}
             >
-              <Card className="glass-card border-0">
+              <Card className="">
                 <CardContent className="p-4 lg:p-5">
                   <div className="flex items-center justify-between mb-3">
                     <span className={`p-2 rounded-lg ${metric.bgColor}`}>
@@ -2036,7 +2036,7 @@ export default function Dashboard() {
           transition={{ delay: 0.22, duration: 0.4 }}
         >
           <Card
-            className="glass-card overflow-hidden border-0"
+            className="overflow-hidden border-0"
             data-testid="dashboard-weekly-review-trigger"
           >
             <CardContent className="p-4 lg:p-5">
@@ -2120,7 +2120,7 @@ export default function Dashboard() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.25, duration: 0.4 }}
           >
-            <Card className="glass-card border-0">
+            <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
                   <Calendar size={18} className="text-amber-500" />
@@ -2240,7 +2240,7 @@ export default function Dashboard() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3, duration: 0.4 }}
           >
-            <Card className="glass-card border-0 h-full">
+            <Card className="h-full">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
                   <CirclePlay size={18} className="text-indigo-500" />
@@ -2473,7 +2473,7 @@ export default function Dashboard() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.36, duration: 0.4 }}
               >
-                <Card className="glass-card border-0 h-full">
+                <Card className="h-full">
                   <CardHeader className="pb-2">
                     <CardTitle className="text-base font-semibold flex items-center gap-2">
                       <Bot size={18} className="text-sky-500" />
@@ -2929,7 +2929,7 @@ export default function Dashboard() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3, duration: 0.4 }}
         >
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <Target size={18} className="text-amber-500" />
@@ -2972,7 +2972,7 @@ export default function Dashboard() {
           fallback={
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {["rating", "difficulty"].map(item => (
-                <Card key={item} className="glass-card border-0">
+                <Card key={item} className="">
                   <CardContent className="h-[292px] flex items-center justify-center text-sm text-muted-foreground">
                     分析图表加载中...
                   </CardContent>
@@ -2985,7 +2985,7 @@ export default function Dashboard() {
             fallback={
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {["rating", "difficulty"].map(item => (
-                  <Card key={item} className="glass-card border-0">
+                  <Card key={item} className="">
                     <CardContent className="h-[292px] flex items-center justify-center text-sm text-muted-foreground">
                       分析图表加载中...
                     </CardContent>
@@ -3007,7 +3007,7 @@ export default function Dashboard() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.6, duration: 0.4 }}
         >
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-semibold">
                 最近动态

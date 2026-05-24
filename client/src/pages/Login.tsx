@@ -104,7 +104,7 @@ export default function Login() {
 
   return (
     <div className="pb-24 lg:pb-8">
-      <div className="relative overflow-hidden glow-indigo">
+      <div className="relative overflow-hidden">
         <div className="relative px-6 lg:px-8 pt-10 pb-8">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
@@ -128,7 +128,7 @@ export default function Login() {
         {localMode ? (
           <div className="grid gap-4 lg:grid-cols-2 max-w-5xl">
             <Card
-              className="glass-card border-0 lg:col-span-2 border-amber-300/60 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/20"
+              className="lg:col-span-2 border-amber-300/60 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/20"
               data-testid="local-mode-guidance"
             >
               <CardHeader className="pb-2">
@@ -164,7 +164,7 @@ export default function Login() {
               </CardContent>
             </Card>
 
-            <Card className="glass-card border-0">
+            <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
                   <ShieldCheck size={18} className="text-emerald-500" />
@@ -227,7 +227,7 @@ export default function Login() {
               </CardContent>
             </Card>
 
-            <Card className="glass-card border-0">
+            <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
                   <UserPlus size={18} className="text-indigo-500" />
@@ -306,7 +306,7 @@ export default function Login() {
               </CardContent>
             </Card>
 
-            <Card className="glass-card border-0 lg:col-span-2">
+            <Card className="lg:col-span-2">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
                   <Users size={18} className="text-violet-500" />
@@ -342,7 +342,7 @@ export default function Login() {
         ) : (
           <div className="grid gap-4 max-w-xl">
             <Card
-              className="glass-card border-0 border-sky-300/60 bg-sky-50/70 dark:border-sky-900/60 dark:bg-sky-950/20"
+              className="border-sky-300/60 bg-sky-50/70 dark:border-sky-900/60 dark:bg-sky-950/20"
               data-testid="server-mode-guidance"
             >
               <CardHeader className="pb-2">
@@ -361,7 +361,7 @@ export default function Login() {
               </CardContent>
             </Card>
 
-            <Card className="glass-card border-0">
+            <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
                   <ShieldCheck size={18} className="text-emerald-500" />

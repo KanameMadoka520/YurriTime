@@ -1697,7 +1697,7 @@ export default function CustomRecords() {
 
   return (
     <div className="pb-24 lg:pb-8">
-      <div className="relative overflow-hidden glow-indigo">
+      <div className="relative overflow-hidden">
         <div className="relative px-6 lg:px-8 pt-8 pb-6">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
@@ -1716,7 +1716,7 @@ export default function CustomRecords() {
       </div>
 
       <div className="px-4 lg:px-8 space-y-6">
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between gap-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
@@ -3120,7 +3120,7 @@ export default function CustomRecords() {
           fallback={
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {["distribution", "trend"].map(item => (
-                <Card key={item} className="glass-card border-0">
+                <Card key={item} className="">
                   <CardContent className="h-[288px] flex items-center justify-center text-sm text-muted-foreground">
                     图表加载中...
                   </CardContent>
@@ -3133,7 +3133,7 @@ export default function CustomRecords() {
             fallback={
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {["distribution", "trend"].map(item => (
-                  <Card key={item} className="glass-card border-0">
+                  <Card key={item} className="">
                     <CardContent className="h-[288px] flex items-center justify-center text-sm text-muted-foreground">
                       图表加载中...
                     </CardContent>
@@ -3152,7 +3152,7 @@ export default function CustomRecords() {
 
         <DeferredSection
           fallback={
-            <Card className="glass-card border-0">
+            <Card className="">
               <CardContent className="h-[360px] flex items-center justify-center text-sm text-muted-foreground">
                 字段分析加载中...
               </CardContent>
@@ -3161,7 +3161,7 @@ export default function CustomRecords() {
         >
           <Suspense
             fallback={
-              <Card className="glass-card border-0">
+              <Card className="">
                 <CardContent className="h-[360px] flex items-center justify-center text-sm text-muted-foreground">
                   字段分析加载中...
                 </CardContent>
@@ -3176,7 +3176,7 @@ export default function CustomRecords() {
           </Suspense>
         </DeferredSection>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">记录列表</CardTitle>
           </CardHeader>

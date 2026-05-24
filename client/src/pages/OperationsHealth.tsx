@@ -305,7 +305,7 @@ export default function OperationsHealth() {
         />
 
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <ShieldCheck size={18} className="text-emerald-500" />
@@ -326,7 +326,7 @@ export default function OperationsHealth() {
             </CardContent>
           </Card>
 
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <Clock3 size={18} className="text-sky-500" />
@@ -350,7 +350,7 @@ export default function OperationsHealth() {
             </CardContent>
           </Card>
 
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <ShieldAlert size={18} className="text-rose-500" />
@@ -382,7 +382,7 @@ export default function OperationsHealth() {
         <AutomationActivityPanel activity={health?.activity ?? null} />
 
         <section className="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-semibold">当前要先看什么</CardTitle>
             </CardHeader>
@@ -415,7 +415,7 @@ export default function OperationsHealth() {
             </CardContent>
           </Card>
 
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardHeader className="pb-2">
               <CardTitle className="text-base font-semibold">下一步动作</CardTitle>
             </CardHeader>

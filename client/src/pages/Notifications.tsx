@@ -641,7 +641,7 @@ export default function Notifications() {
 
   return (
     <div className="pb-24 lg:pb-8">
-      <div className="relative overflow-hidden glow-indigo">
+      <div className="relative overflow-hidden">
         <div className="relative px-6 lg:px-8 pt-8 pb-6">
           <h1 className="text-2xl lg:text-3xl font-bold tracking-tight flex items-center gap-2">
             <BellRing className="text-sky-500" size={24} />
@@ -654,7 +654,7 @@ export default function Notifications() {
       </div>
 
       <div className="px-4 lg:px-8 space-y-6">
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">

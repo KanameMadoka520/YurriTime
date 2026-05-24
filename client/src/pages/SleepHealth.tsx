@@ -420,7 +420,7 @@ export default function SleepHealth() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.08, duration: 0.4 }}
             >
-              <Card className="glass-card border-0">
+              <Card className="">
                 <CardContent className="p-4">
                   <div className="flex items-center gap-2 mb-2">
                     <span className={`p-1.5 rounded-lg ${card.bg}`}>
@@ -441,7 +441,7 @@ export default function SleepHealth() {
 
         <DeferredSection
           fallback={
-            <Card className="glass-card border-0">
+            <Card className="">
               <CardContent className="h-[324px] flex items-center justify-center text-sm text-muted-foreground">
                 图表加载中...
               </CardContent>
@@ -450,7 +450,7 @@ export default function SleepHealth() {
         >
           <Suspense
             fallback={
-              <Card className="glass-card border-0">
+              <Card className="">
                 <CardContent className="h-[324px] flex items-center justify-center text-sm text-muted-foreground">
                   图表加载中...
                 </CardContent>
@@ -462,7 +462,7 @@ export default function SleepHealth() {
         </DeferredSection>
 
         {/* Records List */}
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">睡眠记录</CardTitle>
           </CardHeader>

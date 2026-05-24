@@ -516,7 +516,7 @@ function SectionFallback({
   description: string;
 }) {
   return (
-    <Card className="glass-card border-0">
+    <Card className="">
       <CardHeader className="pb-2">
         <CardTitle className="text-base font-semibold">{title}</CardTitle>
       </CardHeader>
@@ -4844,7 +4844,7 @@ export default function AIAssistant() {
 
   return (
     <div className="pb-24 lg:pb-8">
-      <div className="relative overflow-hidden glow-indigo">
+      <div className="relative overflow-hidden">
         <div className="relative px-6 lg:px-8 pt-8 pb-6">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
@@ -5092,7 +5092,7 @@ export default function AIAssistant() {
         <Card
           id="ai-natural-language-draft"
           ref={registerScrollTarget("ai-natural-language-draft")}
-          className="glass-card border-0"
+          className=""
         >
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">

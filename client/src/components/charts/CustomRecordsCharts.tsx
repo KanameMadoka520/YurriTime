@@ -24,7 +24,7 @@ export default function CustomRecordsCharts({
 }: CustomRecordsChartsProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <Card className="glass-card border-0">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold">类型分布</CardTitle>
         </CardHeader>
@@ -72,7 +72,7 @@ export default function CustomRecordsCharts({
         </CardContent>
       </Card>
 
-      <Card className="glass-card border-0">
+      <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold">
             {filterType === "all" ? "数值记录趋势" : `${filterType} 趋势`}

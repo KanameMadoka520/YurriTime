@@ -345,7 +345,7 @@ export default function Pomodoro() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Timer */}
           <div className="lg:col-span-2">
-            <Card className="glass-card border-0">
+            <Card className="">
               <CardContent className="p-8 flex flex-col items-center">
                 {/* Timer Circle */}
                 <div className="relative w-[280px] h-[280px] flex items-center justify-center">
@@ -460,7 +460,7 @@ export default function Pomodoro() {
           {/* Stats & Settings */}
           <div className="space-y-4">
             {/* Today Stats */}
-            <Card className="glass-card border-0">
+            <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold flex items-center gap-2">
                   <CheckCircle2 size={18} className="text-emerald-500" />
@@ -513,7 +513,7 @@ export default function Pomodoro() {
             </Card>
 
             {/* Settings */}
-            <Card className="glass-card border-0">
+            <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold">设置</CardTitle>
               </CardHeader>
@@ -648,7 +648,7 @@ export default function Pomodoro() {
             </Card>
 
             {/* Recent Sessions */}
-            <Card className="glass-card border-0">
+            <Card className="">
               <CardHeader className="pb-2">
                 <CardTitle className="text-base font-semibold">
                   最近记录

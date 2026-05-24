@@ -269,7 +269,7 @@ export function AiProviderConfigPanel({
   }, [editingProfileId]);
 
   return (
-    <Card className="glass-card border-0">
+    <Card className="">
       <CardHeader className="pb-2">
         <CardTitle className="text-base font-semibold flex items-center gap-2">
           <Sparkles size={18} className="text-sky-500" />

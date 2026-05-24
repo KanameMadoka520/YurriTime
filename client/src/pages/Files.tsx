@@ -922,7 +922,7 @@ export default function FileManager() {
   return (
     <div className="pb-24 lg:pb-8">
       {/* Header */}
-      <div className="relative overflow-hidden glow-indigo">
+      <div className="relative overflow-hidden">
         <div className="relative px-6 lg:px-8 pt-8 pb-6">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
@@ -942,7 +942,7 @@ export default function FileManager() {
 
       <div className="px-4 lg:px-8 space-y-6">
         {/* Summary + Upload */}
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between gap-3">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
@@ -1503,7 +1503,7 @@ export default function FileManager() {
         </Card>
 
         {/* List */}
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Files size={18} className="text-violet-500" />

@@ -508,7 +508,7 @@ export default function SearchCenter() {
 
   return (
     <div className="pb-24 lg:pb-8">
-      <div className="relative overflow-hidden glow-indigo">
+      <div className="relative overflow-hidden">
         <div className="relative px-6 lg:px-8 pt-8 pb-6">
           <h1 className="text-2xl lg:text-3xl font-bold tracking-tight flex items-center gap-2">
             <Search className="text-sky-500" size={24} />
@@ -523,7 +523,7 @@ export default function SearchCenter() {
       </div>
 
       <div className="px-4 lg:px-8 space-y-6">
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">检索输入</CardTitle>
           </CardHeader>
@@ -663,7 +663,7 @@ export default function SearchCenter() {
                 ? targetSectionRef
                 : undefined
             }
-            className="glass-card border-0 border-l-4 border-l-amber-500"
+            className="border-l-4 border-l-amber-500"
             data-testid="search-ai-plan-evidence-gap-queue"
             data-route-target={
               routeIntent.section === "evidence-gaps" ? "true" : "false"
@@ -1223,7 +1223,7 @@ export default function SearchCenter() {
         ) : null}
 
         {sections.length === 0 ? (
-          <Card className="glass-card border-0">
+          <Card className="">
             <CardContent
               className="py-10 text-sm text-muted-foreground"
               data-testid="search-empty-state"
@@ -1274,7 +1274,7 @@ export default function SearchCenter() {
                 ref={isTargetSection ? targetSectionRef : undefined}
                 data-testid={`search-section-${section.key}`}
                 data-route-target={isTargetSection ? "true" : "false"}
-                className={`glass-card border-0 ${
+                className={`${
                   isTargetSection
                     ? "ring-2 ring-sky-400/70 ring-offset-2 ring-offset-background"
                     : ""
@@ -1334,7 +1334,7 @@ export default function SearchCenter() {
           })
         )}
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardContent className="flex flex-wrap gap-2 py-4">
             <Button
               size="sm"

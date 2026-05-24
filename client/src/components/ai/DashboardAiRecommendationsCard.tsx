@@ -104,7 +104,7 @@ export function DashboardAiRecommendationsCard({
 
   return (
     <Card
-      className="glass-card border-0"
+      className=""
       data-testid="dashboard-ai-recommendations"
     >
       <CardHeader className="pb-2">

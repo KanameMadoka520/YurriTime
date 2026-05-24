@@ -101,7 +101,7 @@ export function ServiceHealthCard({
   };
 
   return (
-    <Card className="glass-card border-0">
+    <Card className="">
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base font-semibold">
           <ServerCog size={18} className="text-amber-500" />

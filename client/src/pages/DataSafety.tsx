@@ -1836,7 +1836,7 @@ export default function DataSafety() {
 
   return (
     <div className="pb-24 lg:pb-8">
-      <div className="relative overflow-hidden glow-indigo">
+      <div className="relative overflow-hidden">
         <div className="relative px-6 lg:px-8 pt-8 pb-6">
           <motion.div
             initial={{ opacity: 0, y: 14 }}
@@ -1856,7 +1856,7 @@ export default function DataSafety() {
       </div>
 
       <div className="px-4 lg:px-8 space-y-6">
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -2012,7 +2012,7 @@ export default function DataSafety() {
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -2134,7 +2134,7 @@ export default function DataSafety() {
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <HardDrive size={18} className="text-sky-600" />
@@ -2219,7 +2219,7 @@ export default function DataSafety() {
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Network size={18} className="text-teal-600" />
@@ -2389,7 +2389,7 @@ export default function DataSafety() {
         </Card>
 
         <Card
-          className="glass-card border-0"
+          className=""
           data-testid="attachment-inventory-card"
         >
           <CardHeader className="pb-2">
@@ -2495,7 +2495,7 @@ export default function DataSafety() {
 
         {recentExportMilestone ? (
           <Card
-            className="glass-card border-0 border-emerald-300/60 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/20"
+            className="border-emerald-300/60 bg-emerald-50/70 dark:border-emerald-900/60 dark:bg-emerald-950/20"
             data-testid="export-milestone-callout"
           >
             <CardContent className="space-y-3 p-4 lg:p-5 text-sm text-emerald-950 dark:text-emerald-100">
@@ -2536,7 +2536,7 @@ export default function DataSafety() {
           </Card>
         ) : null}
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Upload size={18} className="text-violet-500" />
@@ -3008,7 +3008,7 @@ export default function DataSafety() {
           </CardContent>
         </Card>
 
-        <Card className="glass-card border-0">
+        <Card className="">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold flex items-center gap-2">
               <Archive size={18} className="text-rose-500" />
