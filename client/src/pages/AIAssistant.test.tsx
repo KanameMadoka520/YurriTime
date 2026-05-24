@@ -906,7 +906,6 @@ vi.mock("@/lib/trpc", () => ({
             options
           ),
       },
-      updatePreviewRun: { useMutation: () => mocks.createMutation() },
       undoRun: { useMutation: () => mocks.createMutation() },
     },
     automation: {
@@ -1548,7 +1547,7 @@ describe("AIAssistant route hydration", () => {
 
   it("switches the edited provider to the new clone after cloning a profile", async () => {
     mocks.aiConfigData = {
-      ...mocks.aiConfigData,
+      ...(mocks.aiConfigData as Record<string, unknown>),
       activeProfileId: "profile-1",
       profiles: [
         {
@@ -1606,7 +1605,7 @@ describe("AIAssistant route hydration", () => {
 
   it("switches the edited provider to the new primary after setting it", async () => {
     mocks.aiConfigData = {
-      ...mocks.aiConfigData,
+      ...(mocks.aiConfigData as Record<string, unknown>),
       activeProfileId: "profile-1",
       profiles: [
         {

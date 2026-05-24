@@ -477,7 +477,7 @@ describe("CustomRecords", () => {
       mocks.customRecords = mocks.customRecords.map(record =>
         (record as { id: number }).id === input.id
           ? {
-              ...record,
+              ...(record as Record<string, unknown>),
               date: input.date,
               title: input.title,
               recordType: input.recordType,
