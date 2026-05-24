@@ -1,13 +1,25 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { APP_THEME_SETTING_KEY, parseThemeSetting, type AppTheme } from "@/lib/themePreferences";
+import {
+  APP_THEME_SETTING_KEY,
+  parseThemeModeSetting,
+  resolveSystemTheme,
+  type AppTheme,
+  type AppThemeMode,
+} from "@/lib/themePreferences";
 import { trpc } from "@/lib/trpc";
 
 type Theme = AppTheme;
 
 interface ThemeContextType {
+  /** Resolved theme actually applied to <html>; one of "light" | "dark". */
   theme: Theme;
+  /** Selected mode the user picked; "system" follows the OS preference. */
+  mode: AppThemeMode;
+  /** Toggle between light and dark; switches mode away from "system". */
   toggleTheme?: () => void;
+  /** Explicitly choose a mode (system | light | dark). */
+  setMode?: (mode: AppThemeMode) => void;
   switchable: boolean;
 }
 
@@ -39,28 +51,40 @@ export function ThemeProvider({
       await utils.settings.get.invalidate({ key: APP_THEME_SETTING_KEY });
     },
   });
-  const [theme, setTheme] = useState<Theme>(defaultTheme);
-  const [themeHydrated, setThemeHydrated] = useState(false);
-  const [themeSettingValue, setThemeSettingValue] = useState<string | null>(null);
 
+  const [mode, setModeState] = useState<AppThemeMode>(defaultTheme);
+  const [systemTheme, setSystemTheme] = useState<AppTheme>(() => resolveSystemTheme());
+  const [hydrated, setHydrated] = useState(false);
+  const [persistedValue, setPersistedValue] = useState<string | null>(null);
+
+  /* Listen to OS-level color scheme changes when the user picked "system". */
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = (event: MediaQueryListEvent) => {
+      setSystemTheme(event.matches ? "dark" : "light");
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  /* Hydrate the user's persisted preference from settings. */
   useEffect(() => {
     if (!switchable) {
-      setTheme(defaultTheme);
-      setThemeHydrated(true);
+      setModeState(defaultTheme);
+      setHydrated(true);
       return;
     }
-
     if (!user) {
-      setTheme(defaultTheme);
-      setThemeHydrated(true);
-      setThemeSettingValue(null);
+      setModeState(defaultTheme);
+      setHydrated(true);
+      setPersistedValue(null);
       return;
     }
-
     if (themeSettingQuery.isLoading) return;
-    setThemeSettingValue(themeSettingQuery.data ?? null);
-    setTheme(parseThemeSetting(themeSettingQuery.data, defaultTheme));
-    setThemeHydrated(true);
+    setPersistedValue(themeSettingQuery.data ?? null);
+    setModeState(parseThemeModeSetting(themeSettingQuery.data));
+    setHydrated(true);
   }, [
     defaultTheme,
     switchable,
@@ -69,41 +93,63 @@ export function ThemeProvider({
     user,
   ]);
 
+  const resolvedTheme: AppTheme = mode === "system" ? systemTheme : mode;
+
+  /* Apply resolved theme to <html>. */
   useEffect(() => {
     const root = document.documentElement;
-    if (theme === "dark") {
+    if (resolvedTheme === "dark") {
       root.classList.add("dark");
     } else {
       root.classList.remove("dark");
     }
+    root.dataset.theme = resolvedTheme;
+    root.dataset.themeMode = mode;
+  }, [mode, resolvedTheme]);
 
-  }, [theme]);
-
+  /* Persist whenever the user changes mode (after hydration). */
   useEffect(() => {
-    if (!switchable || !user || !themeHydrated) return;
-    if (themeSettingValue === theme) return;
-    setThemeSettingValue(theme);
+    if (!switchable || !user || !hydrated) return;
+    if (persistedValue === mode) return;
+    setPersistedValue(mode);
     saveThemeSettingMutation.mutate({
       key: APP_THEME_SETTING_KEY,
-      value: theme,
+      value: mode,
     });
-  }, [
-    saveThemeSettingMutation,
-    switchable,
-    theme,
-    themeHydrated,
-    themeSettingValue,
-    user,
-  ]);
+  }, [hydrated, mode, persistedValue, saveThemeSettingMutation, switchable, user]);
 
-  const toggleTheme = switchable
-    ? () => {
-        setTheme(prev => (prev === "light" ? "dark" : "light"));
-      }
-    : undefined;
+  const setMode = useCallback(
+    (next: AppThemeMode) => setModeState(next),
+    []
+  );
+
+  const toggleTheme = useMemo(
+    () =>
+      switchable
+        ? () => {
+            setModeState(prev => {
+              const current: AppTheme =
+                prev === "system" ? systemTheme : prev;
+              return current === "light" ? "dark" : "light";
+            });
+          }
+        : undefined,
+    [switchable, systemTheme]
+  );
+
+  const value = useMemo<ThemeContextType>(
+    () => ({
+      theme: resolvedTheme,
+      mode,
+      toggleTheme,
+      setMode: switchable ? setMode : undefined,
+      switchable,
+    }),
+    [mode, resolvedTheme, setMode, switchable, toggleTheme]
+  );
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, switchable }}>
+    <ThemeContext.Provider value={value}>
       {children}
     </ThemeContext.Provider>
   );
