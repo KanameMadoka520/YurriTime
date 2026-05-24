@@ -4,11 +4,14 @@ import { type Server } from "http";
 import path from "path";
 
 export async function setupVite(app: Express, server: Server) {
+  // Hide the vite.config path from esbuild's static analyzer so that
+  // production bundles never pull in dev-only Vite plugins.
+  const viteConfigPath = ["..", "..", "vite.config"].join("/");
   const [{ nanoid }, { createServer: createViteServer }, { default: viteConfig }] =
     await Promise.all([
       import("nanoid"),
       import("vite"),
-      import("../../vite.config"),
+      import(/* @vite-ignore */ viteConfigPath),
     ]);
   const serverOptions = {
     middlewareMode: true,
