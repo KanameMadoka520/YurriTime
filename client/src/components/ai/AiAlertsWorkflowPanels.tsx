@@ -58,7 +58,7 @@ export function AiAlertsWorkflowPanels({
       <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <Brain size={18} className="text-rose-500" />
+            <Brain size={18} className="text-muted-foreground" />
             AI Alerts
           </CardTitle>
         </CardHeader>
@@ -98,7 +98,7 @@ export function AiAlertsWorkflowPanels({
       <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <GitBranchPlus size={18} className="text-rose-500" />
+            <GitBranchPlus size={18} className="text-muted-foreground" />
             Agentic Workflow
           </CardTitle>
         </CardHeader>

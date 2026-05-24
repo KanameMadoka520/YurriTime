@@ -272,7 +272,7 @@ export function AiProviderConfigPanel({
     <Card className="">
       <CardHeader className="pb-2">
         <CardTitle className="text-base font-semibold flex items-center gap-2">
-          <Sparkles size={18} className="text-sky-500" />
+          <Sparkles size={18} className="text-muted-foreground" />
           AI 配置
         </CardTitle>
       </CardHeader>

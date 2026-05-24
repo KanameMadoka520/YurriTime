@@ -61,7 +61,7 @@ export function AiApprovalCenterCard({
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <BellRing size={18} className="text-sky-500" />
+            <BellRing size={18} className="text-muted-foreground" />
             AI 审批中心
           </CardTitle>
           {notificationPermission !== "unsupported" &&

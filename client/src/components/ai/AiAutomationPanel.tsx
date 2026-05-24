@@ -1379,7 +1379,7 @@ export function AiAutomationPanel({
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <AlarmClockCheck size={18} className="text-cyan-500" />
+            <AlarmClockCheck size={18} className="text-muted-foreground" />
             自动化规则
           </CardTitle>
           <div className="flex flex-wrap gap-2">

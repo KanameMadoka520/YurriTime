@@ -127,7 +127,7 @@ export function AiMemoryFilePanels({
       <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <Brain size={18} className="text-emerald-500" />
+            <Brain size={18} className="text-muted-foreground" />
             Memory Q&A
           </CardTitle>
         </CardHeader>
@@ -212,7 +212,7 @@ export function AiMemoryFilePanels({
       <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <FileSearch size={18} className="text-cyan-500" />
+            <FileSearch size={18} className="text-muted-foreground" />
             File Intelligence
           </CardTitle>
         </CardHeader>

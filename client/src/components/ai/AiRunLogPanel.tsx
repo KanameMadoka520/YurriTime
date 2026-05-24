@@ -865,7 +865,7 @@ export function AiRunLogPanel({
     <Card className="">
       <CardHeader className="pb-2">
         <CardTitle className="text-base font-semibold flex items-center gap-2">
-          <Clock3 size={18} className="text-violet-500" />
+          <Clock3 size={18} className="text-muted-foreground" />
           运行日志
         </CardTitle>
       </CardHeader>

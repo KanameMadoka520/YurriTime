@@ -80,7 +80,7 @@ export function AiReviewPlanningPanels({
       <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <NotebookPen size={18} className="text-violet-500" />
+            <NotebookPen size={18} className="text-muted-foreground" />
             Review Agent
           </CardTitle>
         </CardHeader>
@@ -157,7 +157,7 @@ export function AiReviewPlanningPanels({
       <Card className="">
         <CardHeader className="pb-2">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <GitBranchPlus size={18} className="text-amber-500" />
+            <GitBranchPlus size={18} className="text-muted-foreground" />
             Planning Agent
           </CardTitle>
         </CardHeader>

@@ -410,7 +410,7 @@ export function AiApprovalInboxPanel({
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <ListChecks size={18} className="text-emerald-500" />
+            <ListChecks size={18} className="text-muted-foreground" />
             待审批列表
           </CardTitle>
           <div className="flex flex-wrap gap-2">
