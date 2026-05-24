@@ -70,6 +70,31 @@ YurriTime 采用单仓库结构：
 - 变更记录：[CHANGELOG.md](./CHANGELOG.md)
 - 环境模板：[.env.example](./.env.example)
 
+## 功能稳定度
+
+YurriTime 当前处于 Pre-Alpha 收敛期。下表帮你判断哪些能力可以放心日常使用，哪些是实验性入口或暂不推荐公开使用的高级能力。
+
+| 能力 | 稳定度 | 说明 |
+|---|---|---|
+| 本地多用户登录与首位管理员 | 稳定 | 个人/家用机推荐，附 scrypt + session cookie |
+| Dashboard 今日概览 | 稳定 | 6+1 信息架构主入口 |
+| 自定义记录（含算法训练作为模板） | 稳定 | 长期沉淀的核心模块 |
+| 时间集群（番茄 / 日程 / 睡眠） | 稳定 | 共用 `pages/Time.tsx` 标签外壳 |
+| 文件上传 + 文件→记录 | 稳定 | 包含 30MB 限制、用户隔离 |
+| AI 草稿 + Preview → Confirm → Undo | 稳定 | 项目最关键安全护城河 |
+| AI Provider 配置（OpenAI / Anthropic / Ollama / 兼容协议） | 稳定 | 远程 endpoint 写入会有外发提示 |
+| 数据安全：导出 / 导入 / 备份 / 恢复 | 稳定 | 含 pre-import / pre-restore 快照 |
+| Docker 单容器部署 | 稳定 | 一卷一服务，详见 [DOCKER.md](./DOCKER.md) |
+| AI 自动化规则 / 定时执行 | 实验 | 默认折叠在 AI 工作台高级区，不作为新用户首屏 |
+| AI 例程 / Playbook / 健康分 | 实验 | 概念多，体验仍在打磨 |
+| AI 学习计划 / Governance 全量流程 | 实验 | 适合高级学习场景，非 MVP 主线 |
+| 自动化推荐诊断 / Provider 路由 | 实验 | 为多 Provider 高级用户准备 |
+| 通知中心 / 运行健康 / 统计复盘 / 项目目标 / 算法训练 / 搜索中心 | 实验 | 收纳在主导航的「更多 · ADVANCED」折叠组中 |
+| MySQL 模式 + Drizzle | 实验 | 高级自托管能力；本地优先用户不需要 |
+| 公网 SaaS / 多租户 / 云同步 / 移动 App / 插件市场 | 不在范围 | 见 [ROADMAP.md](./ROADMAP.md) Out of Scope |
+
+发布门禁：每次合并入主分支前必须通过 `pnpm check`、`pnpm test`、`pnpm build`。CTO Review 列出的预先存在的测试欠债见 `.planning/phases/01-frontend-experience-rebuild-docker-runtime/VERIFICATION.md`（local-only）。
+
 ## 核心能力
 
 ### 1. 本地优先、多用户可用
