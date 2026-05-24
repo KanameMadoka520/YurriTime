@@ -12,7 +12,7 @@ import {
   serializeCustomRecordTemplates,
 } from "@/lib/customRecordTemplates";
 import Dashboard from "./Dashboard";
-import FileManager from "./FileManager";
+import FileManager from "./Files";
 import CustomRecords from "./CustomRecords";
 
 const mocks = vi.hoisted(() => ({

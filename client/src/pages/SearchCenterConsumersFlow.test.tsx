@@ -13,7 +13,7 @@ import {
 } from "@/lib/aiRunLogPresets";
 import SearchCenter from "./SearchCenter";
 import Notifications from "./Notifications";
-import FileManager from "./FileManager";
+import FileManager from "./Files";
 import Pomodoro from "./Pomodoro";
 import SleepHealth from "./SleepHealth";
 import Schedule from "./Schedule";
